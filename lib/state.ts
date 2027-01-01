@@ -15,9 +15,7 @@ export function toWorkout({ person, ...fields }: LegacyWorkout): Workout {
   };
 }
 
-export async function readState(): Promise<State> {
-  const { value } = await readDocument<State | null>("state.json", null);
-  if (value) return value;
+async function legacyState(): Promise<State> {
   const legacy = await readDocument<LegacyWorkout[]>("entrenos.json", []);
   return {
     people: PEOPLE.map(({ id }) => ({
@@ -40,6 +38,11 @@ export async function readState(): Promise<State> {
   };
 }
 
+export async function readState(): Promise<State> {
+  const { value } = await readDocument<State | null>("state.json", null);
+  return value ?? legacyState();
+}
+
 export async function updateState(change: (state: State) => State): Promise<State> {
-  return updateDocument("state.json", await readState(), change);
+  return updateDocument("state.json", legacyState, change);
 }
