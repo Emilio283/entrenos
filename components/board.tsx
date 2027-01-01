@@ -117,6 +117,7 @@ function Standings({ people, current, today, openSheet }: {
                 </th>
               ))}
               <th scope="col" className="total">
+                <Avatar person={{ name: "Total", photo: "/fotos/grupo.jpg" }} size={32} />
                 Total
               </th>
             </tr>
