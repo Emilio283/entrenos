@@ -45,8 +45,11 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const choice = useChoice(key);
   const reactions = optimistic(data?.reactions ?? [], me.id, unlocked ? choice : undefined);
   const mine = reactions.find(r => r.by === me.id)?.kind;
-  const primary = mine ?? (full ? reactions[0]?.kind : "heart");
-  const other = reactions.find(r => r.kind !== primary)?.kind;
+  const primary = unlocked ? mine ?? "heart" : undefined;
+  const counts = new Map<Kind, number>();
+  for (const { kind } of reactions) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const others = [...counts].filter(([kind]) => kind !== primary)
+    .sort((a, b) => b[1] - a[1]).slice(0, primary ? 2 : 3);
   const voters = panel === "voters" && !!reactions.length;
   if (panel === "voters" && !voters) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
@@ -65,7 +68,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>
-      {!full && unlocked && <button type="button" data-press="" className={styles.heart}
+      {unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
         aria-pressed={!!mine} disabled={loading} onClick={() => react(mine ?? "heart")}>
         <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
@@ -73,7 +76,8 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
         aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
         onClick={() => setPanel(voters ? undefined : "voters")}>
-        {full && primary && emoji[primary]}{other && emoji[other]}<b>{total}</b>
+        {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
+        {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
         aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}

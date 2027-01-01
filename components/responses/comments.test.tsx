@@ -1,3 +1,4 @@
+import type { Kind } from "@/lib/domain/responses";
 import * as disclosure from "@/components/ui/disclosure";
 import * as confirmation from "@/components/ui/confirmation";
 import * as threads from "./use-thread";
@@ -105,29 +106,36 @@ test("a failed delete leaves the error to its confirmation unless the thread nee
   }
 });
 
-test("one reaction glyph per kind and a separate, reserved button for the names", () => {
+test("feed and viewer reserve the first count and show at most three ranked kinds with an accessible total", () => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
-  const own = { by: me.id, kind: "heart" as const, at: "" };
-  const heart = { ...own, by: "b" };
-  const fire = { ...heart, kind: "fire" as const };
-  const ownFire = { ...fire, by: me.id };
+  const cases: [Kind | null, Kind[], string][] = [
+    [null, [], ""],
+    ["heart", [], "❤️1"],
+    [null, ["heart"], "1"],
+    [null, ["fire"], "🔥1"],
+    ["heart", ["heart", "heart"], "❤️3"],
+    ["heart", ["clap", "fire", "fire"], "❤️1🔥2👏1"],
+    ["fire", ["heart", "fire", "heart", "heart"], "🔥2❤️3"],
+    [null, ["laugh", "clap", "fire", "clap", "fire", "fire"], "🔥3👏2"],
+    ["laugh", ["heart", "clap", "fire", "clap", "fire", "fire", "strong"], "😂1🔥3👏2"],
+    ["heart", [...Array(11).fill("heart"), ...Array(14).fill("fire"), ...Array(10).fill("clap")], "❤️12🔥14👏10"],
+  ];
   const read = vi.spyOn(threads, "useThread");
   try {
-    for (const reactions of [[], [own], [heart], [own, heart], [own, fire], [fire], [ownFire], [heart, ownFire], [fire, ownFire]]) {
-      read.mockReturnValue({ key: "p", data: { count: 0, comments: [], reactions },
+    for (const [mine, others, expected] of cases) {
+      const reactions = others.map((kind, i) => ({ kind, by: String(i), at: "" }));
+      if (mine) reactions.push({ kind: mine, by: me.id, at: "" });
+      read.mockReturnValue({ key: "p", data: { count: 12, comments: [], reactions },
         failed: undefined, pending: false, retry: vi.fn(), write: async () => true });
       for (const full of [false, true]) {
         const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} /></GroupProvider>);
-        const row = html.split('role="status"')[0];
-        const mine = reactions.find(r => r.by === me.id);
-        const hearts = (full || !!mine) && reactions.some(r => r.kind === "heart");
-        expect(row.match(/❤️/gu) ?? []).toHaveLength(Number(hearts));
-        expect(row.match(/🔥/gu) ?? []).toHaveLength(Number(reactions.some(r => r.kind === "fire")));
-        expect(row.includes("lucide-heart")).toBe(!full && !mine);
-        const total = row.match(/<button[^>]*aria-controls=[^>]*>[^<]*<b>\d+<\/b><\/button>/)?.[0];
-        expect(total).toContain('<b>' + reactions.length + '</b>');
-        expect(total).toMatch(/aria-label="(Ver reacciones|View reactions), \d+"/);
-        expect(total?.includes("disabled")).toBe(!reactions.length);
+        const [heart, names] = html.match(/<button[^>]*>.*?<\/button>/g)!;
+        expect(heart.includes("lucide-heart")).toBe(!mine);
+        expect((heart + names).replace(/<[^>]*>/g, "")).toBe(expected);
+        expect(names).toContain("aria-controls=");
+        expect(names).toMatch(new RegExp('(Ver reacciones|View reactions), ' + reactions.length + '"'));
+        expect(names.includes("disabled")).toBe(!reactions.length);
+        expect(names).toMatch(/<b class="[^"]+">\d*<\/b>/);
       }
     }
   } finally {
