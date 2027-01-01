@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
+import { DashboardNotice } from "../bell/bell";
 import { PeopleLink } from "../group/people-link";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
@@ -112,6 +113,7 @@ export function Dashboard({ posts, welcome }: Props) {
           if (file) void capture(file);
         }} />
       </header>
+      <DashboardNotice />
       {welcome}
       {error && <p role="alert">{error}</p>}
       {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
