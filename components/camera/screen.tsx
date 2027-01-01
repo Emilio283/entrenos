@@ -19,12 +19,14 @@ import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
 import s from "./screen.module.css";
 
-export function Camera(props: { posts: Post[] }) {
+type Props = { posts: Post[]; welcome?: React.ReactNode };
+
+export function Camera(props: Props) {
   const { id, me } = useGroup();
   return <Screen key={JSON.stringify([id, me.id])} {...props}/>;
 }
 
-function Screen({ posts }: { posts: Post[] }) {
+function Screen({ posts, welcome }: Props) {
   const router = useRouter();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
@@ -83,6 +85,7 @@ function Screen({ posts }: { posts: Post[] }) {
 
   return <main className={s.screen}>
     <Navigation posts={posts}/>
+    {welcome}
     {draft && <div className={s.resume}>
       <button onClick={() => setOpen(true)}>
         {draft.photo && <span><Photo file={draft.photo}/></span>}

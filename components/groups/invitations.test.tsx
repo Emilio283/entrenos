@@ -1,0 +1,179 @@
+import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
+import { changeMember } from "@/lib/domain/groups";
+import type { State } from "@/lib/domain/types";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+import { ConfirmProfile } from "../entry/confirm";
+import { Entry } from "../entry/entry";
+import { Invitation } from "./invitation";
+import { LanguageProvider } from "../language";
+import { useGroupUndo } from "./undo";
+import { Confirm } from "./decision";
+import { Admin } from "./admin";
+import { emailDraft, sharePath } from "./share-invitation";
+import { additions, Editor } from "./editor";
+
+vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
+vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
+const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
+vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
+vi.mock("./type-list", () => ({ TypeList: () => null }));
+
+test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
+  "after undoing a correction, explain the replacement link in %s", async (language, message) => {
+    function Offer() {
+      const offer = useGroupUndo();
+      offer("receipt", { restored: "share" });
+      return null;
+    }
+    toast.mockClear();
+    renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Offer /></LanguageProvider>);
+    const undo = toast.mock.calls[0][1];
+    undoGroup.mockResolvedValueOnce(null);
+    await expect(undo()).rejects.toThrow();
+    expect(toast).toHaveBeenCalledTimes(1);
+    undoGroup.mockResolvedValueOnce("g");
+    await undo();
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining(message));
+  });
+
+test("only a new account gets a collapsed sharing control", () => {
+  const people = ["owner", "fresh", "known"].map(id => ({
+    id, name: id, email: id + "@example.test", joined: id !== "fresh", photo: null,
+    self: id === "owner", admin: id === "owner", invitation: id === "owner" ? undefined : id,
+  }));
+  const html = renderToStaticMarkup(<Admin id="one" name="Training" people={people} names={[]} types={[]} />);
+  expect(html.match(/aria-label="Share invitation"/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Copy link"/g)).toHaveLength(1);
+  expect(html).toContain("Invitation pending");
+  expect(html).toContain("Hasn’t signed in");
+  expect(html).toContain("WhatsApp");
+});
+
+test("legacy members get the group link only once an email is assigned", () => {
+  const member = { id: "ana", name: "Ana", joined: false, photo: null, self: false, admin: false };
+  const render = (email: string | null) => renderToStaticMarkup(
+    <Admin id="home" name="Home" people={[{ ...member, email }]} names={[]} types={[]} />);
+  expect(render(null)).not.toContain("Share invitation");
+  expect(render(null)).toContain("Add email");
+  expect(render("ana@example.test")).not.toContain("Add email");
+  expect(render("ana@example.test")).toContain("Share invitation");
+  expect(render("ana@example.test")).toContain("<strong>Ana</strong><small>ana@example.test</small>");
+  expect(sharePath("home")).toBe("/?group=home");
+  expect(sharePath("home", "token")).toBe("/?invite=token");
+});
+
+test("the add sheet puts existing members with no address before the new addresses", () => {
+  const ana = { id: "ana", name: "Ana", joined: false, email: null, photo: null, self: false, admin: false, count: 48 };
+  const render = (email: string | null) => renderToStaticMarkup(<Editor group="home" close={vi.fn()}
+    people={[{ ...ana, email }, { ...ana, name: "Bea", id: "b", email: "b@example.test" }]} edit={vi.fn()} />);
+  const html = render(null);
+  expect(html).toContain("Already in the group?");
+  expect(html).toContain("48 workouts");
+  expect(html.indexOf("Ana")).toBeLessThan(html.indexOf("<textarea"));
+  expect(html).not.toContain("Bea");
+  expect(render("ana@example.test")).not.toContain("Already in the group?");
+});
+
+type Control = {
+  children?: ReactNode; onClick?: () => void; value?: string;
+  onChange?: (event: { target: { value: string } }) => void;
+  onSubmit?: (event: { preventDefault: () => void }) => Promise<void>;
+};
+
+function controls(node: ReactNode): Control[] {
+  return Children.toArray(node).flatMap(child =>
+    isValidElement<Control>(child) ? [child.props, ...controls(child.props.children)] : []);
+}
+
+test.each(["Add email", "Add people"])("%s edits the original member without creating a second person", async entry => {
+  const ana = { id: "ana", name: "Ana", joined: false, email: null, photo: null, self: false, admin: false, count: 48 };
+  const address = "ana@example.test";
+  const admin = "owner@example.test";
+  let state: State = {
+    people: [ana, { ...ana, id: "owner", email: admin }].map(p => ({ ...p, messages: {}, language: null, theme: null })),
+    groups: [{ id: "home", name: "Home", admins: ["owner"], people: [ana, { id: "owner", name: "Owner" }], types: [] }],
+    workouts: [],
+  };
+  const submit = vi.fn(async (url: string, options: RequestInit) => {
+    const body = JSON.parse(String(options.body));
+    state = changeMember(state, state.groups[0], admin, body, "extra", url.split("/").at(-1));
+    return Response.json({ share: "ana" });
+  });
+  vi.stubGlobal("fetch", submit);
+  let form: Control | undefined;
+  function Page() {
+    const page = Admin({ id: "home", name: "Home", people: [ana], names: [], types: [] });
+    const editor = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === Editor);
+    const props = isValidElement<ComponentProps<typeof Editor>>(editor) ? editor.props : undefined;
+    const fields = controls(Editor(props ?? { close: vi.fn() }));
+    if (!props) {
+      controls(page).find(c => c.onClick && Children.toArray(c.children).includes(entry))!.onClick!();
+    } else if (!props.person) {
+      fields.find(c => c.onClick && Children.toArray(c.children).some(child =>
+        isValidElement<Control>(child) && child.props.children === "Ana"))!.onClick!();
+    } else {
+      const input = fields.find(field => field.value !== undefined)!;
+      if (!input.value) input.onChange!({ target: { value: address } });
+      form = fields.find(field => field.onSubmit);
+    }
+    return null;
+  }
+  try {
+    renderToStaticMarkup(<Page />);
+    await form!.onSubmit!({ preventDefault: vi.fn() });
+    expect(submit).toHaveBeenCalledWith("/api/groups/home/people/ana", expect.objectContaining({ method: "PATCH" }));
+    expect(state.people.map(p => p.id)).toEqual(["ana", "owner"]);
+    expect(state.people[0].email).toBe(address);
+    expect(state.groups[0].people).toHaveLength(2);
+    expect(state.groups[0].invitations).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("the withdrawal confirmation only mentions a link for people without an account", () => {
+  function render(joined: boolean) {
+    const person = { id: "b", invitation: "i", email: "b@example.test", name: "Bea", photo: null, joined, admin: false, self: false };
+    return renderToStaticMarkup(<Confirm decision={{ action: "remove", person }} people={[person]}
+      name="Home" busy={false} error="" close={vi.fn()} run={vi.fn()} />);
+  }
+  expect(render(true)).toContain("b@example.test");
+  expect(render(true)).not.toContain("link");
+  expect(render(false)).toContain("through the link");
+});
+
+test("mail opens an addressed draft with encoded subject and body", () => {
+  const draft = new URL(emailDraft("a+b@example.test", "Team & friends", "Join https://example.test/?invite=one"));
+  expect(decodeURIComponent(draft.pathname)).toBe("a+b@example.test");
+  expect(draft.searchParams.get("subject")).toBe("Team & friends");
+  expect(draft.searchParams.get("body")).toBe("Join https://example.test/?invite=one");
+});
+
+test("mixed pasted emails report existing members and add each new address once", () => {
+  expect(additions("A@example.test; B@example.test b@example.test", ["a@example.test"]))
+    .toEqual({ fresh: ["b@example.test"], duplicates: ["a@example.test"] });
+});
+
+test("sign-in carries only the explicit link and handles revoked invitations", async () => {
+  const props = { title: "Remeros", invite: "unique", signedIn: false, wrong: false, error: false };
+  const page = await Invitation(props);
+  const html = renderToStaticMarkup(await Entry(page.props));
+  expect(html).toContain("Remeros");
+  expect(html).toContain("/api/auth/google?returnTo=%2F&amp;invite=unique");
+  const revoked = await Invitation({ ...props, title: undefined, inactive: true });
+  const inactive = renderToStaticMarkup(await Entry(revoked.props));
+  expect(inactive).toContain("Esta invitación ya no está activa");
+  expect(inactive).not.toContain("invite=unique");
+});
+
+test("a new profile has a name and optional photo without a group or invitation field", () => {
+  const html = renderToStaticMarkup(<ConfirmProfile id="guest" email="guest@example.test"
+    initial="Guest" picture={null} path="/" />);
+  expect(html).toContain('action="/api/me/confirm"');
+  expect(html).toContain('name="name"');
+  expect(html).toContain('type="file"');
+  expect(html).not.toContain('name="invite"');
+});

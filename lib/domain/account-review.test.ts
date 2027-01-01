@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { changeMember, updateRole } from "./groups";
+import { changeMember } from "./groups";
+import { respond, withdraw } from "./invitations";
 import { inbox } from "./responses";
 import type { State } from "./types";
 import { membersOf } from "./visibility";
@@ -42,11 +43,10 @@ test.each([true, false])("editing an unaccepted invitation preserves a former ac
   state.groups.push({ id: "old", name: "Old", types: [], admins: [], deleted: deleted || undefined,
     people: [{ id: "b", name: "B", left: deleted ? undefined : true }] });
   const invited = invite(state, address);
-  const next = changeMember(invited, invited.groups[0], admin,
-    { name: "B", originalEmail: address, email: corrected }, "replacement", "b");
+  const next = withdraw(invited, invited.groups[0].invitations![0].id, admin, corrected);
   expect(next.people.find(p => p.email === address)).toEqual(state.people[1]);
-  expect(next.people.find(p => p.email === corrected)?.id).toBe("replacement");
-  expect(membersOf(next, "g").map(m => m.id)).toEqual(["a", "replacement"]);
+  expect(next.people.find(p => p.email === corrected)?.id).toBe(next.groups[0].invitations![0].person);
+  expect(membersOf(next, "g").map(m => m.id)).toEqual(["a"]);
   expect(next.groups[1]).toEqual(state.groups[1]);
 });
 
@@ -54,23 +54,31 @@ test("a removed unused invitation frees the address for a history row", () => {
   const state = sample();
   Object.assign(state.people[1], { email: null, joined: false, name: undefined });
   state.groups[0].people.push({ id: "b", name: "B" });
-  const removed = updateRole(invite(state, address), "g", admin, "new", "remove");
+  const pending = invite(state, address);
+  expect(() => changeMember(pending, pending.groups[0], admin,
+    { name: "B", originalEmail: null, email: address }, "unused", "b")).toThrow("duplicateEmail");
+  const removed = withdraw(pending, pending.groups[0].invitations![0].id, admin);
   const next = changeMember(removed, removed.groups[0], admin,
     { name: "B", originalEmail: null, email: address }, "unused", "b");
   expect(next.people.filter(p => p.email === address).map(p => p.id)).toEqual(["b"]);
 });
 
+function joined(state: State) {
+  const pending = invite(state, address);
+  return respond(pending, pending.groups[0].invitations![0].id, address, "accept");
+}
+
 test("duplicate profile names have group-local numbers without changing stored names", () => {
   const state = sample();
   state.groups.push({ ...state.groups[0], id: "solo" });
-  const next = invite(state, address);
+  const next = joined(state);
   expect(membersOf(next, "g").map(m => m.name)).toEqual(["Luna Paz · 01", "Luna Paz · 02"]);
   expect(membersOf(next, "solo")[0].name).toBe("Luna Paz");
   expect(next.people[0].name).toBe("Luna Paz");
 });
 
 test("the bell keeps group numbers consistent after the first namesake leaves", () => {
-  const state = invite(sample(), address);
+  const state = joined(sample());
   state.groups[0].people[0].left = true;
   const [group] = inbox(state, address, "b", {}).groups;
   expect(group.members.map(m => m.name)).toEqual(["Luna Paz · 02"]);
@@ -78,7 +86,7 @@ test("the bell keeps group numbers consistent after the first namesake leaves", 
 });
 
 test("the bell counts corrections, sends the address only to its owner and expires the notice", () => {
-  const state = invite(sample(), address);
+  const state = joined(sample());
   state.people[1].correction = { id: "k", group: "g", by: "a", old: corrected, at: new Date().toISOString() };
   expect(inbox(state, address, "b").unread).toBe(1);
   expect(inbox(state, address, "b", {}).corrections[0].email).toBe(address);

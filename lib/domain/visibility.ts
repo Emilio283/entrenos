@@ -11,6 +11,11 @@ export function groupsOf(state: State, email: string) {
   return state.groups.filter((group) => currentMembers(group).some((member) => member.id === person.id));
 }
 
+export function hasInvitation(state: State, email: string) {
+  const person = state.people.find(p => p.email?.toLowerCase() === email);
+  return state.groups.some(g => !g.deleted && g.invitations?.some(i => i.person === person?.id && i.email === email));
+}
+
 export function sharedGroups(state: State, email: string, id: string) {
   return groupsOf(state, email).filter(g => currentMembers(g).some(m => m.id === id))
     .map(({ id, name }) => ({ id, name }));
@@ -34,6 +39,7 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
     if (!profile) return [];
     const member = { ...person, name: profile.name ?? person.name, photo: profile.photo, joined: profile.joined };
     delete member.joinedAt;
+    delete member.accepted;
     return [member];
   });
   const names = new Map<string, string[]>();

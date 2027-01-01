@@ -6,14 +6,14 @@ import { deletePhoto } from "@/lib/storage";
 
 export const undoWindow = 6000;
 
-type Change = { token: string; email: string; expires: number; before: Group; version: string };
+type Change = { correctedInvite?: string; token: string; email: string; expires: number; before: Group; version: string };
 type Stored = State & { groupChanges?: Change[] };
 
 function version(group: Group) {
   return createHash("sha256").update(JSON.stringify(group)).digest("hex");
 }
 
-export function remember(state: State, next: Stored, group: string, email: string, token: string): Stored {
+export function remember(state: State, next: Stored, group: string, email: string, token: string, correctedInvite?: string): Stored {
   const before = state.groups.find(g => g.id === group)!;
   const saved = next.groups.find(g => g.id === group)!;
   const active = next.groupChanges?.filter(c => c.expires > Date.now() && c.before.id !== group) ?? [];
@@ -24,7 +24,7 @@ export function remember(state: State, next: Stored, group: string, email: strin
   const actor = state.people.find(p => p.email?.toLowerCase() === email);
   const original = !before.admins.length && actor && before.people.some(p => p.id === actor.id && !p.left)
     ? { ...before, admins: [actor.id] } : before;
-  const change = { token, email, expires: Date.now() + undoWindow, before: original, version: version(saved) };
+  const change = { token, email, correctedInvite, expires: Date.now() + undoWindow, before: original, version: version(saved) };
   return { ...next, groupChanges: [...active, change] };
 }
 
@@ -44,7 +44,11 @@ export function reverse(state: Stored, email: string, token: string): Stored {
     (w.shares.some(s => s.group === group.id) && invited.some(p => w.people.includes(p.id))))) {
     throw new GroupError("conflict");
   }
-  return { ...state, groups: state.groups.map(g => g === group ? before : g),
+  if (before.invitations?.some(i => !state.people.some(p => p.id === i.person && p.email?.toLowerCase() === i.email)))
+    throw new GroupError("conflict");
+  const restored = change.correctedInvite ? { ...before, invitations: before.invitations?.map(i =>
+    i.id === change.correctedInvite ? { ...i, id: crypto.randomUUID() } : i) } : before;
+  return { ...state, groups: state.groups.map(g => g === group ? restored : g),
     groupChanges: state.groupChanges?.filter(c => c !== change) };
 }
 
