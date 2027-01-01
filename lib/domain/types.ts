@@ -21,11 +21,19 @@ export type MessageStyle = {
   list: boolean;
 };
 
+export type GroupType = {
+  id: string;
+  name: string | null;
+  photo: string | null;
+  shown: boolean;
+};
+
 export type Group = {
   id: string;
   name: string;
   adminEmail: string | null;
   people: { id: string; name: string }[];
+  types: GroupType[];
 };
 
 export type Member = {

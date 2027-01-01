@@ -42,6 +42,7 @@ const group: Group = {
   name: "Home",
   people,
   adminEmail: null,
+  types: [],
 };
 const all = [workout];
 const base = { people: profiles, groups: [group], workouts: all };
