@@ -29,7 +29,7 @@ it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as cons
       const link = header.match(new RegExp('(<a [^>]*href="/g/club/' + page + '"[^>]*>)(<svg [^>]*>)'));
       expect(link?.[1]).toContain('aria-label="' + label + '"');
       expect(link?.[1]).not.toMatch(/hidden|display:none|members/);
-      for (const attribute of ['width="22"', 'height="22"', 'stroke-width="1.75"', 'stroke="var(--secondary-text)"', 'aria-hidden="true"']) {
+      for (const attribute of ['width="22"', 'height="22"', 'stroke-width="1.75"', 'stroke="currentColor"', 'aria-hidden="true"']) {
         expect(link?.[2]).toContain(attribute);
       }
     }
