@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { standardTypes } from "../lib/domain/group-types.ts";
 import { updateDocument, writePhoto } from "../lib/storage.ts";
 
 const size = Number(process.argv[2] ?? 4);
@@ -27,6 +28,7 @@ const group = {
   name: "Entrenos",
   adminEmail: people[0].email,
   people: people.map(({ id }, index) => ({ id, name: names[index] })),
+  types: standardTypes,
 };
 const scenes = [
   ["gym", "kettlebell"], ["escalada", "climbing-holds"], ["natacion", "pool"],

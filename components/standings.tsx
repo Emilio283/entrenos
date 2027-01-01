@@ -1,4 +1,5 @@
 import { Plus, UsersRound } from "lucide-react";
+import { typeName } from "@/lib/domain/group-types";
 import type { Member, WorkoutType } from "@/lib/domain/types";
 import { countFor, ranking } from "@/lib/domain/workouts";
 import { TYPES, type BoardWorkout as Workout } from "@/lib/data";
@@ -38,7 +39,7 @@ export function Standings({ people, current, today, openSheet }: {
                 <span className="name">{person.name}</span>
                 <span className="last">
                   {last
-                    ? `${t.types[last.type]}, ${dayLabel(last.date, today, t, locale)}`
+                    ? `${typeName(last.type, [], t.types)}, ${dayLabel(last.date, today, t, locale)}`
                     : t.notStarted}
                 </span>
                 <span className="bar" aria-hidden>
