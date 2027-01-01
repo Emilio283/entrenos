@@ -78,11 +78,14 @@ test("legacy data stays byte-identical through conversion and first write", asyn
     shares: [{ group: "entrenos", by: "nemo" }],
   });
   expect(state.groups[0].people).toHaveLength(4);
+  expect(state.groups[0].types.map((type) => type.id)).toEqual([
+    "gym", "calistenia", "natacion", "kickboxing", "cardio", "escalada", "otro",
+  ]);
   expect(state.people).toHaveLength(4);
   for (const person of state.people) {
     expect(state.groups[0].people.find((member) => member.id === person.id))
       .toEqual({ id: person.id, name: expect.any(String) });
-    expect(person).toMatchObject({ language: null, theme: null });
+    expect(person).toMatchObject({ language: null, theme: null, messages: {} });
     expect(person.photo).toBe(`/fotos/${person.id}.jpg`);
   }
   await updateState((state) => state);
