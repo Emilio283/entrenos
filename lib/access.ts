@@ -1,9 +1,10 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { PEOPLE } from "./data";
 import { administers, canCreate } from "./domain/groups";
 import type { State } from "./domain/types";
-import { groupsOf, membersOf } from "./domain/visibility";
+import { currentMembers, groupsOf, membersOf, workoutsIn } from "./domain/visibility";
 import { getSession } from "./session";
 import { HOME_GROUP, readState } from "./state";
 
@@ -53,6 +54,16 @@ export async function requireMember(groupId: string, mode: Mode = "page") {
 
 export function bootstrapAdmin(group: string, email: string) {
   return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+}
+
+export function homeAwaitingLink(state: State, email: string) {
+  if (state.people.some(person => person.email?.toLowerCase() === email)) return;
+  const home = state.groups.find(group => group.id === HOME_GROUP && !group.deleted);
+  if (!home) return;
+  const members = currentMembers(home);
+  const unlinked = PEOPLE.some(({ id }) => members.some(member => member.id === id) &&
+    state.people.some(person => person.id === id && !person.email));
+  if (unlinked && workoutsIn(state, home.id).length) return home;
 }
 
 export async function requireAdmin(groupId: string, mode: Mode = "page") {
