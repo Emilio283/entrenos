@@ -29,9 +29,10 @@ type Props = {
 export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
   const { id, me, history } = useGroup();
   const { nameOf } = useTypes();
-  const { t, locale } = useText();
+  const { t } = useText();
   const { stamp, time } = useDates(timeZone);
   const people = post.people.flatMap(pid => history.filter(person => person.id === pid));
+  const names = t.day.byline(people.map(person => person.name));
   const type = nameOf(post.type);
   const faces = <Faces people={people} />;
   if (spent(post, me.id)) {
@@ -39,7 +40,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
       <article className={s.post} data-desktop={desktop}>
         <button className={s.spent} onClick={() => open()}>
           {faces}
-          <b>{new Intl.ListFormat(locale).format(people.map(person => person.name))}</b>
+          <b>{names.join(" ")}</b>
           <small>{type}</small>
           <EyeClosed size={22} strokeWidth={1.75} aria-label={t.post.seen} />
         </button>
@@ -52,7 +53,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const written = tiles.some(tile => tile.text || !tile.photo);
   const timestamp = (
     <time dateTime={post.createdAt} className={written ? undefined : s.stamp}>
-      {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}
+      {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}{fresh && !written && <> · {t.day.fresh}</>}
     </time>
   );
   return (
@@ -60,11 +61,13 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
       <div className={s.row}>
         {faces}
         <div className={s.names}>
-          {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
-            <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>
-              {person.name}
-            </Link>
-          ))}
+          {names.map((name, index) => {
+            const person = people[index];
+            if (person.left || (index === 1 && people.length > 2)) return <span key={person.id}>{name}</span>;
+            return <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>
+              {name}
+            </Link>;
+          })}
         </div>
         <small>{type}{written && <> · {timestamp}</>}</small>
         <PostMenu post={post} onEdit={onEdit} />
@@ -79,6 +82,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
             </button>
           ))}
           {!written && timestamp}
+          {written && fresh && <span className={s.fresh}>{t.day.fresh}</span>}
         </div>
         {canAttach(post, me.id) && <Attach postId={post.id} />}
       </div>
