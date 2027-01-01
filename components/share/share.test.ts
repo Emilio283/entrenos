@@ -122,3 +122,17 @@ it("names a visiting workout type in the destination language without translatin
   expect(message(share(state), "b", "w", "0", "en", "link", { list: false }).text)
     .toBe("Ana logged Remo 💪\nlink");
 });
+
+it("counts January 1 by the workout year and destination in rows, previews and messages", () => {
+  const state = share(fixture());
+  const january = state.workouts[0];
+  state.workouts.push(
+    { ...january, id: "previous", date: "2025-12-31", photos: [] },
+    { ...january, id: "extra", shares: [{ group: "a", by: "0" }], photos: [] },
+  );
+  expect(destinations(state, "a", "w", "0").map(row => row.count)).toEqual([2, 1]);
+  expect(messageGroups(state, "a", "w", "0", "en").map(group => group.list))
+    .toEqual(["P0 2 · P1 2 · P2 0 · P3 0", "Ana 1 · P2 0"]);
+  expect(message(state, "b", "w", "0", "es", "link").text).toContain("Ana 1 · P2 0");
+  expect(message(state, "a", "previous", "0", "en", "link").text).toContain("P0 1 · P1 1");
+});
