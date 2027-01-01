@@ -33,7 +33,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const list = posts.filter(post => post.date === date);
   const root = "/g/" + encodeURIComponent(id);
   return (
-    <main className={styles.screen + " " + s.screen}>
+    <main aria-label={t.day.title} className={styles.screen + " " + s.screen}>
       <div className={styles.top + " " + s.top}>
         <Link data-press="" className={styles.back} href={root} replace onNavigate={event => {
           if (canGoBack(window)) {
@@ -43,7 +43,7 @@ export function Day({ posts }: { posts: Post[] }) {
         }} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
-        <GroupHome wide={<PeopleLink />} phone={<><GroupTitle>{t.today}</GroupTitle><Bell /></>} />
+        <GroupHome wide={<PeopleLink />} phone={<><GroupTitle>{t.day.title}</GroupTitle><Bell /></>} />
       </div>
       <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}

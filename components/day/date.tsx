@@ -44,7 +44,9 @@ export function DayNavigation({ date, select, compact }: Props) {
       <IconButton icon={ChevronLeft} label={t.day.previous} disabled={date <= "2026-01-01"}
         onClick={() => select(addDays(date, -1))} />
       <h2 aria-live="polite">
-        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>{label}</Link> : label}
+        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>
+          <span className="sr-only">{t.day.title} · </span>{label}
+        </Link> : label}
       </h2>
       <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
         onClick={() => select(addDays(date, 1))} />

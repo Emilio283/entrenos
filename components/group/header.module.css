@@ -1,7 +1,14 @@
 @media (width < 900px) {
-  .camera.camera > div:first-child { flex: 1; gap: 8px; }
-  .camera.camera > div:first-child > a { flex: 1; }
-  .camera.camera > div:first-child > a strong { font-size: 16px; letter-spacing: normal; }
+  .camera.camera > div:first-child { flex: 1 1 0; min-width: 0; gap: 8px; }
+  .camera.camera > div:first-child > a { flex: 1 1 0; min-width: 0; }
+  .camera.camera > div:first-child > a strong {
+    font-size: 16px;
+    letter-spacing: normal;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .camera.camera > a { flex: none; white-space: nowrap; }
   .screen.screen {
     padding-top: env(safe-area-inset-top);
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));

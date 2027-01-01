@@ -21,7 +21,7 @@ function useGroupVisit(person: string, group: string) {
   }, [person, group]);
 }
 
-// Direct links to Hoy and Galería have no group picker to record entry.
+// Direct links to Activity and Gallery have no group picker to record entry.
 export function GroupTitle({ children }: { children: ReactNode }) {
   const { id, me } = useGroup();
   useGroupVisit(me.id, id);

@@ -24,7 +24,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   return <>
     <GroupHeader>
       <Bell />
-      <Link data-press="" className={s.link} href={root + "/hoy"}>{t.today}</Link>
+      <Link data-press="" className={s.link} href={root + "/hoy"}>{t.day.title}</Link>
       <Link data-press="" className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
