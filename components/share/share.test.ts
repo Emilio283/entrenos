@@ -1,0 +1,116 @@
+import { PUT as PUTStyle } from "@/app/api/groups/[group]/workouts/[id]/shares/message/route";
+import { messageGroups } from "@/lib/domain/share";
+import { expect, it, vi } from "vitest";
+import { changeShare, destinations, message, postGroup } from "@/lib/domain/share";
+import { postsIn } from "@/lib/domain/posts";
+import type { State } from "@/lib/domain/types";
+import { PUT } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
+import { readState, updateState } from "@/lib/state";
+
+function fixture(size = 4): State {
+  const people = Array.from({ length: size }, (_, i) => ({
+    id: String(i), email: i+"@example.invalid", joined: true, photo: null,
+    language: null, theme: null, messages: {},
+  }));
+  const members = people.map(({ id }) => ({ id, name: "P"+id }));
+  return { people, groups: [
+    { id: "a", name: "A", adminEmail: null, people: members },
+    { id: "b", name: "B", adminEmail: null, people: [{ id: "0", name: "Ana" }, members[2]] },
+    { id: "c", name: "C", adminEmail: null, people: members.slice(1) },
+  ], workouts: [{
+    id: "w", type: "escalada", createdBy: "1", people: ["0","1"], date: "2026-01-01",
+    createdAt: "", shares: [{ group: "a", by: "1" }],
+    photos: [{ id: "hidden", by: "1", once: false, seenBy: [] },
+      { id: "private", by: "0", once: true, seenBy: [] }],
+  }] };
+}
+
+const share = (s: State) => changeShare(s,"a","w","0","b",true);
+
+it("counts once on retry, filters names and photos, and follows edits", () => {
+  const state = share(fixture());
+  expect(share(state)).toBe(state);
+  expect(destinations(state,"a","w","0").map(r => r.count)).toEqual([1,1]);
+  expect(postsIn(state,"b","0")[0]).toMatchObject({ people:["0"], photos:[{id:"private"}] });
+  const result = message(state,"b","w","0","es","link");
+  expect(result).toEqual({ text:"Ana sumó Escalada 💪\nAna 1 · P2 0\nlink", photo:undefined });
+  state.workouts[0].people.push("2");
+  for (const id of ["a","b"]) expect(postsIn(state,id,"0")[0].people).toContain("2");
+  expect(changeShare(state,"a","w","0","b",false).workouts).toHaveLength(1);
+});
+
+it("rejects outsiders, spectators and removing the last group", () => {
+  for (const [me,target,on] of [["0","c",true],["2","b",true],["0","a",false]] as const)
+    expect(() => changeShare(fixture(),"a","w",me,target,on)).toThrow();
+});
+
+it("returns the same absence for inaccessible and missing posts", () => {
+  const s = fixture();
+  s.groups.shift();
+  expect(postGroup(s,"0@example.invalid","w")).toBeUndefined();
+  expect(postGroup(s,"0@example.invalid","unknown")).toBeUndefined();
+  expect(postGroup(share(fixture()),"0@example.invalid","w")).toBe("a");
+});
+
+it("formats four or twelve members and limits the optional line", () => {
+  expect(message(fixture(),"a","w","0","en","link").text)
+    .toBe("P0 logged Climbing with P1 💪\nP0 1 · P1 1 · P2 0 · P3 0\nlink");
+  const large = message(fixture(12),"a","w","0","es","link").text;
+  expect(large).toContain("P0 sumó Escalada con P1 💪\n1. P0 1\n1. P1 1\n3. P2 0");
+  expect(large.split("\n")).toHaveLength(14);
+  expect(message(fixture(),"a","w","0","en","link",{list:false,line:"🙂".repeat(281)}).text)
+    .toBe("P0 logged Climbing with P1 💪\n"+"🙂".repeat(280)+"\nlink");
+});
+
+
+vi.mock("@/lib/session", () => ({ getSession: async () => ({ email: "0@example.invalid" }) }));
+vi.mock("@/lib/state", () => ({ readState: vi.fn(), updateState: vi.fn() }));
+
+it("applies concurrent requests to the latest state and checks membership again", async () => {
+  let state = fixture();
+  vi.mocked(readState).mockResolvedValue(state);
+  vi.mocked(updateState).mockImplementation(async change => {
+    state = change(state);
+    return state;
+  });
+  const put = (target: string, on: boolean) => PUT(new Request("https://example.invalid", {
+    method: "PUT", body: JSON.stringify({ target, on }),
+  }), { params: Promise.resolve({ group: "a", id: "w" }) });
+  const responses = await Promise.all([put("b", true), put("b", true)]);
+  expect(responses.map(r => r.status)).toEqual([200, 200]);
+  expect(state.workouts[0].shares).toHaveLength(2);
+  const removed = await put("a", false);
+  expect(await removed.json()).toMatchObject({ source: "b" });
+  state = { ...fixture(), groups: fixture().groups.slice(1) };
+  expect((await put("b", true)).status).toBe(403);
+});
+
+it("keeps preferences per person and group and checks access at write time", async () => {
+  let state = share(fixture());
+  vi.mocked(readState).mockResolvedValue(state);
+  vi.mocked(updateState).mockImplementation(async change => state = change(state));
+  const save = (body: unknown) => PUTStyle(new Request("https://example.invalid", {
+    method: "PUT", body: JSON.stringify(body),
+  }), { params: Promise.resolve({ group: "b", id: "w" }) });
+  const style = { line: "Hi", photo: false, list: true };
+  expect((await save({ ...style, list: 1 })).status).toBe(400);
+  expect((await save(style)).status).toBe(200);
+  expect(state.people[0].messages).toEqual({ b: style });
+  expect(state.people[1].messages).toEqual({});
+  const previews = messageGroups(state, "a", "w", "0", "en");
+  expect(previews.map(p => p.id)).toEqual(["a","b"]);
+  expect(previews[1].style).toEqual(style);
+  expect(previews[1].sentence).toBe("Ana logged Climbing 💪");
+  expect(previews[1].photo).toBeUndefined();
+  expect((await save({ ...style, line: "" })).status).toBe(200);
+  expect(state.people[0].messages.b.line).toBe("");
+  state = fixture();
+  expect((await save(style)).status).toBe(403);
+});
+
+it("keeps a photo attached only when mine and reusable, restoring blank sentences", () => {
+  const state = fixture();
+  state.workouts[0].photos[1].once = false;
+  const result = message(state,"a","w","0","es","link",{ sentence:" ", list:false });
+  expect(result).toEqual({ text:"P0 sumó Escalada con P1 💪\nlink",photo:"private" });
+});

@@ -1,0 +1,95 @@
+"use client";
+
+import { Check, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import type { destinations } from "@/lib/domain/share";
+import styles from "./also-share.module.css";
+
+type Data = { source: string; rows: ReturnType<typeof destinations> };
+
+async function load(group: string, post: string, init: RequestInit): Promise<Data> {
+  const path = "/api/groups/"+encodeURIComponent(group)+"/workouts/"+encodeURIComponent(post)+"/shares";
+  const response = await fetch(path, init);
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+type Props = { postId: string; onChange?: (groups: string[]) => void };
+
+export function AlsoShare(props: Props) {
+  const { id } = useGroup();
+  return <Rows key={JSON.stringify([id, props.postId])} group={id} {...props} />;
+}
+
+function Rows({ group, postId, onChange }: Props & { group: string }) {
+  const { t, locale } = useText();
+  const [data, setData] = useState<Data>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    load(group, postId, { signal }).then(result => {
+      if (!signal.aborted) setData(result);
+    }).catch(() => {
+      if (!signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [group, postId, attempt]);
+
+  async function toggle(target: string, on: boolean) {
+    if (!data || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await load(data.source, postId, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, on }),
+      });
+      setData(result);
+      onChange?.(result.rows.filter(row => row.shared).map(row => row.id));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data) return failed ? <button type="button" className={styles.action} onClick={() => {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }}>{t.retry}</button> : null;
+  if (data.rows.length < 2) return null;
+  const only = data.rows.filter(row => row.shared).length === 1;
+  const copy = t.share;
+  return (
+    <section className={styles.groups} aria-busy={busy}>
+      <strong>{copy.also}</strong>
+      {data.rows.map(({ id, name, others, count, shared }) => {
+        const locked = only && shared;
+        const label = locked ? copy.locked : shared ? copy.remove : copy.add;
+        const Icon = shared ? Check : Plus;
+        return (
+          <div key={id} className={styles.row}>
+            <div>
+              <b>{name}</b>
+              {others.length > 0 && <small>{others.length > 3
+                ? copy.more(others[0], (others.length - 1).toLocaleString(locale))
+                : new Intl.ListFormat(locale).format(others)}</small>}
+            </div>
+            <b aria-live="polite">{count.toLocaleString(locale)}</b>
+            <button type="button" className={styles.action} disabled={busy || locked}
+              aria-label={label+" · "+name} aria-pressed={shared} onClick={() => toggle(id, !shared)}>
+              <Icon size={22} strokeWidth={1.75} aria-hidden />
+            </button>
+          </div>
+        );
+      })}
+      {failed && <div role="alert">{t.saveFailed}</div>}
+    </section>
+  );
+}

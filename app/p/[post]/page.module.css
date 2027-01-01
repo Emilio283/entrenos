@@ -1,0 +1,8 @@
+.denied {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--primary-text);
+  background: var(--paper);
+  text-align: center;
+}

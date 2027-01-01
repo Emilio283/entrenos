@@ -1,5 +1,50 @@
-const es = {};
+const es = {
+  whatsapp: "Compartir en WhatsApp",
+  preview: "Mensaje para WhatsApp",
+  message: "Mensaje",
+  restore: "Restaurar mensaje",
+  line: "Mi línea",
+  placeholder: "Agregá algo…",
+  pin: "Fijar mi línea en este grupo",
+  mine: "Tu foto",
+  photo: "Foto",
+  list: "Lista",
+  noPhoto: "Quitar foto",
+  noList: "Quitar lista",
+  sendError: "No se pudo compartir. Probá de nuevo o quitá la foto.",
+  loading: "Preparando mensaje…",
+  denied: "No estás en este grupo",
+  also: "Compartir también en",
+  add: "Compartir",
+  remove: "Sacar de este grupo",
+  locked: "Único grupo",
+  more: (first: string, n: string) => first+" y "+n+" más",
+  sentence: (me: string, type: string, others: string) =>
+    me+" sumó "+type+(others ? " con "+others : "")+" 💪",
+};
 
-const en: typeof es = {};
+const en: typeof es = {
+  whatsapp: "Share on WhatsApp",
+  preview: "WhatsApp message",
+  message: "Message",
+  restore: "Restore message",
+  line: "My line",
+  placeholder: "Add something…",
+  pin: "Pin my line for this group",
+  mine: "Your photo",
+  photo: "Photo",
+  list: "List",
+  noPhoto: "Remove photo",
+  noList: "Remove list",
+  sendError: "Couldn’t share. Try again or remove the photo.",
+  loading: "Preparing message…",
+  denied: "You’re not in this group",
+  also: "Also share in",
+  add: "Share",
+  remove: "Remove from this group",
+  locked: "Only group",
+  more: (first, n) => first+" and "+n+" more",
+  sentence: (me, type, others) => me+" logged "+type+(others ? " with "+others : "")+" 💪",
+};
 
 export const share = { es, en };

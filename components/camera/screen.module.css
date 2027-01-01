@@ -1,0 +1,86 @@
+.screen, .form {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: auto;
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  background: var(--paper);
+  color: var(--primary-text);
+}
+.link, .row a, .stack, .resume > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+  background: none;
+  border: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+.row, .row div, .resume {
+  display: flex;
+  align-items: center;
+}
+.row { padding: 0 16px 4px; }
+.row div { flex: 1; overflow-x: auto; }
+.row a { flex: 1 0 60px; height: 60px; flex-direction: column; }
+.row > a { flex: 0 0 max(60px, 20%); }
+.row > a b { background: var(--gold); color: var(--on-gold); padding: 1px 6px; border-radius: 3px; }
+.row a:focus-visible { outline-offset: -2px; }
+.resume { justify-content: space-between; padding-inline: 16px; background: var(--wash); }
+.resume button > span { position: relative; width: 44px; height: 44px; }
+.lens {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: 1 0 160px;
+  background: var(--on-gold);
+  color: var(--gold);
+}
+.lens video, .frame { position: absolute; inset: 0; z-index: -1; }
+.lens video { width: 100%; height: 100%; object-fit: cover; }
+.frame { margin: 24px; display: grid; grid-template-columns: 1fr 1fr; }
+.frame i { width: 24px; height: 24px; border: solid var(--gold); border-width: 2px 0 0 2px; }
+.frame i:nth-child(2) { justify-self: end; transform: rotate(90deg); }
+.frame i:nth-child(3) { align-self: end; transform: rotate(-90deg); }
+.frame i:last-child { place-self: end; transform: rotate(180deg); }
+.lens p { max-width: 65%; text-align: center; }
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 84px 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 12px 10px 16px;
+  font-size: 14px;
+}
+.controls > div { display: flex; flex-direction: column; }
+.shutter {
+  width: 76px;
+  height: 76px;
+  border: 3px solid var(--primary-text);
+  border-radius: 50%;
+  background: var(--divider);
+  box-shadow: inset 0 0 0 4px var(--paper);
+  cursor: pointer;
+}
+.shutter:active { background: var(--primary-text); }
+.stack { flex-direction: column; }
+.stack span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 58px;
+  background: var(--wash);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.stack span[data-many=true] { box-shadow: 4px -4px var(--divider), 8px -8px var(--wash); }
+.screen > p { color: var(--error); padding-inline: 16px; }
