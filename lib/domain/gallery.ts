@@ -1,4 +1,3 @@
-import { TYPES } from "../data";
 import type { Post } from "./posts";
 import type { Member, WorkoutType } from "./types";
 import { ranking } from "./workouts";
@@ -11,11 +10,19 @@ export function page(posts: Post[], pages: number) {
   return posts.slice(0, pages * 24);
 }
 
-export function standings(members: Member[], posts: Post[], year: string, type?: WorkoutType) {
-  const annual = posts.filter(p => p.date.startsWith(year));
+type GroupTypes = {
+  filters: { id: WorkoutType }[];
+  filterOf: (id: WorkoutType) => WorkoutType;
+};
+
+export function standings(
+  members: Member[], posts: Post[], year: string, { filters, filterOf }: GroupTypes, type?: WorkoutType,
+) {
+  const annual = posts.filter(p => p.date.startsWith(year))
+    .map(p => ({ people: p.people, type: filterOf(p.type) }));
   const all = ranking(members, annual);
   const ordered = all.map(row => row.person);
-  const totals = TYPES.map(type => ({
+  const totals = filters.map(({ id: type }) => ({
     type,
     count: ranking(members, annual, type).reduce((sum, row) => sum + row.count, 0),
   })).sort((a,b) => b.count - a.count);

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
@@ -18,6 +19,7 @@ type Props = { posts: Post[]; person?: string; profile?: boolean };
 export function Grid({ posts, person, profile }: Props) {
   const { id, me, members } = useGroup();
   const { t, locale } = useText();
+  const { nameOf, pictureOf } = useTypes();
   const router = useRouter();
   const [pages, extend] = useState(1);
   const [start, open] = useState<PhotoViewerProps["start"]>();
@@ -40,7 +42,7 @@ export function Grid({ posts, person, profile }: Props) {
         const people = members.filter(m => post.people.includes(m.id));
         const name = people.find(m => m.id === who)?.name;
         const photo = post.photos.find(p => p.by === who) ?? post.photos[0];
-        const type = t.types[post.type];
+        const type = nameOf(post.type);
         const day = Number(post.date.slice(-2)).toLocaleString(locale);
         const status = photo?.once && (photo.by === me.id
           ? photo.seenBy.length ? t.gallery.seen(photo.seenBy.length) : t.gallery.unseen
@@ -49,9 +51,9 @@ export function Grid({ posts, person, profile }: Props) {
         return <div key={post.id} className={s.tile}>
           <button onClick={() => open({post: post.id, photo: photo?.id})}
             aria-label={[type, day, ...people.map(m => m.name), status].filter(Boolean).join(", ")}>
-            {photo && !photo.once
-              ? <Image unoptimized fill src={photoUrl(photo.id)} alt="" />
-              : <span>{type}<strong>{status}</strong></span>}
+            {!photo?.once
+              ? <Image unoptimized fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />
+              : <span><span className={s.secretType}>{type}</span><strong>{status}</strong></span>}
             {people.length > 1 && <span className={s.faces}><Faces people={people} /></span>}
           </button>
           {profile ? <span>{caption}</span> :

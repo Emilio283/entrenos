@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { standings } from "@/lib/domain/gallery";
@@ -17,10 +18,11 @@ export function Year({ posts, member, year }: Props) {
   const { t, locale } = useText();
   const [type, choose] = useState<WorkoutType>();
   const list = useRef<HTMLOListElement>(null);
+  const types = useTypes();
   const period = year ?? today.slice(0,4);
-  const { rows, totals } = standings(member ? [member] : members, posts, period, type);
+  const { rows, totals } = standings(member ? [member] : members, posts, period, types, type);
   const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
-  const label = (key?: WorkoutType) => key ? t.types[key] : t.gallery.all;
+  const label = (key?: WorkoutType) => key ? types.nameOf(key) : t.gallery.all;
 
   function reorder(next?: WorkoutType) {
     choose(next);
@@ -45,7 +47,7 @@ export function Year({ posts, member, year }: Props) {
     <div className={s.row}><h2>{t.gallery.year}</h2><small>{period}</small></div>
     <div className={s.race}>
       <div className={s.options}>
-        {options.map(option => <button key={option.type ?? "all"} aria-pressed={option.type === type}
+        {options.map(option => <button key={option.type ?? ""} aria-pressed={option.type === type}
           onClick={() => reorder(option.type)}>
           {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
         </button>)}

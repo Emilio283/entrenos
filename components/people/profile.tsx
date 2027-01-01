@@ -6,7 +6,7 @@ import { ChangePhoto } from "./change-photo";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { FlipNumber } from "@/components/ui/flip-number";
-import { standings } from "@/lib/domain/gallery";
+import { ranking } from "@/lib/domain/workouts";
 import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
 import s from "../gallery/gallery.module.css";
@@ -14,7 +14,7 @@ import s from "../gallery/gallery.module.css";
 export function Profile({ member, posts, year }: { member: Member; posts: Post[]; year: string }) {
   const { id, members, me } = useGroup();
   const { t, locale } = useText();
-  const row = standings(members, posts, year).rows.find(r => r.person.id === member.id);
+  const row = ranking(members, posts.filter(p => p.date.startsWith(year))).find(r => r.person.id === member.id);
   return <>
     <nav className={s.friends}>
       {members.filter(m => m.id !== member.id).map(m =>

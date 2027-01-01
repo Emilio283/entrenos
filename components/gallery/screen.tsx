@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -14,7 +14,9 @@ import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
 import s from "./gallery.module.css";
 
-export function Screen({ posts, member }: { posts: Post[]; member?: Member }) {
+type Props = { posts: Post[]; member?: Member; children?: ReactNode };
+
+export function Screen({ posts, member, children }: Props) {
   const { id, today } = useGroup();
   const { t } = useText();
   const router = useRouter();
@@ -33,5 +35,6 @@ export function Screen({ posts, member }: { posts: Post[]; member?: Member }) {
       <Album posts={posts} profile={member?.id} period={month} onMonth={select} />
       <Year posts={posts} member={member} year={year} />
     </div>
+    {children}
   </main>;
 }

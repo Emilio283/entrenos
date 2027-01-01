@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { Account } from "@/components/people/account";
+import { profileAccount } from "@/components/people/profile-account";
 import { Screen } from "@/components/gallery/screen";
 import { requireMember } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
@@ -11,5 +13,8 @@ export default async function ProfilePage({ params }: Props) {
   const { state, me } = await requireMember(group);
   const member = membersOf(state, group).find(m => m.id === person);
   if (!member) notFound();
-  return <Screen key={person} posts={postsIn(state, group, me.id)} member={member} />;
+  const account = profileAccount(person, state.people.find(p => p.id === me.id));
+  return <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
+    {account && <Account {...account} />}
+  </Screen>;
 }

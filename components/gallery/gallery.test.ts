@@ -23,7 +23,20 @@ it("extends a single ordered prefix across partial pages", () => {
 });
 
 it("ranks the year by type, counting shared participation and ties", () => {
-  const { rows, totals } = standings(members, posts, "2027","gym");
+  const { rows, totals } = standings(members, posts, "2027", groupTypes, "gym");
   expect(rows.map(r => [r.count,r.place])).toEqual([[1,1],[1,1],[0,3]]);
   expect(totals.slice(0,2)).toEqual([{type:"gym",count:2},{type:"cardio",count:1}]);
+});
+
+const groupTypes = {
+  filters: ["gym", "cardio", "rowing", "otro"].map(id => ({ id })),
+  filterOf: (id: string) => id === "visiting" ? "otro" : id,
+};
+
+it("ranks custom types and counts visiting types under other without relabeling posts", () => {
+  const workouts = [{ ...posts[0], type: "rowing" }, { ...posts[1], type: "visiting" }];
+  const { rows, totals } = standings(members, workouts, "2027", groupTypes, "otro");
+  expect(totals.slice(0,2)).toEqual([{type:"rowing",count:2},{type:"otro",count:1}]);
+  expect(rows.map(row => row.count)).toEqual([1,0,0]);
+  expect(workouts[1].type).toBe("visiting");
 });
