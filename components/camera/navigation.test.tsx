@@ -17,25 +17,28 @@ vi.mock("../group/context", () => ({
 }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({ enterGroup: vi.fn() }));
 
-it.each([["es", "Actividad"], ["en", "Activity"]] as const)(
-  "keeps the activity and gallery links visible beside long group names in %s", (language, activity) => {
+it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as const)(
+  "keeps the bell, activity and gallery icons in order beside long group names in %s", (language, activity, gallery) => {
     const header = renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
       <Navigation posts={[]} />
     </LanguageProvider>).split("</header>")[0];
     expect(header).toContain("Very long group name");
-    expect(header).toContain('href="/g/club/hoy">' + activity + "</a>");
-    expect(header).not.toMatch(/>Hoy<|>Today</);
-    for (const page of ["hoy", "galeria"]) {
-      const link = header.match(new RegExp('<a [^>]*href="/g/club/' + page + '"[^>]*>'))?.[0];
-      expect(link).toBeDefined();
-      expect(link).not.toMatch(/hidden|display:none|members/);
+    expect(header).not.toMatch(/>(Hoy|Today|Actividad|Activity)</);
+    expect(header).toMatch(/lucide-bell.*lucide-gallery-vertical.*lucide-grid-2x2/);
+    for (const [page, label] of [["hoy", activity], ["galeria", gallery]]) {
+      const link = header.match(new RegExp('(<a [^>]*href="/g/club/' + page + '"[^>]*>)(<svg [^>]*>)'));
+      expect(link?.[1]).toContain('aria-label="' + label + '"');
+      expect(link?.[1]).not.toMatch(/hidden|display:none|members/);
+      for (const attribute of ['width="22"', 'height="22"', 'stroke-width="1.75"', 'stroke="currentColor"', 'aria-hidden="true"']) {
+        expect(link?.[2]).toContain(attribute);
+      }
     }
     const css = readFileSync(new URL("../group/header.module.css", import.meta.url), "utf8");
     expect(css).not.toMatch(/\.camera[^{]*>\s*a\s*\{[^}]*display:\s*none/);
     expect(css).toContain("text-overflow: ellipsis");
     expect(css).toContain(".camera.camera > a { flex: none; white-space: nowrap; }");
     const camera = readFileSync(new URL("./screen.module.css", import.meta.url), "utf8");
-    expect(camera).toMatch(/\.link,[^{]*\{[^}]*display:\s*flex/);
+    expect(camera).toMatch(/\.link,[^{]*\{[^}]*display:\s*flex[^}]*min-height: 44px[^}]*min-width: 44px/);
   });
 
 it.each(["Actividad", "Galería"])("records the group visit from %s without opening a picker", title => {
