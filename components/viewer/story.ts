@@ -18,7 +18,7 @@ export function slidesFor(posts: Post[]) {
   return posts.flatMap(frames);
 }
 
-export type Cursor = { post: string; photo?: string; opening?: boolean };
+export type Cursor = { post: string; photo?: string; comment?: string; opening?: boolean };
 
 export function navigate(current: Cursor | null, origin: Cursor, next: Cursor | null) {
   return current === origin && !current.opening ? next : current;

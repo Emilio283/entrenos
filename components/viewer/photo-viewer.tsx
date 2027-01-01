@@ -108,7 +108,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   function footer(current: Post) {
     return <>
       {extra?.(current)}
-      <Responses post={current} full threads={threads} target={current.id === start.post ? start.comment : undefined} />
+      <Responses post={current} full threads={threads} target={cursor?.comment} />
     </>;
   }
 

@@ -78,7 +78,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
       </div>
       <div className={styles.footer}>
         {children}
-        <div className={styles.responses} key={`responses:${post.id}`}>{footer?.(current)}</div>
+        <div className={styles.responses} key={`responses:${slideId}`}>{footer?.(current)}</div>
       </div>
     </>
   );
