@@ -70,11 +70,11 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         aria-pressed={!!mine} disabled={loading} onClick={() => react(mine ?? "heart")}>
         <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
       </button>}
-      <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
+      {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
         aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
         onClick={() => setPanel(voters ? undefined : "voters")}>
         {full && primary && emoji[primary]}{other && emoji[other]}<b>{total}</b>
-      </button>
+      </button>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
         aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
         onClick={() => unlocked ? setPanel(showing ? undefined : "comments") : onComments?.()}>
