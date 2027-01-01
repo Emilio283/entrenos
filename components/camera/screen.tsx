@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
 import { Editor } from "@/components/log/editor";
-import { Done, type Sharing } from "@/components/log/done";
+import { Done } from "@/components/log/done";
 import { Photo, prepare, useFailure } from "@/components/log/photo";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
@@ -17,19 +17,21 @@ import { Navigation } from "./navigation";
 import { Stack } from "./stack";
 import s from "./screen.module.css";
 
-export function Camera(props: { posts: Post[] } & Sharing) {
+export function Camera(props: { posts: Post[] }) {
   const { id, me } = useGroup();
   return <Screen key={JSON.stringify([id, me.id])} {...props}/>;
 }
 
-function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
+function Screen({ posts }: { posts: Post[] }) {
   const { options } = useTypes();
   const router = useRouter();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
   const failure = useFailure();
   const [draft, setDraft] = useState<Draft>();
-  const [editing, setEditing] = useState<Post>();
+  const editId = useSearchParams().get("edit");
+  const [selected, setEditing] = useState<Post>();
+  const editing = selected ?? posts.find(item => item.mine && item.id === editId);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
   const [busy, setBusy] = useState(false);
@@ -51,9 +53,18 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
     }
   }
 
+  function finishEditing() {
+    setEditing(undefined);
+    if (editId) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("edit");
+      window.history.replaceState(null, "", url);
+    }
+  }
+
   function close() {
     setDone(undefined);
-    setEditing(undefined);
+    finishEditing();
     router.refresh();
   }
 
@@ -61,20 +72,20 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
     <Editor posts={posts} post={editing} initial={editing ? undefined : draft}
       onBack={next => {
         if (!editing) setDraft(next);
-        setEditing(undefined);
+        finishEditing();
         setOpen(false);
       }}
       onDeleted={close}
       onSaved={(post, file) => {
         if (!editing) setDraft(undefined);
         setOpen(false);
-        setEditing(undefined);
+        finishEditing();
         setDone({ post, file });
         router.refresh();
       }}/>
   </main>;
 
-  if (done) return <Done {...done} {...sharing} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>;
+  if (done) return <Done {...done} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>;
 
   return <main className={s.screen}>
     <Navigation posts={posts}/>

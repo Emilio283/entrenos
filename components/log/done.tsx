@@ -1,4 +1,5 @@
-import { type ComponentType } from "react";
+import { AlsoShare } from "@/components/share/also-share";
+import { WhatsApp } from "@/components/share/whatsapp";
 import { Pencil } from "lucide-react";
 import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
@@ -12,12 +13,7 @@ import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export type Sharing = {
-  AlsoShare?: ComponentType<{ postId: string }>;
-  WhatsApp?: ComponentType<{ post: Post }>;
-};
-
-export function Done({ post, file, posts, onEdit, onClose, AlsoShare, WhatsApp }: Sharing & {
+export function Done({ post, file, posts, onEdit, onClose }: {
   post: Post;
   file: Blob | null;
   posts: Post[];
@@ -51,9 +47,9 @@ export function Done({ post, file, posts, onEdit, onClose, AlsoShare, WhatsApp }
         </span>
       </span>
     </Hero>
-    {AlsoShare && <div className={s.rows}><AlsoShare postId={post.id}/></div>}
+    <div className={s.rows}><AlsoShare postId={post.id}/></div>
     <div className={s.actions}>
-      {WhatsApp && <WhatsApp post={post}/>}
+      <WhatsApp post={post}/>
       <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
     </div>
   </main>;

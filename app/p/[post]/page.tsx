@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { GroupProvider } from "@/components/group/context";
 import { currentAccount, requireMember } from "@/lib/access";
+import { typesIn } from "@/lib/domain/group-types";
 import { postsIn } from "@/lib/domain/posts";
 import { postGroup } from "@/lib/domain/share";
 import { membersOf } from "@/lib/domain/visibility";
@@ -29,7 +30,7 @@ async function Content({ params }: Props) {
   const members = membersOf(state, id);
   const posts = postsIn(state, id, me.id).filter(item => item.id === post);
   return (
-    <GroupProvider group={{ id, name: group.name, me, members, today: await today() }}>
+    <GroupProvider group={{ id, name: group.name, me, members, types: typesIn(state, group), today: await today() }}>
       <LinkedPost post={posts[0]} />
     </GroupProvider>
   );

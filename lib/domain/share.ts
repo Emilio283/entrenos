@@ -1,4 +1,5 @@
 import { text } from "../text";
+import { typeName, typesIn } from "./group-types";
 import type { Language, MessageStyle, State } from "./types";
 import { groupsOf, membersOf, workoutsIn } from "./visibility";
 import { countFor, ranking, shareWorkout, unshareWorkout } from "./workouts";
@@ -57,11 +58,13 @@ function messageParts(state: State, group: string, id: string, me: string, langu
   const post = participant(state, group, id, me);
   const members = membersOf(state, group);
   const author = members.find(p => p.id === me);
-  if (!author) throw new ShareError();
+  const destination = state.groups.find(item => item.id === group);
+  if (!author || !destination) throw new ShareError();
   const others = members.filter(p => p.id !== me && post.people.includes(p.id));
   const t = text[language];
   const sentence = t.share.sentence(
-    author.name, t.types[post.type], new Intl.ListFormat(language).format(others.map(p => p.name)),
+    author.name, typeName(post.type, typesIn(state, destination), t.types),
+    new Intl.ListFormat(language).format(others.map(p => p.name)),
   );
   const long = members.length > 5;
   const number = new Intl.NumberFormat(language);
