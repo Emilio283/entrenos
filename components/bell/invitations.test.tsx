@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { usePathname } from "next/navigation";
+import { useDesktop } from "../group/phone-only";
 import { LanguageProvider } from "@/components/language";
-import { Bell, BellProvider, invitationError, invitationStatus, InvitationShortcut, LinkedInvitation } from "./bell";
+import { Bell, BellProvider, DashboardNotice, invitationError, invitationStatus, InvitationShortcut, LinkedInvitation } from "./bell";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/"), useRouter: () => ({}) }));
+vi.mock("../group/phone-only", () => ({ useDesktop: vi.fn(() => false) }));
 
 const guest = { id: "one", group: "Rowers", by: "Ana Santos", deferred: false, count: 48 };
 function render(invitations: typeof guest[], language: "es" | "en" = "es") {
@@ -22,6 +25,16 @@ it("shows a single notice with history instead of repeating it on the empty page
   expect(html).toContain("Unirme");
   expect(html).not.toContain("Tenés una invitación");
   expect(render([{ ...guest, count: 0 }], "en")).not.toContain("workouts");
+});
+
+it("places the desktop group notice once between the header and the year", () => {
+  vi.mocked(usePathname).mockReturnValueOnce("/g/rowers");
+  vi.mocked(useDesktop).mockReturnValueOnce(true);
+  const html = renderToStaticMarkup(<BellProvider person="guest" today="2027-01-01" initial={[guest]}>
+    <main><header>Group</header><DashboardNotice /><h2>2026</h2></main>
+  </BellProvider>);
+  expect(html).toMatch(/<\/header><section[^>]*data-sidebar="true".*Rowers.*<\/section><h2>2026/);
+  expect(html.match(/Rowers/g)).toHaveLength(1);
 });
 
 it("anchors the sidebar badge to the icon before the label", () => {
@@ -56,12 +69,19 @@ it("a group link offers to join the matching deferred invitation without joining
   expect(renderLink("withdrawn")).not.toContain("Unirme");
 });
 
-it("keeps the accepted invitation disabled until navigation leaves the group link", () => {
-  const other = { ...guest, id: "two" };
-  const items = [{ ...guest, deferred: true }, other];
-  const accepted = { id: guest.id, from: "/" };
-  expect(invitationStatus(items, accepted, "/")).toEqual({ items, busy: true });
-  expect(invitationStatus(items, accepted, "/g/rowers")).toEqual({ items: [other], busy: false });
+it("releases the bell after leaving a deferred group link for the groups list", () => {
+  const items = [{ ...guest, deferred: true }, { ...guest, id: "two" }];
+  const accepted = { id: guest.id };
+  expect(invitationStatus(items, accepted, true)).toEqual({ items, busy: true });
+  expect(invitationStatus(items, accepted, false)).toEqual({ items: [items[1]], busy: false });
+});
+
+it("clears a rejoin notice when navigation finishes on the same group page", () => {
+  const items = [guest];
+  const accepted = { id: guest.id };
+  expect(invitationStatus(items, true, false)).toEqual({ items, busy: true });
+  expect(invitationStatus(items, accepted, true)).toEqual({ items, busy: true });
+  expect(invitationStatus(items, accepted, false)).toEqual({ items: [], busy: false });
 });
 
 it("a withdrawn invitation explains the failed join without marking the next invitation as failed", () => {
