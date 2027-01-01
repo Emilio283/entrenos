@@ -34,6 +34,14 @@ export function when(at: string, locale: string, now = new Date()) {
 }
 
 type Invitations = Inbox["invitations"];
+type Pending = boolean | { id: string; from: string };
+
+export function invitationStatus(items: Invitations, pending: Pending, pathname: string) {
+  if (typeof pending === "boolean") return { items, busy: pending };
+  if (pending.from === pathname) return { items, busy: true };
+  return { items: items.filter(i => i.id !== pending.id), busy: false };
+}
+
 type AnswerError = { ids: string[]; inactive: boolean };
 
 export function invitationError(error: AnswerError | undefined, items: Invitations) {
@@ -102,8 +110,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [invitations, setInvitations] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const [items, setInvitations] = useState(initial);
+  const [pending, setPending] = useState<Pending>(false);
+  const { items: invitations, busy } = invitationStatus(items, pending, pathname);
+  if (invitations !== items) {
+    setInvitations(invitations);
+    setPending(false);
+  }
   const [failure, setError] = useState<AnswerError>();
   const error = invitationError(failure, invitations);
   useEffect(() => {
@@ -202,11 +215,12 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   const showing = !open && invitations.some(i => !i.deferred);
   function show() {
+    if (busy) return;
     if (open) return close();
     setOpen(true);
     setError(undefined);
-    setBusy(true);
-    void load(true).finally(() => setBusy(false));
+    setPending(true);
+    void load(true).finally(() => setPending(false));
   }
 
   function navigate(path: string) {
@@ -218,7 +232,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   async function answer(id: string, action: Action, linked = false) {
     if (busy) return;
-    setBusy(true);
+    setPending(true);
     setError(undefined);
     ++version.current;
     try {
@@ -228,8 +242,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       if (!result.ok) throw new Error();
       const { group } = await result.json();
       if (action === "accept") {
-        setInvitations(items => items.filter(i => i.id !== id));
-        setBusy(false);
+        setPending({ id, from: pathname });
         navigate("/g/" + encodeURIComponent(group));
         return;
       }
@@ -244,7 +257,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       const current = await load(false) ?? invitations;
       setError({ ids: current.map(i => i.id), inactive: !current.some(i => i.id === id) });
     }
-    setBusy(false);
+    setPending(false);
   }
 
   const dot = !!invitations.length || newEntry;
@@ -263,8 +276,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   return <Controls value={{ button, show, open, unread, dot, shortcut, linked }}>
     {children}
-    {!open && error === "inactive" && <section className={styles.card} role="alert">{t.groups.inactive}</section>}
-    {showing && error !== "inactive" && <section className={styles.card} aria-live="polite">
+    {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar} role="alert">{t.groups.inactive}</section>}
+    {showing && error !== "inactive" && <section className={styles.card} data-sidebar={sidebar} aria-live="polite">
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
         <button type="button" className={styles.line} onClick={show}>
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />

@@ -66,8 +66,7 @@
 .names a { justify-items: start; }
 .names > :first-child {
   box-sizing: border-box;
-  padding-left: 10px;
-  justify-items: end;
+  padding-left: 8px;
 }
 .row small {
   max-width: 100%;

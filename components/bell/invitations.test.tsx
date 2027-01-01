@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/language";
-import { Bell, BellProvider, invitationError, InvitationShortcut, LinkedInvitation } from "./bell";
+import { Bell, BellProvider, invitationError, invitationStatus, InvitationShortcut, LinkedInvitation } from "./bell";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 
@@ -47,6 +47,14 @@ it("a group link offers to join the matching deferred invitation without joining
   expect(html).toContain("Ahora no");
   expect(html).toContain("lucide-bell");
   expect(renderLink("withdrawn")).not.toContain("Unirme");
+});
+
+it("keeps the accepted invitation disabled until navigation leaves the group link", () => {
+  const other = { ...guest, id: "two" };
+  const items = [{ ...guest, deferred: true }, other];
+  const accepted = { id: guest.id, from: "/" };
+  expect(invitationStatus(items, accepted, "/")).toEqual({ items, busy: true });
+  expect(invitationStatus(items, accepted, "/g/rowers")).toEqual({ items: [other], busy: false });
 });
 
 it("a withdrawn invitation explains the failed join without marking the next invitation as failed", () => {

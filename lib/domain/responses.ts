@@ -176,6 +176,8 @@ export function inbox(state: State, email: string, me: string, deferred?: Record
   const memberships = groupsOf(state, email);
   const groups = memberships.flatMap(group => {
     const { id, name } = group;
+    const joinedAt = group.people.find(m => m.id === me)?.joinedAt;
+    const isUnread = (at: string, last = read) => last ? at > last : !joinedAt || at >= joinedAt;
     const members = membersOf(state, id);
     const threads = new Map(state.responses?.filter(r => r.group === id).map(r => [r.workout, r]));
     for (const post of threads.size ? postsIn(state, id, me) : []) {
@@ -189,13 +191,13 @@ export function inbox(state: State, email: string, me: string, deferred?: Record
       if (post.people.includes(me)) {
         const tag = data.tags?.find(t => t.to === me);
         if (tag && tag.by !== me && members.some(m => m.id === tag.by))
-          add({ ...base, kind: "tag", unread: tag.at > read, by: tag.by, at: tag.at });
+          add({ ...base, kind: "tag", unread: isUnread(tag.at), by: tag.by, at: tag.at });
         const others = view.reactions?.filter(r => r.by !== me).sort((a, b) => b.at.localeCompare(a.at));
-        if (others?.length) add({ ...base, ...others[0], kind: "reaction", unread: others[0].at > last, more: others.length - 1 });
+        if (others?.length) add({ ...base, ...others[0], kind: "reaction", unread: isUnread(others[0].at, last), more: others.length - 1 });
       }
       for (const { by, at, replyTo, id, text } of view.comments ?? []) {
         if (by === me || (replyTo !== me && !post.people.includes(me))) continue;
-        add({ ...base, by, at, unread: at > last, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
+        add({ ...base, by, at, unread: isUnread(at, last), kind: replyTo === me ? "reply" : "comment", note: { id, text } });
       }
     }
     if (!deferred) return [];

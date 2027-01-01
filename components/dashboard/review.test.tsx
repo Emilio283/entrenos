@@ -104,6 +104,17 @@ const post: Post = {
   photos: ["first", "second"].map((id, i) => ({ id, by: String(i), once: false, opened: false, seenBy: [] })),
 };
 
+it.each([false, true])("one-time tiles only repeat the author for group workouts, opened %s", opened => {
+  const photos = [{ ...post.photos[0], once: true, opened }];
+  const render = (people: string[]) => renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
+    <Feed list={[{ ...post, people, photos }]} news={[]} day={group.today} move={vi.fn()} open={vi.fn()} edit={vi.fn()} />
+  </LanguageProvider>);
+  const solo = render(["0"]);
+  expect(solo).toContain(opened ? "Ya la viste" : "Ver una vez");
+  expect(solo).not.toContain("<b>" + members[0].name);
+  expect(render(["0", "1"])).toContain("<b>" + members[0].name + "</b>");
+});
+
 it.each([1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
   const posts = Array.from({ length: count }, (_, i) => ({ ...post, id: String(i) }));
   const html = renderToStaticMarkup(<Dashboard posts={posts} />);
