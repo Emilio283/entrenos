@@ -2,7 +2,7 @@ import { standardTypes } from "./group-types";
 import { syncResponses } from "./responses";
 import { assignEmail, canUndoEmail } from "./people";
 import type { Group, Person, State } from "./types";
-import { currentMembers, groupsOf } from "./visibility";
+import { currentMembers, groupsOf, workoutsIn } from "./visibility";
 
 export { groupTypePhoto } from "./group-types";
 
@@ -190,6 +190,8 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
       const roster = { ...group, people: group.people.map(m => m.id === current.id ? departed(m) : m) };
       return changeMember(replaceGroup(state, roster), roster, actor, { email, name }, newId);
     }
+    if (state.groups.some(g => g.id !== group.id && g.people.some(m => m.id === current.id && m.left) &&
+      workoutsIn(state, g.id).some(w => w.people.includes(current.id)))) throw new GroupError("anotherGroup", 403);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
     if (unused) {
       if (unused.joined || unused.name || unused.photo || unused.correction ||
