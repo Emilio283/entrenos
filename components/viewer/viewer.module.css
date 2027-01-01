@@ -96,7 +96,7 @@
   white-space: nowrap;
   gap: .25em;
   flex: 1;
-  margin-left: 2px;
+  margin-left: -6px;
   overflow-x: auto;
   scrollbar-width: none;
   font-size: 14px;
@@ -114,7 +114,11 @@
   white-space: nowrap;
 }
 
-.names > :first-child:not(:last-child) { justify-content: flex-end; }
+.names > :first-child {
+  box-sizing: border-box;
+  padding-left: 10px;
+  justify-content: flex-end;
+}
 
 .names a:focus-visible { outline-offset: -2px; }
 
