@@ -1,5 +1,5 @@
-import { bootstrapAdmin, currentAccount } from "@/lib/access";
-import { addPeople, administers, canCreate, createGroup } from "@/lib/domain/groups";
+import { bootstrapAdmin, currentAccount, homeAwaitingLink } from "@/lib/access";
+import { addPeople, administers, canCreate, createGroup, GroupError } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { write } from "./[group]/people/write";
 
@@ -23,6 +23,7 @@ export function POST(request: Request) {
   const create = crypto.randomUUID();
   const person = crypto.randomUUID();
   return write(request, (state, email, fields) => {
+    if (homeAwaitingLink(state, email)) throw new GroupError("forbidden", 403);
     const next = createGroup(state, email, fields.name, create, person);
     return fields.emails ? addPeople(next, next.groups.at(-1)!, email, fields.emails, person) : next;
   }, { create });
