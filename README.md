@@ -16,6 +16,12 @@ Each workout stores `id`, `person`, `type`, `date` (day of the workout) and
 `createdAt` (when it was logged). Writes are conditional on the file's ETag, so two
 people can log at the same time without overwriting each other. See `lib/store.ts`.
 
+## Access
+
+The whole app sits behind a shared PIN, set in the `APP_PIN` environment variable.
+Each device enters it once. Changing `APP_PIN` signs everyone out. Without it the app
+refuses to load. See `lib/auth.ts`.
+
 ## Development
 
 ```sh

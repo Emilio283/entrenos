@@ -46,6 +46,8 @@ async function send(url: string, method: string, body?: unknown) {
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  // The PIN changed: reload to ask for the new one.
+  if (res.status === 401) window.location.reload();
   if (!res.ok) throw new Error(`${method} ${url}: ${res.status}`);
 }
 
@@ -71,6 +73,7 @@ export function Board({
     if (pending.current > 0) return;
     const startedAt = version.current;
     const res = await fetch("/api/workouts").catch(() => null);
+    if (res?.status === 401) return window.location.reload();
     if (!res?.ok) return;
     const fresh: Workout[] = await res.json();
     if (startedAt === version.current) setWorkouts(fresh);

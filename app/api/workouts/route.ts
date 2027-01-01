@@ -1,13 +1,14 @@
-import { connection } from "next/server";
+import { hasAccess, unauthorized } from "@/lib/auth";
 import { isPerson, isType, isWorkoutDate, type Workout } from "@/lib/data";
 import { listWorkouts, updateWorkouts } from "@/lib/store";
 
 export async function GET() {
-  await connection();
+  if (!(await hasAccess())) return unauthorized();
   return Response.json(await listWorkouts(), { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
+  if (!(await hasAccess())) return unauthorized();
   const body = await request.json().catch(() => null);
   if (
     typeof body?.id !== "string" ||
