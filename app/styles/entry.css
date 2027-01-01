@@ -88,21 +88,12 @@
   padding: 12px 20px;
 }
 
-.entry-action:hover {
+.entry-content .entry-action:hover {
   background: #ffb337;
 }
 
 .entry :focus-visible {
   outline-color: light-dark(#10578d, #7cc4ff);
-}
-
-.entry-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32em;
-  font-weight: 600;
-  font-size: 1.375rem;
-  letter-spacing: -0.04em;
 }
 
 .entry-art { position: relative; height: 230px; }
@@ -115,16 +106,36 @@
   text-align: center;
   padding: 32px 16px;
 }
-.entry-intro .entry-brand { font-size: 2rem; font-weight: 750; }
-.entry-intro strong { margin-top: 16px; }
-.entry-intro p { margin: 18px auto 32px; color: inherit; }
-.entry-intro .entry-action, .brand-state .entry-action {
+.landing, .brand-state { color: light-dark(#101010, #fafaf7); }
+.brand-state {
+  gap: 20px;
+  min-height: 240px;
+  font: 1rem/1.4 "Helvetica Neue", Arial, sans-serif;
+}
+.entry-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(20px, 2.5vw, 42px);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -.055em;
+}
+.entry-brand svg { width: 1.2em; height: 1.2em; }
+.entry-intro strong { margin-top: 1.4em; font-weight: bold; }
+.entry-intro p {
+  max-width: 26ch;
+  margin: 18px auto 32px;
+  color: inherit;
+  line-height: inherit;
+}
+.entry-intro .entry-action, .brand-state :is(.entry-action, button) {
   width: min(290px, 100%);
+  padding: 14px;
   border-radius: 12px;
   color: #101010;
+  font-weight: bold;
 }
-.brand-state { gap: 20px; min-height: 60dvh; }
-main.brand-state { min-height: 100dvh; }
 @keyframes pulse-counter { to { opacity: .25; } }
 @media (prefers-reduced-motion: no-preference) {
   .brand-state[role="status"] svg { animation: pulse-counter 1.3s infinite alternate; }
@@ -133,7 +144,6 @@ main.brand-state { min-height: 100dvh; }
 @media (min-width: 851px) {
   .landing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .entry-art { height: 100%; }
-  .entry-intro .entry-brand { font-size: 2.625rem; }
   .entry-content {
     padding: 40px 48px;
   }
