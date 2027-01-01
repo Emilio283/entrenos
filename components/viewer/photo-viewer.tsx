@@ -14,7 +14,7 @@ import { addDays } from "@/lib/data";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, navigate, slidesFor, storyTime, type Cursor } from "./story";
+import { locate, navigate, slidesFor, storyTime, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
@@ -31,7 +31,8 @@ export type PhotoViewerProps = {
 export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { id, members, today } = useGroup();
+  const group = useGroup();
+  const { id, today } = group;
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
@@ -65,7 +66,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   if (!slide || !cursor) return null;
   const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
-  const people = post.people.flatMap(id => members.filter(m => m.id === id));
+  const people = viewerPeople(group, post.people);
   const day = post.date === today ? t.today : post.date === addDays(today, -1) ? t.yesterday :
     new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(post.date));
   const time = storyTime(locale, post.createdAt);
@@ -100,7 +101,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       <div className={styles.byline}>
         <Faces people={people} />
         <div className={styles.names} key={post.id}>
-          {people.map(person => (
+          {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
             <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
               replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
           ))}
