@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { openOnce } from "./workouts";
+import { openOnce, joinWorkout, saveWorkout } from "./workouts";
 
 test("a single request returns the image and optional UTF-8 note", async () => {
   const text = "¡Bien! 🏋🏽‍♀️";
@@ -13,6 +13,19 @@ test("a single request returns the image and optional UTF-8 note", async () => {
     expect(result.note).toBe(text);
     expect(await result.photo.text()).toBe("image");
     expect((await openOnce("q")).note).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("both draft endpoints send the editor's owner", async () => {
+  const fetch = vi.fn(async (_url: string, init: RequestInit) =>
+    Response.json(JSON.parse(String((init.body as FormData).get("data")))));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const draft = { id: "d", type: "gym", people: [], photo: null, once: false, owner: "a" };
+    expect(await saveWorkout("g", draft)).toMatchObject({ owner: "a" });
+    expect(await joinWorkout("g", "p", null, false, undefined, "a")).toMatchObject({ owner: "a" });
   } finally {
     vi.unstubAllGlobals();
   }
