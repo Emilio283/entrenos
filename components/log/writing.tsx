@@ -1,46 +1,52 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useText } from "@/components/language";
-import s from "./log.module.css";
-
-const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+import { description, remaining } from "./description";
+import s from "./writing.module.css";
 
 export function Writing({ value = "", change, disabled }: {
   value?: string; change: (text: string) => void; disabled?: boolean;
 }) {
   const { t, locale } = useText();
   const field = useRef<HTMLTextAreaElement>(null);
-  const left = 250 - Array.from(segments.segment(value)).length;
+  const [composition, compose] = useState<string>();
+  const left = remaining(value);
+  const text = composition ?? value;
+
   useLayoutEffect(() => {
     const input = field.current!;
-    const parent = input.parentElement!.parentElement!;
+    const row = input.parentElement!;
+    const parent = row.parentElement!;
     function fit() {
       input.style.height = "auto";
-      input.style.height = input.scrollHeight + "px";
-      parent.style.setProperty("--growth", Math.max(0, input.scrollHeight - 44) + "px");
+      const height = input.scrollHeight;
+      input.style.height = height + "px";
+      parent.style.setProperty("--growth", Math.max(0, height - 44) + "px");
+      if (document.activeElement === input) input.scrollIntoView({ block: "nearest" });
     }
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(input.parentElement!);
+    observer.observe(row);
     return () => {
       observer.disconnect();
       parent.style.removeProperty("--growth");
     };
-  }, [value]);
+  }, [text]);
 
-  function write(text: string) {
-    const lines = text.split(/\r\n?|[\n\u2028\u2029]/);
-    if (lines.length > 4) lines.push(lines.splice(3).join(" "));
-    const parts = [];
-    for (const { segment } of segments.segment(lines.join("\n"))) {
-      parts.push(segment);
-      if (parts.length === 250) break;
+  function write(input: HTMLTextAreaElement) {
+    const next = description(input.value);
+    if (next !== input.value) {
+      const caret = input.selectionStart;
+      input.value = next;
+      input.setSelectionRange(caret, caret);
     }
-    change(parts.join(""));
+    change(next);
   }
 
-  return <div className={s.write}>
-    <textarea ref={field} rows={1} disabled={disabled} aria-label={t.post.write} placeholder={t.post.write}
-      value={value} onChange={e => write(e.target.value)} />
-    {left <= 30 && <small aria-live="polite">{left.toLocaleString(locale)}</small>}
+  return <div className={s.row}>
+    <textarea className={s.field} ref={field} rows={1} disabled={disabled} aria-label={t.post.write} placeholder={t.post.write}
+      value={text} onCompositionStart={() => compose(value)}
+      onCompositionEnd={e => { compose(undefined); write(e.currentTarget); }}
+      onChange={e => composition === undefined ? write(e.currentTarget) : compose(e.currentTarget.value)} />
+    <small aria-live="polite">{left?.toLocaleString(locale)}</small>
   </div>;
 }
