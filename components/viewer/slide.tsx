@@ -10,7 +10,11 @@ import { access } from "./story";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
 
+type Opened = { photo: Blob; note: string | null };
+
 type Props = {
+  pending: boolean;
+  setPending: (pending: boolean) => void;
   post: Post;
   photo?: PostPhoto;
   consumed: boolean;
@@ -21,13 +25,12 @@ type Props = {
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ post, photo, consumed, mark, close, move, children, footer }: Props) {
+export function Slide({ pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
   const { pictureOf } = useTypes();
   const { me, members } = useGroup();
   const router = useRouter();
-  const [blob, setBlob] = useState<Blob>();
-  const [pending, setPending] = useState(false);
+  const [opened, setOpened] = useState<Opened>();
   const [failed, setFailed] = useState(false);
   const mode = photo && access(photo, me.id, consumed);
   const author = members.find(m => m.id === photo?.by);
@@ -39,18 +42,18 @@ export function Slide({ post, photo, consumed, mark, close, move, children, foot
     setPending(true);
     try {
       const data = await openOnce(photo.id);
-      setBlob(data);
-      mark(photo.id);
+      setOpened(data instanceof Blob ? { photo: data, note: null } : data);
+      if (!own) mark(photo.id);
     } catch {
       setFailed(true);
-    } finally {
       setPending(false);
+    } finally {
       router.refresh();
     }
   }
 
-  const source = blob ?? (photo && mode === "public" ? photoUrl(photo.id) : null);
-  const current = blob && !own
+  const source = opened?.photo ?? (photo && mode === "public" ? photoUrl(photo.id) : null);
+  const current = opened && !own
     ? { ...post, photos: post.photos.map(p => p.id === photo?.id ? { ...p, opened: true } : p) }
     : post;
 
@@ -58,7 +61,7 @@ export function Slide({ post, photo, consumed, mark, close, move, children, foot
     <>
       <Stage move={move} close={close}>
         {!photo ? <Picture source={pictureOf(post.type)} alt={t.post.empty} /> :
-          source ? <Picture source={source} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
+          source ? <Picture source={source} onReady={opened && (() => setPending(false))} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
           mode === "cover" ? (
             <div className={styles.cover}>
               {failed && <span role="alert">{t.post.failed}</span>}
@@ -66,6 +69,7 @@ export function Slide({ post, photo, consumed, mark, close, move, children, foot
             </div>
           ) : <span>{t.post.seen}</span>}
       </Stage>
+      {opened?.note && <div className={styles.note}>{opened.note}</div>}
       {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       {children}
       {footer && <div className={styles.footer}>{footer(current)}</div>}
