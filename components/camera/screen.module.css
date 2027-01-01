@@ -123,7 +123,7 @@
   grid-template-columns: 1fr 84px 1fr;
   gap: 8px;
   place-items: center;
-  padding: 12px 10px 16px;
+  padding: 10px 10px 18px;
   font-size: 14px;
 }
 .controls > div, .none { display: flex; flex-direction: column; }
