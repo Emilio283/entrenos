@@ -1,3 +1,4 @@
+import { canLog } from "@/lib/domain/group-types";
 import { checkMembership, memberRoute } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo, State, Workout } from "@/lib/domain/types";
@@ -37,7 +38,8 @@ export function mutate(request: Request, group: string, action: Action, target?:
 
       function change(current: State): State {
         checkMembership(current, group, email, by);
-        const members = new Set(current.groups.find(g => g.id === group)!.people.map(p => p.id));
+        const activeGroup = current.groups.find(g => g.id === group)!;
+        const members = new Set(activeGroup.people.map(p => p.id));
         if (data.people?.some(person => !members.has(person))) fail("invalid");
         const list = current.workouts;
         const old = list.find(w => w.id === id);
@@ -46,6 +48,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
         if (action === "save") {
           if (old && old.createdBy !== by) fail("forbidden", 403);
           if (old) return current;
+          if (!canLog(activeGroup, data.type!)) fail("invalid");
           return { ...current, workouts: logWorkout(list, {
             id: id!, type: data.type!, date, createdAt, createdBy: by,
             people: [by, ...data.people ?? []], photos: photo ? [photo] : [], shares: [{ group, by }],
@@ -74,6 +77,8 @@ export function mutate(request: Request, group: string, action: Action, target?:
           workouts = leaveWorkout(list, old.id, by);
         } else {
           if (old.createdBy !== by) fail("forbidden", 403);
+          if (action === "edit" && data.type !== undefined && data.type !== old.type &&
+            !canLog(activeGroup, data.type)) fail("invalid");
           const hidden = old.people.filter(person => !members.has(person));
           workouts = action === "remove" ? list.filter(w => w !== old) :
             editWorkout(list, old.id, by, {

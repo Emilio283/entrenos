@@ -1,5 +1,4 @@
 import sharp from "sharp";
-import { isType } from "@/lib/data";
 import type { WorkoutType } from "@/lib/domain/types";
 
 export function fail(error: string, status = 400): never {
@@ -20,7 +19,7 @@ export async function input(request: Request): Promise<Input> {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("invalid");
   const { id, type, people, once } = data;
   if (id !== undefined && (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id))) fail("invalid");
-  if (type !== undefined && !isType(type)) fail("invalid");
+  if (type !== undefined && typeof type !== "string") fail("invalid");
   if (people !== undefined && (!Array.isArray(people) || people.some(p => typeof p !== "string"))) fail("invalid");
   if (once !== undefined && typeof once !== "boolean") fail("invalid");
   const file = form.get("photo");
