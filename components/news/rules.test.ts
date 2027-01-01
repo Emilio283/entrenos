@@ -3,6 +3,7 @@ import type { Post } from "@/lib/domain/posts";
 import { canAttach, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
+  notes: [],
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
   date: "2026-12-31", createdAt: "2026-12-31T15:00:00Z",
   photos: [{ id: "photo", by: "a", once: true, opened: false, seenBy: [] }],

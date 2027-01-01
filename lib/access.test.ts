@@ -25,7 +25,7 @@ const original: State = {
   }],
   workouts: [{
     id: "one", type: "gym", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
-    createdBy: "a", people: ["a"], photos: [], shares: [{ group, by: "a" }],
+    createdBy: "a", people: ["a"], photos: [], notes: [], shares: [{ group, by: "a" }],
   }],
 };
 const removed = { ...original, groups: [{ ...original.groups[0], people: [] }] };

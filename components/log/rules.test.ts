@@ -3,6 +3,7 @@ import type { Post } from "../../lib/domain/posts";
 import { candidates, changes, pickerTypes } from "./rules";
 
 const post: Post = {
+  notes: [],
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
   type: "gym", photos: [], mine: false,
 };

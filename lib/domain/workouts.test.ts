@@ -25,6 +25,7 @@ const workout: Workout = {
   createdBy: "a",
   people: ["a", "b"],
   photos: [photo],
+  notes: [{ by: "a", text: "Salió" }],
   shares: [share],
 };
 const people = ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase() }));
@@ -86,7 +87,7 @@ test("joining, sharing and leaving preserve other participants", () => {
   expect(joined[0]).toMatchObject({ people: ["a", "b", "c"], photos: [photo], shares: [share, other] });
   expect(shareWorkout(joined, "one", { ...other, by: "a" })).toBe(joined);
   const left = leaveWorkout(joined, "one", "a");
-  expect(left[0]).toMatchObject({ people: ["b", "c"], photos: [], shares: [share, other] });
+  expect(left[0]).toMatchObject({ people: ["b", "c"], photos: [], notes: [], shares: [share, other] });
   expect(unshareWorkout(left, "one", "home")[0].shares).toEqual([other]);
   expect(leaveWorkout(leaveWorkout(left, "one", "b"), "one", "c")).toEqual([]);
 });

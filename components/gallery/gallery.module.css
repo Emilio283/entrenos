@@ -9,7 +9,7 @@
 }
 .album { border-top: 1px solid var(--divider); margin-top: 16px; }
 .album :is(h1,h2), .screen :is(h1,h2), .year h2 { font-size: 20px; margin: 12px 0; }
-.album select, .screen :is(a,button,select), .race :is(a,button), .grid :is(a,button) {
+.year select, .album select, .screen :is(a,button,select), .race :is(a,button), .grid :is(a,button) {
   box-sizing: border-box;
   font: inherit;
   color: inherit;
@@ -18,7 +18,7 @@
   min-height: 44px;
   cursor: pointer;
 }
-.album :focus-visible, .screen :focus-visible, .race :focus-visible, .grid :focus-visible {
+.year select:focus-visible, .album :focus-visible, .screen :focus-visible, .race :focus-visible, .grid :focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: -2px;
 }

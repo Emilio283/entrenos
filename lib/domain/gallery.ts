@@ -6,6 +6,17 @@ export function album(posts: Post[], month: string, person?: string) {
   return posts.filter(p => p.date.startsWith(month) && (!person || p.people.includes(person)));
 }
 
+export function latestMonth(posts: Post[], today: string, person?: string) {
+  const history = person ? album(posts, "", person) : posts;
+  const latest = history.find(post => post.photos.length) ?? history[0];
+  return (latest?.date ?? today).slice(0,7);
+}
+
+export function workoutYears(posts: Post[], today: string) {
+  if (!posts.length) return [today.slice(0,4)];
+  return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();
+}
+
 export function page(posts: Post[], pages: number) {
   return posts.slice(0, pages * 24);
 }

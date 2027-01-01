@@ -4,26 +4,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { album } from "@/lib/domain/gallery";
+import { album, latestMonth } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import { Grid, type OpenStory } from "./grid";
 import s from "./gallery.module.css";
 
-type Props = { posts: Post[]; profile?: string; period?: string; onMonth?: (month: string) => void; open?: OpenStory };
+type Props = { posts: Post[]; profile?: string; open?: OpenStory };
 
-export function Album({ posts, profile, period, onMonth, open }: Props) {
+export function Album({ posts, profile, open }: Props) {
   const { id, members, today } = useGroup();
   const { t, locale } = useText();
   const [person, choose] = useState(profile ?? "");
-  const [local, update] = useState("");
-  const month = period ?? local;
-  const select = onMonth ?? update;
+  const [selected, select] = useState<string>();
+  const month = selected ?? latestMonth(posts, today, person);
   const end = new Date(today).getUTCFullYear();
   const months = Array.from({ length: (end - 2026) * 12 + Number(today.slice(5,7)) },
     (_, i) => new Date(Date.UTC(2026,i,1))).reverse();
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
     year: end > 2026 ? "numeric" : undefined });
-  const Heading = profile || !period ? "h2" : "h1";
+  const Heading = profile || open ? "h2" : "h1";
   return <section className={s.album}>
     <div className={s.row}>
       <Heading>{open ? <Link href={`/g/${encodeURIComponent(id)}/galeria`}>{t.gallery.title}</Link> : t.gallery.title}</Heading>

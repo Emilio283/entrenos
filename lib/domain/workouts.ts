@@ -77,7 +77,8 @@ export function leaveWorkout(workouts: Workout[], id: string, personId: string) 
     const people = workout.people.filter((member) => member !== personId);
     if (!people.length) return null;
     const photos = workout.photos.filter((photo) => photo.by !== personId);
-    return { ...workout, people, photos };
+    const notes = workout.notes.filter((note) => note.by !== personId);
+    return { ...workout, people, photos, notes };
   });
 }
 
@@ -117,6 +118,16 @@ export function editWorkout(workouts: Workout[], id: string, authorId: string, c
       return [{ ...photo, once: changes.once }];
     });
     if (changes.photo) photos.push(changes.photo);
-    return { ...workout, people, photos, type: changes.type ?? workout.type };
+    const notes = workout.notes.filter(note => people.includes(note.by));
+    return { ...workout, people, photos, notes, type: changes.type ?? workout.type };
+  });
+}
+
+export function setNote(workouts: Workout[], id: string, by: string, text: string) {
+  return modify(workouts, id, workout => {
+    if (!workout.people.includes(by)) throw new Error("forbidden");
+    const notes = workout.notes.filter(note => note.by !== by);
+    if (text) notes.push({ by, text });
+    return { ...workout, notes };
   });
 }
