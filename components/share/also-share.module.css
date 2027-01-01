@@ -1,25 +1,32 @@
 .groups {
+  border-bottom: 1px solid var(--divider);
   color: var(--primary-text);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 .row {
   display: flex;
   align-items: center;
-  min-height: 55px;
-  gap: 8px;
-  padding: 4px 3px;
+  min-height: 66px;
+  gap: 10px;
+  padding: 7px 4px;
   border-top: 1px solid var(--divider);
 }
 .row > div { flex: 1; min-width: 0; }
+.row > div b { display: block; font-weight: 600; }
 .row small {
   display: block;
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: 3px;
+  font-size: 14px;
   color: var(--secondary-text);
 }
-.row > b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.row > b {
+  min-width: 3ch;
+  text-align: right;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
 .row:has([aria-pressed="false"]) > b { color: var(--secondary-text); }
 .action {
   display: grid;
@@ -33,7 +40,16 @@
   background: var(--wash);
   cursor: pointer;
 }
-.action:disabled { cursor: default; }
-.action[aria-pressed="true"] { background: transparent; }
+.action:disabled { opacity: 1; cursor: default; }
+.groups .row .action[aria-pressed="true"] { background: transparent; }
+.groups .row .action[aria-pressed] svg { color: var(--secondary-text); }
 .action:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
 .groups [role="alert"] { color: var(--error); }
+@media (max-height: 740px) {
+  .groups { font-size: 14px; }
+  .row { min-height: 55px; gap: 8px; padding: 4px 3px; }
+  .row small { font-size: 13px; margin-top: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action:enabled:active { transform: scale(.97); }
+}

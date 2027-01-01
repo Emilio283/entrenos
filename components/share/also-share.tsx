@@ -82,9 +82,8 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const only = rows.filter(row => row.shared).length === 1;
   const copy = t.share;
   return (
-    <section className={styles.groups} aria-busy={busy}>
-      <strong>{copy.also}</strong>
-      {rows.map(({ id, name, others, count, shared }) => {
+    <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
+      {rows.map(({ id, name, others, showNames, count, shared }) => {
         const locked = only && shared;
         const label = locked ? copy.locked : shared ? copy.remove : copy.add;
         const Icon = shared ? Check : Plus;
@@ -92,7 +91,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
           <div key={id} className={styles.row}>
             <div>
               <b>{name}</b>
-              {others.length > 0 && <small>{others.length > 3
+              {showNames && <small>{others.length > 3
                 ? copy.more(others[0], (others.length - 1).toLocaleString(locale))
                 : new Intl.ListFormat(locale).format(others)}</small>}
             </div>

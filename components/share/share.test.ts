@@ -229,3 +229,17 @@ it("does not let former authors share through a personal edit", async () => {
     { params: Promise.resolve({ group: "a", id: "w" }) });
   expect(response.status).toBe(403);
 });
+
+it("shows row names only when the companions differ from the receipt", () => {
+  const state = fixture();
+  state.groups[1].people.push({ id: "1", name: "P1" });
+  state.workouts[0].people.push("2");
+  const rows = () => destinations(state, "a", "w", "0").map(row => row.showNames);
+  expect(rows()).toEqual([false, false]);
+  state.groups[1].people[2].name = "Bee";
+  expect(rows()).toEqual([false, true]);
+  state.groups[1].people.splice(1);
+  expect(rows()).toEqual([false, false]);
+  state.groups[1].people.push({ id: "1", name: "P1" });
+  expect(rows()).toEqual([false, true]);
+});

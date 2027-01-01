@@ -28,9 +28,10 @@ export function Bubble({ group, draft, link, image, update }: Props) {
       input.style.height = input.scrollHeight+"px";
       const compact = list.current;
       if (!compact || group.list.includes("\n")) return;
-      compact.style.fontSize = "14px";
-      const ratio = compact.clientWidth / compact.scrollWidth;
-      if (ratio < 1) compact.style.fontSize = Math.max(10, 14 * ratio)+"px";
+      for (let size = 14; size >= 10; size -= 0.5) {
+        compact.style.fontSize = size+"px";
+        if (compact.scrollWidth <= compact.clientWidth) break;
+      }
     }
     fit();
     const observer = new ResizeObserver(fit);
