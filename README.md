@@ -45,8 +45,6 @@ Run the tests with `npm test`.
 
 ## Deployment
 
-```sh
-vercel --prod
-```
+Every push to `main` is deployed to production automatically by Vercel.
 
 People and workout types are defined in `lib/data.ts`; photos live in `public/fotos`.

@@ -251,6 +251,7 @@ export function Board({
                 </th>
               ))}
               <th scope="col" className="total">
+                <Avatar person="grupo" size={32} />
                 Total
               </th>
             </tr>
