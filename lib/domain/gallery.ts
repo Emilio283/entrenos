@@ -49,3 +49,18 @@ export function standings(
   const all = ranking(members, annual);
   return { rows: type ? ranking(all.map(row => row.person), annual, type) : all, totals };
 }
+
+export function tileDate(posts: Post[], locale: string, showMonth: boolean) {
+  const year = posts[0]?.date.slice(0,4);
+  const multiple = showMonth && posts.some(post => !post.date.startsWith(year));
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC", day: "numeric",
+    month: showMonth ? "short" : undefined,
+    year: multiple ? "numeric" : undefined,
+  });
+}
+
+export function nextPage(pages: number, visible: number, trigger: "manual" | "automatic" | "focused") {
+  if (trigger === "focused") return;
+  return { pages: pages + 1, focus: trigger === "manual" ? visible : -1 };
+}

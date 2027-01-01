@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
 import { useText } from "@/components/language";
@@ -19,20 +19,7 @@ import s from "./dashboard.module.css";
 
 type Props = { posts: Post[] } & Social;
 
-const desktop = "(min-width: 900px)";
-
-function subscribe(update: () => void) {
-  const media = window.matchMedia(desktop);
-  media.addEventListener("change", update);
-  return () => media.removeEventListener("change", update);
-}
-
-export function Dashboard(props: Props) {
-  const wide = useSyncExternalStore(subscribe, () => window.matchMedia(desktop).matches, () => true);
-  return wide ? <Desktop {...props} /> : null;
-}
-
-function Desktop({ posts, Bell, Responses }: Props) {
+export function Dashboard({ posts, Bell, Responses }: Props) {
   const { today } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -77,7 +64,7 @@ function Desktop({ posts, Bell, Responses }: Props) {
         <Feed Responses={Responses} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
         <Year posts={posts} compact />
       </div>
-      <Album posts={posts} open={open} />
+      <Album dashboard posts={posts} open={open} />
       {viewer}
       {(post || initial) && (
         <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>

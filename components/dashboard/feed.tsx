@@ -8,7 +8,7 @@ import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { Attach } from "@/components/day/attach";
 import { canAttach } from "@/components/news/rules";
-import type { OpenStory } from "@/components/gallery/grid";
+import type { OpenStory } from "@/components/news/viewer";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import type { Post } from "@/lib/domain/posts";

@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
+import { useStories } from "@/components/news/viewer";
 import { Profile } from "@/components/people/profile";
 import { YearSelection } from "@/components/year/selection";
 import { Year } from "@/components/year/year";
@@ -28,6 +29,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
   const { id } = useGroup();
   const { t } = useText();
   const router = useRouter();
+  const { open, viewer } = useStories(posts);
   return <main className={s.screen}>
     <div className={s.row}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={() => {
@@ -39,6 +41,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
     {member && year && <Profile member={member} posts={posts} year={year} />}
     {children}
     <Year posts={posts} member={member} year={year} />
-    <Album posts={posts} profile={member?.id} />
+    <Album posts={posts} profile={member?.id} open={open} />
+    {viewer}
   </main>;
 }

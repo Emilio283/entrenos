@@ -24,3 +24,8 @@ export function visibleSlide(photos: PostPhoto[], index: number) {
   const photo = photos[index];
   return photo ? !photo.once || photo.opened : photos.length === 0;
 }
+
+export function storyPosts(posts: Post[], ids: string[]) {
+  const current = new Map(posts.map(post => [post.id, post]));
+  return ids.flatMap(id => current.get(id) ?? []);
+}

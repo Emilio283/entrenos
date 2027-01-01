@@ -31,7 +31,9 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
   const list = useRef<HTMLOListElement>(null);
   const types = useTypes();
   const { rows, totals } = standings(member ? [member] : members, posts, period, types, type);
-  const visible = compact && !expanded ? leaders(rows, me.id) : rows;
+  const preview = compact ? leaders(rows, me.id) : rows;
+  const canExpand = preview.length < rows.length;
+  const visible = expanded ? rows : preview;
   const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
   const label = (key?: WorkoutType) => key ? types.nameOf(key) : t.gallery.all;
 
@@ -56,7 +58,7 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
     </div>)}
   </section>;
 
-  return <section className={s.year} data-expanded={expanded}>
+  return <section className={s.year} data-expanded={canExpand && expanded}>
     <div className={s.row}><h2>{t.gallery.year}</h2>{heading ?? <small>{period}</small>}</div>
     <div className={s.race}>
       <div className={s.options}>
@@ -76,7 +78,7 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
             </Link>
           </li>)}
         </ol>
-        {compact && rows.length > 5 && (
+        {canExpand && (
           <Button kind="quiet" aria-expanded={expanded} onClick={() => expand(!expanded)}>
             {expanded ? t.dashboard.collapse : t.dashboard.expand}
           </Button>

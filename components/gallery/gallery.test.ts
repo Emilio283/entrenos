@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, latestMonth, leaders, page, standings, workoutYears } from "@/lib/domain/gallery";
+import { album, latestMonth, leaders, nextPage, page, standings, tileDate, workoutYears } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -84,4 +84,25 @@ it("keeps zero rows in the group but counts only the selected member in profile 
   expect(rows.find(row => row.person.id === "c")?.count).toBe(0);
   const { totals } = standings([members[2]], posts, "2027", groupTypes);
   expect(totals.every(row => row.count === 0)).toBe(true);
+});
+
+it("adds years to all-month captions only when years differ", () => {
+  const date = tileDate(posts, "en-US", true);
+  expect(date.format(new Date(posts[0].date))).toBe("Jan 3, 2027");
+  expect(date.format(new Date(posts[2].date))).toBe("Jan 1, 2026");
+  expect(tileDate(posts.slice(0,2), "en-US", true).format(new Date(posts[0].date))).toBe("Jan 3");
+  expect(tileDate(posts, "en-US", false).format(new Date(posts[0].date))).toBe("3");
+});
+
+it("only offers expansion when a sixth member is hidden", () => {
+  const group = Array.from({length: 6}, (_, i) => ({ ...members[0], id: String(i) }));
+  const { rows } = standings(group, [], "2027", groupTypes);
+  expect(leaders(rows, "5")).toEqual(rows);
+  expect(leaders(rows, "0")).toHaveLength(5);
+});
+
+it("focuses the first new tile only after a manual request and pauses while More has focus", () => {
+  expect(nextPage(1, 24, "manual")).toEqual({ pages: 2, focus: 24 });
+  expect(nextPage(1, 24, "automatic")).toEqual({ pages: 2, focus: -1 });
+  expect(nextPage(1, 24, "focused")).toBeUndefined();
 });
