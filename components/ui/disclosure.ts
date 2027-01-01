@@ -41,7 +41,7 @@ export function useDisclosure(
       dismiss();
       return;
     }
-    function outside(event: PointerEvent) {
+    function outside(event: MouseEvent) {
       const path = event.composedPath();
       if (!path.includes(node) && !(trigger?.current && path.includes(trigger.current))) dismiss();
     }
@@ -51,12 +51,12 @@ export function useDisclosure(
       event.stopPropagation();
       dismiss();
     }
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", escape, true);
+    document.addEventListener("click", outside, { capture: true });
+    document.addEventListener("keydown", escape, { capture: true });
     return () => {
       release();
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("click", outside, { capture: true });
+      document.removeEventListener("keydown", escape, { capture: true });
       queueMicrotask(() => {
         if (!current && (document.activeElement === document.body || node.contains(document.activeElement))) {
           restore();
