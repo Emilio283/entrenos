@@ -170,3 +170,11 @@
   .landing[data-invitation] { display: grid; grid-template-columns: 1fr 1fr; }
   .landing[data-invitation] .entry-art { height: 100dvh; max-height: none; aspect-ratio: auto; }
 }
+.entry-privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--secondary-text);
+  font-size: .875rem;
+  text-underline-offset: 3px;
+}
