@@ -1,6 +1,7 @@
 import type { TYPES } from "../data";
 
-export type WorkoutType = (typeof TYPES)[number];
+export type BuiltInType = (typeof TYPES)[number];
+export type WorkoutType = string;
 
 export type Language = "es" | "en";
 export type Theme = "light" | "dark";
