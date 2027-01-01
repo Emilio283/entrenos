@@ -76,3 +76,23 @@ test("retry, replace, leave and undo a shared workout", async () => {
   expect((await run("rejoin")).ok).toBe(true);
   expect((await readState()).workouts).toMatchObject([{people:[a.id,b.id]}]);
 });
+
+test("notes count graphemes and normalized line breaks and belong to the session", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "save" | "join" | "edit", note: unknown) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ note, by: a.id, ...(action === "save" && { type: "gym" }) }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "n");
+  };
+  const text = "🏋🏽‍♀️".repeat(250);
+  for (const invalid of [text + "a", "a\nb\nc\nd\ne", { by: b.id, text }]) {
+    expect((await submit("save", invalid)).status).toBe(400);
+  }
+  const first = { by: a.id, text };
+  expect((await (await submit("save", " " + text + " ")).json()).notes).toEqual([first]);
+  await startSession(b.id);
+  const second = { by: b.id, text: "a\nb\nc\nd" };
+  expect((await (await submit("join", " a\r\nb\nc\nd ")).json()).notes).toEqual([first, second]);
+  expect((await (await submit("edit", "  ")).json()).notes).toEqual([first]);
+  expect((await readState()).workouts[0].notes).toEqual([first]);
+});

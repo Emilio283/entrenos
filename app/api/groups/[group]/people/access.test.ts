@@ -93,7 +93,7 @@ test("removal preserves history and revokes preferences for the last group", asy
   const params = Promise.resolve({ group: "g", id: "b" });
   state.workouts.push({
     id: "w", people: ["b"], createdBy: "b", type: "gym", date: "2026-01-01",
-    createdAt: "2026-01-01T12:00:00Z", photos: [], shares: [{ group: "g", by: "b" }],
+    createdAt: "2026-01-01T12:00:00Z", photos: [], notes: [], shares: [{ group: "g", by: "b" }],
   });
   await DELETE(request(), { params });
   expect(state.workouts[0].people).toEqual(["b"]);
