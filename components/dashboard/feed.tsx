@@ -1,9 +1,10 @@
 import { Responses } from "@/components/responses/responses";
-import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
 import { Seen } from "@/components/post/seen";
 import { frames } from "@/components/viewer/story";
-import { namesOf, participants } from "@/components/group/people";
+import { namesOf } from "@/lib/text/names";
+import { ParticipantNames } from "@/components/group/participant-names";
+import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
@@ -26,23 +27,12 @@ type Props = {
 };
 
 export function Feed({ list, news, day, move, open, edit }: Props) {
-  const { id, members, me } = useGroup();
+  const { members, me } = useGroup();
   const { t, locale } = useText();
   const { nameOf } = useTypes();
   const { time } = useDates();
   return (
     <section>
-      {!!news.length && (
-        <div className={s.news}>
-          {news.map(post => (
-            <button key={post.id} className={s.thumb}
-              onClick={() => open({ posts: news, start: { post: post.id } })}>
-              <Thumbnail compact post={post} photo={post.photos[0]} />
-              <span>{members.find(member => member.id === post.people[0])?.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
       <DayNavigation date={day} select={move} compact />
       {!list.length && <p>{t.day.empty}</p>}
       <div className={s.entries}>
@@ -54,6 +44,7 @@ export function Feed({ list, news, day, move, open, edit }: Props) {
           if (photo?.once && photo.opened && !canAttach(post, me.id)) {
             return <article key={post.id}><Seen people={people} type={nameOf(post.type)} open={show}/></article>;
           }
+          const fresh = news.some(item => item.id === post.id);
           return (
             <article key={post.id}>
               <div className={s.entry}>
@@ -66,12 +57,11 @@ export function Feed({ list, news, day, move, open, edit }: Props) {
                   <div className={s.people}>
                     <Faces people={people} />
                     <div className={s.name}>
-                      {people.map(person => (
-                        <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
-                      ))}
+                      <ParticipantNames people={people} />
                     </div>
                   </div>
                   <button className={s.type} onClick={show}>
+                    {fresh && <span className={s.dot}><span className="sr-only">{t.day.fresh} </span></span>}
                     {nameOf(post.type)} · {time(post.createdAt)}
                   </button>
                 </div>

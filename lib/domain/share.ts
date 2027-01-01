@@ -1,8 +1,11 @@
+import { namesOf } from "../text/names";
 import { text } from "../text";
+import { annualRanking } from "./gallery";
+import { postsIn } from "./posts";
 import { typeName, typesIn } from "./group-types";
 import type { Language, MessageStyle, State } from "./types";
 import { groupsOf, membersOf, workoutsIn } from "./visibility";
-import { countFor, ranking, shareWorkout, unshareWorkout } from "./workouts";
+import { shareWorkout, unshareWorkout } from "./workouts";
 
 export function postGroup(state: State, email: string, id: string) {
   return groupsOf(state, email).find(group =>
@@ -22,11 +25,13 @@ export function destinations(state: State, source: string, id: string, me: strin
   const post = participant(state, source, id, me);
   return state.groups.filter(group => group.people.some(p => p.id === me))
     .map(({ id: group, name, people }) => {
-      const posts = workoutsIn(state, group);
+      const posts = postsIn(state, group, me);
+      const viewer = membersOf(state, group).filter(member => member.id === me);
+      const [row] = annualRanking(viewer, posts, post.date.slice(0, 4));
       const others = people.filter(p => p.id !== me && post.people.includes(p.id));
       return {
         id: group, name, others: others.map(p => p.name),
-        shared: posts.some(p => p.id === id), count: countFor(posts, me),
+        shared: posts.some(p => p.id === id), count: row?.count ?? 0,
       };
     });
 }
@@ -64,11 +69,11 @@ function messageParts(state: State, group: string, id: string, me: string, langu
   const t = text[language];
   const sentence = t.share.sentence(
     author.name, typeName(post.type, typesIn(state, destination), t.types),
-    new Intl.ListFormat(language).format(others.map(p => p.name)),
+    namesOf(others, language),
   );
   const long = members.length > 5;
   const number = new Intl.NumberFormat(language);
-  const list = ranking(members, workoutsIn(state, group))
+  const list = annualRanking(members, postsIn(state, group, me), post.date.slice(0, 4))
     .map(({ person, count, place }) =>
       (long ? number.format(place)+". " : "")+person.name+" "+number.format(count))
     .join(long ? "\n" : " · ");

@@ -74,7 +74,7 @@ function Desktop({ posts }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      <div className={s.spread} data-stack={list.length <= 2 || list.length > 3 || news.length > 3}>
+      <div className={s.spread} data-stack={list.length !== 3}>
         <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
         <Year posts={posts} compact />
       </div>

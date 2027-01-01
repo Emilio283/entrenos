@@ -1,3 +1,5 @@
+import { namesOf } from "./names";
+
 const es = {
   write: "Contá algo…", more: "más",
   groups: "Grupos",
@@ -14,7 +16,7 @@ const es = {
   once: "Ver una vez",
   seen: "Ya la viste",
   seenBy: (names: string[]) => names.length
-    ? `${names.length === 1 ? "La vio" : "La vieron"} ${new Intl.ListFormat("es").format(names)}`
+    ? `${names.length === 1 ? "La vio" : "La vieron"} ${namesOf(names.map(name => ({ name })), "es")}`
     : "Sin abrir",
   failed: "No se pudo abrir la foto.",
 };
@@ -34,7 +36,7 @@ const en: typeof es = {
   empty: "No photo",
   once: "View once",
   seen: "Already viewed",
-  seenBy: names => names.length ? `Seen by ${new Intl.ListFormat("en").format(names)}` : "Unopened",
+  seenBy: names => names.length ? `Seen by ${namesOf(names.map(name => ({ name })), "en")}` : "Unopened",
   failed: "Couldn’t open the photo.",
 };
 

@@ -69,10 +69,10 @@
 .year { container-type: inline-size; color: var(--primary-text); }
 .race, .options { display: grid; gap: 12px; }
 .options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 8px; font-size: 14px; }
-.options button { min-width: 0; background: transparent; }
+.options button { min-width: 0; padding: 8px 12px; border-radius: 8px; background: transparent; }
 .options button[aria-pressed=true] { background: var(--primary-text); color: var(--paper); }
 .race ol { margin: 0; padding: 0; list-style: none; min-width: 0; }
-.race li + li, .options button { border-top: 1px solid var(--divider); }
+.race li + li { border-top: 1px solid var(--divider); }
 .race a { gap: 10px; padding-inline: 4px; }
 .race a > span { width: 30%; }
 .race a > div { flex: 1; background: var(--wash); }

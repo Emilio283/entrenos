@@ -18,7 +18,6 @@ const es = {
   add: "Compartir",
   remove: "Sacar de este grupo",
   locked: "Único grupo",
-  more: (first: string, n: string) => first+" y "+n+" más",
   sentence: (me: string, type: string, others: string) =>
     me+" sumó "+type+(others ? " con "+others : "")+" 💪",
 };
@@ -43,7 +42,6 @@ const en: typeof es = {
   add: "Share",
   remove: "Remove from this group",
   locked: "Only group",
-  more: (first, n) => first+" and "+n+" more",
   sentence: (me, type, others) => me+" logged "+type+(others ? " with "+others : "")+" 💪",
 };
 

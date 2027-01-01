@@ -1,7 +1,7 @@
 import { EyeOff } from "lucide-react";
 import { Faces } from "@/components/ui/faces";
 import { useText } from "@/components/language";
-import { namesOf } from "@/components/group/people";
+import { namesOf } from "@/lib/text/names";
 import type { Member } from "@/lib/domain/types";
 import s from "./caption.module.css";
 
