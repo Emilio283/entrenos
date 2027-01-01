@@ -5,7 +5,7 @@ import { Comments } from "./comments";
 
 test("comment markup is rendered as plain text", () => {
   const me = { id: "a", name: "Ada", photo: null, joined: true };
-  const group = { id: "g", name: "Club", me, members: [me], today: "2026-01-01" };
+  const group = { id: "g", name: "Club", me, members: [me], types: [], today: "2026-01-01" };
   const thread = { key: "test", data: undefined, failed: false, pending: false, write: async () => true };
   const note = { id: "n", by: me.id, text: "<em>hello</em>", at: "", replyTo: null };
   const html = renderToStaticMarkup(

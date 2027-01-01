@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Bell as BellIcon, Timer, Dumbbell } from "lucide-react";
+import { Bell as BellIcon, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider, useGroup } from "@/components/group/context";
@@ -10,6 +10,7 @@ import { Responses } from "@/components/responses/responses";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
 import { photoUrl } from "@/lib/client/workouts";
+import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { inbox, Notice } from "@/lib/domain/responses";
 import styles from "./bell.module.css";
 
@@ -101,7 +102,7 @@ export function Bell() {
           const origin = list.groups.find(g => g.id === row.group);
           const author = origin?.members.find(m => m.id === by);
           if (!origin || !author) return null;
-          const type = t.types[post.type];
+          const type = typeName(post.type, origin.types, t.types);
           const photo = post.photos.find(p => !p.once);
           const description = note ? copy.said(kind === "reply", note.text)
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
@@ -111,10 +112,10 @@ export function Bell() {
             <span><b>{author.name}</b> {description}
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
             </span>
-            {photo ? <Image unoptimized src={photoUrl(photo.id)} width={48} height={60} alt="" />
-              : <span className={styles.mini}>{post.photos.length
-                ? <Timer aria-label={copy.once} size={22} strokeWidth={1.75} />
-                : <Dumbbell aria-hidden size={22} strokeWidth={1.75} />}</span>}
+            {!photo && post.photos.length > 0
+              ? <span className={styles.mini}><Timer aria-label={copy.once} size={22} strokeWidth={1.75} /></span>
+              : <Image unoptimized width={48} height={60} alt=""
+                src={photo ? photoUrl(photo.id) : typePicture(post.type, origin.types)} />}
           </button>;
         })}
       </div>

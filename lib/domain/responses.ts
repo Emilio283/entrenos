@@ -1,3 +1,4 @@
+import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
 import type { Member, Person, State } from "./types";
 import { groupsOf, membersOf, workoutsIn } from "./visibility";
@@ -102,7 +103,8 @@ export type Notice = Event & {
 
 export function inbox(state: SocialState, email: string, me: string) {
   const rows: Notice[] = [];
-  const groups = groupsOf(state, email).map(({ id, name }) => {
+  const groups = groupsOf(state, email).map(group => {
+    const { id, name } = group;
     const members = membersOf(state, id);
     const authors = new Map(workoutsIn(state, id).map(w => [w.id, w.createdBy]));
     for (const post of postsIn(state, id, me)) {
@@ -123,7 +125,7 @@ export function inbox(state: SocialState, email: string, me: string) {
         rows.push({ ...base, by, at, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
       }
     }
-    return { id, name, members };
+    return { id, name, members, types: typesIn(state, group) };
   });
   const person: Profile | undefined = state.people.find(p => p.id === me);
   return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read: person?.bellReadAt ?? "" };

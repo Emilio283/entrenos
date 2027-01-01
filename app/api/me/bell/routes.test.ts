@@ -17,14 +17,16 @@ const req = (body: unknown) => new Request("https://example.test", {
 });
 beforeEach(() => {
   const people = ["a", "b", "c"].map(id => ({ id, name: id }));
-  state = {
-    people: people.map(({ id }) => ({ id, email: id + "@example.test", joined: true, photo: null, language: null, theme: null, messages: {} })),
-    groups: ["g", "h"].map(id => ({ id, name: id, adminEmail: null, people })),
+  const initial = {
+    responses: [],
+    people: people.map(({ id }) => ({ id, email: id + "@example.test", joined: true, photo: null, language: null, theme: null, messages: {}, bellReadAt: "" })),
+    groups: ["g", "h"].map(id => ({ id, name: id, adminEmail: null, people, types: [] })),
     workouts: [{
       id: "p", people: ["a"], createdBy: "a", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
       type: "gym", photos: [], shares: ["g", "h"].map(group => ({ group, by: "a" }))
     }]
   };
+  state = initial;
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
   login("b");
@@ -97,4 +99,16 @@ test("changing and withdrawing a reaction leaves no notification", async () => {
   }
   login("a");
   expect((await (await GET()).json()).rows).toEqual([]);
+});
+
+test("bell includes the originating group's custom type and picture for each viewer", async () => {
+  const type = { id: "rowing", name: "Remo", photo: "boat", shown: true };
+  state.groups[1].types.push(type);
+  state.workouts[0].type = type.id;
+  await PUT(req({ kind: "fire" }), context("h"));
+  login("a");
+  const { groups, rows } = await (await GET()).json();
+  expect(rows[0].group).toBe("h");
+  expect(groups[1].types).toEqual([{ ...type, own: true }]);
+  expect(groups[0].types).toEqual([{ ...type, own: false }]);
 });
