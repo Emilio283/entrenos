@@ -34,6 +34,7 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
     {news.slice(0, 3).map(post => {
       const person = history.find(member => member.id === post.people[0]);
       const photo = post.photos.find(item => item.by === person?.id) ?? post.photos[0];
+      const date = (photo?.once ? short.format(new Date(post.date)) : stamp(post.date)).replace(/\.$/, "");
       const name = person && !person.left
         ? <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
         : person?.name;
@@ -41,11 +42,11 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
         <button onClick={() => open({ posts: news, start: { post: post.id, photo: photo?.id } })}>
           {photo?.once ? <>
             <b>{nameOf(post.type)}</b>
-            <time>{short.format(new Date(post.date))}</time>
+            <time>{date}</time>
             {photo.opened ? t.post.seen : t.post.once}
           </> : <>
             <Thumbnail post={post} photo={photo} />
-            <time>{stamp(post.date)} · {time(post.createdAt)}</time>
+            <time>{date} · {time(post.createdAt)}</time>
           </>}
         </button>
         <div>{name}</div>
