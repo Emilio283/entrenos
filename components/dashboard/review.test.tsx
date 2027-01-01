@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { useStories } from "@/components/news/viewer";
 import type { PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -110,4 +111,35 @@ it("offers edit and group management on the shared viewer with the latest photo"
     return null;
   }
   renderToStaticMarkup(<Story />);
+});
+
+const css = readFileSync(new URL("./dashboard.module.css", import.meta.url), "utf8");
+
+it("limits recent photos to three other workouts, excluding my participation", () => {
+  const news = ["mine", "one", "two", "three", "four"].map(id => ({
+    ...post, id, people: id === "mine" ? ["0", group.me.id] : ["0"],
+    photos: [{ ...post.photos[0], id }],
+  }));
+  const html = feed([], news);
+  expect(html.match(/<img\b/g)).toHaveLength(3);
+  for (const id of ["one", "two", "three"]) expect(html).toContain("/api/photos/" + id);
+  expect(html).not.toContain("/api/photos/mine");
+  expect(html).not.toContain("/api/photos/four");
+  expect(feed([], news.slice(0, 1))).not.toContain("<img");
+});
+
+it("keeps the desktop byline on one row with scrollable names", () => {
+  expect(css).toMatch(/article > div:first-child\s*\{[^}]*flex-wrap: nowrap/);
+  expect(css).toMatch(/div:has\(\+ small\)\s*\{[^}]*min-width: 0[^}]*overflow-x: auto[^}]*white-space: nowrap/);
+});
+
+it("hides only the member stack in the desktop header", () => {
+  const html = renderToStaticMarkup(<Dashboard posts={[]} Bell={() => <button>Bell</button>} />);
+  expect(html).toContain("Bell</button>");
+  expect(css).toContain('.page > header > a[href$="/admin?view=people"] { display: none; }');
+});
+
+it("shades recent photos across their full height and gives the name a shadow", () => {
+  expect(css).toMatch(/button:has\(img\) time\s*\{[^}]*inset: 0[^}]*linear-gradient\(transparent, #0006 40%, #000e\)/);
+  expect(css).toContain("text-shadow: 0 1px 3px #000");
 });

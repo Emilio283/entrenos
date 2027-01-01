@@ -31,7 +31,7 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
   const { stamp, time } = useDates();
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return <div className={s.recent}>
-    {news.map(post => {
+    {news.slice(0, 3).map(post => {
       const person = history.find(member => member.id === post.people[0]);
       const photo = post.photos.find(item => item.by === person?.id) ?? post.photos[0];
       const name = person && !person.left
@@ -55,16 +55,17 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
 }
 
 export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
-  const { timeZone } = useGroup();
+  const { me, timeZone } = useGroup();
+  const unseen = news.filter(post => !post.people.includes(me.id));
   const { t } = useText();
   return (
     <section className={s.daily}>
-      {!!news.length && <Recent news={news} open={open} />}
+      {!!unseen.length && <Recent news={unseen} open={open} />}
       <DayNavigation date={day} select={move} compact />
       {!list.length && <p>{t.day.empty}</p>}
       {list.map(post => (
         <DayPost key={post.id} post={post} desktop timeZone={timeZone}
-          fresh={news.some(item => item.id === post.id)}
+          fresh={unseen.some(item => item.id === post.id)}
           onEdit={() => edit(post)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}>
           {Responses && <Responses post={post} posts={list} />}
