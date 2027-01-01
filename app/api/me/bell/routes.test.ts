@@ -1,4 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { changeRole, deleteGroup, undoGroup } from "@/app/g/[group]/admin/actions";
+import { changeMember } from "@/lib/domain/groups";
 import { getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
 import { pruneResponses, syncResponses } from "@/lib/domain/responses";
@@ -9,7 +11,7 @@ import { PUT as share } from "@/app/api/groups/[group]/workouts/[id]/shares/rout
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
 
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
-vi.mock("@/lib/state", () => ({ readState: vi.fn(), updateState: vi.fn() }));
+vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 let state: State;
 const login = (id: string) => vi.mocked(getSession).mockResolvedValue({ email: id + "@example.test" });
 const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) });
@@ -126,21 +128,75 @@ async function toggle(on: boolean) {
   expect((await share(request, context())).ok).toBe(true);
 }
 
-test("unsharing hides the whole thread and sharing again restores it in its group only", async () => {
-  state.workouts[0].people.push("c");
+test.each([
+  "workout out and back",
+  "group deleted and undone",
+  "member leaves and returns",
+  "one-time photo opened",
+  "new member after one-time photo expired",
+])("preserves everyone's responses and limits visibility: %s", async scenario => {
+  const group = state.groups[1];
+  group.admins = ["a"];
+  const workout = state.workouts[0];
+  const late = scenario === "new member after one-time photo expired";
+  if (late) for (const item of state.groups) item.people = item.people.filter(p => p.id !== "c");
+  if (scenario === "workout out and back") workout.people.push("c");
+  if (late || scenario === "one-time photo opened")
+    workout.photos.push({ id: "once", by: "a", once: true, seenBy: ["b"] });
+  const read = async () => (await notes.GET(req({}), context("h"))).json();
   await notes.POST(req({ text: "here" }), context());
-  await notes.POST(req({ text: "there" }), context("h"));
-  await PUT(req({ kind: "heart" }), context("h"));
-  login("c");
-  await toggle(false);
-  expect((await notes.GET(req({}), context("h"))).status).toBe(404);
-  expect((await notes.POST(req({ text: "no" }), context("h"))).status).toBe(404);
-  expect(await (await POST()).text()).not.toContain("there");
-  login("a");
-  await toggle(true);
-  const read = async (group: string) => (await notes.GET(req({}), context(group))).json();
-  expect(await read("g")).toMatchObject({ comments: [{ text: "here" }], reactions: [] });
-  expect(await read("h")).toMatchObject({ comments: [{ text: "there" }], reactions: [{ kind: "heart" }] });
+  for (const by of ["b", "a"]) {
+    login(by);
+    if (late && by === "a") {
+      workout.photos[0].exhaustedIn = ["g", "h"];
+      await PUT(req({ kind: "clap" }), context("h"));
+    }
+    await notes.POST(req({ text: "private " + by }), context("h"));
+    await PUT(req({ kind: "heart" }), context("h"));
+  }
+  const original = await read();
+  expect(original.comments).toHaveLength(2);
+  expect(original.reactions).toHaveLength(2);
+  if (scenario === "workout out and back") {
+    login("c");
+    await toggle(false);
+    expect((await notes.GET(req({}), context("h"))).status).toBe(404);
+    expect((await notes.POST(req({ text: "no" }), context("h"))).status).toBe(404);
+    expect(await (await POST()).text()).not.toContain("private");
+    login("a");
+    await toggle(true);
+  } else if (scenario === "group deleted and undone") {
+    const result = await deleteGroup("h", "h");
+    if (typeof result === "string") throw new Error(result);
+    expect((await notes.GET(req({}), context("h"))).status).toBe(403);
+    expect(await (await POST()).text()).not.toContain("private");
+    expect(await undoGroup(result.undo)).toBe("h");
+  } else if (scenario === "member leaves and returns") {
+    login("b");
+    const result = await changeRole("h", "b", "leave");
+    if (typeof result === "string") throw new Error(result);
+    expect((await notes.GET(req({}), context("h"))).status).toBe(403);
+    login("a");
+    expect(await read()).toMatchObject({ comments: [{ by: "a" }], reactions: [{ by: "a" }] });
+    login("b");
+    expect(await undoGroup(result.undo)).toBe("h");
+  } else if (late) {
+    state = changeMember(state, group, "a@example.test", { name: "C", email: "c@example.test" }, "unused");
+    login("c");
+    expect(await read()).toMatchObject({ count: 0, comments: [] });
+    expect(await (await notes.GET(new Request("https://example.test?post=p"), context("h"))).json())
+      .toMatchObject({ p: { count: 0 } });
+  } else {
+    login("c");
+    expect(await read()).toEqual({ count: 2 });
+    workout.photos[0].seenBy.push("c");
+    expect(await read()).toEqual(original);
+  }
+  for (const by of ["a", "b"]) {
+    login(by);
+    expect(await read()).toEqual(original);
+  }
+  expect(await (await notes.GET(req({}), context())).json()).toMatchObject({ comments: [{ text: "here" }], reactions: [] });
 });
 
 test.each(["removed", "exhausted"])("a private photo %s while unshared keeps its old comments private on return", async mode => {
