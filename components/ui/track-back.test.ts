@@ -6,6 +6,7 @@ beforeEach(() => {
   vi.stubGlobal("history", {
     state: null,
     pushState: vi.fn(function (this: History, state) { Object.assign(this, { state }); }),
+    replaceState: vi.fn(function (this: History, state) { Object.assign(this, { state }); }),
     back: vi.fn(),
     go: vi.fn(),
   });
@@ -74,17 +75,17 @@ it("leaves the history alone when a link closes the menu", async () => {
 });
 
 it("keeps the sheet below open when a page refresh replaced its history entry", async () => {
-  const below = vi.fn();
+  const below = vi.fn(() => release());
   const release = trackBack(below);
-  Object.assign(history, { state: null });
+  Object.assign(history, { state: { page: 1 } });
   const closeTop = trackBack(vi.fn());
+  const entry = vi.mocked(history.replaceState).mock.lastCall![0];
   closeTop();
   await Promise.resolve();
   expect(history.back).toHaveBeenCalledOnce();
-  pop(null);
+  pop(entry);
   expect(below).not.toHaveBeenCalled();
+  expect(entry).toMatchObject({ page: 1 });
   pop(null);
   expect(below).toHaveBeenCalledOnce();
-  release();
-  await Promise.resolve();
 });
