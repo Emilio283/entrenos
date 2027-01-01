@@ -51,9 +51,13 @@ export async function requireMember(groupId: string, mode: Mode = "page") {
   return { state, group, me };
 }
 
+export function bootstrapAdmin(group: string, email: string) {
+  return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+}
+
 export async function requireAdmin(groupId: string, mode: Mode = "page") {
   const { group, state, email } = await access(groupId, mode);
-  const bootstrap = groupId === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+  const bootstrap = bootstrapAdmin(groupId, email);
   if (!administers(state, group, email, bootstrap)) refuse(mode, 403, groupId);
   return { state, group, email };
 }

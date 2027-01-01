@@ -4,7 +4,8 @@ import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
-import { joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
+import { RequestError, type Draft } from "@/lib/client/workouts";
+import { submitDraft } from "./submit";
 import { committed } from "./rules";
 import s from "./log.module.css";
 
@@ -16,9 +17,7 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
 
   async function save(draft: Draft, target?: Post) {
     try {
-      const saved = target
-        ? await joinWorkout(id, target.id, draft.photo, draft.once, draft.note)
-        : await saveWorkout(id, draft);
+      const saved = await submitDraft(id, me.id, draft, target?.id);
       onSaved(saved, retry ? null : draft.photo);
     } catch (err) {
       const code = err instanceof RequestError ? err.code : "network";
