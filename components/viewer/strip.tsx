@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, EyeOff } from "lucide-react";
+import { EyeOff, ImagePlus } from "lucide-react";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
@@ -59,7 +59,7 @@ export function Strip({ post, active, choose }: Props) {
       ))}
       {add && <>
         <input ref={input} type="file" accept="image/*" hidden onChange={e => setFile(e.target.files?.[0])} />
-        <IconButton className={styles.add} label={t.post.add} icon={Camera} onClick={() => input.current?.click()} />
+        <IconButton className={styles.add} label={t.post.add} icon={ImagePlus} onClick={() => input.current?.click()} />
       </>}
     </div>
   );
