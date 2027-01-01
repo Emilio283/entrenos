@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
-import { Comments } from "./comments";
+import { LanguageProvider } from "@/components/language";
+import { Comments, revealDeleteError } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -98,6 +99,73 @@ test("a failed delete leaves the error to its confirmation unless the thread nee
       const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
       expect(html.includes('role="alert"')).toBe(!data);
       expect(/Reintentar|Try again/.test(html)).toBe(!data);
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
+test("one reaction glyph per kind and a separate, reserved button for the names", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const own = { by: me.id, kind: "heart" as const, at: "" };
+  const heart = { ...own, by: "b" };
+  const fire = { ...heart, kind: "fire" as const };
+  const ownFire = { ...fire, by: me.id };
+  const read = vi.spyOn(threads, "useThread");
+  try {
+    for (const reactions of [[], [own], [heart], [own, heart], [own, fire], [fire], [ownFire], [heart, ownFire], [fire, ownFire]]) {
+      read.mockReturnValue({ key: "p", data: { count: 0, comments: [], reactions },
+        failed: undefined, pending: false, retry: vi.fn(), write: async () => true });
+      for (const full of [false, true]) {
+        const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} /></GroupProvider>);
+        const row = html.split('role="status"')[0];
+        const mine = reactions.find(r => r.by === me.id);
+        const hearts = (full || !!mine) && reactions.some(r => r.kind === "heart");
+        expect(row.match(/❤️/gu) ?? []).toHaveLength(Number(hearts));
+        expect(row.match(/🔥/gu) ?? []).toHaveLength(Number(reactions.some(r => r.kind === "fire")));
+        expect(row.includes("lucide-heart")).toBe(!full && !mine);
+        const total = row.match(/<button[^>]*aria-controls=[^>]*>[^<]*<b>\d+<\/b><\/button>/)?.[0];
+        expect(total).toContain('<b>' + reactions.length + '</b>');
+        expect(total).toMatch(/aria-label="(Ver reacciones|View reactions), \d+"/);
+        expect(total?.includes("disabled")).toBe(!reactions.length);
+      }
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
+test("a growing delete question reveals its error and buttons with reduced motion respected", () => {
+  const scrollIntoView = vi.fn();
+  const querySelector = vi.fn().mockReturnValue(null);
+  const card = { scrollIntoView, querySelector } as unknown as HTMLElement;
+  revealDeleteError(card);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  querySelector.mockReturnValue({});
+  try {
+    for (const matches of [true, false]) {
+      vi.stubGlobal("matchMedia", () => ({ matches }));
+      revealDeleteError(card);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest", behavior: matches ? "instant" : "smooth" });
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a failed read names comments in both languages", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: undefined, failed: "read", pending: false, retry: vi.fn(), write: async () => false,
+  });
+  try {
+    for (const language of ["es", "en"] as const) {
+      const html = renderToStaticMarkup(
+        <LanguageProvider language={language} theme={null}>
+          <GroupProvider group={group}><Responses post={post} /></GroupProvider>
+        </LanguageProvider>
+      );
+      expect(html).toContain(language === "es" ? "No pudimos cargar los comentarios." : "We couldn’t load the comments.");
     }
   } finally {
     read.mockRestore();

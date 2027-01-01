@@ -6,6 +6,7 @@ import { useText } from "@/components/language";
 import { Confirmation } from "@/components/ui/confirmation";
 import { submitOnce } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
+import { reducedMotion } from "@/components/ui/motion";
 import { useUndo } from "@/components/ui/undo";
 import type { Note } from "@/lib/domain/responses";
 import type { useThread } from "./use-thread";
@@ -13,6 +14,12 @@ import styles from "./responses.module.css";
 
 type Draft = { id?: string; text: string; replyTo?: string; prefix?: string };
 const drafts = new Map<string, Draft>();
+
+export function revealDeleteError(card: HTMLElement) {
+  if (card.querySelector('[role="alert"]')) {
+    card.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "instant" : "smooth" });
+  }
+}
 
 export function Comments({ thread, notes, open, full, target, children, show, question, ask }: {
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data">;
@@ -45,6 +52,15 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     if (full) node.scrollTop = item instanceof HTMLElement ? item.offsetTop : node.scrollHeight;
     else (item ?? input.current)?.scrollIntoView({ block: "nearest" });
   }, [focus, full, open, notes.length, sending]);
+
+  useLayoutEffect(() => {
+    if (!question || !open) return;
+    const card = list.current?.querySelector<HTMLElement>('[role="group"]');
+    if (!card) return;
+    const observer = new ResizeObserver(() => revealDeleteError(card));
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [question, open]);
 
   function change(next: Draft) {
     if (next.text) {
