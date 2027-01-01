@@ -16,10 +16,9 @@ type Props = {
 export function Editor({ group, person, close }: Props) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
-  const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const title = !group ? t.create : !person ? t.add : remove ? t.confirm(person.name) : t.edit;
+  const title = !group ? t.create : !person ? t.add : t.edit;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +28,7 @@ export function Editor({ group, person, close }: Props) {
     try {
       const path = group ? "/" + group + "/people" + (person ? "/" + person.id : "") : "";
       const response = await fetch("/api/groups" + path, {
-        method: remove ? "DELETE" : person ? "PATCH" : "POST",
+        method: person ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), originalEmail: person?.email }),
       });
@@ -67,18 +66,11 @@ export function Editor({ group, person, close }: Props) {
   return (
     <Sheet open title={title} kind="bottom" onClose={close}>
       <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
-        <div hidden={remove}>
-          {field("name", group ? t.name : t.groupName)}
-          {group && field("email", t.email)}
-        </div>
-        {remove && <><h2>{title}</h2><p>{t.warning}</p></>}
+        {field("name", group ? t.name : t.groupName)}
+        {group && field("email", t.email)}
         {error && !["missing", "duplicateName", "invalidEmail", "duplicateEmail"].includes(error) &&
           <p role="alert">{error === "conflict" ? t.conflict : t.failed}</p>}
-        <Button type="submit" disabled={busy}>{remove ? t.remove : person ? t.save : title}</Button>
-        {person && !person.admin && <Button kind="quiet" disabled={busy} onClick={() => {
-          setError("");
-          setRemove(!remove);
-        }}>{remove ? t.cancel : t.remove}</Button>}
+        <Button type="submit" disabled={busy}>{person ? t.save : title}</Button>
       </form>
     </Sheet>
   );

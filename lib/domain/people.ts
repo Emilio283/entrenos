@@ -29,7 +29,7 @@ export function assignEmail(state: State, personId: string, address: string): St
     const members = group.people
       .filter((member) => !hasTarget || member.id !== previous.id)
       .map(({ id, name }) => ({ id: replace(id), name }));
-    return { ...group, people: members };
+    return { ...group, people: members, admins: unique(group.admins) };
   });
   const workouts = state.workouts.map((workout) => ({
     ...workout,
