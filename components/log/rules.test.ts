@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Post } from "../../lib/domain/posts";
-import { candidates, changes, missingCompanions, pickerTypes, previewPhoto } from "./rules";
+import { candidates, changes, committed, missingCompanions, pickerTypes, previewPhoto, privateNote } from "./rules";
 
 const post: Post = {
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
@@ -54,4 +54,45 @@ test("prefer my protected cover over another photo and use type artwork only for
   expect(previewPhoto([own, regular], "other")).toBe(regular);
   expect(previewPhoto([own], "other")).toBe(own);
   expect(previewPhoto([], "me")).toBeUndefined();
+});
+
+test("only confirmed removal clears the private text alongside the photo", () => {
+  const original = { ...post, photos: [{ id: "p", by: "me", once: true, opened: false, seenBy: [] }] };
+  const edit = { ...draft, once: true, type: "otro" };
+  expect(changes(original, "me", edit)).toEqual({ type: "otro" });
+  expect(changes(original, "me", edit, "photo")).toEqual({ type: "otro", photo: null });
+  expect(changes(original, "me", edit, "both")).toEqual({ type: "otro", photo: null, note: "" });
+});
+
+test("declined matches stay declined in both directions after resuming", () => {
+  const next = { ...draft, confirmed: [post.id, other.id] };
+  expect(candidates([post], post.date, "me", undefined, next.confirmed)).toEqual([]);
+  expect(candidates([other], post.date, "me", next)).toEqual([]);
+});
+
+test("recover only my saved id after a lost save response", () => {
+  const saved = { ...post, mine: true };
+  expect(committed([other, saved], draft, "me")).toBe(saved);
+  expect(committed([post], draft, "me")).toBeUndefined();
+});
+
+test("a join with a photo needs an attachment by the current person", () => {
+  const next = { ...draft, photo: new Blob() };
+  const photo = { id: "p", by: "me", once: true, opened: false, seenBy: [] };
+  const saved = { ...post, photos: [photo] };
+  expect(committed([saved], next, "me", post.id)).toBe(saved);
+  expect(committed([post], next, "me", post.id)).toBeUndefined();
+  expect(committed([post], draft, "me", post.id)).toBe(post);
+  expect(committed([other], draft, "me", other.id)).toBeUndefined();
+});
+
+test("only my private note requires confirmation when removing my photo", () => {
+  const photo = { id: "p", by: "me", once: true, opened: false, seenBy: [] };
+  const note = { by: "me", text: "private" };
+  const mine = { ...post, photos: [photo], notes: [note] };
+  expect(privateNote(mine, "me", draft)).toBe(true);
+  expect(privateNote({ ...mine, notes: [] }, "me", draft)).toBe(false);
+  expect(privateNote({ ...mine, notes: [] }, "me", { ...draft, note: "edited" })).toBe(true);
+  expect(privateNote({ ...mine, photos: [{ ...photo, once: false }] }, "me", draft)).toBe(false);
+  expect(privateNote(mine, "friend", draft)).toBe(false);
 });
