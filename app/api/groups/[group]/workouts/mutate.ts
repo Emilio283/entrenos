@@ -3,7 +3,7 @@ import { checkMembership, memberRoute } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo } from "@/lib/domain/types";
 import { workoutsIn } from "@/lib/domain/visibility";
-import { editWorkout, joinWorkout, leaveWorkout, logWorkout, setNote } from "@/lib/domain/workouts";
+import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNote } from "@/lib/domain/workouts";
 import { departure, prune, restore, type PrivateState } from "./undo";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
@@ -76,7 +76,9 @@ export function mutate(request: Request, group: string, action: Action, target?:
           const departures = [...current.departures ?? [], departure(old, group, by)];
           return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
         } else {
-          if (old.createdBy !== by) fail("forbidden", 403);
+          if (!ownsWorkout(old, by)) fail("forbidden", 403);
+          if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
+            old.photos.some(p => p.by === by && p.once)) fail("private_note", 409);
           if (action === "edit" && data.type !== undefined && data.type !== old.type &&
             !canLog(activeGroup, data.type)) fail("invalid");
           workouts = action === "remove" ? list.filter(w => w !== old) :
@@ -102,7 +104,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
       const result = await updateState(current => {
         const next = change(current);
         if (photo && !uploaded && next !== current &&
-          next.workouts.some(w => w.photos.includes(photo))) fail("retry", 409);
+          next.workouts.some(w => w.photos.some(p => p.id === photo.id))) fail("retry", 409);
         return prune(next, removed);
       });
       if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;

@@ -176,3 +176,54 @@ test("solo undo restores the contribution once and expired entries are collected
     clock.mockRestore();
   }
 });
+
+function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob | null) {
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  if (photo !== undefined) body.set("photo", photo ?? "");
+  return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "shared");
+}
+
+test("an author who left the workout cannot change it or remove its last participant", async () => {
+  const { b } = await signIn();
+  await submit("save", { type: "gym", people: [b.id] });
+  expect((await submit("leave", {})).ok).toBe(true);
+  const before = await readState();
+  expect((await submit("edit", { remove: [b.id] })).status).toBe(403);
+  expect((await submit("edit", { type: "otro", note: "Changed" })).status).toBe(403);
+  expect((await submit("remove", {})).status).toBe(403);
+  expect(await readState()).toEqual(before);
+});
+
+test("replacing a private photo keeps its privacy when once is omitted", async () => {
+  await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", once: true }, jpeg);
+  const edit = await submit("edit", {}, jpeg);
+  expect((await edit.json()).photos[0].once).toBe(true);
+});
+
+test("a direct upload strips embedded location data on the server", async () => {
+  await signIn();
+  const tagged = await sharp(await image()).withExif({
+    IFD3: { GPSLatitudeRef: "N", GPSLatitude: "1/1 2/1 3/1" },
+  }).toBuffer();
+  expect((await sharp(tagged).metadata()).exif).toBeDefined();
+  const response = await submit("save", { type: "gym" }, new Blob([new Uint8Array(tagged)], { type: "image/jpeg" }));
+  const { photos } = await response.json();
+  const saved = await readPhoto("photos/" + photos[0].id + ".jpg");
+  const metadata = await sharp(await new Response(saved).arrayBuffer()).metadata();
+  expect(metadata.format).toBe("jpeg");
+  expect(metadata.exif).toBeUndefined();
+});
+
+test("removing a private photo requires an explicit choice for its note", async () => {
+  await signIn();
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", once: true, note: "Private" }, photo);
+  const before = await readState();
+  expect((await submit("edit", {}, null)).status).toBe(409);
+  expect(await readState()).toEqual(before);
+  expect((await submit("edit", { note: "" }, null)).ok).toBe(true);
+  expect((await readState()).workouts[0]).toMatchObject({ notes: [], photos: [] });
+});

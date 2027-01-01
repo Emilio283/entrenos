@@ -16,11 +16,15 @@ const state: State = {
   workouts:[workout],
 };
 let email = "c";
+const writes = vi.fn();
 const deleted = vi.fn(async (path:string) => path);
 vi.mock("@/lib/session",()=>({getSession:async()=>({email})}));
 vi.mock("@/lib/state",()=>({
   readState:async()=>state,
-  updateState:async(change:(s:State)=>State)=>Object.assign(state,change(state)),
+  updateState: async (change: (s: State) => State) => {
+    writes();
+    return Object.assign(state, change(state));
+  },
 }));
 vi.mock("@/lib/storage",()=>({
   readPhoto:async()=>new Response("image").body,
@@ -56,4 +60,25 @@ test("outsiders and direct requests fail and concurrent opens consume once",asyn
   email="a";
   expect((await open()).ok).toBe(false);
   expect(deleted).toHaveBeenCalledWith("photos/p.jpg");
+});
+
+test("gallery first views share one write and repeats need none", async () => {
+  const original = state.workouts;
+  state.workouts = Array.from({ length: 60 }, (_, i) => ({
+    ...workout, id: "w" + i, photos: [{ id: "p" + i, by: "a", once: false, seenBy: [] }],
+  }));
+  email = "b";
+  writes.mockClear();
+  try {
+    const request = new Request("https://example.test");
+    const gallery = () => Promise.all(state.workouts.map(w =>
+      GET(request, { params: Promise.resolve({ photo: w.photos[0].id }) })));
+    expect((await gallery()).every(response => response.ok)).toBe(true);
+    expect(state.workouts.every(w => w.photos[0].seenBy.join() === "b")).toBe(true);
+    await gallery();
+    expect(writes).toHaveBeenCalledTimes(1);
+  } finally {
+    state.workouts = original;
+    email = "c";
+  }
 });

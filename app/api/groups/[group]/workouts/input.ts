@@ -51,7 +51,9 @@ export async function input(request: Request): Promise<Input> {
   const bytes = await file.arrayBuffer();
   const view = new Uint8Array(bytes);
   if (view[0] !== 255 || view[1] !== 216) fail("invalid_photo");
-  await sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" })
-    .raw().toBuffer().catch(() => fail("invalid_photo"));
-  return { ...fields, bytes };
+  const clean = await sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" })
+    .autoOrient().resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 90 }).toBuffer().catch(() => fail("invalid_photo"));
+  if (clean.length > 4_000_000) fail("too_large", 413);
+  return { ...fields, bytes: Uint8Array.from(clean).buffer };
 }

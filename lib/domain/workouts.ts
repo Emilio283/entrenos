@@ -106,11 +106,15 @@ export function openOnce(workouts: Workout[], photoId: string, personId: string,
   };
 }
 
+export function ownsWorkout(workout: Pick<Workout, "createdBy" | "people">, by: string) {
+  return workout.createdBy === by && workout.people.includes(by);
+}
+
 type Edit = { type?: WorkoutType; add?: string[]; remove?: string[]; photo?: Photo | null; once?: boolean };
 
 export function editWorkout(workouts: Workout[], id: string, authorId: string, changes: Edit) {
   return modify(workouts, id, (workout) => {
-    if (workout.createdBy !== authorId) throw new Error("forbidden");
+    if (!ownsWorkout(workout, authorId)) throw new Error("forbidden");
     const kept = workout.people.filter(id => id === authorId || !changes.remove?.includes(id));
     const people = [...new Set([...kept, ...changes.add ?? []])];
     const photos = workout.photos.flatMap((photo) => {
@@ -121,7 +125,10 @@ export function editWorkout(workouts: Workout[], id: string, authorId: string, c
       if (photo.seenBy.some(id => id !== authorId)) throw new Error("seen");
       return [{ ...photo, once: changes.once }];
     });
-    if (changes.photo) photos.push(changes.photo);
+    if (changes.photo) {
+      const previous = workout.photos.find(photo => photo.by === authorId);
+      photos.push({ ...changes.photo, once: changes.once ?? previous?.once ?? changes.photo.once });
+    }
     const notes = workout.notes.filter(note => people.includes(note.by));
     return { ...workout, people, photos, notes, type: changes.type ?? workout.type };
   });
