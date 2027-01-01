@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
 import { useText } from "@/components/language";
@@ -34,6 +34,17 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);
 
+  const spread = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(entries => {
+      for (const { target, contentRect } of entries) {
+        if (target instanceof HTMLElement) target.style.setProperty("--height", contentRect.height + "px");
+      }
+    });
+    for (const column of spread.current!.children) observer.observe(column);
+    return () => observer.disconnect();
+  }, []);
+
   function close() {
     draft(undefined);
     if (editId) {
@@ -60,11 +71,13 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      <div className={s.spread} data-stack={list.length <= 2 || list.length > (Responses ? 3 : 5)}>
+      <div ref={spread} className={s.spread}>
         <Feed Responses={Responses} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
-        <Year posts={posts} compact />
+        <div className={s.annual}>
+          <Year posts={posts} compact />
+          <Album dashboard posts={posts} open={open} />
+        </div>
       </div>
-      <Album dashboard posts={posts} open={open} />
       {viewer}
       {(post || initial) && (
         <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>
