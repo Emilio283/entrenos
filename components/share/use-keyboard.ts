@@ -10,8 +10,7 @@ export function useKeyboard() {
     function position() {
       const { height, offsetTop } = viewport!;
       dialog!.style.bottom = Math.max(0, innerHeight - height - offsetTop)+"px";
-      dialog!.style.maxHeight = height+"px";
-      node.style.maxHeight = Math.max(0, height - 88)+"px";
+      dialog!.style.maxHeight = Math.max(150, height - 4)+"px";
       node.dataset.tight = String(height < 410);
       const active = document.activeElement;
       if (active?.matches("textarea,input") && node.contains(active)) {

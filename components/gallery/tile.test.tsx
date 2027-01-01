@@ -1,0 +1,45 @@
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import type { Post } from "@/lib/domain/posts";
+import { Tile } from "./tile";
+
+vi.mock("@/components/group/context", () => ({
+  useGroup: () => ({
+    id: "club", me: { id: "a" },
+    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true }],
+  }),
+}));
+vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
+
+const photo = { id: "private", by: "b", once: true, opened: false, seenBy: [] };
+const post: Post = {
+  id: "shared", date: "2026-11-24", createdAt: "", people: ["a", "b"], type: "gym",
+  notes: [], photos: [{ ...photo, by: "a", once: false, id: "public" }, photo], mine: true,
+};
+
+function tile(item: Post, person?: string, profile = false) {
+  return render(<Tile post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
+}
+
+it("uses the selected participant's cover without requesting view-once images", () => {
+  expect(tile(post)).toContain("/api/photos/public");
+  const locked = tile(post, "b");
+  expect(locked).not.toContain("<img");
+  expect(locked).toContain("View once");
+  expect(locked).toContain("/g/club/personas/b");
+  expect(tile({ ...post, photos: [{ ...photo, opened: true }] }, "b")).toContain("Already viewed");
+});
+
+it("keeps the profile caption in the same action and labels missing pictures", () => {
+  const empty = tile({ ...post, photos: [] }, "a", true);
+  expect(empty).toContain("No photo");
+  expect(empty).toContain("Gym · 24");
+  expect(empty).not.toContain("<img");
+  expect(empty).not.toContain("href=");
+});
+
+it("shows former members without a broken profile link", () => {
+  const former = tile({ ...post, people: ["c"], photos: [] });
+  expect(former).toContain("Lee");
+  expect(former).not.toContain("href=");
+});

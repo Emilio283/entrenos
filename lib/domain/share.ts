@@ -27,7 +27,12 @@ function shareGroups(state: State, me: string) {
 export function destinations(state: State, source: string, id: string, me: string) {
   const post = participant(state, source, id, me);
   const participants = state.workouts.find(w => w.id === id)!.people;
-  return shareGroups(state, me)
+  const groups = shareGroups(state, me);
+  const origin = groups.find(group => group.id === source);
+  if (!origin) throw new ShareError();
+  const names = new Map(origin.people.filter(p => p.id !== me && participants.includes(p.id))
+    .map(p => [p.id, p.name]));
+  return groups
     .map(({ id: group, name, people }) => {
       const posts = postsIn(state, group, me);
       const viewer = membersOf(state, group).filter(member => member.id === me);
@@ -35,6 +40,7 @@ export function destinations(state: State, source: string, id: string, me: strin
       const others = people.filter(p => p.id !== me && participants.includes(p.id));
       return {
         id: group, name, others: others.map(p => p.name),
+        showNames: others.length > 0 && (names.size !== others.length || others.some(p => names.get(p.id) !== p.name)),
         shared: posts.some(p => p.id === id), count: row?.count ?? 0,
       };
     });

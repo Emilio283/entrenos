@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
+import { closeForLink } from "../ui/track-back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
 import styles from "./groups.module.css";
@@ -60,9 +61,13 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
           code === "conflict" ? t[code] : t.failed);
         return;
       }
-      close();
-      if (group) router.refresh();
-      else router.push("/g/" + result.id + "/admin");
+      if (group) {
+        close();
+        router.refresh();
+      } else {
+        closeForLink(close);
+        router.replace("/g/" + result.id + "/admin");
+      }
     } catch {
       setError(t.failed);
     } finally {

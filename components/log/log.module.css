@@ -6,11 +6,16 @@
   min-width: 0;
   border: 0;
   margin: 0;
-  padding: 12px 20px 28px;
+  padding: 10px 16px 16px;
   background: var(--paper);
   color: var(--primary-text);
   gap: 8px;
 }
+.editor { min-height: 100%; flex: none; }
+.editor > button[data-kind] { border-radius: 10px; padding: 8px; font-weight: 600; }
+.editor > :not(.preview) { flex: none; }
+.editor button:focus-visible { outline: 2px solid var(--primary-text); outline-offset: -2px; }
+.editor button:enabled:active { transform: scale(.98); }
 .editor h2, .editor p { margin: 8px 0; }
 .editor h2 { font-size: 18px; }
 .editor [role=alert] { color: var(--error); }
@@ -20,7 +25,31 @@
   gap: 8px;
 }
 .bar, .once { justify-content: space-between; min-height: 44px; }
-.once input { width: 22px; height: 22px; accent-color: var(--primary-text); }
+.bar { gap: 10px; }
+.bar b { margin-left: auto; overflow-wrap: anywhere; text-align: right; }
+.once input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 48px;
+  height: 28px;
+  padding: 3px;
+  margin: 0;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--secondary-text) 76%, var(--paper));
+  cursor: pointer;
+}
+.once input::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.once input:checked { background: var(--primary-text); }
+.once input:checked::before { transform: translateX(20px); }
+.once input:disabled { opacity: .5; cursor: default; }
 .preview, .people button, .types button, .hero {
   position: relative;
   font: inherit;
@@ -34,10 +63,16 @@
 .preview {
   display: grid;
   place-items: center;
-  height: 148px;
+  flex: 1 0 96px;
+  min-height: 96px;
+  max-height: 300px;
+  border-radius: 10px;
+  overflow: hidden;
   background: var(--wash);
 }
-.preview > span:last-child, .pencil {
+.preview:has(svg) img { filter: brightness(.43); }
+.preview > svg { position: relative; color-scheme: dark; color: var(--primary-text); }
+.pencil {
   position: absolute;
   right: 12px;
   top: 12px;
@@ -50,26 +85,47 @@
   height: 44px;
 }
 
-.people { overflow-x: auto; padding: 4px; }
-.people button, .types button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  gap: 8px;
-  padding: 0 8px;
-  border: 1px solid var(--divider);
+.people {
+  overflow-x: auto;
+  padding: 3px;
+  margin: -3px;
+  gap: 10px;
+  scrollbar-width: thin;
 }
-.people button { white-space: nowrap; }
-.types { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.types button { border-color: var(--primary-text); overflow-wrap: anywhere; text-align: left; }
-.types button:first-child { grid-column: span 2; }
-.types button:first-child:not([aria-pressed]), .editor button[aria-pressed=true] {
+.people b { flex: none; margin-right: auto; }
+.people button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.people button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--primary-text); }
+.people button > svg:last-child:not(:first-child) {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  border-radius: 50%;
   background: var(--gold);
   color: var(--on-gold);
 }
-.types svg, .people button > svg:last-child:not(:first-child) { color: var(--secondary-text); flex: none; }
-.editor button[aria-pressed=true] svg:last-child, .types button:first-child:not([aria-pressed]) svg { color: var(--on-gold); }
+.types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.types button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  gap: 6px;
+  min-height: 52px;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--wash);
+}
+.types img { flex: none; border-radius: 7px; object-fit: cover; }
+.types button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--primary-text); }
+
 .done {
   height: 100dvh;
   padding: 0;
@@ -170,8 +226,14 @@
   .summary > strong { font-size: 20px; }
   .names { flex-wrap: wrap; gap: 4px; }
 }
-@media (max-height: 690px) {
-  .preview { height: 96px; }
-  .types button { min-height: 44px; }
-  .editor { padding-top: 8px; }
+@media (max-height: 700px) {
+  .editor { gap: 4px; }
+  .preview { max-height: 175px; }
+  .types button { min-height: 46px; padding: 5px; }
+}
+@media (max-height: 490px) {
+  .editor { padding-block: 4px; }
+  .editor:has(textarea:focus) :is(.bar, .once, .people) { display: none; }
+  .types { gap: 4px; }
+  .types button { min-height: 44px; padding: 4px; }
 }
