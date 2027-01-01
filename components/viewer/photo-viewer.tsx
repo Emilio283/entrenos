@@ -98,14 +98,14 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <div className={styles.names} key={post.id}>
+        <div className={styles.names} key={`names:${post.id}`}>
           {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
             <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
               replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
           ))}
         </div>
         <small>{nameOf(post.type)}</small>
-        <PostMenu key={post.id} post={post} onRemoved={onClose}
+        <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
