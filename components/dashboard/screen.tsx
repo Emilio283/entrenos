@@ -7,6 +7,7 @@ import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
+import { Done } from "@/components/log/done";
 import { Editor } from "@/components/log/editor";
 import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
@@ -21,31 +22,59 @@ import s from "./dashboard.module.css";
 
 type Props = { posts: Post[] };
 
+export function useUpload(posts: Post[], move: (date: string) => void) {
+  const router = useRouter();
+  const [saved, setSaved] = useState<{ post: Post; file: Blob | null }>();
+  const [editing, edit] = useState(false);
+
+  function close() {
+    edit(false);
+    setSaved(undefined);
+    router.refresh();
+  }
+
+  function onSaved(post: Post, file: Blob | null) {
+    move(post.date);
+    edit(false);
+    setSaved({ post, file });
+    router.refresh();
+  }
+
+  const done = saved && !editing ? <Done {...saved} posts={posts}
+    onEdit={() => edit(true)} onClose={close} /> : undefined;
+  return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
+}
+
 export function Dashboard({ posts }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
+  const upload = useUpload(posts, move);
   const [initial, draft] = useState<Draft>();
   const { capture, busy, error } = useCapture(draft, posts.find(item => item.mine)?.type);
   const input = useRef<HTMLInputElement>(null);
-  const router = useRouter();
   const query = useSearchParams();
   const editId = query.get("edit");
-  const post = posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
-  const { news, open, viewer, onEdit } = useStories(posts);
+  const post = upload.editing ?? posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
+  const others: Post[] = [];
+  const personal: Post[] = [];
+  for (const item of posts) (item.people.includes(me.id) ? personal : others).push(item);
+  const { news, open, viewer, onEdit } = useStories([...others, ...personal]);
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);
 
   const spread = useRef<HTMLDivElement>(null);
+  const empty = !posts.length;
   useEffect(() => {
+    if (!spread.current) return;
     const observer = new ResizeObserver(entries => {
       for (const { target, contentRect } of entries) {
         if (target instanceof HTMLElement) target.style.setProperty("--height", contentRect.height + "px");
       }
     });
-    for (const column of spread.current!.children) observer.observe(column);
+    for (const column of spread.current.children) observer.observe(column);
     return () => observer.disconnect();
-  }, []);
+  }, [empty]);
 
   function close() {
     draft(undefined);
@@ -56,11 +85,22 @@ export function Dashboard({ posts }: Props) {
     }
   }
 
-  function refresh() {
-    close();
-    router.refresh();
+  function saved(post: Post, file: Blob | null) {
+    if (initial || upload.editing) {
+      draft(undefined);
+      upload.onSaved(post, file);
+    } else {
+      move(post.date);
+      refresh();
+    }
   }
 
+  function refresh() {
+    close();
+    upload.close();
+  }
+
+  const back = upload.editing ? upload.back : close;
   return (
     <main className={s.page}>
       <GroupHeader>
@@ -73,7 +113,7 @@ export function Dashboard({ posts }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      {!posts.length ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
+      {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
           <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
@@ -83,10 +123,12 @@ export function Dashboard({ posts }: Props) {
         </div>
       )}
       {viewer}
-      {(post || initial) && (
-        <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>
-          <Editor posts={posts} initial={initial} post={post} onBack={close}
-            onDeleted={refresh} onSaved={(saved: Post) => { move(saved.date); refresh(); }} />
+      {(post || initial || upload.done) && (
+        <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
+          onClose={upload.done ? upload.close : back}>
+          {upload.done ? <div className={s.receipt}>{upload.done}</div> :
+            <Editor posts={posts} initial={initial} post={post} onBack={back}
+              onDeleted={refresh} onSaved={saved} />}
         </Sheet>
       )}
     </main>

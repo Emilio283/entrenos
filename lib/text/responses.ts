@@ -47,7 +47,7 @@ const en: typeof es = {
   unread: n => `Notifications, ${n} unread`,
   clear: "All caught up.",
   tag: type => `tagged you in ${type}`,
-  reacted: (type, more) => `${more ? `and ${more} others ` : ""}reacted to your ${type} workout`,
+  reacted: (type, more) => `${more ? `and ${more} ${more === "1" ? "other" : "others"} ` : ""}reacted to your ${type} workout`,
   said: (reply, text) => `${reply ? "replied to you" : "commented"}: “${text}”`,
 };
 

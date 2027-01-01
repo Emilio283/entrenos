@@ -34,22 +34,22 @@ export function Options({ close, account, remove }: { close: () => void; account
   </Overlay>;
 }
 
-export function LoginOptions({ email, back }: { email: string; back: () => void }) {
+export function LoginOptions({ email, back, verify }: { email: string; back: () => void; verify?: boolean }) {
+  const { id } = useGroup();
   const { t: { person: copy } } = useText();
   const [step, select] = useState<"switch" | "access" | "current">("switch");
   const previous = () => select("switch");
-  if (step === "current") return <div className={s.page + " " + s.solo}>
-    <Heading title={copy.current} back={previous} />
-    <p>{copy.verify}</p>
+  if (verify || step === "current") return <div className={s.page + " " + s.solo}>
+    <Heading title={verify ? copy.nextEmail : copy.current} back={verify ? back : previous} />
+    <p>{verify ? copy.verifyNew : copy.verify}</p>
     <form method="post" action="/api/auth/google">
-      <Button type="submit" className={s.primary}>{email}</Button>
+      <input type="hidden" name="group" value={id} />
+      {verify && <input type="hidden" name="new" value="1" />}
+      <Button type="submit" className={s.primary}>{verify ? copy.nextEmail : email}</Button>
     </form>
   </div>;
   return <div className={s.page + " " + s.landing}>
-    <div className={s.mosaic} aria-hidden>
-      {["gym", "natacion", "escalada"].map(type =>
-        <Image key={type} src={"/tipos/" + type + ".jpg"} alt="" width={840} height={1100} />)}
-    </div>
+    <Mosaic />
     <section>
       <Heading title={copy[step]} back={step === "switch" ? back : previous} />
       {step === "access" ? <>
@@ -63,4 +63,29 @@ export function LoginOptions({ email, back }: { email: string; back: () => void 
       </>}
     </section>
   </div>;
+}
+
+export function Mosaic() {
+  return <div className={s.mosaic} aria-hidden>
+      {["gym", "natacion", "escalada"].map(type =>
+        <Image key={type} src={"/tipos/" + type + ".jpg"} alt="" width={840} height={1100} />)}
+    </div>;
+}
+
+export function Recovery() {
+  const [open, show] = useState(false);
+  const { t: { person: copy } } = useText();
+  return <>
+    <button className={s.recovery} onClick={() => show(true)}>{copy.access}<ChevronRight aria-hidden /></button>
+    {open && <Overlay title={copy.access} kind="full" onClose={() => show(false)}>
+      <div className={s.page + " " + s.landing}>
+        <Mosaic />
+        <section>
+          <Heading title={copy.access} back={() => show(false)} />
+          <p>{copy.recovery}</p>
+          <p>{copy.restrictions}</p>
+        </section>
+      </div>
+    </Overlay>}
+  </>;
 }

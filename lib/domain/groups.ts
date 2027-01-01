@@ -180,12 +180,24 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   const name = nameOf(fields.name);
   if (email !== address && !validEmail(email)) throw new GroupError("invalidEmail");
   if (current && email !== address) {
-    if (state.people.some(p => p.email?.toLowerCase() === email)) throw new GroupError("duplicateEmail");
     const by = memberId(state, group, actor);
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
     if (state.groups.some(g => !g.deleted && g.admins.includes(current.id))) throw new GroupError("isAdmin", 403);
     if (state.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
       throw new GroupError("anotherGroup", 403);
+    if (!hasEntered(state, group, current.id) && (current.joined || state.groups.some(g =>
+      g.id !== group.id && g.people.some(member => member.id === current.id)))) {
+      const roster = { ...group, people: group.people.map(m => m.id === current.id ? departed(m) : m) };
+      return changeMember(replaceGroup(state, roster), roster, actor, { email, name }, newId);
+    }
+    const unused = state.people.find(p => p.email?.toLowerCase() === email);
+    if (unused) {
+      if (unused.joined || unused.name || unused.photo || unused.correction ||
+        state.groups.some(g => g.people.some(m => m.id === unused.id && !m.left)) ||
+        state.workouts.some(w => w.people.includes(unused.id) || w.createdBy === unused.id) ||
+        state.departures?.some(d => d.by === unused.id)) throw new GroupError("duplicateEmail");
+      state = { ...state, people: state.people.map(p => p === unused ? { ...p, email: null } : p) };
+    }
     const next = assignEmail(state, current.id, email);
     if (!address || !by) return next;
     const corrected = !current.name && !hasEntered(state, group, current.id) && name === address.split("@")[0].slice(0, 40)

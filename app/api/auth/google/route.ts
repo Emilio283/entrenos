@@ -1,4 +1,4 @@
-import { beginGoogle } from "@/lib/google";
+import { beginGoogle, verifiedChange } from "@/lib/google";
 import { currentAccount } from "@/lib/access";
 import { formOrigin, loginError } from "@/lib/login";
 
@@ -15,7 +15,20 @@ export async function POST(request: Request) {
   const origin = formOrigin(request);
   const account = await currentAccount();
   if (!origin || !account?.person) return new Response(null, { status: 403 });
-  return Response.redirect(await beginGoogle(origin, "/", {
+  const fields = await request.formData();
+  const verified = await verifiedChange.read();
+  await verifiedChange.clear();
+  if (fields.has("new")) {
+    if (!verified || verified.id !== account.person.id || verified.email !== account.email ||
+      verified.version !== account.person.version) return new Response(null, { status: 403 });
+    return Response.redirect(await beginGoogle(origin, verified.path, {
+      id: verified.id, email: verified.email, step: "new",
+    }), 303);
+  }
+  const group = account.state.groups.find(g => !g.deleted && g.id === fields.get("group") &&
+    g.people.some(m => m.id === account.person?.id && !m.left));
+  if (!group) return new Response(null, { status: 403 });
+  return Response.redirect(await beginGoogle(origin, "/g/" + group.id + "/personas/" + account.person.id, {
     id: account.person.id, email: account.email, step: "current",
   }), 303);
 }

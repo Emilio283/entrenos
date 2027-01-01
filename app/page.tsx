@@ -2,7 +2,11 @@ import { invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
 import { Button } from "@/components/ui/button";
-import Image from "next/image";
+import { Recovery } from "@/components/people/account-options";
+import { FirstPhoto } from "@/components/people/change-photo";
+import { ArrowLeft } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
+import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
 import { linkMetadata } from "@/lib/preview";
 import { DepartureUndo } from "@/components/groups/undo";
@@ -43,9 +47,10 @@ async function Home({ searchParams }: PageProps<"/">) {
   const notice = change && change.email === account?.email
     ? <DepartureUndo token={change.token} /> : null;
   const linked = params.group ?? params.grupo;
+  const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
-    : typeof linked === "string" ? "/?group=" + encodeURIComponent(linked) : "/";
+    : typeof linked === "string" ? "/?" + new URLSearchParams({ group: linked, ...(title && { title }), tried: "1" }) : "/";
   const choose = params.local === "1" && localAccounts().length > 0;
   const user = await identity();
   if (!account && user && !choose) {
@@ -57,20 +62,26 @@ async function Home({ searchParams }: PageProps<"/">) {
       const member = membersOf(state, group.id).find(m => m.id === owner.id)!;
       const count = group.count;
       const t = text[(await preferences()).language].person;
-      const photo = owner.photo ?? (!owner.joined && user.picture);
-      return <main className={styles.page}>
-        <form className={styles.stack} style={{maxWidth: 400, margin: "8vh auto"}} action="/api/me/confirm" method="post">
-          <h1>{group.name}</h1>
-          {photo && <Image unoptimized className="avatar" src={photo} alt="" width={88} height={88} />}
-          <p>{user.email}</p>
-          {!owner.joined && count > 0 && <strong>{t.history(count)}</strong>}
+      const photo = owner.photo ?? (!owner.joined ? user.picture : null) ?? null;
+      const history = !owner.joined && count > 0;
+      return <main className={personal.page + " " + personal.solo}>
+        <header className={personal.head}>
+          <form action="/api/auth/logout" method="post">
+            <IconButton type="submit" icon={ArrowLeft} label={text[(await preferences()).language].back} />
+          </form>
+          <h1>{history ? t.history(count) : t.appear}</h1>
+        </header>
+        <form action="/api/me/confirm" method="post" encType="multipart/form-data">
           <input type="hidden" name="id" value={owner.id} />
           <input type="hidden" name="returnTo" value={path} />
-          <label>{t.name}<input name="name" required pattern=".*\S.*" maxLength={40}
+          {history && <p>{member.name} · {group.name}</p>}
+          <div className={personal.portrait}><FirstPhoto person={{ id: owner.id, name: user.name || member.name, photo }} /></div>
+          <label className={personal.field}>{t.name}<input name="name" required pattern=".*\S.*" maxLength={40}
             defaultValue={user.name || member.name} /></label>
-          <Button type="submit">{t.enter}</Button>
-          {!owner.joined && count > 0 && <button name="reject" formNoValidate>{t.wrong(member.name)}</button>}
-        </form><SignOut />
+          <p>{t.applies}</p>
+          <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
+          {history && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
+        </form>
       </main>;
     }
   }
@@ -85,15 +96,16 @@ async function Home({ searchParams }: PageProps<"/">) {
       : params.groups ? null : soleGroup(groups, home);
     if (target) redirect("/g/" + target.id + (linked && groups.length > 1 ? "?welcome=1" : ""));
   }
-  if (!choose && typeof linked === "string" && linked) {
-    return <Invitation group={linked} signedIn={!!account} wrong={params.tried === "1"}
-      title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
+  if (account && !choose && typeof linked === "string" && linked) {
+    return <Invitation group={linked} signedIn wrong={params.tried === "1"}
+      title={title} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
     return <>{notice}{account?.person && !groups.length &&
       <Link className={styles.action} href="/historial">{text[(await preferences()).language].person.past}</Link>}
-      <Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined} denied={!!linked}
-      choose={choose} error={params.error === "login"} path={path} /></>;
+      <Entry email={account?.email} title={linked ? title : undefined} denied={!!linked}
+      choose={choose} error={params.error === "login"} path={path} />
+      {!account && !choose && <Recovery />}</>;
   }
   const { language } = await preferences();
   const t = text[language].groups;

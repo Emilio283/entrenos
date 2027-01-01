@@ -99,7 +99,7 @@ it("keeps one-time photos out of the strip and feed image requests", () => {
   expect(feed([privatePost], [privatePost])).not.toContain("/api/photos/first");
 });
 
-it("offers edit and group management on the shared viewer with the latest photo", () => {
+it("offers editing the latest photo without a group picker", () => {
   const edit = vi.fn();
   const post: Post = {
     id: "mine", date: group.today, type: "gym", people: ["5"], photos: [], notes: [],
@@ -113,7 +113,7 @@ it("offers edit and group management on the shared viewer with the latest photo"
       const props: PhotoViewerProps = viewer.props;
       expect(props.posts).toEqual([updated]);
       expect(props.onEdit).toBe(edit);
-      expect(props.onGroups).toBe(edit);
+      expect(props.onGroups).toBeUndefined();
     }
     return null;
   }
@@ -160,4 +160,18 @@ it("omits the trailing period on Spanish recent dates", () => {
   </LanguageProvider>);
   expect(html).toContain("26 nov ·");
   expect(html).toContain("26 nov</time>");
+});
+
+it("allows the activity and time to use the remaining byline width without clipping", () => {
+  const label = css.match(/article > div:first-child > small\s*\{([^}]*)\}/)?.[1];
+  expect(label).not.toContain("max-width");
+  expect(label).toContain("white-space: normal");
+  expect(label).toContain("overflow-wrap: anywhere");
+});
+
+it("fills the desktop upload sheet only on Done and removes its close bar", () => {
+  expect(css).toMatch(/dialog\[data-kind="bottom"\]:has\(> \.receipt\)\s*\{[^}]*padding: 0;[^}]*max-height: 96dvh/);
+  expect(css).toContain('dialog > div:has(+ .receipt) { display: none; }');
+  expect(css).toContain('.receipt > main { height: min(844px, 96dvh); }');
+  expect(css).toContain('.receipt [data-size="34"] { --face: 30px; }');
 });

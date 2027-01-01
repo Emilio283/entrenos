@@ -13,6 +13,7 @@ type Login = {
   path: string;
 };
 
+export const verifiedChange = signedCookie<{ id: string; email: string; path: string; version?: string }>("verified_change", 600);
 const pending = signedCookie<Login>("login", 600);
 
 export function returnPath(input: string | null) {

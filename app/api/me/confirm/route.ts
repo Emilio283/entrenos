@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       const owner = state.people.find(p => p.id === form.get("id") && p.email?.toLowerCase() === user.email);
       if (!owner || owner.name || (owner.version ?? "") !== user.version || !invitation(state, user.email, path)) return state;
       if (reject) {
-        if (owner.joined || owner.correction || state.groups.some(g => g.admins.includes(owner.id))) return state;
+        if (owner.joined || state.groups.some(g => g.admins.includes(owner.id))) return state;
         return { ...state, people: state.people.map(p => p === owner
           ? { ...owner, email: null, version: crypto.randomUUID() } : p) };
       }

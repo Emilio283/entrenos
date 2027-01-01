@@ -28,12 +28,25 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
   const group = state.groups.find((group) => group.id === groupId);
   if (!group || group.deleted) return [];
   const profiles = new Map(state.people.map((person) => [person.id, person]));
-  return (history ? group.people : currentMembers(group)).flatMap(person => {
+  const members = (history ? group.people : currentMembers(group)).flatMap(person => {
     const { id } = person;
     const profile = profiles.get(id);
     if (!profile) return [];
     return [{ ...person, name: profile.name ?? person.name, photo: profile.photo, joined: profile.joined }];
   });
+  const names = new Map<string, string[]>();
+  for (const member of members) {
+    if (!profiles.get(member.id)?.name) continue;
+    const ids = names.get(member.name) ?? [];
+    ids.push(member.id);
+    names.set(member.name, ids);
+  }
+  for (const member of members) {
+    const ids = names.get(member.name);
+    if (ids && ids.length > 1 && ids.includes(member.id))
+      member.name += " · " + String(ids.indexOf(member.id) + 1).padStart(2, "0");
+  }
+  return members;
 }
 
 function project(group: Group, workout: Workout): Workout | undefined {

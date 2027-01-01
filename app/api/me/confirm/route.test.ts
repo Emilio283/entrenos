@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import sharp from "sharp";
+import { undoEmail } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
 import { endSession } from "@/lib/session";
 import { POST } from "./route";
@@ -35,11 +36,17 @@ function submit(fields: Record<string, string | Blob>) {
 
 test("a rejected correction signs out without destroying the admin's undo", async () => {
   state.people[0].correction = { id: "key", group: "g", old: "old@example.test", by: "admin", at: new Date().toISOString() };
+  state.people.push({ ...state.people[0], id: "admin", email: "admin@example.test", joined: true });
+  state.groups[0].admins.push("admin");
+  state.groups[0].people.push({ id: "admin", name: "Admin" });
   const before = structuredClone(state);
   const result = await submit({ reject: "1" });
   expect(result.headers.get("location")).toBe(origin + "/no-soy");
-  expect(state).toEqual(before);
+  expect(state.people[0].correction).toEqual(before.people[0].correction);
+  expect(state.people[0].email).toBeNull();
+  expect((await submit({})).status).toBe(403);
   expect(endSession).toHaveBeenCalled();
+  expect(undoEmail(state, "admin@example.test", "key").people[0].email).toBe("old@example.test");
 });
 
 test("a stale invitation cannot confirm a different group", async () => {

@@ -8,8 +8,8 @@ import { useEffect, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
 import { settingsGroups } from "./settings-groups";
-import { Faces } from "@/components/ui/faces";
-import { Overlay } from "@/components/ui/overlay";
+import { finishField } from "./profile-account";
+import { GroupMenu } from "./profile-groups";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Sheet } from "@/components/ui/sheet";
@@ -19,12 +19,14 @@ import type { Language, Theme } from "@/lib/domain/types";
 import { ChangePhoto } from "./change-photo";
 import s from "./account.module.css";
 
-type Props = { email: string; theme: Theme | null; language: Language | null; line: string; muted: boolean };
+type Props = { originalName?: string; email: string; theme: Theme | null; language: Language | null; line: string; muted: boolean };
 type Changes = Parameters<typeof setPreferences>[0];
 
-export function Account({ email, theme, language, line, muted }: Props) {
-  const { t, locale } = useText();
+export function Account({ originalName, email, theme, language, line, muted }: Props) {
+  const { t } = useText();
   const { id, me, name } = useGroup();
+  const profileName = originalName ?? me.name;
+  const [status, setStatus] = useState("");
   const router = useRouter();
   const undo = useUndo();
   const [open, show] = useState(false);
@@ -32,6 +34,10 @@ export function Account({ email, theme, language, line, muted }: Props) {
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const copy = t.person;
+
+  function finish(event: React.KeyboardEvent<HTMLInputElement>) {
+    finishField(event, () => warn(""));
+  }
 
   function save(changes: Changes, previous?: Changes) {
     fail(false);
@@ -52,10 +58,26 @@ export function Account({ email, theme, language, line, muted }: Props) {
   const [invalid, warn] = useState("");
   const Alert = muted ? BellOff : Bell;
   useEffect(() => {
-    if (location.hash === "#settings") {
-      const frame = requestAnimationFrame(() => show(true));
-      return () => cancelAnimationFrame(frame);
+    const openSettings = () => {
+      if (location.hash !== "#settings") return;
+      show(true);
+      history.replaceState(history.state, "", location.pathname + location.search);
+    };
+    window.addEventListener("hashchange", openSettings);
+    const hash = location.hash;
+    let frame = 0;
+    if (["#settings", "#verify", "#taken"].includes(hash)) {
+      frame = requestAnimationFrame(() => {
+        show(true);
+        switchAccount(hash === "#verify");
+        setStatus(hash);
+        history.replaceState(history.state, "", location.pathname + location.search);
+      });
     }
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openSettings);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -78,6 +100,7 @@ export function Account({ email, theme, language, line, muted }: Props) {
   }
 
   function close() {
+    setStatus("");
     if (account) switchAccount(false);
     else { show(false); warn(""); }
   }
@@ -85,24 +108,25 @@ export function Account({ email, theme, language, line, muted }: Props) {
   return <>
     <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>
     <Sheet open={open} title={copy.settings} kind="full" onClose={close}>
-      {account ? <LoginOptions email={email} back={close} /> : <div className={s.page}>
+      {account ? <LoginOptions verify={status === "#verify"} email={email} back={close} /> : <div className={s.page}>
         <Heading title={copy.settings} back={close}>
           <IconButton label={copy.options} icon={Ellipsis} aria-expanded={menu}
             onClick={e => { e.currentTarget.focus(); toggle(true); }} />
         </Heading>
         {menu && <Options close={() => toggle(false)} remove={remove}
           account={() => { toggle(false); switchAccount(true); }} />}
+        {status === "#taken" && <p role="alert">{copy.taken}</p>}
         <div className={s.split}>
           <section>
             <div className={s.portrait}><ChangePhoto /></div>
             <label className={s.field}>{copy.name}
-              <input key={me.name} defaultValue={me.name} required aria-invalid={!!invalid}
+              <input onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
                 onChange={e => {
                   const value = e.target.value.trim();
                   warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
                 }} onBlur={e => {
                   const value = e.target.value.trim();
-                  if (!invalid && value !== me.name) save({ name: value }, { name: me.name });
+                  if (!invalid && value !== profileName) save({ name: value }, { name: profileName });
                 }} />
             </label>
             {(invalid || failed) && <p role="alert">{invalid || t.saveFailed}</p>}
@@ -132,22 +156,15 @@ export function Account({ email, theme, language, line, muted }: Props) {
               {muted ? copy.muted : copy.alerts}<Alert aria-hidden />
             </button>
             <label className={s.field}>{copy.line}
-              <input key={line} defaultValue={line} placeholder={copy.blank} maxLength={280} onBlur={e => {
+              <input onKeyDown={finish} key={line} defaultValue={line} placeholder={copy.blank} maxLength={280} onBlur={e => {
                 if (line !== e.target.value) save({ line: e.target.value }, { line });
               }} />
             </label>
             {data && data.groups.length > 1 && <button className={s.row}
               onClick={e => { e.currentTarget.focus(); showList(true); }}>{copy.groups}<ChevronRight aria-hidden /></button>}
             {data?.past && <Link className={s.row} href="/historial">{copy.past}<ChevronRight aria-hidden /></Link>}
-            {list && <Overlay kind="menu" title={copy.groups} onClose={() => showList(false)}>
-              <div className={s.menu}>
-                <div className={s.identity}>{copy.groups}</div>
-                {data?.groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}
-                  href={"/g/" + g.id + "/personas/" + me.id + "#settings"} onClick={() => showList(false)}>
-                  <strong>{g.name}</strong><Faces people={g.faces} /><b>{g.count.toLocaleString(locale)}</b>
-                </Link>)}
-              </div>
-            </Overlay>}
+            {list && data && <GroupMenu title={copy.groups} person={me.id} groups={data.groups}
+              settings close={() => showList(false)} />}
           </section>
         </div>
       </div>}

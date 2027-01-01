@@ -9,10 +9,32 @@ function endpoint(group: string, post: string) {
   return `/api/groups/${encodeURIComponent(group)}/workouts/${encodeURIComponent(post)}/`;
 }
 
-async function read(url: string, signal?: AbortSignal): Promise<Summary> {
-  const result = await fetch(url + "comments", { signal });
-  if (!result.ok) throw new Error();
+async function read<T = Summary>(url: string, signal?: AbortSignal): Promise<T> {
+  const result = await fetch(url, { signal });
+  if (!result.ok) throw result;
   return result.json();
+}
+
+const batches = new Map<string, { ids: Set<string>; result: Promise<Record<string, Summary>> }>();
+
+export async function feedSummary(group: string, me: string, post: string) {
+  const key = JSON.stringify([group, me]);
+  let batch = batches.get(key);
+  if (!batch) {
+    const ids = new Set<string>();
+    const result = new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => {
+      batches.delete(key);
+      const params = new URLSearchParams();
+      ids.forEach(id => params.append("post", id));
+      return read<Record<string, Summary>>(endpoint(group, post) + "comments?" + params);
+    });
+    batch = { ids, result };
+    batches.set(key, batch);
+  }
+  batch.ids.add(post);
+  const results = await batch.result;
+  if (!Object.hasOwn(results, post)) throw new Response(null, { status: 404 });
+  return results[post];
 }
 
 export function preloadThreads(threads: Threads, posts: Post[], index: number, group: string) {
@@ -23,8 +45,13 @@ export function preloadThreads(threads: Threads, posts: Post[], index: number, g
   if (index < 0) return;
   for (const post of neighbors) {
     if (!post || threads.has(post) || post.photos.some(photo => photo.once)) continue;
-    threads.set(post, read(endpoint(group, post.id)).catch(() => undefined));
+    threads.set(post, read(endpoint(group, post.id) + "comments").catch(() => undefined));
   }
+}
+
+export function afterReadFailure(previous: Summary | undefined, error: unknown) {
+  if (error instanceof Response && [401, 403, 404].includes(error.status)) return undefined;
+  return previous;
 }
 
 export function useThread(post: Post, full: boolean, threads?: Threads) {
@@ -33,7 +60,8 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"read" | "write">();
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -48,16 +76,18 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       try {
         const cached = preload;
         preload = undefined;
-        const summary = (cached && await cached) ?? await read(url, controller.signal);
+        const summary = full
+          ? (cached && await cached) ?? await read<Summary>(url + "comments", controller.signal)
+          : await feedSummary(id, me.id, post.id);
         if (current === version) {
           setData(summary);
           if (full && !summary.comments) timer = window.setTimeout(refresh, 3000);
-          setFailed(false);
+          setFailed(undefined);
         }
-      } catch {
+      } catch (error) {
         if (!controller.signal.aborted && current === version) {
-          setData(undefined);
-          setFailed(true);
+          setData(previous => afterReadFailure(previous, error));
+          setFailed("read");
         }
       }
     }
@@ -66,7 +96,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       if (change.key === key) {
         version++;
         setData(change.summary);
-        setFailed(false);
+        setFailed(undefined);
       }
     }
     refresh();
@@ -79,7 +109,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("responses", receive);
     };
-  }, [key, url, full, publicPost, threads]);
+  }, [key, url, full, publicPost, threads, id, me.id, post.id, attempt]);
 
   async function write(method: string, body: object) {
     setPending(true);
@@ -92,11 +122,11 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
       return true;
     } catch {
-      setFailed(true);
+      setFailed("write");
       return false;
     } finally {
       setPending(false);
     }
   }
-  return { data, failed, pending, write, key };
+  return { data, failed, pending, write, key, retry: () => setAttempt(n => n + 1) };
 }

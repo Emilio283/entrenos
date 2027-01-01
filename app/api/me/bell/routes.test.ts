@@ -44,14 +44,16 @@ test("retries, group isolation, text, ownership, undo and cleanup", async () => 
   expect(result.reactions).toHaveLength(1);
   expect(result.comments[0].text).toBe(text);
   expect((await (await notes.GET(req({}), context("h"))).json()).comments).toEqual([]);
-  expect((await (await GET()).json()).rows).toEqual([]);
+  expect((await (await POST()).json()).rows).toEqual([]);
   const { id } = result.comments[0];
   login("a");
   expect((await notes.DELETE(req({ id }), context())).status).toBe(403);
-  expect((await (await GET()).json()).rows).toHaveLength(2);
+  expect((await (await POST()).json()).rows).toHaveLength(2);
   login("b");
   expect((await (await notes.DELETE(req({ id }), context())).json()).count).toBe(0);
-  expect((await (await notes.PATCH(req({ id }), context())).json()).count).toBe(1);
+  expect(JSON.stringify(state)).not.toContain(text);
+  expect((await notes.PATCH(req({ id, text: "changed" }), context())).status).toBe(400);
+  expect((await (await notes.PATCH(req({ id, text }), context())).json()).comments[0].text).toBe(text);
   expect(pruneResponses({ ...state, workouts: [] }).responses).toEqual([]);
   state.workouts[0].shares.shift();
   expect(pruneResponses(state).responses).toEqual([]);
@@ -63,21 +65,23 @@ test("unopened photos hide text even in replies", async () => {
   login("c");
   await notes.POST(req({ text: "secret", replyTo: "b" }), context());
   login("b");
-  expect((await (await GET()).json()).rows[0].kind).toBe("reply");
+  expect((await (await POST()).json()).rows[0].kind).toBe("reply");
   state.workouts[0].photos.push({ id: "f", once: true, by: "a", seenBy: [] });
   expect(await (await notes.GET(req({}), context())).json()).toEqual({ count: 2 });
   state.workouts[0].notes.push({ by: "a", text: "hidden caption" });
   expect(await (await GET()).text()).not.toMatch(/secret|hidden caption/);
+  expect(await (await POST()).text()).not.toMatch(/secret|hidden caption/);
   expect((await PUT(req({ kind: "clap" }), context())).status).toBe(403);
   state.workouts[0].photos[0].seenBy.push("b");
   expect(await (await GET()).text()).not.toContain("hidden caption");
+  expect(await (await POST()).text()).not.toContain("hidden caption");
   expect(await (await notes.GET(req({}), context())).text()).not.toContain("hidden caption");
 });
 
 test("tags use the actor and event time, grouped reactions clear on opening", async () => {
   const at = "2026-02-01T00:00:00.000Z";
   state = syncResponses(state, { ...state, workouts: state.workouts.map(w => ({ ...w, people: ["a", "b"] })) }, "a", at);
-  expect((await (await GET()).json()).rows[0]).toMatchObject({ kind: "tag", at, by: "a" });
+  expect((await (await POST()).json()).rows[0]).toMatchObject({ kind: "tag", at, by: "a" });
   await PUT(req({ kind: "clap" }), context());
   login("c");
   await PUT(req({ kind: "fire" }), context());
@@ -85,7 +89,7 @@ test("tags use the actor and event time, grouped reactions clear on opening", as
   const list = await (await POST()).json();
   expect(list.rows).toHaveLength(1);
   expect(list.rows[0].more).toBe(1);
-  expect((await (await GET()).json()).read >= list.rows[0].at).toBe(true);
+  expect(await (await GET()).json()).toEqual({ unread: 0 });
 });
 
 test("access is checked again when the write retries", async () => {
@@ -100,7 +104,7 @@ test("changing and withdrawing a reaction leaves no notification", async () => {
     expect(data.reactions.map((r: { kind: string }) => r.kind)).toEqual(kind ? [kind] : []);
   }
   login("a");
-  expect((await (await GET()).json()).rows).toEqual([]);
+  expect((await (await POST()).json()).rows).toEqual([]);
 });
 
 test("bell includes the originating group's custom type and picture for each viewer", async () => {
@@ -109,7 +113,7 @@ test("bell includes the originating group's custom type and picture for each vie
   state.workouts[0].type = type.id;
   await PUT(req({ kind: "fire" }), context("h"));
   login("a");
-  const { groups, rows } = await (await GET()).json();
+  const { groups, rows } = await (await POST()).json();
   expect(rows[0].group).toBe("h");
   expect(groups[1].types).toContainEqual({ ...type, own: true });
   expect(groups[0].types).toContainEqual({ ...type, own: false });
@@ -139,7 +143,7 @@ test("removing a private photo cannot reveal its comments in the thread or bell"
   expect(await (await notes.GET(req({}), context())).text()).toContain("secret");
   login("c");
   expect(await (await notes.GET(req({}), context())).text()).not.toContain("secret");
-  expect(await (await GET()).text()).not.toContain("secret");
+  expect(await (await POST()).text()).not.toContain("secret");
   const result = await notes.POST(req({ text: "public" }), context());
   expect(await result.text()).not.toContain("secret");
 });
@@ -152,19 +156,19 @@ test("opening the bell twice keeps hidden comments unread until shown", async ()
   login("b");
   for (let i = 0; i < 2; i++) expect(await (await POST()).text()).not.toContain("hidden");
   state.workouts[0].photos[0].seenBy.push("b");
-  expect((await (await GET()).json()).rows).toMatchObject([{ unread: true, note: { text: "hidden" } }]);
+  expect(await (await GET()).json()).toEqual({ unread: 1 });
   expect((await (await POST()).json()).rows[0].unread).toBe(true);
-  expect((await (await GET()).json()).rows[0].unread).toBe(false);
+  expect((await (await POST()).json()).rows[0].unread).toBe(false);
 });
 
 test("legacy participants never gain tags from unrelated edits", async () => {
   state.workouts[0].people.push("b");
-  expect((await (await GET()).json()).rows).toEqual([]);
+  expect((await (await POST()).json()).rows).toEqual([]);
   const workouts = state.workouts.map(w => ({ ...w, people: [...w.people, "c"] }));
   state = syncResponses(state, { ...state, workouts }, "a", "2");
-  expect((await (await GET()).json()).rows).toEqual([]);
+  expect((await (await POST()).json()).rows).toEqual([]);
   login("c");
-  expect((await (await GET()).json()).rows[0].kind).toBe("tag");
+  expect((await (await POST()).json()).rows[0].kind).toBe("tag");
 });
 
 test("retries with one submission id create one comment and reject conflicting reuse", async () => {
@@ -185,5 +189,29 @@ test("group departure hides the same private text as workout departure", async (
   state = updateRole(state, "g", "a@example.test", "a", "leave");
   login("c");
   expect(await (await notes.GET(req({}), context())).text()).not.toContain("secret");
-  expect(await (await GET()).text()).not.toContain("secret");
+  expect(await (await POST()).text()).not.toContain("secret");
+});
+
+test("polling only returns a count and opening limits the newest notices", async () => {
+  const comments = Array.from({ length: 55 }, (_, i) => ({
+    id: String(i), by: "b", at: new Date(i).toISOString(), text: "message", replyTo: null
+  }));
+  state.responses = [{ group: "g", workout: "p", comments, reactions: [] }];
+  login("a");
+  expect(await (await GET()).json()).toEqual({ unread: 55 });
+  const { rows } = await (await POST()).json();
+  expect(rows).toHaveLength(50);
+  expect(rows[0].note.id).toBe("54");
+});
+
+test("feed batches omit text, locked reactions and workouts from other groups", async () => {
+  await notes.POST(req({ text: "private" }), context());
+  await PUT(req({ kind: "heart" }), context());
+  const request = new Request("https://example.test?post=p&post=missing");
+  const read = async () => (await notes.GET(request, context())).json();
+  expect(await read()).toMatchObject({ p: { count: 1, comments: [], reactions: [{ kind: "heart" }] } });
+  state.workouts[0].photos.push({ id: "once", by: "a", once: true, seenBy: [] });
+  expect(await read()).toEqual({ p: { count: 1 } });
+  state.workouts[0].shares.shift();
+  expect(await read()).toEqual({});
 });

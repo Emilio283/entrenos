@@ -12,7 +12,7 @@ const limit = 1024 * 1024;
 export function canRead(state: State, viewer: string, url: string) {
   const owner = state.people.find(p => p.photo === url);
   return !!owner && state.groups.some(group =>
-    currentMembers(group).some(p => p.id === viewer) && currentMembers(group).some(p => p.id === owner.id));
+    currentMembers(group).some(p => p.id === viewer) && group.people.some(p => p.id === owner.id));
 }
 
 export async function readBytes(source: Request | Response) {

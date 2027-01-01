@@ -1,3 +1,4 @@
+import { toggleShare } from "@/app/api/groups/[group]/workouts/[id]/shares/toggle";
 import { PUT as PUTStyle } from "@/app/api/groups/[group]/workouts/[id]/shares/message/route";
 import { messageDraft } from "./draft";
 import { PATCH } from "@/app/api/groups/[group]/workouts/[id]/route";
@@ -268,4 +269,22 @@ it("shows row names only when the companions differ from the receipt", () => {
   expect(rows()).toEqual([false, false]);
   state.groups[1].people.push({ id: "1", name: "P1" });
   expect(rows()).toEqual([false, true]);
+});
+
+it("omits former members from destination names and receipts", () => {
+  const state = fixture();
+  state.groups[0].people[1].left = true;
+  state.groups[1].people.push({ id: "1", name: "Former", left: true });
+  expect(destinations(state, "a", "w", "0").map(row => row.others)).toEqual([[], []]);
+});
+
+it("restores the old share only while the workout is unchanged", () => {
+  const state = share(fixture());
+  const original = state.workouts[0].shares[1];
+  original.sharedAt = "2025-01-01";
+  state.groups[1].people.push({ id: "1", name: "Former", left: true, leftAt: "2025-02-01" });
+  const removed = toggleShare(state, "a", "w", "0", "b", false);
+  expect(toggleShare(removed, "a", "w", "0", "b", true).workouts[0].shares[1]).toEqual(original);
+  removed.workouts[0].notes.push({ by: "1", text: "New" });
+  expect(postsIn(toggleShare(removed, "a", "w", "0", "b", true), "b", "0")[0].people).toEqual(["0"]);
 });

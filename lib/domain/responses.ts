@@ -16,7 +16,7 @@ export type Thread = {
   comments: Note[];
   locks?: { photo: string; readers: string[]; comments: string[] }[];
   tags?: (Event & { to: string })[];
-  deleted?: { note: Note; until: string }[];
+  deleted?: { note: Note; until: string; digest?: string }[];
 };
 export type Summary = { count: number; reactions?: Reaction[]; comments?: Note[] };
 
@@ -42,12 +42,22 @@ function visible(data: Thread, post: Post, me: string, members: Member[]): Summa
   return { count, comments, reactions: data.reactions.filter(r => ids.has(r.by)) };
 }
 
+export function feedSummaries(state: State, group: string, me: string, ids: Set<string>) {
+  const members = membersOf(state, group);
+  const pairs = postsIn(state, group, me).filter(post => ids.has(post.id)).map(post => {
+    const view = visible(thread(state, group, post.id), post, me, members);
+    if (view.comments) view.comments = [];
+    return [post.id, view] as const;
+  });
+  return Object.fromEntries(pairs);
+}
+
 export class ResponseError extends Error {
   constructor(readonly status: number) { super(); }
 }
 
 export function respond(state: State, group: string, workout: string, me: string,
-  action: string, body: Record<string, unknown>, at: string) {
+  action: string, body: Record<string, unknown>, at: string, digest: (text: string) => string) {
   const post = postsIn(state, group, me).find(p => p.id === workout);
   if (!post) throw new ResponseError(404);
   const members = membersOf(state, group);
@@ -85,15 +95,17 @@ export function respond(state: State, group: string, workout: string, me: string
       if (!note) throw new ResponseError(404);
       if (note.by !== me) throw new ResponseError(403);
       next.comments = next.comments.filter(c => c !== note);
-      next.deleted.push({ note, until: new Date(Date.parse(at) + 15000).toISOString() });
+      next.deleted.push({ note: { ...note, text: "" }, digest: digest(note.text), until: new Date(Date.parse(at) + 15000).toISOString() });
       break;
     }
     case "restore": {
       const entry = next.deleted.find(d => d.note.id === id);
       if (!entry) throw new ResponseError(404);
       if (entry.note.by !== me) throw new ResponseError(403);
+      if (entry.digest && (typeof text !== "string" || digest(text) !== entry.digest)) throw new ResponseError(400);
+      const note = entry.digest && typeof text === "string" ? { ...entry.note, text } : entry.note;
       next.deleted = next.deleted.filter(d => d !== entry);
-      next.comments = [...next.comments, entry.note].sort((a, b) => a.at.localeCompare(b.at));
+      next.comments = [...next.comments, note].sort((a, b) => a.at.localeCompare(b.at));
       break;
     }
     default: throw new ResponseError(400);
@@ -111,48 +123,58 @@ export type Notice = Event & {
   note?: Pick<Note, "id" | "text">;
 };
 
-export function inbox(state: State, email: string, me: string, deferred: Record<string, string> = {}) {
+export function inbox(state: State, email: string, me: string, deferred?: Record<string, string>) {
   const person = state.people.find(p => p.id === me);
   const read = person?.bellReadAt ?? "";
   const rows: Notice[] = [];
-  const groups = groupsOf(state, email).map(group => {
+  let unread = 0;
+  function add(row: Notice) {
+    if (person?.muted?.includes(row.group)) return;
+    if (row.unread) unread++;
+    if (deferred) rows.push(row);
+  }
+  const memberships = groupsOf(state, email);
+  const groups = memberships.flatMap(group => {
     const { id, name } = group;
     const members = membersOf(state, id);
-    for (const post of postsIn(state, id, me)) {
-      const data = thread(state, id, post.id);
+    const threads = new Map(state.responses?.filter(r => r.group === id).map(r => [r.workout, r]));
+    for (const post of threads.size ? postsIn(state, id, me) : []) {
+      const data = threads.get(post.id);
+      if (!data) continue;
       const base = { group: id, post };
       const view = visible(data, post, me, members);
       const key = JSON.stringify([id, post.id]);
       const last = person?.bellDeferred?.[key] ?? read;
-      if (!view.comments && (data.comments.length || data.reactions.length)) deferred[key] = last;
+      if (deferred && !view.comments && (data.comments.length || data.reactions.length)) deferred[key] = last;
       if (post.people.includes(me)) {
         const tag = data.tags?.find(t => t.to === me);
         if (tag && tag.by !== me && members.some(m => m.id === tag.by))
-          rows.push({ ...base, kind: "tag", unread: tag.at > read, by: tag.by, at: tag.at });
+          add({ ...base, kind: "tag", unread: tag.at > read, by: tag.by, at: tag.at });
         const others = view.reactions?.filter(r => r.by !== me).sort((a, b) => b.at.localeCompare(a.at));
-        if (others?.length) rows.push({ ...base, ...others[0], kind: "reaction", unread: others[0].at > last, more: others.length - 1 });
+        if (others?.length) add({ ...base, ...others[0], kind: "reaction", unread: others[0].at > last, more: others.length - 1 });
       }
       for (const { by, at, replyTo, id, text } of view.comments ?? []) {
         if (by === me || (replyTo !== me && !post.people.includes(me))) continue;
-        rows.push({ ...base, by, at, unread: at > last, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
+        add({ ...base, by, at, unread: at > last, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
       }
     }
+    if (!deferred) return [];
     return { id, name, members, history: historyOf(state, id), types: typesIn(state, group) };
   });
   const corrections = state.people.flatMap(p => {
     const c = p.correction;
-    if (!c) return [];
-    const group = state.groups.find(g => g.id === c.group);
-    const members = groups.find(g => g.id === c.group)?.members;
-    const target = members?.find(m => m.id === p.id);
+    if (!c || !canUndoEmail(c.at)) return [];
+    const group = memberships.find(g => g.id === c.group);
+    const target = group && membersOf(state, group.id).find(m => m.id === p.id);
     if (!group || !target || (p.id !== me && !group.admins.includes(me))) return [];
     const actor = historyOf(state, group.id).find(m => m.id === c.by);
     if (!actor) return [];
     const by = actor.name;
     return [{ id: c.id, at: c.at, by, who: target.name, mine: me === p.id,
-      undo: canUndoEmail(c.at) }];
+      email: me === p.id ? p.email : undefined, undo: true }];
   });
-  return { corrections, rows: rows.filter(row => !person?.muted?.includes(row.group)).sort((a, b) => b.at.localeCompare(a.at)), groups, read };
+  unread += corrections.filter(c => c.at > read).length;
+  return { corrections, rows: rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50), groups, read, unread };
 }
 
 function privatePhotos(state: State, group: string, workout?: Workout) {
