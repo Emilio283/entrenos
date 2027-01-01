@@ -49,7 +49,7 @@
   font-size: 14px;
   font-weight: 700;
 }
-.row small { color: var(--secondary-text); font-size: 13px; }
+.row small { max-width: 32%; overflow-wrap: anywhere; color: var(--secondary-text); font-size: 13px; }
 .photos {
   position: relative;
   flex: 1;
@@ -89,12 +89,13 @@
   display: grid;
   place-items: center;
   position: relative;
-  width: 46px;
-  height: 46px;
-  border: 1px dashed var(--secondary-text);
+  flex: 0 0 48px;
+  height: 56px;
+  border: 1px dashed color-mix(in srgb, var(--secondary-text) 45%, transparent);
   border-radius: 6px;
   color: var(--secondary-text);
 }
+.slot svg { opacity: .75; }
 .slot input {
   position: absolute;
   inset: 0;

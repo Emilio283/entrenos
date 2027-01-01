@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { canAttach } from "@/components/news/rules";
@@ -33,6 +34,7 @@ export function Day({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
 
 function DayFeed({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
   const { id, me, members, today } = useGroup();
+  const { nameOf } = useTypes();
   const { t, locale } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
   const [selected, select] = useState<string>();
@@ -71,7 +73,7 @@ function DayFeed({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
                   </Link>
                 ))}
               </div>
-              <small>{t.types[post.type]}</small>
+              <small>{nameOf(post.type)}</small>
               <PostMenu post={post} onEdit={() => onEdit(post)} />
             </div>
             <div className={styles.media}>
