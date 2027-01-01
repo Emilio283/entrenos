@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   try {
     const { email, path } = await finishGoogle(url);
     return await login(email, path, url.origin);
-  } catch {
-    return loginError(url.origin);
+  } catch (error) {
+    return loginError(url.origin, error);
   }
 }
