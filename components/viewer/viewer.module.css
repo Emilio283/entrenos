@@ -5,7 +5,7 @@
 }
 
 .viewer {
-  --responses: min(196px, 54dvh);
+  --responses: min(140px, 54dvh);
   box-sizing: border-box;
   position: fixed;
   inset: 0;
@@ -283,6 +283,28 @@
 
 .caption[data-fallback=true][aria-expanded=true] { font-size: 19px; }
 
+.viewer:has(.responses [data-full=true] > div[aria-label]) .media {
+  flex: 0 0 140px;
+  --caption-bottom: 18px;
+}
+
+.viewer:has(.responses [data-full=true] > div[aria-label]) .footer {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 850px) {
+  .footer { position: relative; }
+  .strip {
+    position: absolute;
+    inset: auto 0 100%;
+    padding-bottom: 10px;
+  }
+
+  .strip button.add, .strip > label:has(input[type=file]) { background: var(--paper); }
+  .viewer:has(.strip) .caption:not([data-fallback=true]) { padding-bottom: var(--caption-bottom, 64px); }
+}
+
 @media (min-width: 851px) {
   .viewer {
     width: 420px;
@@ -299,15 +321,6 @@
 
   .strip { margin-block: -2px 2px; }
   .strip > label:has(input[type=file]) { flex: 0 0 46px; height: 46px; }
-
-  .viewer:has(.responses [data-full=true] > div[aria-label]) .media {
-    flex: 0 0 140px;
-  }
-
-  .viewer:has(.responses [data-full=true] > div[aria-label]) .footer {
-    flex: 1;
-    min-height: 0;
-  }
 }
 
 @media (max-height: 690px) {
