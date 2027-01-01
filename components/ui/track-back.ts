@@ -8,13 +8,8 @@ type Layer = { id: number; previous?: number; close?: () => void };
 const layers: Layer[] = [];
 let sequence = 0;
 let leaving = false;
-let returning = false;
 
 function back() {
-  if (returning) {
-    returning = false;
-    return;
-  }
   const layer = layers.at(-1);
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
@@ -30,6 +25,9 @@ function back() {
 export function trackBack(close: () => void) {
   const top = layers.at(-1);
   const reuse = top && !top.close && history.state?.overlay === top.id;
+  if (top?.close && history.state?.overlay !== top.id) {
+    history.replaceState({ ...history.state, overlay: top.id }, "");
+  }
   const layer = reuse ? top : { id: ++sequence, previous: history.state?.overlay, close };
   layer.close = close;
   if (!reuse) {
@@ -52,10 +50,9 @@ export function trackBack(close: () => void) {
         leaving = false;
         return;
       }
-      if (!count || history.state?.overlay !== current) return;
-      returning = layers.length > 0;
+      if (history.state?.overlay !== current) return;
       if (count === 1) history.back();
-      else history.go(-count);
+      if (count > 1) history.go(-count);
     });
   };
 }
