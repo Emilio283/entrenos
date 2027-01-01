@@ -13,3 +13,24 @@ export function position(
   const top = below + height <= viewportHeight - edge ? below : anchor.top - height - 4;
   return { left, top: Math.max(edge, top) };
 }
+
+export function followAnchor(node: HTMLElement, button: Element, kind: "menu" | "panel") {
+  function align() {
+    const rect = button.getBoundingClientRect();
+    const { left, top } = position(kind, rect, node.offsetWidth, node.offsetHeight, innerWidth, innerHeight);
+    node.style.setProperty("--left", left + "px");
+    node.style.setProperty("--top", top + "px");
+    node.style.setProperty("--origin", (rect.right - left) + "px " + (top < rect.top ? "100%" : "0"));
+  }
+  align();
+  const observer = new ResizeObserver(align);
+  observer.observe(node);
+  observer.observe(button);
+  window.addEventListener("resize", align);
+  window.addEventListener("scroll", align, true);
+  return () => {
+    window.removeEventListener("scroll", align, true);
+    window.removeEventListener("resize", align);
+    observer.disconnect();
+  };
+}

@@ -11,9 +11,9 @@ export function changedDigits(previous: number, value: number) {
     digit === before.at(-1 - place) ? [] : [place]);
 }
 
-export function FlipNumber({ value, tiles = false }: { value: number; tiles?: boolean }) {
+export function FlipNumber({ value, tiles = false, previous = value }: { value: number; tiles?: boolean; previous?: number }) {
   const { locale } = useText();
-  const [last, setLast] = useState({ value, changed: [] as number[] });
+  const [last, setLast] = useState(() => ({ value, changed: changedDigits(previous, value) }));
   if (last.value !== value) setLast({ value, changed: changedDigits(last.value, value) });
   const total = value.toLocaleString(locale);
   const digits = tiles ? Array.from(value.toLocaleString(locale, { useGrouping: false })) : [total];

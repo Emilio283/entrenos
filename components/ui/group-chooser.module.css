@@ -26,26 +26,16 @@
 }
 .trigger svg { flex: none; color: var(--secondary-text); }
 .trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
-.row button, .list button {
-  display: grid;
-  align-items: center;
-  grid-template-columns: max-content;
-  justify-content: center;
-  white-space: nowrap;
-  flex: 1 0 auto;
+.row button { flex: 1 0 auto; }
+
+.list {
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 10px;
+  overscroll-behavior: contain;
+  animation: enter var(--surface) var(--arrive);
 }
-.row button::before, .list button::before {
-  content: attr(data-label);
-  font-weight: 600;
-  visibility: hidden;
-}
-.row button::before, .row span, .list button::before, .list span { grid-area: 1 / 1; }
-.row button[aria-pressed="true"], .list button[aria-pressed="true"] {
-  background: var(--primary-text);
-  color: var(--paper);
-  font-weight: 600;
-}
-.list { min-height: 0; overflow: auto; padding-bottom: 10px; overscroll-behavior: contain; }
+
 .list button {
   width: 100%;
   padding: 8px;
@@ -54,14 +44,8 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
 .list button + button { margin-top: 2px; }
 .slot button:focus-visible, .list button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-@media (hover: hover) and (pointer: fine) {
-  .slot button:not([aria-pressed="true"]):hover, .list button:not([aria-pressed="true"]):hover { background: var(--wash); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .list { animation: enter 240ms cubic-bezier(.2,.8,.2,1); }
-  .slot button, .list button { transition: opacity 160ms cubic-bezier(.2,.8,.2,1); }
-  .slot button:active, .list button:active { opacity: .72; transition-duration: 80ms; }
-}
+.trigger svg { transition: transform var(--adjust) var(--arrive); }
 @keyframes enter { from { opacity: .45; transform: translateX(18px); } }

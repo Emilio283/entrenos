@@ -3,12 +3,13 @@
 import { X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
-import { position } from "./position";
+import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
 import { useOverlayBack } from "./track-back";
 import styles from "./overlay.module.css";
 
 type Props = {
+  active?: boolean;
   kind: "bottom" | "panel" | "full" | "menu";
   title: string;
   onClose: () => void;
@@ -21,37 +22,26 @@ export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: P
   if (anchor?.isConnected) anchor.focus({ preventScroll: true });
 }
 
-export function Overlay({ kind, title, onClose, children, anchor }: Props) {
+export function Overlay({ active = true, kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
-  useOverlayBack(onClose);
+  useOverlayBack(onClose, active);
 
   useLayoutEffect(() => {
+    if (!active) return;
     const node = dialog.current!;
     const trigger = anchor?.current;
     const button = trigger ?? document.activeElement;
     node.showModal();
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    function align() {
-      if (kind !== "menu" && kind !== "panel") return;
-      const rect = button !== document.body && button?.getBoundingClientRect();
-      if (!rect) return;
-      const { left, top } = position(kind, rect, node.offsetWidth, node.offsetHeight, innerWidth, innerHeight);
-      node.style.setProperty("--left", left + "px");
-      node.style.setProperty("--top", top + "px");
-    }
-    align();
-    const observer = new ResizeObserver(align);
-    observer.observe(node);
-    window.addEventListener("resize", align);
-
+    const stop = (kind === "menu" || kind === "panel") && button && button !== document.body
+      ? followAnchor(node, button, kind) : undefined;
     return () => {
-      window.removeEventListener("resize", align);
-      observer.disconnect();
+      stop?.();
       closeDialog(node, trigger);
     };
-  }, [anchor, kind]);
+  }, [active, anchor, kind]);
 
   return (
     <dialog ref={dialog} aria-label={title} data-kind={kind} className={styles.dialog}
@@ -67,7 +57,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
         if (event.clientX < rect.left || event.clientX > rect.right ||
             event.clientY < rect.top || event.clientY > rect.bottom) onClose();
       }}>
-      {kind !== "menu" && (
+      {active && kind !== "menu" && (
         <div className={styles.header}>
           <div className={styles.drag}
             onPointerDown={event => {
@@ -87,10 +77,10 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
               if (start.current !== null && event.clientY - start.current >= 64) onClose();
             }}
           />
-          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton label={t.ui.close} icon={X} onClick={onClose} />
         </div>
       )}
-      {children}
+      {active && children}
     </dialog>
   );
 }

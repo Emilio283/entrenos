@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { Overlay } from "./overlay";
 
 export function Sheet({ open, ...props }: {
@@ -11,5 +11,7 @@ export function Sheet({ open, ...props }: {
   kind: "bottom" | "full" | "panel";
   children: ReactNode;
 }) {
-  return open ? <Overlay {...props} /> : null;
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  return mounted ? <Overlay active={open} {...props} /> : null;
 }

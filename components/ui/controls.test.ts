@@ -25,15 +25,23 @@ it("aligns the icon glyph without moving the button target", () => {
   expect(css).toMatch(/\.icon > svg\s*\{[^}]*translate: 0 2px/);
 });
 
-it("limits the phone wash circle to leading back and close controls", () => {
-  const phone = css.split("@media (max-width: 850px)")[1];
-  const rule = phone.split("}")[0];
-  expect(rule).toContain("main > :first-child > .icon:first-child");
-  expect(rule).toContain(":has(> :global(.lucide-arrow-left), > :global(.lucide-x))");
-  expect(rule).toContain("width: 44px");
-  expect(rule).toContain("height: 44px");
-  expect(rule).toContain("border-radius: 50%");
-  expect(rule).toContain("background: var(--wash)");
+it("keeps phone navigation icons at 44px with the shared six-pixel radius", () => {
+  expect(css).toMatch(/\.icon \{[^}]*width: 44px;[^}]*height: 44px/);
+  expect(css).toMatch(/\.button, [^{]+\{[^}]*border-radius: 6px/);
+  expect(css).not.toContain("lucide-arrow-left");
+});
+
+it("uses one press and release timing for controls without shrinking", () => {
+  const tokens = readFileSync(new URL("../../app/styles/tokens.css", import.meta.url), "utf8");
+  expect(tokens).toContain("opacity: .73");
+  expect(tokens).toContain("opacity: .70");
+  expect(tokens).toContain("(hover: hover) and (pointer: fine)");
+  for (const [key, ms] of Object.entries({touch: 80, adjust: 160, surface: 240, hinge: 280})) {
+    expect(tokens).toContain("--" + key + ": " + ms + "ms");
+    expect(tokens).toContain("--" + key + ": 0ms");
+  }
+  expect(css).not.toContain("scale(.97)");
+  expect(css).toContain("flip var(--hinge) var(--arrive)");
 });
 
 it("places the semibold secondary group count directly after the faces", () => {
