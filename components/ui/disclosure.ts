@@ -24,6 +24,22 @@ export async function submitOnce(lock: { current: boolean }, action: () => unkno
   }
 }
 
+function consumeMenuPress(event: MouseEvent) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const press = new AbortController();
+  const options = { capture: true, signal: press.signal };
+  const clear = () => press.abort();
+  document.addEventListener("pointerdown", clear, options);
+  document.addEventListener("pointercancel", clear, options);
+  document.addEventListener("click", click => {
+    if (click.detail === 0) return;
+    clear();
+    click.preventDefault();
+    click.stopImmediatePropagation();
+  }, options);
+}
+
 export function useDisclosure(
   open: boolean,
   panel: RefObject<HTMLElement | null>,
@@ -44,7 +60,9 @@ export function useDisclosure(
     }
     function outside(event: MouseEvent) {
       const path = event.composedPath();
-      if (!path.includes(node) && !(trigger?.current && path.includes(trigger.current))) dismiss();
+      if (path.includes(node) || (trigger?.current && path.includes(trigger.current))) return;
+      if (outsideEvent === "pointerdown") consumeMenuPress(event);
+      dismiss();
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
