@@ -1,5 +1,6 @@
 import { byRecent } from "../data";
 import type { Note, State, WorkoutType } from "./types";
+import { ownsWorkout } from "./workouts";
 import { workoutsIn } from "./visibility";
 
 export type PostPhoto = {
@@ -29,7 +30,7 @@ export function postsIn(state: State, groupId: string, viewerId: string): Post[]
       type,
       date,
       createdAt,
-      mine: createdBy === viewerId,
+      mine: ownsWorkout({ createdBy, people }, viewerId),
       notes: notes.filter(note => note.by === viewerId ||
         !photos.some(photo => photo.by === note.by && photo.once)),
       photos: photos.map((photo) => ({
