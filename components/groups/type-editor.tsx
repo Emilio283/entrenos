@@ -47,7 +47,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   }
 
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form className={styles.stack} onSubmit={event => {
+    <form className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       run({ action: "save", id: type?.id, name: custom ? name : undefined }, image?.file);
     }}>
