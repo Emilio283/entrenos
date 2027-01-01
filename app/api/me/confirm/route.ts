@@ -1,4 +1,4 @@
-import { copyGooglePhoto, jpeg, pathFor, prefix } from "@/app/api/people/photos/photos";
+import { copyGooglePhoto, discard, jpeg, pathFor, prefix } from "@/app/api/people/photos/photos";
 import { returnPath } from "@/lib/google";
 import { formOrigin } from "@/lib/login";
 import { findInvitation, respond } from "@/lib/domain/invitations";
@@ -60,8 +60,8 @@ export async function POST(request: Request) {
     }
     stored = true;
     const owner = result.people.find(p => p.id === form.get("id"))!;
-    if (bytes && previous.startsWith(prefix)) {
-      await deletePhoto(pathFor(previous.slice(prefix.length))).catch(console.error);
+    if (bytes) {
+      await discard(previous);
     } else if (first && !owner.photo && user.picture) {
       await copyGooglePhoto(user.email, user.picture, owner.id);
     }

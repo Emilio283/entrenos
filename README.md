@@ -50,4 +50,4 @@ Run the tests with `npm test`.
 Every push to `main` is deployed to production automatically by Vercel.
 Other branches are not deployed, to stay within Vercel's daily deployment limit.
 
-People and workout types are defined in `lib/data.ts`; photos live in `public/fotos`.
+People and workout types are defined in `lib/data.ts`; bundled portraits live in `private/faces` and are served only to people sharing a group.
