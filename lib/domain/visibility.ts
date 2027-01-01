@@ -1,4 +1,4 @@
-import type { Member, State, Workout } from "./types";
+import type { Member, Photo, State, Workout } from "./types";
 
 export function groupsOf(state: State, email: string) {
   const address = email.toLowerCase();
@@ -18,11 +18,13 @@ export function membersOf(state: State, groupId: string): Member[] {
   });
 }
 
-export function audienceOf(state: State, workout: Workout): string[] {
+export function audienceOf(state: State, workout: Workout, photo: Photo): string[] {
   const shared = new Set(workout.shares.map((share) => share.group));
   const ids = state.groups
     .filter((group) => shared.has(group.id))
-    .flatMap((group) => group.people.map((person) => person.id));
+    .map((group) => group.people.map((person) => person.id))
+    .filter((members) => members.includes(photo.by))
+    .flat();
   return [...new Set(ids)];
 }
 

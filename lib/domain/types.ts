@@ -12,6 +12,13 @@ export type Person = {
   joined: boolean;
   language: Language | null;
   theme: Theme | null;
+  messages: Record<string, MessageStyle>;
+};
+
+export type MessageStyle = {
+  line: string;
+  photo: boolean;
+  list: boolean;
 };
 
 export type Group = {

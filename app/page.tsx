@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Board } from "@/components/board";
 import { Entry } from "@/components/entry/entry";
@@ -8,6 +7,7 @@ import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
 import { HOME_GROUP } from "@/lib/state";
+import { today } from "@/lib/today";
 
 async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
@@ -35,13 +35,11 @@ async function Home({ searchParams }: PageProps<"/">) {
     );
   }
   const access = await requireMember(HOME_GROUP);
-  const timeZone = (await headers()).get("x-vercel-ip-timezone") ?? "America/Montevideo";
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
   return (
     <Board
       people={membersOf(access.state, HOME_GROUP)}
       initialWorkouts={boardRows(access)}
-      initialToday={today}
+      initialToday={await today()}
     />
   );
 }

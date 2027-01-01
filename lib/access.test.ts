@@ -15,7 +15,7 @@ vi.mock("./state", () => ({
 const email = "a@example.test";
 const group = "entrenos";
 const original: State = {
-  people: [{ id: "a", joined: false, photo: null, email, language: null, theme: null }],
+  people: [{ id: "a", joined: false, photo: null, email, language: null, theme: null, messages: {} }],
   groups: [{
     id: group,
     name: "Home",

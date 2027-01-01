@@ -42,13 +42,20 @@ export async function readDocument<T>(path: string, empty: T): Promise<Document<
 
 export async function updateDocument<T>(
   path: string,
-  empty: T,
+  initialValue: () => Promise<T>,
   change: (current: T) => T,
 ): Promise<T> {
   if (path !== "state.json") throw new Error("Only state is writable");
   const { file, key } = location(path);
+  let initial: T | undefined;
   for (let attempt = 0; ; attempt++) {
-    const { value, etag } = file ? readLocal(file, empty) : await readDocument(path, empty);
+    const stored = file ? readLocal<T | null>(file, null) : await readDocument<T | null>(path, null);
+    if (stored.value === null && initial === undefined) {
+      initial = await initialValue();
+      continue;
+    }
+    const { etag } = stored;
+    const value = stored.value ?? initial as T;
     const next = change(value);
     if (next === value) return value;
     const json = JSON.stringify(next);

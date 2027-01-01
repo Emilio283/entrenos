@@ -1,0 +1,13 @@
+.wide {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .wide {
+    display: block;
+  }
+
+  .narrow {
+    display: none;
+  }
+}

@@ -33,6 +33,7 @@ const profiles: Person[] = ["a", "b", "c", "d", "outsider"].map((id) => ({
   joined: id === "b",
   language: id === "b" ? "en" : null,
   theme: id === "b" ? "dark" : null,
+  messages: {},
   photo: id === "b" ? "/api/people/photos/example" : null,
   email: id === "b" ? "bee@example.test" : null,
 }));
@@ -99,7 +100,7 @@ const fourth = { ...people[0], id: "d", name: "D" };
 test("a solo photo lasts until all three other group members open it", () => {
   const solo = { ...workout, people: ["a"] };
   const state = { ...base, groups: [{ ...group, people: [...people, fourth] }], workouts: [solo] };
-  const audience = audienceOf(state, solo);
+  const audience = audienceOf(state, solo, photo);
   expect(openOnce([solo], "pic", "outsider", audience).allowed).toBe(false);
   expect(openOnce([solo], "missing", "b", audience).allowed).toBe(false);
   const first = openOnce([solo], "pic", "b", audience);
@@ -112,14 +113,16 @@ test("a solo photo lasts until all three other group members open it", () => {
   });
 });
 
-test("the audience includes each member of either shared group once", () => {
-  const workouts = shareWorkout(all, "one", other);
+test("the audience is everyone in the shared groups where the author is visible", () => {
+  const shared = shareWorkout(all, "one", other);
+  const workouts = shareWorkout(shared, "one", { group: "without-author", by: "b" });
   const groups = [
     group,
-    { ...group, id: "away", people: [people[1], fourth] },
+    { ...group, id: "away", people: [people[0], fourth] },
+    { ...group, id: "without-author", people: [{ ...fourth, id: "stranger" }] },
     { ...group, id: "unused", people: [{ ...fourth, id: "outsider" }] },
   ];
-  const audience = audienceOf({ people: profiles, groups, workouts }, workouts[0]);
+  const audience = audienceOf({ people: profiles, groups, workouts }, workouts[0], photo);
   expect(audience.sort()).toEqual(["a", "b", "c", "d"]);
   const first = openOnce(workouts, "pic", "b", audience);
   const second = openOnce(first.workouts, "pic", "c", audience);

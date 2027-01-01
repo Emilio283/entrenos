@@ -20,6 +20,7 @@ const people = names.slice(0, size).map((_, i) => ({
   joined: true,
   language: null,
   theme: null,
+  messages: {},
 }));
 const group = {
   id: "entrenos",
@@ -68,5 +69,5 @@ for (let day = 364; day >= 0; day--) {
     });
   }
 }
-await updateDocument("state.json", null, () => ({ people, groups: [group], workouts }));
+await updateDocument("state.json", async () => null, () => ({ people, groups: [group], workouts }));
 console.log(`Generated ${people.length} people and ${workouts.length} workouts`);
