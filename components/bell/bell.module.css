@@ -19,6 +19,17 @@
   outline-offset: -2px;
 }
 
+.bell .symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -11px;
+  overflow: visible;
+}
+
 .bell sup {
   position: absolute;
   right: 0;
@@ -169,6 +180,11 @@
   max-height: calc(100dvh - 170px);
   overflow: auto;
   line-height: 1.35;
+}
+
+main > .card[data-sidebar=true] {
+  position: static;
+  margin-block: 16px;
 }
 
 body:has([data-linked-invitation], [data-opening-invitation], dialog[open], fieldset[aria-busy="true"], section[aria-busy="true"]) .card { display: none; }

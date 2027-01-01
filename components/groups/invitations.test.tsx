@@ -18,7 +18,8 @@ vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es"
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
 vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const back = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), back }) }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
 
@@ -104,7 +105,8 @@ test("the add sheet puts existing members with no address before the new address
 });
 
 type Control = {
-  children?: ReactNode; onClick?: () => void; value?: string;
+  children?: ReactNode; onClick?: () => void;
+  href?: string; onNavigate?: (event: { preventDefault: () => void }) => void; value?: string;
   onChange?: (event: { target: { value: string } }) => void;
   onSubmit?: (event: { preventDefault: () => void }) => Promise<void>;
 };
@@ -113,6 +115,31 @@ function controls(node: ReactNode): Control[] {
   return Children.toArray(node).flatMap(child =>
     isValidElement<Control>(child) ? [child.props, ...controls(child.props.children)] : []);
 }
+
+test.each(["/g/g/hoy?date=2027-01-01", "/g/g/galeria?month=2026-12", null])(
+  "group back uses the previous page %s or falls back to the camera", previous => {
+    const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin: false };
+    const preventDefault = vi.fn();
+    const origin = "https://example.test";
+    back.mockClear();
+    function Page() {
+      const page = Admin({ id: "g", name: "Club", people: [me], names: [] });
+      const link = controls(page).find(c => c.onNavigate)!;
+      expect(link.href).toBe("/g/g");
+      link.onNavigate!({ preventDefault });
+      return null;
+    }
+    vi.stubGlobal("window", { location: { origin }, navigation: previous ? {
+      currentEntry: { index: 1 }, entries: () => [{ url: origin + previous }, {}],
+    } : undefined });
+    try {
+      renderToStaticMarkup(<Page />);
+      expect(back).toHaveBeenCalledTimes(previous ? 1 : 0);
+      expect(preventDefault).toHaveBeenCalledTimes(previous ? 1 : 0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
 test.each(["Add email", "Add people"])("%s edits the original member without creating a second person", async entry => {
   const ana = { id: "ana", name: "Ana", joined: false, email: null, photo: null, self: false, admin: false, count: 48 };

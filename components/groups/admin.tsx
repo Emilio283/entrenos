@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
+import { canGoBack } from "../gallery/back";
 import { EmailUndo } from "../people/email-undo";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
@@ -122,7 +123,11 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       if (event.target instanceof HTMLButtonElement && event.target.hasAttribute("aria-haspopup")) trigger.current = event.target;
     }}>
       <div className={styles.row}>
-        <Link data-press="" href={me ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
+        <Link data-press="" href={me ? href : "/?groups=1"} replace aria-label={labels.back} onNavigate={event => {
+          if (!canGoBack(window)) return;
+          event.preventDefault();
+          router.back();
+        }}><ArrowLeft aria-hidden /></Link>
         <h1>{name}</h1>
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
