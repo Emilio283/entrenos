@@ -6,12 +6,16 @@ import { text } from "@/lib/text";
 import { privacy } from "@/lib/text/privacy";
 import s from "./privacy.module.css";
 
+export async function generateMetadata() {
+  const { language } = await preferences();
+  return { title: privacy[language].title + " · " + text[language].brand };
+}
+
 export default async function Privacy() {
   const { language } = await preferences();
   const { title, sections } = privacy[language];
   const { brand, back } = text[language];
   return <main className={s.page} lang={language}>
-    <title>{title + " · " + brand}</title>
     <Link className={s.home} href="/" aria-label={back + " · " + brand}>
       <ArrowLeft size={20} aria-hidden /><Logo size={24} />{brand}
     </Link>
