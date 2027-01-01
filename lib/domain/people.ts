@@ -33,7 +33,7 @@ export function assignEmail(state: State, personId: string, address: string): St
     const members = group.people
       .filter((member) => !target || member.id !== previous.id)
       .map(member => member === target && member.left && source && !source.left
-        ? { id: personId, name: source.name } : { ...member, id: replace(member.id) });
+        ? { ...source, id: personId } : { ...member, id: replace(member.id) });
     return { ...group, people: members, admins: unique(group.admins) };
   });
   const by = <T extends { by: string }>(item: T) => ({ ...item, by: replace(item.by) });

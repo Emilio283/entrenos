@@ -1,11 +1,14 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { changeRole, deleteGroup, undoGroup } from "@/app/g/[group]/admin/actions";
-import { changeMember } from "@/lib/domain/groups";
+import { editWorkout, joinWorkout } from "@/lib/domain/workouts";
+import { historyOf, membersOf } from "@/lib/domain/visibility";
+import { changeMember, createGroup, enter, updateRole } from "@/lib/domain/groups";
 import { getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
 import { pruneResponses, syncResponses } from "@/lib/domain/responses";
 import type { State } from "@/lib/domain/types";
 import { GET, POST } from "./route";
+import { GET as groupMenu } from "@/app/api/groups/route";
 import * as notes from "@/app/api/groups/[group]/workouts/[id]/comments/route";
 import { PUT as share } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
@@ -18,6 +21,8 @@ const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) 
 const req = (body: object) => new Request("https://example.test", {
   method: "POST", body: JSON.stringify("text" in body ? { id: crypto.randomUUID(), ...body } : body), headers: { "Content-Type": "application/json" }
 });
+afterEach(() => { vi.useRealTimers(); });
+
 beforeEach(() => {
   const people = ["a", "b", "c"].map(id => ({ id, name: id }));
   state = {
@@ -138,6 +143,7 @@ test.each([
   const group = state.groups[1];
   group.admins = ["a"];
   const workout = state.workouts[0];
+  vi.useFakeTimers({ toFake: ["Date"] });
   const late = scenario === "new member after one-time photo expired";
   if (late) for (const item of state.groups) item.people = item.people.filter(p => p.id !== "c");
   if (scenario === "workout out and back") workout.people.push("c");
@@ -181,9 +187,11 @@ test.each([
     login("b");
     expect(await undoGroup(result.undo)).toBe("h");
   } else if (late) {
+    vi.setSystemTime(Date.now() + 1000);
     state = changeMember(state, group, "a@example.test", { name: "C", email: "c@example.test" }, "unused");
+    state = enter(state, "h", "c@example.test");
     login("c");
-    expect(await read()).toMatchObject({ count: 0, comments: [] });
+    expect(await read()).toMatchObject({ count: 0, comments: [], reactions: original.reactions });
     expect(await (await notes.GET(new Request("https://example.test?post=p"), context("h"))).json())
       .toMatchObject({ p: { count: 0 } });
   } else {
@@ -196,6 +204,57 @@ test.each([
     login(by);
     expect(await read()).toEqual(original);
   }
+  if (late) {
+    login("c");
+    await notes.POST(req({ text: "question" }), context("h"));
+    login("a");
+    await notes.POST(req({ text: "answer", replyTo: "c" }), context("h"));
+    login("c");
+    const joinedAt = state.groups[1].people.find(m => m.id === "c")!.joinedAt;
+    expect(joinedAt).toBe(new Date().toISOString());
+    const visible = { count: 2, comments: [{ text: "question" }, { text: "answer", at: joinedAt }] };
+    expect(await read()).toMatchObject(visible);
+    expect(await (await notes.GET(new Request("https://example.test?post=p"), context("h"))).json())
+      .toMatchObject({ p: { count: 2 } });
+    expect(await (await GET()).json()).toEqual({ unread: 1 });
+    const bell = await (await POST()).json();
+    expect(bell.rows).toMatchObject([{ kind: "reply", note: { text: "answer" } }]);
+    expect(JSON.stringify(bell)).not.toContain("joinedAt");
+
+    vi.setSystemTime(Date.now() + 1000);
+    state = changeMember(state, state.groups[1], "a@example.test", { name: "D", email: "d@example.test" }, "d");
+    state = enter(state, "h", "d@example.test");
+    login("d");
+    expect(await read()).toMatchObject({ count: 0, comments: [] });
+    login("c");
+    const left = await changeRole("h", "c", "leave");
+    if (typeof left === "string") throw new Error(left);
+    expect(await undoGroup(left.undo)).toBe("h");
+    expect(await read()).toMatchObject(visible);
+    login("a");
+    await toggle(false);
+    await toggle(true);
+    login("c");
+    expect(await read()).toMatchObject(visible);
+    login("a");
+    const old = original.comments[1];
+    expect((await notes.DELETE(req({ id: old.id }), context("h"))).ok).toBe(true);
+    expect((await notes.PATCH(req({ id: old.id, text: old.text }), context("h"))).ok).toBe(true);
+    login("c");
+    expect(await read()).toMatchObject(visible);
+    state = syncResponses(state, { ...state, workouts: [{ ...state.workouts[0], photos: [] }] });
+    expect(await read()).toMatchObject(visible);
+    login("d");
+    expect(await read()).toMatchObject({ count: 0, comments: [] });
+    state = updateRole(state, "h", "c@example.test", "c", "leave");
+    state = changeMember(state, state.groups[1], "a@example.test", { name: "C", email: "c@example.test" }, "unused");
+    state = enter(state, "h", "c@example.test");
+    login("c");
+    expect(state.groups[1].people.find(m => m.id === "c")!.joinedAt).not.toBe(joinedAt);
+    expect(await read()).toMatchObject({ count: 1, comments: [{ text: "question" }] });
+    expect((await (await POST()).json()).rows).toEqual([]);
+  }
+  login("a");
   expect(await (await notes.GET(req({}), context())).json()).toMatchObject({ comments: [{ text: "here" }], reactions: [] });
 });
 
@@ -330,4 +389,77 @@ test("feed batches omit text, locked reactions and workouts from other groups", 
   expect(await read()).toEqual({ p: { count: 1 } });
   state.workouts[0].shares.shift();
   expect(await read()).toEqual({});
+});
+
+test("membership starts on entry, stays per group, and undo restores the server-only timestamp", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  state = createGroup(state, "a@example.test", "Club", "club", "unused");
+  const roster = () => state.groups.find(g => g.id === "club")!;
+  const joined = (id: string) => roster().people.find(m => m.id === id)?.joinedAt;
+  const created = new Date().toISOString();
+  expect(joined("a")).toBe(created);
+  state = changeMember(state, roster(), "a@example.test", { name: "B", email: "b@example.test" }, "unused");
+  expect(joined("b")).toBeUndefined();
+  vi.setSystemTime(Date.now() + 1000);
+  state = enter(state, "club", "b@example.test");
+  const accepted = new Date().toISOString();
+  expect(joined("b")).toBe(accepted);
+  vi.setSystemTime(Date.now() + 1000);
+  state = enter(state, "club", "b@example.test");
+  state = enter(state, "g", "b@example.test");
+  expect(state.groups[0].people[1].joinedAt).toBeUndefined();
+  expect(joined("b")).toBe(accepted);
+  login("a");
+  const removed = await changeRole("club", "b", "remove");
+  if (typeof removed === "string") throw new Error(removed);
+  expect(await undoGroup(removed.undo)).toBe("club");
+  expect(joined("b")).toBe(accepted);
+  const deleted = await deleteGroup("club", "Club");
+  if (typeof deleted === "string") throw new Error(deleted);
+  expect(await undoGroup(deleted.undo)).toBe("club");
+  expect(joined("a")).toBe(created);
+  expect(joined("b")).toBe(accepted);
+  expect(await (await groupMenu()).text()).not.toContain("joinedAt");
+  expect(JSON.stringify([membersOf(state, "club"), historyOf(state, "club")])).not.toContain("joinedAt");
+});
+
+test("tagged members without a join date see only their own text after exhaustion", async () => {
+  const workout = state.workouts[0];
+  workout.photos.push({ id: "private", by: "a", once: true, seenBy: ["b"] });
+  workout.people.push("c");
+  await notes.POST(req({ text: "private" }), context());
+  login("c");
+  const read = async () => (await notes.GET(req({}), context())).json();
+  expect(await read()).toEqual({ count: 1 });
+  workout.photos[0].exhaustedIn = ["g", "h"];
+  expect(await read()).toMatchObject({ comments: [] });
+  await notes.POST(req({ text: "own" }), context());
+  login("b");
+  await notes.POST(req({ text: "answer", replyTo: "c" }), context());
+  login("c");
+  expect(await read()).toMatchObject({ comments: [{ text: "own" }], count: 1 });
+  expect(await (await GET()).json()).toEqual({ unread: 0 });
+});
+
+test.each(["join", "tag"])("a later workout %s never reveals earlier private comments", async action => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  state.groups[0].people = state.groups[0].people.filter(m => m.id !== "c");
+  state.workouts[0].shares = [{ group: "g", by: "a" }];
+  state.workouts[0].photos.push({ id: "once", by: "a", once: true, seenBy: ["b"], exhaustedIn: ["g"] });
+  await notes.POST(req({ text: "before" }), context());
+  vi.setSystemTime(Date.now() + 1000);
+  state = changeMember(state, state.groups[0], "a@example.test", { name: "C", email: "c@example.test" }, "unused");
+  state = enter(state, "g", "c@example.test");
+  await notes.POST(req({ text: "after" }), context());
+  const workouts = action === "join" ? joinWorkout(state.workouts, "p", ["c"])
+    : editWorkout(state.workouts, "p", "a", { add: ["c"] });
+  state = syncResponses(state, { ...state, workouts }, action === "join" ? "c" : "a", new Date().toISOString());
+  login("c");
+  expect(await (await notes.GET(req({}), context())).json()).toMatchObject({ count: 1, comments: [{ text: "after" }] });
+  const batch = new Request("https://example.test?post=p");
+  expect(await (await notes.GET(batch, context())).json()).toMatchObject({ p: { count: 1 } });
+  expect(await (await GET()).json()).toEqual({ unread: action === "join" ? 1 : 2 });
+  const bell = await (await POST()).text();
+  expect(bell).toContain("after");
+  expect(bell).not.toContain("before");
 });

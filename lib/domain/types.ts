@@ -37,7 +37,7 @@ export type Group = {
   name: string;
   deleted?: true;
   admins: string[];
-  people: { id: string; name: string; left?: true; leftAt?: string }[];
+  people: { id: string; name: string; joinedAt?: string; left?: true; leftAt?: string }[];
   types: GroupType[];
 };
 
