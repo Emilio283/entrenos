@@ -1,4 +1,5 @@
 const es = {
+  send: "Enviar por WhatsApp",
   whatsapp: "Compartir en WhatsApp",
   preview: "Mensaje para WhatsApp",
   message: "Mensaje",
@@ -25,6 +26,7 @@ const es = {
 };
 
 const en: typeof es = {
+  send: "Send via WhatsApp",
   whatsapp: "Share on WhatsApp",
   preview: "WhatsApp message",
   message: "Message",

@@ -1,29 +1,26 @@
 import { useLayoutEffect, useRef } from "react";
 
-export function useKeyboard() {
+export function useKeyboard(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const node = ref.current!;
-    const dialog = node.closest("dialog");
+    const node = ref.current;
     const viewport = window.visualViewport;
-    if (!dialog || !viewport) return;
-    function position() {
-      const { height, offsetTop } = viewport!;
-      dialog!.style.bottom = Math.max(0, innerHeight - height - offsetTop)+"px";
-      dialog!.style.maxHeight = Math.max(150, height - 4)+"px";
-      node.dataset.tight = String(height < 410);
+    if (!open || !node || !viewport) return;
+    const position = () => {
+      node.style.setProperty("--keyboard", viewport.height+"px");
       const active = document.activeElement;
       if (active?.matches("textarea,input") && node.contains(active)) {
         active.scrollIntoView({ block: "nearest" });
       }
-    }
+    };
     position();
     viewport.addEventListener("resize", position);
     viewport.addEventListener("scroll", position);
     return () => {
+      node.style.removeProperty("--keyboard");
       viewport.removeEventListener("resize", position);
       viewport.removeEventListener("scroll", position);
     };
-  }, []);
+  }, [open]);
   return ref;
 }

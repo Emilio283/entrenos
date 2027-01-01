@@ -458,3 +458,37 @@ test("bootstrap access agrees for the menu, page and writes only on the unclaime
   expect(await changeRole("g", "b", "promote")).toBe("forbidden");
   expect(await changeRole("entrenos", "b", "promote")).toHaveProperty("undo");
 });
+
+test.each(["member", "former with workouts", "former without workouts", "expired"])(
+  "email correction checks a deleted group's undo window for a %s", async scenario => {
+    const other = structuredClone(state.groups[0]);
+    other.id = "other";
+    if (scenario.startsWith("former")) other.people[1].left = true;
+    state.groups.push(other);
+    if (scenario === "former with workouts") state.workouts.push({
+      id: "past", type: "gym", createdAt: "2026-01-01", date: "2026-01-01", createdBy: "b",
+      people: ["b"], notes: [], photos: [{ id: "pic", by: "b", once: false, seenBy: [] }],
+      shares: [{ group: other.id, by: "b" }],
+    });
+    const before = structuredClone(state);
+    const deleted = await deleteGroup(other.id, other.name);
+    if (typeof deleted === "string") throw new Error(deleted);
+    if (scenario === "expired") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+    try {
+      const fields = { name: "b", originalEmail: "b@example.test", email: "new@example.test" };
+      const result = await PATCH(request(fields), { params: Promise.resolve({ group: "g", id: "b" }) });
+      if (scenario === "former without workouts" || scenario === "expired") {
+        expect(result.status).toBe(200);
+        expect(state.people[1].email).toBe(fields.email);
+      } else {
+        expect(result.status).toBe(403);
+        expect(await result.json()).toEqual({ error: "anotherGroup" });
+        expect(await undoGroup(deleted.undo)).toBe(other.id);
+        expect(state.people).toEqual(before.people);
+        expect(state.groups).toEqual(before.groups);
+        expect(state.workouts).toEqual(before.workouts);
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Destination } from "@/components/dashboard/sidebar";
 import { Account } from "@/components/people/account";
+import { ProfileSettings } from "@/components/people/profile-groups";
 import { profileAccount } from "@/components/people/profile-account";
 import { requireMember } from "@/lib/access";
 
@@ -11,7 +12,9 @@ export default async function SettingsPage({ params }: PageProps<"/g/[group]/aju
   const account = profileAccount(me.id, viewer);
   if (!viewer || !account) notFound();
   return <Destination place="settings">
-    <Account page {...account} originalName={viewer.name} language={viewer.language}
-      line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />
+    <ProfileSettings key={group}>
+      <Account page {...account} originalName={viewer.name} language={viewer.language}
+        line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />
+    </ProfileSettings>
   </Destination>;
 }

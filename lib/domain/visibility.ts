@@ -32,7 +32,9 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
     const { id } = person;
     const profile = profiles.get(id);
     if (!profile) return [];
-    return [{ ...person, name: profile.name ?? person.name, photo: profile.photo, joined: profile.joined }];
+    const member = { ...person, name: profile.name ?? person.name, photo: profile.photo, joined: profile.joined };
+    delete member.joinedAt;
+    return [member];
   });
   const names = new Map<string, string[]>();
   for (const member of members) {

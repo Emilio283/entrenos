@@ -14,16 +14,16 @@
 }
 .portrait > span {
   position: absolute;
-  right: -4px;
-  bottom: -2px;
+  right: -6px;
+  bottom: 0;
   width: 32px;
   height: 32px;
   box-sizing: border-box;
-  border: 2px solid var(--paper);
+  padding: 5px;
   display: grid;
   place-items: center;
-  color: var(--on-gold);
-  background: var(--gold);
+  color: var(--secondary-text);
+  background: var(--paper);
   border-radius: 50%;
 }
 .editor {
