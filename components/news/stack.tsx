@@ -16,7 +16,7 @@ export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit?: (post: Po
   const { news, open, viewer } = useStories(posts, onEdit);
   const first = news[0] ?? latestPersonal(posts, me.id);
   const fallback = (
-    <Link href={`/g/${encodeURIComponent(id)}/galeria`} className={styles.grid} aria-label={t.gallery.title}>
+    <Link data-stack="" href={`/g/${encodeURIComponent(id)}/galeria`} className={styles.grid} aria-label={t.gallery.title}>
       <Grid2X2 size={22} strokeWidth={1.75} />
     </Link>
   );
@@ -30,9 +30,12 @@ export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit?: (post: Po
   const count = news.length ? cards.length : 0;
   return (
     <>
-      {!first ? fallback : <button className={styles.stack} aria-label={[count ? t.day.count(count) : t.day.mine, label].join(", ")}
-        onClick={() => open({ posts: items, start: { post: first.id, photo: news.length ? firstAvailable(first)?.id : mine?.id } })}>
-        <span className={styles.cards}>
+      {!first ? fallback : <button data-press="" className={styles.stack} aria-label={[count ? t.day.count(count) : t.day.mine, label].join(", ")}
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          open({ posts: items, start: { post: first.id, photo: news.length ? firstAvailable(first)?.id : mine?.id } });
+        }}>
+        <span data-stack="" className={styles.cards}>
           {cards.slice(0, 3).reverse().map(({ post, photo }) => (
             <span key={photo?.id ?? post.id} className={styles.card}>
               <Thumbnail compact fresh={count > 0} post={post} photo={photo} />
