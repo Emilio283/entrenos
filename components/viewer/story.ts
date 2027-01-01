@@ -1,3 +1,4 @@
+import type { Member } from "@/lib/domain/types";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
 type StoryPost = Post & { notes?: { by: string; text: string }[] };
@@ -49,4 +50,11 @@ export function storyTime(locale: string, at: string) {
   return new Intl.DateTimeFormat(locale, {
     timeStyle: "short", hourCycle: locale.startsWith("es") ? "h23" : undefined,
   }).format(new Date(at));
+}
+
+type Participant = Member & { left?: true };
+
+export function viewerPeople(group: { members: Member[]; history?: Participant[] }, ids: string[]): Participant[] {
+  const history = group.history ?? group.members;
+  return ids.flatMap(id => history.filter(person => person.id === id));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useText } from "@/components/language";
@@ -12,6 +12,7 @@ import { Done, type Sharing } from "@/components/log/done";
 import { Photo, prepare, useFailure } from "@/components/log/photo";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import { captureOnce } from "./capture";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { Stack } from "./stack";
@@ -35,20 +36,24 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function capture(file: Blob | null) {
-    setError("");
-    setBusy(true);
-    try {
-      setDraft({
-        id: crypto.randomUUID(), photo: file ? await prepare(file) : null,
-        people: [me.id], once: false, type: options[0]?.id ?? "otro",
-      });
-      setOpen(true);
-    } catch (err) {
-      setError(failure(err, true));
-    } finally {
-      setBusy(false);
-    }
+  const lock = useRef(false);
+  function capture(getFile: () => Promise<Blob | null>) {
+    return captureOnce(lock, !!draft, async () => {
+      setError("");
+      setBusy(true);
+      try {
+        const file = await getFile();
+        setDraft({
+          id: crypto.randomUUID(), photo: file ? await prepare(file) : null,
+          people: [me.id], once: false, type: options[0]?.id ?? "otro",
+        });
+        setOpen(true);
+      } catch (err) {
+        setError(failure(err, true));
+      } finally {
+        setBusy(false);
+      }
+    });
   }
 
   function close() {
@@ -64,7 +69,11 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
         setEditing(undefined);
         setOpen(false);
       }}
-      onDeleted={close}
+      onDeleted={() => {
+        if (!editing) setDraft(undefined);
+        setOpen(false);
+        close();
+      }}
       onSaved={(post, file) => {
         if (!editing) setDraft(undefined);
         setOpen(false);
@@ -86,7 +95,7 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
       <IconButton icon={X} label={c.discard} onClick={() => setDraft(undefined)}/>
     </div>}
     {error && <p role="alert">{error}</p>}
-    <Lens onPhoto={capture} busy={busy}>
+    <Lens onPhoto={capture} busy={busy || !!draft}>
       <Stack posts={posts} onEdit={setEditing}/>
     </Lens>
   </main>;
