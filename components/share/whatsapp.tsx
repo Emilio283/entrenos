@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
@@ -12,7 +12,7 @@ import { formatMessage, type receipt } from "@/lib/domain/share";
 import { Bubble } from "./bubble";
 import { persist, previews, type Draft, type Preview } from "./draft";
 import { GroupChooser } from "@/components/ui/group-chooser";
-import { travel } from "./motion";
+import { resetSwipe, useSwipe } from "./motion";
 import { canAttach, send } from "./send";
 import { savedChanges, useSteps } from "./steps";
 import { useKeyboard } from "./use-keyboard";
@@ -34,9 +34,16 @@ function MessageBack({ back }: { back: () => void }) {
   return null;
 }
 
+type Tap = Pick<MouseEvent, "detail" | "clientX" | "clientY" | "timeStamp">;
+
+export function repeatTap(first: Tap, next: Tap) {
+  return first.detail > 0 && next.detail > 0 && next.timeStamp - first.timeStamp < 400 &&
+    Math.hypot(next.clientX - first.clientX, next.clientY - first.clientY) < 12;
+}
+
 type Source = ReturnType<typeof receipt>;
 
-export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode }) {
+export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode | ((open: boolean) => ReactNode) }) {
   const { id } = useGroup();
   const { t } = useText();
   const steps = useSteps();
@@ -44,6 +51,9 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   const [expanded, expand] = useState(false);
   const back = expanded ? () => expand(false) : steps.back;
   const shell = useKeyboard(open);
+  const track = useRef<HTMLDivElement>(null);
+  const swipe = useSwipe(back, expanded);
+  const trigger = useRef<Tap | null>(null);
   const action = useRef<HTMLButtonElement>(null);
   const arrow = useRef<HTMLButtonElement>(null);
   const [attempt, retry] = useState(0);
@@ -73,33 +83,19 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   useLayoutEffect(() => {
     if (previous.current === open) return;
     previous.current = open;
-    if (open) {
+    if (!open) {
+      resetSwipe(track.current!);
+    } else {
       shell.current!.querySelector("."+s.scroll)?.scrollTo(0, 0);
     }
     (open ? arrow : action).current?.focus({ preventScroll: true });
-    return travel(shell.current!, open);
   }, [open, shell]);
 
-  const slide = useRef(0);
+  const [direction, setDirection] = useState(1);
   function choose(id: string) {
-    if (!expanded && groups && group && group.id !== id) {
-      slide.current = groups.findIndex(item => item.id === id) > groups.indexOf(group) ? 6 : -6;
-    }
+    if (groups && group) setDirection(groups.findIndex(item => item.id === id) > groups.indexOf(group) ? 1 : -1);
     select(id);
   }
-  useLayoutEffect(() => {
-    if (expanded) {
-      slide.current = -18;
-      return;
-    }
-    const distance = slide.current;
-    slide.current = 0;
-    if (!distance || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    shell.current?.querySelector("."+s.scroll)?.animate([
-      { opacity: .45, transform: "translateX("+distance+"px)" },
-      { opacity: 1, transform: "none" },
-    ], { duration: distance === -18 ? 240 : 160, easing: "cubic-bezier(.2,.8,.2,1)" });
-  }, [expanded, selected, shell]);
 
   function update(changes: Partial<Draft>) {
     if (!group || !draft) return;
@@ -109,13 +105,16 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed));
   }
 
-  async function confirm() {
+  async function confirm({ detail, clientX, clientY, timeStamp }: MouseEvent) {
+    const tap = { detail, clientX, clientY, timeStamp };
     if (!open) {
+      trigger.current = tap;
       setError("");
       select("");
       steps.enter();
       return;
     }
+    if (trigger.current && repeatTap(trigger.current, tap)) return;
     if (!group || sending || (attach && !file)) return;
     setSending(true);
     try {
@@ -128,29 +127,36 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     }
   }
 
+  const control = <button ref={action} data-press="" type="button" className={s.action} hidden={expanded} data-send={open}
+    aria-busy={sending} aria-label={open ? t.share.send : t.share.whatsapp}
+    disabled={open && (sending || !group || Boolean(attach && !file))} onClick={confirm}>
+    <WhatsAppIcon size={26} />
+  </button>;
+
   return <div ref={shell} className={s.shell}>
-    <div className={s.done} inert={open}>{children}</div>
-    <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
-      {open && <MessageBack back={back} />}
-      <GroupChooser groups={groups ?? []} selected={group?.id ?? ""} choose={choose}
-        expanded={expanded} onExpand={expand}
-        before={<IconButton ref={arrow} icon={ArrowLeft} label={t.back} onClick={back} />} />
-      <div key={group?.id} className={s.scroll} hidden={expanded}>
-        {!groups ? <div role="status">{t.share.loading}</div> : group && draft ?
-          <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} /> :
-          <button type="button" className={s.restore} onClick={() => {
-            setLoaded(undefined);
-            retry(n => n + 1);
-          }}>{t.retry}</button>}
+    <div ref={track} className={s.track} data-open={open} {...(open ? swipe : {})}>
+      <div className={s.done} inert={open}>
+        {typeof children === "function" ? children(open) : children}
+        {!open && control}
       </div>
-      {!expanded && attach && photo && !file && <div role="alert">{t.share.sendError}</div>}
-      {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
-    </section>
+      <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
+        {open && <MessageBack back={back} />}
+        <GroupChooser groups={groups ?? []} selected={group?.id ?? ""} choose={choose}
+          expanded={expanded} onExpand={expand}
+          before={<IconButton ref={arrow} icon={ArrowLeft} label={t.back} onClick={back} />} />
+        <div key={group?.id} className={s.scroll} data-reverse={direction < 0} hidden={expanded}>
+          {!groups ? <div role="status">{t.share.loading}</div> : group && draft ?
+            <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} /> :
+            <button type="button" data-press="" className={s.restore} onClick={() => {
+              setLoaded(undefined);
+              retry(n => n + 1);
+            }}>{t.retry}</button>}
+        </div>
+        {!expanded && attach && photo && !file && <div role="alert">{t.share.sendError}</div>}
+        {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
+        {open && control}
+      </section>
+    </div>
     {!expanded && error && <div className={s.error} role="alert">{error}</div>}
-    <button ref={action} type="button" className={s.action} hidden={expanded} data-send={open}
-      aria-label={open ? t.share.send : t.share.whatsapp}
-      disabled={open && (sending || !group || Boolean(attach && !file))} onClick={confirm}>
-      <WhatsAppIcon size={open ? 26 : 27} />
-    </button>
   </div>;
 }

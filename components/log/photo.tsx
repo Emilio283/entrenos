@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
 import type { PostPhoto } from "@/lib/domain/posts";
 import { useGroup } from "@/components/group/context";
@@ -62,7 +62,7 @@ export function Photo({ file, photo, url: fallback }: {
 }) {
   const { t } = useText();
   const layer = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!file || !layer.current) return;
     const objectUrl = URL.createObjectURL(file);
     layer.current.style.backgroundImage = `url("${objectUrl}")`;

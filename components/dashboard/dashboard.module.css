@@ -190,6 +190,10 @@
   padding: 0;
   max-height: 96dvh;
 }
+.page > dialog[data-kind="bottom"]:last-child:not([open]) {
+  height: min(90dvh, 800px);
+  max-height: 96dvh;
+}
 .page > dialog > div:has(+ .receipt) { display: none; }
 .receipt > main { height: min(844px, 96dvh); }
 .page .receipt [data-size="34"] { --face: 30px; }

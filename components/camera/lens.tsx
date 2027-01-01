@@ -7,7 +7,7 @@ import { crop } from "./crop";
 import s from "./screen.module.css";
 
 export function Lens({ onPhoto, busy, children }: {
-  onPhoto: (file: () => Promise<Blob | null>) => void;
+  onPhoto: (file: () => Promise<Blob | null>, origin?: DOMRect) => void;
   busy: boolean;
   children: ReactNode;
 }) {
@@ -70,9 +70,10 @@ export function Lens({ onPhoto, busy, children }: {
     if (mode === "first") return setEnabled(true);
     const source = video.current!;
     if (mode !== "live" || !source.videoWidth) return native.current?.click();
+    const origin = source.getBoundingClientRect();
     onPhoto(async () => {
       const canvas = document.createElement("canvas");
-      const { width, height } = source.getBoundingClientRect();
+      const { width, height } = origin;
       const context = canvas.getContext("2d");
       if (!width || !height || !context) throw new Error();
       const frame = crop(source.videoWidth, source.videoHeight, width, height);
@@ -82,7 +83,7 @@ export function Lens({ onPhoto, busy, children }: {
       return new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/jpeg", 0.95);
       });
-    });
+    }, origin);
   }
 
   function select(event: ChangeEvent<HTMLInputElement>) {
@@ -100,10 +101,10 @@ export function Lens({ onPhoto, busy, children }: {
     </div>
     <div className={s.controls}>
       {children}
-      <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
+      <button data-press="shutter" className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
       <div>
         <IconButton label={c.upload} icon={Image} disabled={busy} onClick={() => upload.current?.click()}/>
-        <button className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
+        <button data-press="" className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
           <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
           {c.none}
         </button>
