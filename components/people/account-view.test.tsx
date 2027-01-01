@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { FirstPhoto } from "./change-photo";
-import { ProfileGroups } from "./profile-groups";
+import { ProfileGroups, ProfileSettings } from "./profile-groups";
 import { LoginOptions, Recovery, Options } from "./account-options";
 
 vi.mock("@/components/group/context", () => ({
@@ -29,10 +29,14 @@ it("offers a cropped photo on first entry and recovery without a group", () => {
 
 it("shows a group selector and a settings shortcut only for my own account", () => {
   const groups = ["g", "h"].map(id => ({ id, name: id, faces: [], count: 1 }));
-  const own = render(<ProfileGroups person="a" groups={groups} />);
+  const header = (person: string) => render(<ProfileSettings>
+    <ProfileGroups person={person} groups={groups} />
+  </ProfileSettings>);
+  const own = header("a");
   expect(own).toContain('aria-expanded="false"');
-  expect(own).toContain('href="#settings"');
-  expect(render(<ProfileGroups person="b" groups={groups} />)).not.toContain("#settings");
+  expect(own).toContain('<button type="button">Settings');
+  expect(own).not.toContain("#settings");
+  expect(header("b")).not.toContain("Settings");
 });
 
 it("distinguishes the new Google address step", () => {

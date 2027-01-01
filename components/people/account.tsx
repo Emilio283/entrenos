@@ -9,7 +9,7 @@ import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
 import { settingsGroups } from "./settings-groups";
 import { finishField } from "./profile-account";
-import { GroupMenu } from "./profile-groups";
+import { GroupMenu, useProfileSettings } from "./profile-groups";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Sheet } from "@/components/ui/sheet";
@@ -29,7 +29,7 @@ export function Account({ originalName, email, theme, language, line, muted }: P
   const [status, setStatus] = useState("");
   const router = useRouter();
   const undo = useUndo();
-  const [open, show] = useState(false);
+  const { open, show } = useProfileSettings();
   const [menu, toggle] = useState(false);
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
@@ -58,27 +58,16 @@ export function Account({ originalName, email, theme, language, line, muted }: P
   const [invalid, warn] = useState("");
   const Alert = muted ? BellOff : Bell;
   useEffect(() => {
-    const openSettings = () => {
-      if (location.hash !== "#settings") return;
-      show(true);
-      history.replaceState(history.state, "", location.pathname + location.search);
-    };
-    window.addEventListener("hashchange", openSettings);
     const hash = location.hash;
-    let frame = 0;
-    if (["#settings", "#verify", "#taken"].includes(hash)) {
-      frame = requestAnimationFrame(() => {
-        show(true);
-        switchAccount(hash === "#verify");
-        setStatus(hash);
-        history.replaceState(history.state, "", location.pathname + location.search);
-      });
-    }
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("hashchange", openSettings);
-    };
-  }, []);
+    if (!["#settings", "#verify", "#taken"].includes(hash)) return;
+    const frame = requestAnimationFrame(() => {
+      show(true);
+      switchAccount(hash === "#verify");
+      setStatus(hash);
+      history.replaceState(history.state, "", location.pathname + location.search);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [show]);
   useEffect(() => {
     if (!open) return;
     let active = true;

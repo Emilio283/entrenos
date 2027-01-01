@@ -167,6 +167,14 @@ export function addPeople(state: State, group: Group, actor: string, value: unkn
   }, state);
 }
 
+function correctionScope(state: State & { groupChanges?: { expires: number; before: Group }[] }): State {
+  const now = Date.now();
+  const active = state.groupChanges?.filter(change => change.expires > now);
+  if (!active?.length) return state;
+  return { ...state, groups: state.groups.map(group => group.deleted
+    ? active.find(change => change.before.id === group.id)?.before ?? group : group) };
+}
+
 export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
   if (id !== undefined && (!current || !currentMembers(group).some(member => member.id === id))) {
@@ -182,16 +190,17 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   if (current && email !== address) {
     const by = memberId(state, group, actor);
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
-    if (state.groups.some(g => !g.deleted && g.admins.includes(current.id))) throw new GroupError("isAdmin", 403);
-    if (state.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
+    const scope = correctionScope(state);
+    if (scope.groups.some(g => !g.deleted && g.admins.includes(current.id))) throw new GroupError("isAdmin", 403);
+    if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
       throw new GroupError("anotherGroup", 403);
     if (!hasEntered(state, group, current.id) && (current.joined || state.groups.some(g =>
       g.id !== group.id && g.people.some(member => member.id === current.id)))) {
       const roster = { ...group, people: group.people.map(m => m.id === current.id ? departed(m) : m) };
       return changeMember(replaceGroup(state, roster), roster, actor, { email, name }, newId);
     }
-    if (state.groups.some(g => g.id !== group.id && g.people.some(m => m.id === current.id && m.left) &&
-      workoutsIn(state, g.id).some(w => w.people.includes(current.id)))) throw new GroupError("anotherGroup", 403);
+    if (scope.groups.some(g => g.id !== group.id && g.people.some(m => m.id === current.id && m.left) &&
+      workoutsIn(scope, g.id).some(w => w.people.includes(current.id)))) throw new GroupError("anotherGroup", 403);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
     if (unused) {
       if (unused.joined || unused.name || unused.photo || unused.correction ||
