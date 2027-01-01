@@ -3,6 +3,8 @@ import { assignEmail } from "./people";
 import type { Group, Person, State } from "./types";
 import { currentMembers, groupsOf } from "./visibility";
 
+export { groupTypePhoto } from "./group-types";
+
 export class GroupError extends Error {
   constructor(code: string, readonly status = 400) {
     super(code);
@@ -11,10 +13,6 @@ export class GroupError extends Error {
 
 export function canCreate(email: string, creators = "") {
   return creators.toLowerCase().split(",").some(value => value.trim() === email);
-}
-
-export function groupTypePhoto(group: string, photo: string) {
-  return "/api/groups/" + encodeURIComponent(group) + "?photo=" + encodeURIComponent(photo);
 }
 
 export function soleGroup(groups: Group[], home?: Group) {

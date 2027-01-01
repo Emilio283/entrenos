@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
-import { groupTypePhoto } from "@/lib/domain/groups";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { GroupType } from "@/lib/domain/types";
 import { useText } from "../language";
@@ -100,8 +99,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function source(type: GroupType | null) {
-    return type?.photo ? groupTypePhoto(group, type.photo)
-      : !type || type.id === "otro" ? bottle.src : typePicture(type.id, types);
+    return !type || (type.id === "otro" && !type.photo) ? bottle.src : typePicture(type.id, types, group);
   }
 
   function picture(type: GroupType) {
