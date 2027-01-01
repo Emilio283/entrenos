@@ -79,7 +79,6 @@ test("legacy data stays byte-identical through conversion and first write", asyn
   });
   expect(state.groups[0].people).toHaveLength(4);
   expect(state.people).toHaveLength(4);
-  expect(state.groups[0].language).toBe("es");
   for (const person of state.people) {
     expect(state.groups[0].people.find((member) => member.id === person.id))
       .toEqual({ id: person.id, name: expect.any(String) });

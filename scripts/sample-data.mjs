@@ -25,8 +25,6 @@ const group = {
   id: "entrenos",
   name: "Entrenos",
   adminEmail: people[0].email,
-  whatsapp: true,
-  language: "es",
   people: people.map(({ id }, index) => ({ id, name: names[index] })),
 };
 const scenes = [

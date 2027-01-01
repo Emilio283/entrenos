@@ -18,8 +18,6 @@ export type Group = {
   id: string;
   name: string;
   adminEmail: string | null;
-  whatsapp: boolean;
-  language: Language;
   people: { id: string; name: string }[];
 };
 
