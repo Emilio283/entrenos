@@ -101,3 +101,22 @@ export function openOnce(workouts: Workout[], photoId: string, personId: string,
     exhausted: audience.every((id) => id === photo.by || seenBy.includes(id)),
   };
 }
+
+type Edit = { type?: WorkoutType; people?: string[]; photo?: Photo | null; once?: boolean };
+
+export function editWorkout(workouts: Workout[], id: string, authorId: string, changes: Edit) {
+  return modify(workouts, id, (workout) => {
+    if (workout.createdBy !== authorId) throw new Error("forbidden");
+    const people = changes.people ? [...new Set([authorId, ...changes.people])] : workout.people;
+    const photos = workout.photos.flatMap((photo) => {
+      if (!people.includes(photo.by)) return [];
+      if (photo.by !== authorId) return [photo];
+      if (changes.photo !== undefined) return [];
+      if (changes.once === undefined || changes.once === photo.once) return [photo];
+      if (photo.seenBy.some(id => id !== authorId)) throw new Error("seen");
+      return [{ ...photo, once: changes.once }];
+    });
+    if (changes.photo) photos.push(changes.photo);
+    return { ...workout, people, photos, type: changes.type ?? workout.type };
+  });
+}
