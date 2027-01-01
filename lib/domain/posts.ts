@@ -1,3 +1,4 @@
+import { byRecent } from "../data";
 import type { State, WorkoutType } from "./types";
 import { workoutsIn } from "./visibility";
 
@@ -36,5 +37,5 @@ export function postsIn(state: State, groupId: string, viewerId: string): Post[]
         seenBy: photo.by === viewerId ? photo.seenBy : [],
       })),
     }))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    .sort(byRecent);
 }
