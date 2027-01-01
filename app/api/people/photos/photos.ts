@@ -1,11 +1,12 @@
 import "server-only";
+import { isPortrait, photoPrefix as prefix } from "@/lib/data";
 import sharp from "sharp";
 import type { State } from "@/lib/domain/types";
 import { currentMembers, groupsOf } from "@/lib/domain/visibility";
 import { readState, updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 
-export const prefix = "/api/people/photos/";
+export { prefix };
 export const pathFor = (id: string) => "photos/" + id + ".jpg";
 const limit = 1024 * 1024;
 
@@ -70,8 +71,8 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
   return photo;
 }
 
-async function discard(url: string | null) {
-  if (!url?.startsWith(prefix)) return;
+export async function discard(url: string | null) {
+  if (!url?.startsWith(prefix) || isPortrait(url.slice(prefix.length))) return;
   const path = pathFor(url.slice(prefix.length));
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

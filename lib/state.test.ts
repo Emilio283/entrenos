@@ -94,7 +94,7 @@ test("legacy data stays byte-identical through conversion and first write", asyn
     expect(state.groups[0].people.find((member) => member.id === person.id))
       .toEqual({ id: person.id, name: expect.any(String) });
     expect(person).toMatchObject({ language: null, theme: null, messages: {} });
-    expect(person.photo).toBe(`/fotos/${person.id}.jpg`);
+    expect(person.photo).toBe(`/api/people/photos/${person.id}`);
   }
   await updateState((state) => state);
   expect(existsSync(file)).toBe(false);
@@ -230,4 +230,20 @@ test("confirmed names follow authors without exposing private groups or changing
   }
   expect(changed.people[1].messages.second.line).toBe("Go!");
   expect(changed.groups[1].people[1].name).toBe("Alias");
+});
+
+test("old saved portraits are served privately on read and on the next write", async () => {
+  const state = await readState();
+  const first = state.people[0];
+  first.photo = `/fotos/${first.id}.jpg`;
+  state.people[1].photo = null;
+  state.people[2].photo = "/api/people/photos/upload";
+  mkdirSync(join(folder, "dev"));
+  writeFileSync(join(folder, "dev", "state.json"), JSON.stringify(state));
+  const expected = ["/api/people/photos/" + first.id, null, "/api/people/photos/upload"];
+  expect((await readState()).people.slice(0, 3).map(p => p.photo)).toEqual(expected);
+  await updateState(s => {
+    expect(s.people.slice(0, 3).map(p => p.photo)).toEqual(expected);
+    return { ...s };
+  });
 });
