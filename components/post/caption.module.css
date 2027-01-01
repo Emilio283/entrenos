@@ -62,19 +62,3 @@
 }
 .caption[data-large=true][aria-expanded=true] { font-size: 19px; }
 .caption[aria-expanded=true] span { display: block; overflow: visible; }
-.seen {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  gap: 10px;
-  align-items: center;
-  padding: 0;
-  font: inherit;
-  font-size: 14px;
-  color: var(--secondary-text);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-.seen > b { color: var(--primary-text); font-size: 15px; flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.seen small { font-size: 14px; max-width: 35%; overflow-wrap: anywhere; }
