@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/access";
-import { administers, canCreate, GroupError, type Fields } from "@/lib/domain/groups";
+import { administers, canCreate, claimGroup, GroupError, type Fields } from "@/lib/domain/groups";
 import type { State, Group } from "@/lib/domain/types";
 import { getSession } from "@/lib/session";
 import { HOME_GROUP, updateState } from "@/lib/state";
@@ -34,6 +34,7 @@ export async function manage(request: Request | null, context: Context,
     const target = state.groups.find(item => item.id === group);
     const bootstrap = group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
     if (!target || !administers(state, target, email, bootstrap)) throw new GroupError("forbidden", 403);
-    return change(state, target, fields, email);
+    const next = change(state, target, fields, email);
+    return bootstrap && !target.admins.length ? claimGroup(next, group, email) : next;
   }, { group });
 }
