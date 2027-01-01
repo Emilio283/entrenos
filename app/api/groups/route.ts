@@ -1,0 +1,27 @@
+import { currentAccount } from "@/lib/access";
+import { administers, canCreate, createGroup } from "@/lib/domain/groups";
+import { groupsOf, membersOf } from "@/lib/domain/visibility";
+import { HOME_GROUP } from "@/lib/state";
+import { write } from "./[group]/people/write";
+
+export async function GET() {
+  const account = await currentAccount();
+  if (!account) return Response.json({ error: "signed_out" }, { status: 401 });
+  const { state, email } = account;
+  const groups = groupsOf(state, email);
+  if (!groups.length) return Response.json({ error: "forbidden" }, { status: 403 });
+  const creator = canCreate(email, process.env.GROUP_CREATORS);
+  return Response.json({
+    creator,
+    groups: groups.map(group => ({
+      id: group.id, name: group.name, members: membersOf(state, group.id),
+      admin: administers(state, group, email, creator && group.id === HOME_GROUP),
+    })),
+  });
+}
+
+export function POST(request: Request) {
+  const create = crypto.randomUUID();
+  const person = crypto.randomUUID();
+  return write(request, (state, email, fields) => createGroup(state, email, fields.name, create, person), { create });
+}

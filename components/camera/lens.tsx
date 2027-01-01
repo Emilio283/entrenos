@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { CameraOff, ImagePlus } from "lucide-react";
+import { useText } from "@/components/language";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
+import s from "./screen.module.css";
+
+export function Lens({ onPhoto, busy, children }: {
+  onPhoto: (file: Blob | null) => void;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const { t: { camera: c } } = useText();
+  const video = useRef<HTMLVideoElement>(null);
+  const native = useRef<HTMLInputElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"first" | "starting" | "live" | "blocked">("first");
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    const element = video.current!;
+    const phone = matchMedia("(width < 900px)");
+    let active = true;
+    let stream: MediaStream | undefined;
+    let generation = 0;
+    function stop() {
+      generation++;
+      stream?.getTracks().forEach(track => track.stop());
+      element.srcObject = null;
+    }
+    async function start() {
+      stop();
+      if (!phone.matches || document.hidden) return;
+      const current = generation;
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
+        if (!enabled) {
+          const permission = await navigator.permissions.query({ name: "camera" });
+          if (!active || generation !== current) return;
+          if (permission.state !== "granted") {
+            setMode(permission.state === "denied" ? "blocked" : "first");
+            return;
+          }
+        }
+        setMode("starting");
+        const source = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1600 }, height: { ideal: 1600 } },
+        });
+        if (generation !== current) return source.getTracks().forEach(track => track.stop());
+        stream = source;
+        element.srcObject = source;
+        await element.play();
+        if (generation === current) setMode("live");
+      } catch {
+        if (generation !== current) return;
+        stop();
+        setMode(enabled || stream ? "blocked" : "first");
+      }
+    }
+    void start();
+    phone.addEventListener("change", start);
+    document.addEventListener("visibilitychange", start);
+    return () => {
+      active = false;
+      stop();
+      phone.removeEventListener("change", start);
+      document.removeEventListener("visibilitychange", start);
+    };
+  }, [enabled]);
+
+  function shoot() {
+    if (mode === "first") return setEnabled(true);
+    const source = video.current!;
+    if (mode !== "live" || !source.videoWidth) return native.current?.click();
+    const canvas = document.createElement("canvas");
+    canvas.width = source.videoWidth;
+    canvas.height = source.videoHeight;
+    canvas.getContext("2d")?.drawImage(source, 0, 0);
+    canvas.toBlob(blob => blob ? onPhoto(blob) : native.current?.click(), "image/jpeg", 0.95);
+  }
+
+  function select(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) onPhoto(file);
+  }
+
+  return <>
+    <div className={s.lens}>
+      <video ref={video} muted playsInline aria-hidden />
+      <div className={s.frame}><i/><i/><i/><i/></div>
+      {mode === "first" && <Button onClick={shoot}>{c.enable}</Button>}
+      {mode === "blocked" && <p>{c.blocked}</p>}
+    </div>
+    <div className={s.controls}>
+      {children}
+      <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
+      <div>
+        <IconButton label={c.upload} icon={ImagePlus} disabled={busy} onClick={() => upload.current?.click()}/>
+        <IconButton label={c.none} icon={CameraOff} disabled={busy} onClick={() => onPhoto(null)}/>
+      </div>
+      <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
+      <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>
+    </div>
+  </>;
+}

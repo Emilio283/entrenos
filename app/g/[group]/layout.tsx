@@ -1,14 +1,18 @@
+import { after } from "next/server";
 import { Suspense } from "react";
 import { GroupProvider } from "@/components/group/context";
 import { UndoProvider } from "@/components/ui/undo";
-import { requireMember } from "@/lib/access";
+import { currentAccount, markJoined, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
 import { membersOf } from "@/lib/domain/visibility";
+import { updateState } from "@/lib/state";
 import { today } from "@/lib/today";
 
 async function Group({ params, children }: LayoutProps<"/g/[group]">) {
   const { state, group, me } = await requireMember((await params).group);
   const members = membersOf(state, group.id);
+  const account = await currentAccount();
+  if (account && !me.joined) after(() => updateState((current) => markJoined(current, account.email)));
   return (
     <GroupProvider
       group={{
