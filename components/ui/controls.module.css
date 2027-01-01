@@ -1,0 +1,140 @@
+.button, .icon, .item, .undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button {
+  padding: 12px 20px;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: var(--wash);
+}
+
+.button:where([data-kind="primary"]) {
+  font-weight: 700;
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+.icon {
+  flex: none;
+  color: var(--secondary-text);
+}
+
+.item {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  gap: 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+
+.item svg {
+  flex: none;
+  color: var(--secondary-text);
+}
+
+.item:has(:global(.lucide-trash-2), :global(.lucide-trash)) {
+  color: var(--error);
+}
+
+:is(.button, .icon, .item, .undo):focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+:is(.button, .icon, .item, .undo):disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+@media (hover: hover) {
+  :is(.icon, .item):enabled:hover {
+    background: var(--wash);
+  }
+}
+
+.faces {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding-left: 8px;
+  vertical-align: middle;
+}
+
+.faces > * {
+  box-sizing: border-box;
+  margin-left: -8px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--wash);
+  color: var(--primary-text);
+  fill: currentColor;
+  text-anchor: middle;
+  font: bold 14px system-ui;
+}
+
+.faces b {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  min-width: 32px;
+  height: 32px;
+}
+
+.number {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .number { animation: flip .55s ease-out; }
+}
+
+@keyframes flip {
+  from { transform: perspective(320px) rotateX(-90deg); }
+}
+
+.toast {
+  position: fixed;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 420px;
+  min-height: 44px;
+  margin: auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--primary-text);
+  color: var(--paper);
+  font: 1rem/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.undo {
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-weight: bold;
+}
+
+.toast .undo:focus-visible { outline-color: currentColor; }
