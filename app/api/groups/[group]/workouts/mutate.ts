@@ -52,7 +52,8 @@ export function mutate(request: Request, group: string, action: Action, target?:
           if (old) return current;
           if (!canLog(activeGroup, data.type!)) fail("invalid");
           const tagged = visible.filter(w => w.people.some(person => data.people?.includes(person)));
-          const mine = list.filter(w => w.people.includes(by));
+          const mine = visible.filter(w => w.createdBy !== by && w.people.includes(by) &&
+            !w.photos.some(p => p.by === by));
           const candidates = [...mine, ...tagged.filter(w => !w.people.includes(by))];
           const matches = candidates.filter(w => w.date === date && !data.confirmed?.includes(w.id)).map(w => w.id);
           if (matches.length) throw Response.json({ error: "same_day", matches }, { status: 409 });
