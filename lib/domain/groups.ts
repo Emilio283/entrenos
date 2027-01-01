@@ -62,13 +62,21 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   const name = groupName(state, email, value);
   const profile = withProfile(state, email, personId, true);
   const group = {
-    id, name, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0] }],
+    id, name, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
 
 function replaceGroup(state: State, group: Group) {
-  const next = { ...state, groups: state.groups.map(item => item.id === group.id ? group : item) };
+  const previous = state.groups.find(item => item.id === group.id)!;
+  const prior = new Map(previous.people.map(member => [member.id, member]));
+  const people = group.people.map(member => {
+    if (member.left || pending(member)) return member;
+    const old = prior.get(member.id);
+    if (!old || old.left || pending(old)) return { ...member, joinedAt: new Date().toISOString() };
+    return old.joinedAt ? { ...member, joinedAt: old.joinedAt } : member;
+  });
+  const next = { ...state, groups: state.groups.map(item => item === previous ? { ...group, people } : item) };
   return state.responses?.length ? syncResponses(state, next) : next;
 }
 
