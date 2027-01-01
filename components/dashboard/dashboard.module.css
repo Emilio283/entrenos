@@ -130,4 +130,10 @@
   text-transform: lowercase;
 }
 
-.receipt > main { height: min(680px, calc(85dvh - 84px)); }
+.page > dialog[data-kind="bottom"]:has(> .receipt) {
+  padding: 0;
+  max-height: 96dvh;
+}
+.page > dialog > div:has(+ .receipt) { display: none; }
+.receipt > main { height: min(844px, 96dvh); }
+.page .receipt [data-size="34"] { --face: 30px; }
