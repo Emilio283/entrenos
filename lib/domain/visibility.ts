@@ -42,6 +42,7 @@ export function workoutsIn(state: State, groupId: string): Workout[] {
     return [{
       ...workout,
       people,
+      notes: workout.notes.filter(note => people.includes(note.by)),
       createdBy: author(workout.createdBy),
       shares: [{ group: groupId, by: author(share.by) }],
       photos: workout.photos

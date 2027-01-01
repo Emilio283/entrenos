@@ -3,7 +3,7 @@ import { checkMembership, memberRoute } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo, State, Workout } from "@/lib/domain/types";
 import { workoutsIn } from "@/lib/domain/visibility";
-import { editWorkout, joinWorkout, leaveWorkout, logWorkout } from "@/lib/domain/workouts";
+import { editWorkout, joinWorkout, leaveWorkout, logWorkout, setNote } from "@/lib/domain/workouts";
 import { signedCookie } from "@/lib/signed-cookie";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
@@ -51,6 +51,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
           if (!canLog(activeGroup, data.type!)) fail("invalid");
           return { ...current, workouts: logWorkout(list, {
             id: id!, type: data.type!, date, createdAt, createdBy: by,
+            notes: data.note ? [{ by, text: data.note }] : [],
             people: [by, ...data.people ?? []], photos: photo ? [photo] : [], shares: [{ group, by }],
           }) };
         }
@@ -58,7 +59,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
           token.by === by && token.group === group) {
           return { ...current, workouts: logWorkout(list, {
             ...token.solo, id: token.id, createdBy: by, createdAt: token.createdAt,
-            people: [by], photos: [], shares: [{ group, by }],
+            people: [by], notes: [], photos: [], shares: [{ group, by }],
           }) };
         }
         if (!old) fail("unavailable", 404);
@@ -68,6 +69,10 @@ export function mutate(request: Request, group: string, action: Action, target?:
             token.createdAt !== old.createdAt)) fail("expired", 403);
           const existing = old.photos.some(p => p.by === by);
           workouts = joinWorkout(list, old.id, [by], existing ? undefined : photo);
+        } else if (action === "edit" && data.note !== undefined && data.type === undefined &&
+          data.people === undefined && data.once === undefined && data.bytes === undefined) {
+          if (!old.people.includes(by)) fail("forbidden", 403);
+          workouts = list;
         } else if (action === "leave") {
           if (!old.people.includes(by)) fail("invalid");
           receipt = {
@@ -86,6 +91,9 @@ export function mutate(request: Request, group: string, action: Action, target?:
               people: data.people && [...data.people, ...hidden],
               photo: data.bytes === null ? null : photo,
             });
+        }
+        if (data.note !== undefined && (action === "edit" || action === "join")) {
+          workouts = setNote(workouts, old.id, by, data.note);
         }
         const kept = workouts.find(w => w.id === id)?.photos ?? [];
         removed = old.photos.filter(p => !kept.some(k => k.id === p.id));
