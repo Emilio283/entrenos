@@ -57,7 +57,7 @@ export function Stage({ children, move, close }: Props) {
 
   return (
     <div className={styles.stage} onPointerDown={down} onPointerMove={drag}
-      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={e => { if (e.target === e.currentTarget) end(e); }}
       style={offset ? { transform: `translateY(${offset}px) scale(${1 - Math.min(offset / 2000, 0.08)})`, transition: "none" } : undefined}
       onClickCapture={e => {
         if (skip.current && e.detail) {

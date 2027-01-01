@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import Image from "next/image";
 import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
@@ -14,9 +15,12 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   draft: Draft;
   update: (draft: Draft) => void;
+  removing?: string;
+  cancel: () => void;
+  toggle: (person: string) => void;
   choose: (type: WorkoutType) => void;
   replace: (file: File) => void;
   photo?: PostPhoto;
@@ -31,6 +35,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const { me, members } = useGroup();
   const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
   const { people } = draft;
+  const person = others.find(p => p.id === removing);
   return <>
     <div className={s.preview}>
       <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
@@ -47,13 +52,17 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
       if (file) replace(file);
     }}/>
     {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
-    {others.length > 0 && <div className={s.people}>
+    {person ? <div className={s.confirm} role="group" aria-label={person.name}>
+      <Avatar person={person} size={34}/>
+      <div><b>{person.name}</b><small role="status">{t.camera.theirPhoto}</small></div>
+      <Button kind="quiet" onClick={cancel}>{t.camera.cancel}</Button>
+      <Button kind="quiet" className={s.danger} onClick={() => toggle(person.id)}>{t.camera.removePerson}</Button>
+    </div> : others.length > 0 && <div className={s.people}>
       <b>{t.camera.people}</b>
       {others.map(person => {
         const selected = people.includes(person.id);
         return <button key={person.id} aria-label={person.name} aria-pressed={selected}
-          onClick={() => update({ ...draft, people: selected
-            ? people.filter(id => id !== person.id) : [...people, person.id] })}>
+          onClick={() => toggle(person.id)}>
           <Avatar person={person} size={34}/>
           {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
         </button>;

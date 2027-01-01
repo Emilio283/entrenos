@@ -108,6 +108,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
         if (!ownsWorkout(old, by)) fail("forbidden", 403);
+        if (action === "edit" && old.photos.some(p => p.by !== by && data.remove?.includes(p.by) &&
+          !data.removePhotos?.includes(p.id))) fail("photo_changed", 409);
         if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
           old.photos.some(p => p.by === by && p.once)) fail("private_note", 409);
         if (action === "edit" && data.type !== undefined && data.type !== old.type &&
