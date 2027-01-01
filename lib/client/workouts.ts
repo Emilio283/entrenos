@@ -5,15 +5,19 @@ export type Draft = {
   id: string;
   type: WorkoutType;
   people: string[];
+  confirmed?: string[];
   once: boolean;
   photo: Blob | null;
   note?: string;
 };
 
-export type Changes = Partial<Omit<Draft, "id">>;
+export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
+  add?: string[];
+  remove?: string[];
+};
 
 export class RequestError extends Error {
-  constructor(readonly code: string) {
+  constructor(readonly code: string, readonly matches: string[] = []) {
     super(code);
   }
 }
@@ -25,7 +29,7 @@ type Api = {
   joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;
   rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
-  openOnce: (photoId: string) => Promise<Blob>;
+  openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
 };
 
 async function request(url: string, method: string, body?: FormData) {
@@ -34,7 +38,7 @@ async function request(url: string, method: string, body?: FormData) {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new RequestError(data?.error ?? (response.status === 413 ? "too_large" : "failed"));
+    throw new RequestError(data?.error ?? (response.status === 413 ? "too_large" : "failed"), data?.matches);
   }
   return response;
 }
@@ -68,5 +72,13 @@ export const {
   },
   rejoinWorkout: async (group, id) =>
     (await request(workouts(group, id) + "?rejoin", "POST")).json(),
-  openOnce: async id => (await request(photoUrl(id) + "/open", "POST")).blob(),
+  openOnce: async id => {
+    const response = await request(photoUrl(id) + "/open", "POST");
+    const encoded = response.headers.get("X-Workout-Note");
+    const note = encoded && new TextDecoder().decode(Uint8Array.from(
+      atob(encoded.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0),
+    ));
+    const photo = await response.blob();
+    return Object.assign(photo.slice(0, photo.size, photo.type), { photo, note });
+  },
 };

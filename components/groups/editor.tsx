@@ -9,7 +9,7 @@ import styles from "./groups.module.css";
 
 type Props = {
   group?: string;
-  person?: { id: string; name: string; email: string | null };
+  person?: { id: string; name: string; email: string | null; admin: boolean };
   close: () => void;
 };
 
@@ -31,10 +31,11 @@ export function Editor({ group, person, close }: Props) {
       const response = await fetch("/api/groups" + path, {
         method: remove ? "DELETE" : person ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), originalEmail: person?.email }),
       });
       const result = await response.json();
       if (!response.ok) {
+        if (response.status === 409) router.refresh();
         setError(result.error || "failed");
         const field = result.error?.endsWith("Email") ? "email" : "name";
         form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
@@ -58,7 +59,7 @@ export function Editor({ group, person, close }: Props) {
       : error === "missing" || error === "duplicateName" ? t[error] : "";
     return <label>{label}
       <input name={key} type={key === "email" ? "email" : "text"} defaultValue={person?.[key] ?? ""}
-        aria-invalid={!!message} aria-describedby={message ? key + "-error" : undefined} />
+        readOnly={key === "email" && person?.admin} aria-invalid={!!message} aria-describedby={message ? key + "-error" : undefined} />
       {message && <small id={key + "-error"} role="alert">{message}</small>}
     </label>;
   }
@@ -70,11 +71,11 @@ export function Editor({ group, person, close }: Props) {
           {field("name", group ? t.name : t.groupName)}
           {group && field("email", t.email)}
         </div>
-        {remove && <p>{t.warning}</p>}
+        {remove && <><h2>{title}</h2><p>{t.warning}</p></>}
         {error && !["missing", "duplicateName", "invalidEmail", "duplicateEmail"].includes(error) &&
-          <p role="alert">{t.failed}</p>}
+          <p role="alert">{error === "conflict" ? t.conflict : t.failed}</p>}
         <Button type="submit" disabled={busy}>{remove ? t.remove : person ? t.save : title}</Button>
-        {person && <Button kind="quiet" disabled={busy} onClick={() => {
+        {person && !person.admin && <Button kind="quiet" disabled={busy} onClick={() => {
           setError("");
           setRemove(!remove);
         }}>{remove ? t.cancel : t.remove}</Button>}

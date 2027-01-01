@@ -11,7 +11,7 @@ const es = {
   photo: (name: string) => `Foto de ${name}`,
   fresh: "Nuevo",
   count: (n: number) => `${n.toLocaleString("es-UY")} ${n === 1 ? "nueva" : "nuevas"}`,
-  imageError: "No pudimos abrir la foto. Probá con otra.",
+  attached: "Ya agregaste una foto a este entreno.",
 };
 
 const en: typeof es = {
@@ -27,7 +27,7 @@ const en: typeof es = {
   photo: (name: string) => `Photo by ${name}`,
   fresh: "New",
   count: n => `${n.toLocaleString("en-US")} new`,
-  imageError: "Couldn’t open this photo. Try another.",
+  attached: "You already added a photo to this workout.",
 };
 
 export const day = { es, en };

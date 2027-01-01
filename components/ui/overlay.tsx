@@ -1,12 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffectEvent, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
 import { IconButton } from "./icon-button";
+import { useOverlayBack } from "./track-back";
 import styles from "./overlay.module.css";
-
-import { trackBack } from "./track-back";
 
 type Props = {
   kind: "bottom" | "panel" | "full" | "menu";
@@ -20,7 +19,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
-  const dismiss = useEffectEvent(onClose);
+  useOverlayBack(onClose);
 
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -41,9 +40,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
     observer.observe(node);
     window.addEventListener("resize", position);
 
-    const release = trackBack(() => dismiss());
     return () => {
-      release();
       window.removeEventListener("resize", position);
       observer.disconnect();
       node.close();
@@ -53,6 +50,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
   return (
     <dialog ref={dialog} aria-label={title} data-kind={kind} className={styles.dialog}
       onCancel={event => {
+        event.stopPropagation();
         event.preventDefault();
         onClose();
       }}

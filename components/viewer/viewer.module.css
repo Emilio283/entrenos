@@ -161,6 +161,7 @@
 }
 
 .seen { max-height: 3em; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 6em; }
 
 .viewer:has(.footer :is(input, textarea):focus) :is(.strip, .byline) { display: none; }
 

@@ -44,20 +44,16 @@ export function Admin({ id, name, people, listed }: {
           <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
           <Button onClick={() => setEditing(null)}>{t.add}</Button>
         </div>
-        {people.map(person => {
-          const content = <>
+        {people.map(person => (
+          <button key={person.id} className={styles.person} onClick={() => setEditing(person)}>
             <Avatar person={person} size={44} />
             <span><strong>{person.name}</strong>
               <small>{person.email}</small>
               {person.admin ? <small>{t.admin}</small> : !person.joined && <small>{t.pending}</small>}
             </span>
-          </>;
-          return person.admin
-            ? <div key={person.id} className={styles.person}>{content}</div>
-            : <button key={person.id} className={styles.person} onClick={() => setEditing(person)}>
-                {content}<Pencil aria-label={t.edit} />
-              </button>;
-        })}
+            <Pencil aria-label={t.edit} />
+          </button>
+        ))}
       </section>
       {editing !== undefined && <Editor group={id} person={editing ?? undefined} close={() => setEditing(undefined)} />}
     </main>

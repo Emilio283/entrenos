@@ -13,6 +13,10 @@ export function canCreate(email: string, creators = "") {
   return creators.toLowerCase().split(",").some(value => value.trim() === email);
 }
 
+export function soleGroup(groups: Group[], home?: Group) {
+  if (groups.length === 1 && (!home || home.id === groups[0].id)) return groups[0];
+}
+
 export function administers(state: State, group: Group, email: string, bootstrap: boolean) {
   return group.adminEmail
     ? group.adminEmail.toLowerCase() === email && groupsOf(state, email).includes(group)
@@ -58,13 +62,16 @@ export function renameGroup(state: State, group: Group, fields: Fields) {
 
 export function changeMember(state: State, group: Group, actor: string, fields: Fields | null, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
-  if (id !== undefined && (!current || !group.people.some(member => member.id === id) ||
-    current.email?.toLowerCase() === actor || (group.adminEmail && current.email?.toLowerCase() === group.adminEmail.toLowerCase()))) {
+  if (id !== undefined && (!current || !group.people.some(member => member.id === id))) {
     throw new GroupError("forbidden", 403);
   }
+  if (current && fields && fields.originalEmail !== current.email) throw new GroupError("conflict", 409);
+  const address = current?.email?.toLowerCase();
+  const admin = address && (address === actor || address === group.adminEmail?.toLowerCase());
+  const email = typeof fields?.email === "string" ? fields.email.trim().toLowerCase() : "";
+  if (admin && (!fields || email !== address)) throw new GroupError("forbidden", 403);
   if (!fields) return replaceGroup(state, { ...group, people: group.people.filter(p => p.id !== id) });
   const name = nameOf(fields.name);
-  const email = typeof fields.email === "string" ? fields.email.trim().toLowerCase() : "";
   if (email.length > 254 || email.includes("..") ||
     !/^(?!\.)[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}(?<!\.)@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)) {
     throw new GroupError("invalidEmail");

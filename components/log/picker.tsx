@@ -5,17 +5,18 @@ import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { pickerTypes } from "./rules";
+import type { PostPhoto } from "@/lib/domain/posts";
 import type { Draft } from "@/lib/client/workouts";
 import type { WorkoutType } from "@/lib/domain/types";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, url, locked, original }: {
+export function Picker({ draft, update, choose, replace, photo, locked, original }: {
   draft: Draft;
   update: (draft: Draft) => void;
   choose: (type: WorkoutType) => void;
   replace: (file: File) => void;
-  url?: string;
+  photo?: PostPhoto;
   locked: boolean;
   original?: WorkoutType;
 }) {
@@ -28,7 +29,7 @@ export function Picker({ draft, update, choose, replace, url, locked, original }
   const { people } = draft;
   return <>
     <button className={s.preview} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
-      {url || draft.photo ? <Photo file={draft.photo} url={url}/> : t.camera.none}
+      {photo || draft.photo ? <Photo file={draft.photo} photo={photo}/> : t.camera.none}
       <span><ImagePlus size={22} strokeWidth={1.75} aria-hidden/></span>
     </button>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
@@ -36,7 +37,7 @@ export function Picker({ draft, update, choose, replace, url, locked, original }
       event.target.value = "";
       if (file) replace(file);
     }}/>
-    {(url || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
+    {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
     {others.length > 0 && <>
       <h2>{t.camera.people}</h2>
       <div className={s.people}>
