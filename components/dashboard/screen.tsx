@@ -3,8 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
-import { Bell } from "@/components/bell/bell";
-import { GroupHeader } from "@/components/group/header";
+import { PeopleLink } from "../group/people-link";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { Done } from "@/components/log/done";
@@ -104,15 +103,15 @@ export function Dashboard({ posts, welcome }: Props) {
   const back = upload.editing ? upload.back : close;
   return (
     <main className={s.page}>
-      <GroupHeader>
-        <Bell />
+      <header>
+        <PeopleLink />
         <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
         <input hidden ref={input} type="file" accept="image/*" onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) void capture(file);
         }} />
-      </GroupHeader>
+      </header>
       {welcome}
       {error && <p role="alert">{error}</p>}
       {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (

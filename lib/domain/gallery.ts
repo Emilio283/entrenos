@@ -40,7 +40,8 @@ export function annualRanking(members: Member[], posts: Post[], year: string) {
 }
 
 export function leaders(rows: ReturnType<typeof ranking>, me: string) {
-  return rows.filter(({ person }, index) => index < 5 || person.id === me);
+  const mine = rows.findIndex(row => row.person.id === me);
+  return mine < 5 ? rows.slice(0, 5) : [...rows.slice(0, 4), rows[mine]];
 }
 
 type GroupTypes = {

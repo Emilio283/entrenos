@@ -11,6 +11,8 @@ import { Profile } from "@/components/people/profile";
 import { YearSelection } from "@/components/year/selection";
 import { useStories } from "@/components/news/viewer";
 import { GroupHeader } from "@/components/group/header";
+import { GroupHome } from "@/components/group/phone-only";
+import { PeopleLink } from "@/components/group/people-link";
 import { Year } from "@/components/year/year";
 import { albumMonths, latestMonth } from "@/lib/domain/gallery";
 import { ProfileQuery } from "./profile-link";
@@ -44,7 +46,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
         if (canGoBack(window)) router.back();
         else router.replace(route.back);
       }} />
-      {member ? heading : <GroupHeader>{children}</GroupHeader>}
+      {member ? heading : <GroupHome wide={<PeopleLink />} phone={<GroupHeader>{children}</GroupHeader>} />}
     </div>
     {member && year && <Profile member={member} posts={posts} year={year}>{children}</Profile>}
     <div className={s.columns}>

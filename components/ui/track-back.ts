@@ -62,7 +62,9 @@ export function closeForLink(close: () => void) {
   close();
 }
 
-export function useOverlayBack(onClose: () => void) {
+export function useOverlayBack(onClose: () => void, active = true) {
   const dismiss = useEffectEvent(onClose);
-  useLayoutEffect(() => trackBack(() => dismiss()), []);
+  useLayoutEffect(() => {
+    if (active) return trackBack(() => dismiss());
+  }, [active]);
 }

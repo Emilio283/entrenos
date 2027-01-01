@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
@@ -27,18 +27,21 @@ export type PhotoViewerProps = {
   posts: Post[];
   start: { post: string; photo?: string; comment?: string };
   onClose: () => void;
+  inline?: boolean;
+  onNavigate?: () => void;
   footer?: (post: Post) => ReactNode;
   onGroups?: (post: Post) => void;
   onEdit?: (post: Post) => void;
 };
 
-export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups }: PhotoViewerProps) {
+export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups, inline, onNavigate }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
   const group = useGroup();
   const { id, me } = group;
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
@@ -50,7 +53,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     ? slide?.post : undefined;
   useEffect(() => {
     if (!visiblePost) return;
-    const image = dialog.current?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
+    const image = (detail.current ?? dialog.current)?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
     return markWhenViewed(image ?? null, () => {
       const key = readKey(visiblePost, me.id, image?.getAttribute("src") ?? undefined);
       if (key) markRead(id, me.id, key);
@@ -104,29 +107,28 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     else if (step > 0) go(null);
   }
 
-  return (
-    <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
-      onCancel={e => { e.preventDefault(); onClose(); }}
-      onKeyDown={e => {
-        if (e.defaultPrevented || !(e.target instanceof HTMLElement) || typing(e.target) || e.altKey || e.metaKey || e.ctrlKey ||
-          e.target.closest('[role="menu"], dialog') !== dialog.current) return;
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          e.preventDefault();
-          move(e.key === "ArrowLeft" ? -1 : 1);
-        }
-      }}>
+  function keyDown(e: KeyboardEvent<HTMLElement>) {
+    if (e.defaultPrevented || !(e.target instanceof HTMLElement) || typing(e.target) || e.altKey || e.metaKey || e.ctrlKey ||
+      e.target.closest('[role="menu"], dialog') !== e.currentTarget.closest("dialog")) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      move(e.key === "ArrowLeft" ? -1 : 1);
+    }
+  }
+
+  const content = <>
       <div className={styles.progress} role="status" aria-label={t.post.position(position, total)}>
         {slides.length > 20 ? `${position} / ${total}` :
           slides.map((s, i) => <i key={s.post.id + "/" + s.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
-        <IconButton label={t.close} icon={X} onClick={onClose} />
+        {!inline && <IconButton label={t.close} icon={X} onClick={onClose} />}
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
         <div className={styles.names} key={`names:${post.id}`}>
-          <ParticipantNames people={people} onNavigate={() => closeForLink(onClose)} />
+          <ParticipantNames people={people} onNavigate={() => closeForLink(onNavigate ?? onClose)} />
         </div>
         <small>{nameOf(post.type)}</small>
         <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose}
@@ -139,6 +141,8 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
         move={move} footer={footer}>
         <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
-    </dialog>
-  );
+  </>;
+  if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
+  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
+    onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
 }

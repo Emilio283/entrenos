@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { IconButton } from "../ui/icon-button";
+import { ArrowLeft, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { Avatar } from "../avatar";
 import type { Row } from "./person-menu";
 import { useText } from "../language";
-import { closeForLink } from "../ui/track-back";
+import { closeForLink, useOverlayBack } from "../ui/track-back";
+import { canGoBack } from "../gallery/back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
+  page?: boolean;
   group?: string;
   people?: Row[];
   edit?: (person: Row) => void;
@@ -26,13 +29,18 @@ type Props = {
   close: () => void;
 };
 
+export function NewGroup({ names, home }: { names: string[]; home: string }) {
+  const router = useRouter();
+  return <Editor page names={names} close={() => canGoBack(window) ? router.back() : router.replace(home)} />;
+}
+
 export function additions(value: string, emails: string[]) {
   const all = addresses(value);
   return { fresh: all.filter(a => !emails.includes(a)), duplicates: all.filter(a => emails.includes(a)) };
 }
 
-export function Editor({ group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t, person: copy } } = useText();
+export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
+  const { t: { groups: t, person: copy, back: backLabel } } = useText();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -72,6 +80,14 @@ export function Editor({ group, added, people = [], edit, names = [], rename, pe
   const warning = naming ? duplicate && t.duplicateName : problem &&
     (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
   const message = warning || error;
+  const created = useRef<string>(undefined);
+  useOverlayBack(() => {
+    const destination = created.current;
+    if (destination) {
+      setSecond(false);
+      queueMicrotask(() => router.replace(destination));
+    } else if (!busy) back();
+  }, !!page && second);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -109,13 +125,19 @@ export function Editor({ group, added, people = [], edit, names = [], rename, pe
         router.refresh();
       } else {
         if (result.share) sessionStorage.setItem("share:" + result.id, result.share);
-        closeForLink(close);
-        router.replace("/g/" + result.id + "/admin");
+        const destination = "/g/" + encodeURIComponent(result.id) + "/admin";
+        if (page && history.state?.overlay) {
+          created.current = destination;
+          history.back();
+        } else {
+          if (!page) closeForLink(close);
+          router.replace(destination);
+        }
       }
     } catch {
       setError(t.failed);
     } finally {
-      setBusy(false);
+      if (!created.current) setBusy(false);
     }
   }
 
@@ -125,34 +147,40 @@ export function Editor({ group, added, people = [], edit, names = [], rename, pe
     setSecond(false);
   }
 
-  return (
-    <Sheet open title={title} kind="bottom" onClose={back}>
-      <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
-        <h2>{title}</h2>
-        {edit && missing.length > 0 && <>
-          <h3>{t.already}</h3>
-          {missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
-            disabled={busy} onClick={() => edit(member)}>
-            <Avatar person={member} size={40} />
-            <span>{member.name}</span><small>{t.workouts(member.count ?? 0)}</small>
-          </Button>)}
-        </>}
-        {person && !person.invitation && <strong>{person.name}</strong>}
-        {naming ? <input maxLength={40} value={name} aria-label={t.groupName} placeholder={t.groupName}
-          aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
-          person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
-            aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
-          <textarea rows={adding ? 4 : 3} value={value} aria-label={title} autoCapitalize="none" spellCheck={false}
-            aria-invalid={!!message} placeholder={group ? t.paste : t.optional}
-            onChange={event => setValue(event.target.value)} />}
-        {adding && !message && <small aria-live="polite">{info}</small>}
-        {message && <p role="alert">{message}</p>}
-        <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
-          {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
-        </Button>
-      </form>
-    </Sheet>
-  );
+  const form = <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+    {!page && <h2>{title}</h2>}
+    {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
+      <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
+    {edit && missing.length > 0 && <>
+      <h3>{t.already}</h3>
+      {missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
+        disabled={busy} onClick={() => edit(member)}>
+        <Avatar person={member} size={40} />
+        <span>{member.name}</span><small>{t.workouts(member.count ?? 0)}</small>
+      </Button>)}
+    </>}
+    {person && !person.invitation && <strong>{person.name}</strong>}
+    {naming ? <input id={page ? "group-name" : undefined} autoFocus={page} maxLength={40} value={name} aria-label={t.groupName} placeholder={page ? undefined : t.groupName}
+      aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
+      person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
+        aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
+      <textarea id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
+        aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
+        aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
+        onChange={event => setValue(event.target.value)} />}
+    {adding && !message && <small aria-live="polite">{info}</small>}
+    {message && <p role="alert">{message}</p>}
+    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
+      {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+    </Button>
+  </form>;
+  if (page) return <main className={styles.wizard} onKeyDown={event => {
+    if (event.key === "Escape" && !busy && !event.nativeEvent.isComposing) back();
+  }}>
+    <header><IconButton icon={ArrowLeft} label={backLabel} disabled={busy} onClick={back} /><h1>{title}</h1></header>
+    {form}
+  </main>;
+  return <Sheet open title={title} kind="bottom" onClose={back}>{form}</Sheet>;
 }
 
 export function CreateGroup({ names }: { names: string[] }) {

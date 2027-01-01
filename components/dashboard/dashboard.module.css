@@ -1,17 +1,53 @@
+.shell {
+  display: grid;
+  --sidebar-width: 200px;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.content { grid-column: 2; min-width: 0; }
+
+@media (width < 900px) {
+  .shell { display: block; }
+  .content { display: contents; }
+}
+
 .page {
+  width: 100%;
+  min-width: 0;
   max-width: 1480px;
-  margin: auto;
-  padding: 20px clamp(16px, 3vw, 48px);
+  margin: 0 auto;
+  padding: 20px 24px;
 }
 
 .page > header {
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--divider);
 }
 
-.page > header > div:first-child { flex: 1; }
-.page > header > div:first-child strong { font-size: 26px; font-weight: 600; line-height: 1.4; letter-spacing: -1px; }
+.people { min-width: 0; margin-right: auto; color: inherit; text-decoration: none; }
+.people h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.people > span {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--secondary-text);
+  font-size: 14px;
+}
+.people :global(.avatar) { box-shadow: 0 0 0 2px var(--paper); }
+.people :global(.avatar + .avatar) { margin-left: -6px; }
+.people :global(.avatar:last-child) { margin-right: 8px; }
 .page > header > button { white-space: nowrap; }
 .page > header > button[data-kind] { line-height: 1.4; border-radius: 6px; }
 .page a { text-decoration: none; color: inherit; }
@@ -20,19 +56,41 @@
 
 .spread {
   display: grid;
-  grid-template-columns: minmax(294px, 36%) minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: 38% minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
-  --types: 156px;
-  --gap: 24px;
+  --types: 140px;
+  --gap: 18px;
 }
 
-@media (1251px <= width <= 1370px) {
+@media (min-width: 1680px) {
+  .page { padding-inline: 48px; }
   .spread {
-    grid-template-columns: 282px minmax(0, 1fr);
+    grid-template-columns: 36% minmax(0, 1fr);
+    gap: 28px;
+    --types: 156px;
+    --gap: 24px;
+  }
+}
+
+@media (width < 1024px) {
+  .shell { --sidebar-width: 72px; }
+  .page::before {
+    content: "Entrenos";
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.75px;
+    margin-bottom: 10px;
+  }
+}
+
+@media (width < 1200px) {
+  .page { padding-inline: 16px; }
+  .spread {
     gap: 16px;
-    --types: 130px;
-    --gap: 12px;
+    --types: 116px;
+    --gap: 10px;
   }
 }
 

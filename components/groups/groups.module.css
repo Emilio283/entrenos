@@ -17,7 +17,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 }
 
 .page :is(h1, h2, h3, p), .stack h2 { margin: 0; }
-.page h1, .plain, .header .trigger strong {
+.page h1, .plain {
   font-size: 25px;
   font-weight: 700;
   letter-spacing: -.8px;
@@ -47,7 +47,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   gap: 10px;
   min-width: 0;
 }
-.trigger, .create, .type > button:first-child, .add, .peopleAdd, .end button, .personMenu [role=menuitem], .cover {
+.create, .type > button:first-child, .add, .peopleAdd, .end button, .personMenu [role=menuitem], .cover {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -66,7 +66,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   flex: 1;
   min-width: 0;
 }
-.plain, .trigger strong, .page h1, .person strong, .person small, .mobile strong,
+.plain, .page h1, .person strong, .person small, .mobile strong,
 .switchGroup > :first-child, .type span, .stack h2, .stack [data-kind="quiet"] span {
   display: block;
   min-width: 0;
@@ -74,8 +74,8 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.header > div:first-child { min-width: 0; }
-.trigger { max-width: 100%; }
+.header > div:first-child { display: flex; align-items: center; min-width: 0; }
+.header > div:first-child > a { min-width: 0; min-height: 44px; }
 .members { min-height: 44px; margin-inline-start: auto; }
 .choices { display: grid; gap: 16px; margin: 28px 0; }
 .choice { padding: 16px 0; border-bottom: 1px solid var(--divider); }
@@ -194,6 +194,18 @@ dialog[data-kind="bottom"]:has(> .stack) { padding: 20px 20px max(20px, env(safe
 dialog[data-kind="bottom"]:has(> .stack) > div:first-child { position: static; justify-content: flex-end; }
 dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { display: none; }
 .stack { display: flex; flex-direction: column; }
+.wizard { max-width: 520px; margin: clamp(10px, 6vh, 64px) auto; padding-inline: 16px; }
+.wizard header { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
+.wizard h1 { font-size: 23px; letter-spacing: -1px; }
+.wizard .stack { margin-block: 26px; }
+.wizard .stack h2 { margin: 0 0 18px; white-space: normal; }
+.wizard .stack :is(input:not([hidden]), textarea) {
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--divider);
+  background: var(--paper);
+  border-radius: 6px;
+}
 .stack > h2 {
   font-size: 21px;
   letter-spacing: -.8px;
@@ -299,9 +311,7 @@ button.cover {
 }
 @media (width < 900px) {
   .header .members { display: none; }
-  .header .trigger { gap: 8px; font-weight: 700; }
-  .header .trigger strong { font-weight: inherit; }
-  .header .trigger strong, .header .plain {
+  .header .plain {
     font-size: 16px;
     line-height: 1.4;
     letter-spacing: normal;

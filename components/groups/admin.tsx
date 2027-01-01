@@ -17,10 +17,12 @@ import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
+import { ForYou } from "./for-you";
 import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
-export function Admin({ leave, id, name, people, types, names }: {
+export function Admin({ leave, id, name, people, types, names, line = "", muted = false }: {
+  line?: string; muted?: boolean;
   leave?: boolean; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
   const me = people.find(person => person.self);
@@ -102,6 +104,7 @@ export function Admin({ leave, id, name, people, types, names }: {
         <h1>{name}</h1>
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
+      {me && <ForYou id={id} line={line} muted={muted} />}
       <section>
         <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
         {people.map(person => (

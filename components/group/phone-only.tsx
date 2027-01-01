@@ -10,11 +10,18 @@ function subscribe(update: () => void) {
   return () => media.removeEventListener("change", update);
 }
 
-export function GroupHome({ phone, wide }: { phone: ReactNode; wide: ReactNode }) {
-  const matches = useSyncExternalStore(
+export function isDesktop() {
+  return window.matchMedia(desktop).matches;
+}
+
+export function useDesktop(server = false) {
+  return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(desktop).matches,
-    () => true,
+    isDesktop,
+    () => server,
   );
-  return matches ? wide : phone;
+}
+
+export function GroupHome({ phone, wide }: { phone: ReactNode; wide: ReactNode }) {
+  return useDesktop(true) ? wide : phone;
 }

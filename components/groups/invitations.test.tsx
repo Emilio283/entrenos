@@ -39,6 +39,16 @@ test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] a
     expect(toast).toHaveBeenLastCalledWith(expect.stringContaining(message));
   });
 
+test.each([true, false])("personal group preferences precede people for admin=%s", admin => {
+  const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin };
+  const html = renderToStaticMarkup(<Admin id="g" name="Club" people={[me]} names={[]}
+    types={admin ? [] : undefined} line="Morning swim" />);
+  expect(html).toMatch(/For you.*role="switch" aria-checked="true".*Morning swim.*People.*Leave group/);
+  expect(html.match(/role="switch"/g)).toHaveLength(1);
+  expect(html.includes("Delete group")).toBe(admin);
+  expect(html).not.toContain("lucide-link");
+});
+
 test("only a new account gets a collapsed sharing control", () => {
   const people = ["owner", "fresh", "known"].map(id => ({
     id, name: id, email: id + "@example.test", joined: id !== "fresh", photo: null,

@@ -42,6 +42,32 @@
   --top: 56px;
 }
 
+.anchor[data-sidebar=true] > dialog[data-kind=panel] {
+  inset: 0 auto 0 200px;
+  width: 380px;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-right: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: 8px 0 22px #0002;
+}
+
+@media (width < 1024px) {
+  .anchor[data-sidebar=true] > dialog[data-kind=panel] { left: 72px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] {
+    animation: slide 240ms ease-out;
+  }
+}
+
+@keyframes slide {
+  from { transform: translateX(-100%); clip-path: inset(0 0 0 100%); }
+  to { transform: translateX(0); clip-path: inset(0); }
+}
+
 .anchor > dialog > :first-child, .heading { grid-area: 1 / 1; }
 .heading {
   align-self: center;
@@ -53,6 +79,10 @@
 }
 
 [data-kind="full"] > .heading { margin-left: 16px; }
+.heading:has(button) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.heading button { pointer-events: auto; }
+.heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list[inert] { grid-area: 2 / 1; visibility: hidden; }
 [data-kind="panel"] > .list { margin-inline: -16px; }
 [data-kind="full"] > .list { padding-bottom: 12px; }
 

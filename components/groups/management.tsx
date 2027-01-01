@@ -38,5 +38,8 @@ export async function Management({ id, view = false, leave }: { id: string; leav
   }
   const types = !email ? undefined : typesIn(state, group).filter(type => type.own);
   const names = email ? groupsOf(state, email).map(item => item.name) : [];
-  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names} />;
+  const self = people.find(member => member.self);
+  const viewer = self && state.people.find(person => person.id === self.id);
+  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names}
+    line={viewer?.messages[id]?.line} muted={viewer?.muted?.includes(id)} />;
 }

@@ -5,12 +5,14 @@ import Image from "next/image";
 import { closeForLink } from "@/components/ui/track-back";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
-import { Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
-import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
+import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDesktop } from "../group/phone-only";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
 import { photoUrl } from "@/lib/client/workouts";
@@ -45,16 +47,21 @@ const Controls = createContext<{
   linked: (id: string) => ReactNode;
 } | null>(null);
 
-export function Bell() {
+export function useBellOpen() {
+  return !!useContext(Controls)?.open;
+}
+
+export function Bell({ label, className = "" }: { label?: boolean; className?: string } = {}) {
   const controls = useContext(Controls);
   const { t, locale } = useText();
   const unread = controls?.unread ?? 0;
   const number = unread.toLocaleString(locale);
   return <div className={styles.anchor}>
-    <button type="button" ref={controls?.button} className={styles.bell} aria-haspopup="dialog"
-      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : t.groups.notices}
-      onClick={controls?.show}>
+    <button type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
+      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
+      onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
       <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      {label && <span data-label>{t.responses.bell}</span>}
       {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
     </button>
   </div>;
@@ -110,10 +117,12 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const [count, setCount] = useState(0);
   const [list, setList] = useState<Inbox>();
   const [open, setOpen] = useState(false);
-  const [wide, setWide] = useState(false);
+  const wide = useDesktop();
+  const sidebar = wide && pathname.startsWith("/g/");
   const [selected, select] = useState<Notice>();
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const notice = useRef<HTMLButtonElement>(null);
   const version = useRef(0);
   const load = useCallback(async (mark: boolean) => {
     const current = ++version.current;
@@ -163,9 +172,37 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === person);
 
+  const detail = !!(source && selected && me);
+
+  useLayoutEffect(() => {
+    if (!open || detail || !notice.current) return;
+    notice.current.focus({ preventScroll: true });
+    notice.current = null;
+  }, [open, detail]);
+
+  function close() {
+    notice.current = null;
+    select(undefined);
+    setOpen(false);
+    setError(undefined);
+    setList(undefined);
+  }
+
+  useEffect(() => {
+    if (!detail) return;
+    function back(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+      if (!event.target.closest("dialog")?.querySelector("[data-inline]")) return;
+      event.preventDefault();
+      select(undefined);
+    }
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [detail]);
+
   const showing = !open && invitations.some(i => !i.deferred);
   function show() {
-    setWide(window.matchMedia("(min-width: 851px)").matches);
+    if (open) return close();
     setOpen(true);
     setError(undefined);
     setBusy(true);
@@ -174,7 +211,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   function navigate(path: string) {
     if (open) {
-      closeForLink(() => setOpen(false));
+      closeForLink(close);
       router.replace(path);
     } else router.push(path);
   }
@@ -201,7 +238,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         if (linked) router.replace("/?groups=1");
       } else {
         setInvitations(items => items.filter(i => i.id !== id));
-        if (invitations.length === 1) setOpen(false);
+        if (invitations.length === 1) close();
       }
     } catch {
       const current = await load(false) ?? invitations;
@@ -235,17 +272,16 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         </button>}
       {error && <small role="alert">{t.saveFailed}</small>}
     </section>}
-    <div className={styles.anchor} hidden={!open}>
-    <Sheet anchor={button} title={t.groups.notices} kind={wide ? "panel" : "full"} open={open}
-      onClose={() => {
-        if (selected) select(undefined);
-        else {
-          setOpen(false);
-          setError(undefined);
-        }
-      }}>
-      <h2 className={styles.heading}>{t.groups.notices}</h2>
-      <div className={styles.list}>
+    <div className={styles.anchor} hidden={!open} data-sidebar={sidebar}>
+    <Sheet anchor={button} title={sidebar ? copy.bell : t.groups.notices} kind={wide ? "panel" : "full"} open={open}
+      onClose={close}>
+      <h2 className={styles.heading}>
+        {detail ? <>
+          <IconButton autoFocus icon={ArrowLeft} label={t.back} onClick={() => select(undefined)} />
+          <span>{source.name}</span>
+        </> : sidebar ? copy.bell : t.groups.notices}
+      </h2>
+      <div className={styles.list} inert={detail}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
         {error && <p role="alert">{error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
@@ -280,7 +316,10 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           const description = note ? copy.said(kind === "reply", note.text)
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
           return <button type="button" className={styles.notice} key={JSON.stringify([origin.id, post.id, kind, note?.id])}
-            data-new={row.unread} onClick={() => select(row)}>
+            data-new={row.unread} onClick={event => {
+              notice.current = event.currentTarget;
+              select(row);
+            }}>
             <Avatar person={author} size={32} />
             <span><b>{author.name}</b> {description}
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
@@ -293,7 +332,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         })}
       </div>
       {source && selected && me && <GroupProvider group={{ ...source, me, today, timeZone }}>
-        <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
+        <PhotoViewer inline={detail} onNavigate={close} posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
           onClose={() => select(undefined)} />
       </GroupProvider>}
     </Sheet>
