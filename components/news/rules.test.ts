@@ -5,7 +5,7 @@ import { canAttach, latestPersonal, newsSince } from "./rules";
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
   date: "2026-12-31", createdAt: "2026-12-31T15:00:00Z",
-  photos: [{ id: "photo", by: "a", once: true, opened: false, seenBy: [] }],
+  notes: [], photos: [{ id: "photo", by: "a", once: true, opened: false, seenBy: [] }],
 };
 const own = { ...tagged, id: "own", mine: true, photos: [] };
 
