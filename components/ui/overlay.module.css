@@ -81,16 +81,24 @@
     --from: translateY(100%);
     transform-origin: var(--origin, center bottom);
     transform: var(--from);
-    transition: transform var(--surface) var(--arrive),
+    opacity: var(--closed-opacity, 1);
+    transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
       overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
   }
 
   .dialog[data-kind="full"] { --from: translateX(100%); }
-  .dialog[open] { transform: none; }
+  .dialog[open] { transform: none; opacity: 1; }
+  .dialog::backdrop {
+    opacity: 0;
+    transition: opacity var(--surface) var(--arrive),
+      overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
+  }
+  .dialog[open]::backdrop { opacity: 1; }
   .dialog:not([open]) { pointer-events: none; }
 
   @starting-style {
-    .dialog[open] { transform: var(--from); }
+    .dialog[open] { transform: var(--from); opacity: var(--closed-opacity, 1); }
+    .dialog[open]::backdrop { opacity: 0; }
   }
 }
 
@@ -101,6 +109,7 @@
     width: 420px;
     border-radius: 16px;
     --from: scale(.96);
+    --closed-opacity: 0;
   }
 
   .dialog[data-kind="bottom"] .drag::before { display: none; }
@@ -111,6 +120,7 @@
     inset: var(--top, 8px) auto auto var(--left, 8px);
     margin: 0;
     --from: scale(.96);
+    --closed-opacity: 0;
   }
 
   .dialog[data-kind="panel"] {
