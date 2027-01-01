@@ -1,0 +1,24 @@
+.account {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+.account label, .account footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.account select, .account footer button {
+  border: 0;
+  background: var(--paper);
+  color: var(--secondary-text);
+}
+.account footer {
+  margin-top: 12px;
+  color: var(--secondary-text);
+  overflow-wrap: anywhere;
+}
+.account footer svg { stroke-width: 1.75; }
+.account p { color: var(--error); }

@@ -1,0 +1,46 @@
+.grid, .stack {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--secondary-text);
+}
+.stack {
+  border: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  gap: 6px;
+}
+.cards {
+  position: relative;
+  width: 54px;
+  height: 58px;
+}
+.card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.1;
+  background: var(--wash);
+  color: var(--primary-text);
+  border: 2px solid var(--paper);
+  border-radius: 6px;
+  outline: 1px solid var(--divider);
+}
+.card b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 46px;
+}
+.card img { object-fit: cover; }
+.card:nth-last-child(2) { transform: translate(-6px,-6px) rotate(-12deg); }
+.card:nth-last-child(3) { transform: translate(6px,-10px) rotate(15deg); }
