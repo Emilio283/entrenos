@@ -1,3 +1,5 @@
+import Loading from "@/app/loading";
+import { linkMetadata } from "@/lib/preview";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,6 +21,13 @@ import { preferences } from "@/lib/preferences";
 import { HOME_GROUP } from "@/lib/state";
 import { text } from "@/lib/text";
 import { today } from "@/lib/today";
+
+export async function generateMetadata({ searchParams }: PageProps<"/">) {
+  const { group, grupo, returnTo } = await searchParams;
+  if (group || grupo) return linkMetadata("group");
+  if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
+  return {};
+}
 
 async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
@@ -44,7 +53,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <Entry email={account?.email} groupLink={!!linked} denied={!!linked}
+    return <Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined} denied={!!linked}
       choose={choose} error={params.error === "login"} path={path} />;
   }
   const { language } = await preferences();
@@ -72,5 +81,5 @@ async function Home({ searchParams }: PageProps<"/">) {
 }
 
 export default function Page(props: PageProps<"/">) {
-  return <Suspense fallback={null}><Home {...props} /></Suspense>;
+  return <Suspense fallback={<Loading />}><Home {...props} /></Suspense>;
 }

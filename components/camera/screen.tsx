@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
@@ -24,6 +25,7 @@ export function Camera(props: { posts: Post[] } & Sharing) {
 function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
   const router = useRouter();
   const { t: { camera: c } } = useText();
+  const [started, start] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState<Post>();
   const [open, setOpen] = useState(false);
@@ -68,8 +70,8 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
       <IconButton icon={X} label={c.discard} onClick={() => setDraft(undefined)}/>
     </div>}
     {error && <p role="alert">{error}</p>}
-    <Lens onPhoto={capture} busy={busy}>
+    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens onPhoto={capture} busy={busy}>
       <NewsStack posts={posts} onEdit={setEditing}/>
-    </Lens>
+    </Lens>}
   </main>;
 }
