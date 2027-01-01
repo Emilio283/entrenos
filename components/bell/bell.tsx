@@ -28,7 +28,7 @@ export function when(at: string, locale: string, now = new Date()) {
   if (minutes < 60) return relative.format(-minutes, "minute");
   if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), "hour");
   if (minutes < 2880) return relative.format(-1, "day");
-  return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return date.toLocaleDateString(locale, { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 
 type Invitations = Inbox["invitations"];
@@ -101,6 +101,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   }, [failure]);
   const { t, locale } = useText();
   const copy = t.responses;
+  const [newEntry, setNewEntry] = useState(false);
+  const [count, setCount] = useState(0);
   const [list, setList] = useState<Inbox>();
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
@@ -115,16 +117,21 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       if ((response.status === 403 || response.status === 401) && current === version.current) {
         setList(undefined);
         setInvitations([]);
+        setNewEntry(false);
+        setCount(0);
         setOpen(false);
         return [];
       }
       if (!response.ok) throw new Error();
-      const data: Inbox = await response.json();
+      const data: Inbox & { newEntry?: boolean } = await response.json();
       if (current === version.current) {
-        setInvitations(mark ? data.invitations.map(i => ({ ...i, deferred: true })) : data.invitations);
-        setList(data);
+        const items = data.invitations ?? [];
+        setInvitations(mark ? items.map(i => ({ ...i, deferred: true })) : items);
+        setNewEntry(!mark && !!data.newEntry);
+        if (mark) setList(data);
+        setCount(mark ? 0 : data.unread);
         setFailed(false);
-        return data.invitations;
+        return items;
       }
     } catch {
       if (current === version.current) {
@@ -146,8 +153,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     };
   }, [open, busy, load, pathname]);
 
-  const unread = invitations.length + (list ? list.rows.filter(row => row.unread).length +
-    list.entries.filter(e => e.unread).length + list.corrections.filter(c => c.at > list.read).length : 0);
+  const unread = open ? 0 : count + invitations.length;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === person);
@@ -197,7 +203,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     setBusy(false);
   }
 
-  const dot = !!invitations.length || !!list?.entries.some(e => e.unread);
+  const dot = !!invitations.length || newEntry;
   const arrow = <ChevronRight aria-hidden size={22} strokeWidth={1.75} />;
   const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
     {t.groups.invites(invitations.length)}{arrow}
@@ -241,7 +247,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           </button>;
         })}
         {list?.corrections.map(c => <div key={c.id}>
-          <span>{t.person.changed(c.by, c.who)}</span>
+          <span>{c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}</span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
         {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}

@@ -86,6 +86,8 @@
   margin-top: 6px;
   border-top: 1px solid var(--divider);
 }
+.album[data-dashboard=true] select:first-of-type { width: 68px; }
+.album[data-dashboard=true] select:last-of-type { width: 100px; }
 .album[data-dashboard=true] h2 { margin: 8px 0; }
 .album[data-dashboard=true] .grid { max-height: none; overflow: visible; }
 .album[data-dashboard=true] .grid[data-auto=true] .more {
@@ -106,6 +108,7 @@
 .screen .year { margin-top: 16px; border-top: 1px solid var(--divider); }
 .year .row h2 { font-size: 21px; line-height: 1.3; }
 .year select { padding: 0; }
+.year small select { font-weight: inherit; }
 .year h2:has(select) { margin: 6px 0; }
 .race { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
 .options {
@@ -231,7 +234,7 @@
 .bio > div { min-width: 0; }
 .bio > div > :is(img,svg) { vertical-align: middle; border-radius: 50%; }
 .bio h1 { font-size: 30px; letter-spacing: -1.4px; margin: 0; overflow-wrap: anywhere; }
-.bio small { color: var(--secondary-text); font-size: 14px; }
+.bio small, .year small { color: var(--secondary-text); font-size: 14px; }
 .bio > strong { font-size: 68px; }
 .bio[data-large=true] h1 { font-size: 23px; }
 .bio[data-large=true] > strong { font-size: 48px; }

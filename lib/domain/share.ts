@@ -3,7 +3,7 @@ import { text } from "../text";
 import { annualRanking } from "./gallery";
 import { postsIn } from "./posts";
 import { typeName, typesIn } from "./group-types";
-import type { Language, MessageStyle, State } from "./types";
+import type { Language, MessageStyle, State, Workout } from "./types";
 import { audienceOf, currentMembers, groupsOf, membersOf, workoutsIn } from "./visibility";
 import { markExhausted, shareWorkout, unshareWorkout } from "./workouts";
 
@@ -25,21 +25,43 @@ function shareGroups(state: State, me: string) {
   return state.groups.filter(group => currentMembers(group).some(person => person.id === me));
 }
 
+function requiredGroups(state: State, workout: Workout, available: Set<string>) {
+  const shared = new Set(workout.shares.map(s => s.group));
+  const groups = state.groups.filter(g => shared.has(g.id) || available.has(g.id))
+    .map(g => ({ id: g.id, members: new Set(currentMembers(g).map(p => p.id)) }));
+  return workout.people.flatMap(person => {
+    const ids = groups.filter(g => g.members.has(person)).map(g => g.id);
+    if (!ids.some(id => shared.has(id)) || ids.some(id => !available.has(id))) return [];
+    return [ids];
+  });
+}
+
+export function keepsAccess(required: string[][], shared: Set<string>) {
+  return required.every(ids => ids.some(id => shared.has(id)));
+}
+
 export function destinations(state: State, source: string, id: string, me: string) {
   const post = participant(state, source, id, me);
-  const participants = state.workouts.find(w => w.id === id)!.people;
+  const workout = state.workouts.find(w => w.id === id)!;
+  const participants = workout.people;
   const groups = shareGroups(state, me);
+  const required = requiredGroups(state, workout, new Set(groups.map(g => g.id)));
   const origin = groups.find(group => group.id === source);
   if (!origin) throw new ShareError();
-  const names = new Map(origin.people.filter(p => p.id !== me && participants.includes(p.id))
+  const names = new Map(currentMembers(origin).filter(p => p.id !== me && participants.includes(p.id))
     .map(p => [p.id, p.name]));
   return groups
-    .map(({ id: group, name, people }) => {
+    .map(destination => {
+      const { id: group, name } = destination;
       const posts = postsIn(state, group, me);
-      const viewer = membersOf(state, group).filter(member => member.id === me);
+      const members = membersOf(state, group);
+      const viewer = members.filter(member => member.id === me);
       const [row] = annualRanking(viewer, posts, post.date.slice(0, 4));
-      const others = people.filter(p => p.id !== me && participants.includes(p.id));
+      const people = members.filter(p => participants.includes(p.id));
+      const others = people.filter(p => p.id !== me);
       return {
+        required: required.filter(ids => ids.includes(group)),
+        people: group === source ? people : [],
         id: group, name, others: others.map(p => p.name),
         showNames: others.length > 0 && (names.size !== others.length || others.some(p => names.get(p.id) !== p.name)),
         shared: posts.some(p => p.id === id), count: row?.count ?? 0,
@@ -71,7 +93,10 @@ export function changeShares(state: State, source: string, id: string, me: strin
   for (const [group, on] of entries) {
     if (!on) workouts = unshareWorkout(workouts, post.id, group);
   }
-  if (!workouts.find(w => w.id === id)?.shares.some(s => groups.has(s.group))) throw new ShareError();
+  if (entries.some(([, on]) => !on)) {
+    const shared = new Set(workouts.find(w => w.id === id)?.shares.map(s => s.group));
+    if (!keepsAccess(requiredGroups(state, original, groups), shared)) throw new ShareError();
+  }
   return workouts === state.workouts ? state : { ...state, workouts };
 }
 

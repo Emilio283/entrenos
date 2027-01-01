@@ -32,9 +32,10 @@ export function Writing({ value = "", change, disabled }: {
     };
   }, [text]);
 
-  function write(input: HTMLTextAreaElement) {
+  function write(input: HTMLTextAreaElement, composing = false) {
     const next = description(input.value);
-    if (next !== input.value) {
+    if (composing) compose(input.value);
+    else if (next !== input.value) {
       const caret = input.selectionStart;
       input.value = next;
       input.setSelectionRange(caret, caret);
@@ -46,7 +47,7 @@ export function Writing({ value = "", change, disabled }: {
     <textarea className={s.field} ref={field} rows={1} disabled={disabled} aria-label={t.post.write} placeholder={t.post.write}
       value={text} onCompositionStart={() => compose(value)}
       onCompositionEnd={e => { compose(undefined); write(e.currentTarget); }}
-      onChange={e => composition === undefined ? write(e.currentTarget) : compose(e.currentTarget.value)} />
+      onChange={e => write(e.currentTarget, composition !== undefined)} />
     <small aria-live="polite">{left?.toLocaleString(locale)}</small>
   </div>;
 }

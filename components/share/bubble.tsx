@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowLeft, Pin, Plus, X } from "lucide-react";
+import { ArrowLeft, Minus, Pin, Plus, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { useText } from "@/components/language";
@@ -35,7 +35,7 @@ export function Bubble({ group, draft, link, image, update }: Props) {
       }
       const compact = list.current;
       if (!compact || group.list.includes("\n")) return;
-      for (let size = 14; size >= 10; size -= 0.5) {
+      for (let size = window.matchMedia("(max-width: 600px)").matches ? 13 : 14; size >= 10; size -= 0.5) {
         compact.style.fontSize = size+"px";
         if (compact.scrollWidth <= compact.clientWidth) break;
       }
@@ -73,7 +73,7 @@ export function Bubble({ group, draft, link, image, update }: Props) {
     </div>}
     {draft.list ? <div className={s.ranking}>
       <div ref={list} data-short={!group.list.includes("\n")}>{group.list}</div>
-      <IconButton icon={X} label={copy.noList} onClick={() => update({ list: false })} />
+      <IconButton icon={Minus} label={copy.noList} onClick={() => update({ list: false })} />
     </div> : restore("list")}
     <div className={s.link}>{link}</div>
   </div>;

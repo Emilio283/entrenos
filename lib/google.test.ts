@@ -139,6 +139,8 @@ test.each(["direct", "link", "withdraw before callback", "withdraw before confir
     state = createGroup({ groups: [], people: [], workouts: [] }, admin, "Group", "entrenos", "admin");
     state = addPeople(state, state.groups[0], admin, email, "guest");
     const key = state.groups[0].invitations![0].id;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 1000);
     if (mode !== "direct") await prepare(key);
     if (mode === "wrong") claims.email = "other@example.test";
     if (mode === "withdraw before callback") state = withdraw(state, key, admin);
@@ -148,7 +150,10 @@ test.each(["direct", "link", "withdraw before callback", "withdraw before confir
     const response = await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
       body: new URLSearchParams({ id: "guest-0", name: "Guest", returnTo: "/?group=entrenos" }) }));
     expect(groupsOf(state, email)).toHaveLength(mode === "link" ? 1 : 0);
-    if (mode === "link") expect(response.headers.get("location")).toBe(origin + "/g/entrenos?welcome=1");
+    if (mode === "link") {
+      expect(response.headers.get("location")).toBe(origin + "/g/entrenos?welcome=1");
+      expect(state.groups[0].people[1].joinedAt).toBe(new Date().toISOString());
+    }
     if (mode === "direct") {
       expect(response.headers.get("location")).toBe(origin + "/");
       expect(response.status).toBe(303);
@@ -156,13 +161,16 @@ test.each(["direct", "link", "withdraw before callback", "withdraw before confir
       await prepare();
       await GET(new Request(callback));
       expect(groupsOf(state, email)).toHaveLength(0);
+      vi.setSystemTime(Date.now() + 1000);
       await prepare(key);
       expect((await GET(new Request(callback))).headers.get("location")).toBe(origin + "/g/entrenos?welcome=1");
       expect(groupsOf(state, email)).toHaveLength(1);
+      expect(state.groups[0].people[1].joinedAt).toBe(new Date().toISOString());
     }
   });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

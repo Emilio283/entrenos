@@ -1,4 +1,5 @@
 const es = {
+  send: "Enviar por WhatsApp",
   whatsapp: "Compartir en WhatsApp",
   preview: "Mensaje para WhatsApp",
   message: "Mensaje",
@@ -11,6 +12,7 @@ const es = {
   list: "Lista",
   noPhoto: "Quitar foto",
   noList: "Quitar lista",
+  textOnly: "Este navegador solo puede compartir el texto, sin la foto.",
   sendError: "No se pudo compartir. Probá de nuevo o quitá la foto.",
   loading: "Preparando mensaje…",
   denied: "No estás en este grupo",
@@ -18,11 +20,13 @@ const es = {
   add: "Compartir",
   remove: "Sacar de este grupo",
   locked: "Único grupo",
+  required: "Alguien perdería acceso al entreno",
   sentence: (me: string, type: string, others: string) =>
     me+" sumó "+type+(others ? " con "+others : "")+" 💪",
 };
 
 const en: typeof es = {
+  send: "Send via WhatsApp",
   whatsapp: "Share on WhatsApp",
   preview: "WhatsApp message",
   message: "Message",
@@ -35,6 +39,7 @@ const en: typeof es = {
   list: "List",
   noPhoto: "Remove photo",
   noList: "Remove list",
+  textOnly: "This browser can only share the text without the photo.",
   sendError: "Couldn’t share. Try again or remove the photo.",
   loading: "Preparing message…",
   denied: "You’re not in this group",
@@ -42,6 +47,7 @@ const en: typeof es = {
   add: "Share",
   remove: "Remove from this group",
   locked: "Only group",
+  required: "Someone would lose access to the workout",
   sentence: (me, type, others) => me+" logged "+type+(others ? " with "+others : "")+" 💪",
 };
 

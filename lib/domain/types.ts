@@ -54,7 +54,7 @@ export type Group = {
   invitations?: Invitation[];
   entries?: { id: string; person: string; inviter?: string; by?: string; at: string }[];
   admins: string[];
-  people: { id: string; accepted?: string; name: string; left?: true; leftAt?: string }[];
+  people: { id: string; joinedAt?: string; accepted?: string; name: string; left?: true; leftAt?: string }[];
   types: GroupType[];
 };
 

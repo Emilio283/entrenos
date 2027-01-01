@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "@/components/bell/bell";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -32,7 +33,7 @@ export function Day({ posts }: { posts: Post[] }) {
         <Link className={styles.back} href={root} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
-        <GroupHeader />
+        <GroupHeader><Bell /></GroupHeader>
       </div>
       <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}

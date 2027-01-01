@@ -62,7 +62,7 @@
 .page .row + .field { margin-top: 1.35em; }
 .portrait { width: 88px; margin-bottom: 12px; }
 .portrait > button > :first-child { width: 88px; height: 88px; }
-.portrait > button > svg:last-child { right: -6px; box-sizing: content-box; }
+.portrait > button > span > svg { color: var(--secondary-text); }
 .portrait canvas { height: auto; max-width: 340px; border-radius: 50%; }
 .portrait input[type=range] { accent-color: var(--gold); }
 .page .primary {
@@ -160,3 +160,19 @@ dialog[data-kind="menu"]:has(> .menu) {
   dialog[data-kind="menu"]:has(> .menu)::backdrop { background: transparent; }
   .menu :is(a,button) { min-height: 50px; }
 }
+.profile, .profile :is(a,button), .recovery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--primary-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.profile { box-sizing: border-box; justify-content: space-between; padding: 12px 20px 0; max-width: 1480px; margin: auto; }
+@media (min-width: 900px) {
+  .profile { padding-inline: 32px; }
+}
+.profile svg, .recovery svg { width: 22px; height: 22px; stroke-width: 1.75; color: var(--secondary-text); }
+:global(.entry):has(+ .recovery) { min-height: calc(100dvh - 68px); }
+.recovery { margin: 0 auto 24px; }

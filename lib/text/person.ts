@@ -1,5 +1,8 @@
 export const person = {
   es: {
+    verifyNew: "Confirmá la nueva cuenta con Google. Conservás tus entrenos y grupos.",
+    changedMine: (by: string, email: string) => by + " cambió tu correo a " + email + ". Podés deshacerlo durante 7 días.",
+    appear: "Así te van a ver", join: "Entrar a ", common: "En común", nextEmail: "Verificar nuevo correo",
     restrictions: "Si sos admin o estás en otro grupo, solo vos podés cambiarlo. El nuevo correo tiene que estar libre.",
     declined: "No agregamos esos entrenos", tellAdmin: "Avisale a quien te invitó para que corrija el correo.",
     settings: "Ajustes", name: "Nombre", device: "Del dispositivo", muted: "Avisos silenciados", blank: "Sin frase",
@@ -24,6 +27,9 @@ export const person = {
     resume: "Volvé a entrar con la misma cuenta y regresá acá para publicar.",
   },
   en: {
+    verifyNew: "Confirm your new Google account. You keep your groups and history.",
+    changedMine: (by: string, email: string) => by + " changed your email to " + email + ". You can undo this for 7 days.",
+    appear: "How you’ll appear", join: "Join ", common: "In common", nextEmail: "Verify new email",
     restrictions: "If you’re an admin or belong to another group, only you can change it. The new email must be unused.",
     declined: "Those workouts weren’t added", tellAdmin: "Ask the person who invited you to correct the email.",
     settings: "Settings", name: "Name", device: "Device", muted: "Muted", blank: "No line",

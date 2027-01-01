@@ -7,7 +7,7 @@ import { hasInvitation } from "@/lib/domain/visibility";
 import { endSession, identity, startSession } from "@/lib/session";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
-import { invitation } from "./invitation";
+import { canReject, invitation } from "./invitation";
 
 export async function POST(request: Request) {
   const origin = formOrigin(request);
@@ -23,14 +23,14 @@ export async function POST(request: Request) {
   if (file && !bytes) return new Response(null, { status: 400 });
   const key = crypto.randomUUID();
   let destination = path;
-  let confirmed = false;
+  let applied = false;
   let first = false;
   let stored = false;
   let previous = "";
   if (bytes) await writePhoto(pathFor(key), bytes);
   try {
     const result = await updateState(state => {
-      confirmed = false;
+      applied = false;
       const owner = state.people.find(p => p.id === form.get("id") && p.email?.toLowerCase() === user.email);
       if (!owner || owner.name || (owner.version ?? "") !== user.version) return state;
       const linked = user.invite && findInvitation(state, user.invite, user.email);
@@ -38,25 +38,26 @@ export async function POST(request: Request) {
       if (!legacy && !hasInvitation(state, user.email)) return state;
       destination = linked ? "/g/" + encodeURIComponent(linked.group.id) + "?welcome=1" : legacy ? path : "/";
       if (reject) {
-        if (!legacy || owner.joined || owner.correction || state.groups.some(g => g.admins.includes(owner.id))) return state;
+        if (!legacy || !canReject(state, owner)) return state;
+        applied = true;
         return { ...state, groups: clearInvitations(state, owner.id), people: state.people.map(p => p === owner
           ? { ...owner, email: null, version: crypto.randomUUID() } : p) };
       }
       if (!name || name.length > 40) return state;
       first = !owner.joined;
       previous = owner.photo ?? "";
-      confirmed = true;
+      applied = true;
       const profile = { ...owner, name, joined: true, photo: bytes ? prefix + key : owner.photo };
       const next = { ...state, people: state.people.map(p => p === owner ? profile : p) };
       return linked ? respond(next, linked.invite.id, user.email, "accept") : next;
     });
+    if (!applied && user.invite && !findInvitation(result, user.invite, user.email))
+      return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
+    if (!applied) return denied();
     if (reject) {
       await endSession();
       return Response.redirect(new URL("/no-soy", origin), 303);
     }
-    if (!confirmed && user.invite && !findInvitation(result, user.invite, user.email))
-      return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
-    if (!confirmed) return denied();
     stored = true;
     const owner = result.people.find(p => p.id === form.get("id"))!;
     if (bytes && previous.startsWith(prefix)) {

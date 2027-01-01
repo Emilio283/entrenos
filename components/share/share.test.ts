@@ -1,10 +1,11 @@
+import { toggleShare } from "@/app/api/groups/[group]/workouts/[id]/shares/toggle";
 import { PUT as PUTStyle } from "@/app/api/groups/[group]/workouts/[id]/shares/message/route";
 import { messageDraft } from "./draft";
 import { PATCH } from "@/app/api/groups/[group]/workouts/[id]/route";
 import { openOnce } from "@/lib/domain/workouts";
 import { receipt, messageGroups } from "@/lib/domain/share";
 import { expect, it, vi } from "vitest";
-import { changeShare, destinations, message, postGroup } from "@/lib/domain/share";
+import { changeShare, destinations, keepsAccess, message, postGroup } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
 import type { State } from "@/lib/domain/types";
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
@@ -82,6 +83,13 @@ it("applies concurrent requests to the latest state and checks membership again"
   const responses = await Promise.all([put("b", true), put("b", true)]);
   expect(responses.map(r => r.status)).toEqual([200, 200]);
   expect(state.workouts[0].shares).toHaveLength(2);
+  state.workouts[0].notes.push({ by: "1", text: "Author" });
+  expect((await put("a", false)).status).toBe(403);
+  expect(postsIn(state, "a", "1")[0]).toMatchObject({
+    photos: expect.arrayContaining([expect.objectContaining({ id: "hidden" })]),
+    notes: [{ by: "1", text: "Author" }],
+  });
+  state.groups[1].people.push({ id: "1", name: "Author" });
   const removed = await put("a", false);
   expect(await removed.json()).toMatchObject({ source: "b" });
   state = { ...fixture(), groups: fixture().groups.slice(1) };
@@ -184,6 +192,7 @@ it("keeps exhausted photos and their notes out of new groups", () => {
 
 it("updates the receipt group and yearly total after removing the original group", async () => {
   let state = share(fixture());
+  state.groups[1].people.push({ id: "1", name: "Author" });
   state.workouts.push({ ...state.workouts[0], id: "extra", shares: [{ group: "b", by: "0" }] });
   vi.mocked(readState).mockResolvedValue(state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
@@ -192,6 +201,11 @@ it("updates the receipt group and yearly total after removing the original group
   }), { params: Promise.resolve({ group: "a", id: "w" }) });
   const data = await response.json();
   expect(receipt(data)).toMatchObject({ id: "b", name: "B", count: 2 });
+  expect(receipt(data)?.people.map(p => p.name)).toEqual(["Ana", "Author"]);
+  const restored = await PUT(new Request("https://example.invalid", {
+    method: "PUT", body: JSON.stringify({ target: "a", on: true, origin: "a" }),
+  }), { params: Promise.resolve({ group: "b", id: "w" }) });
+  expect(receipt(await restored.json())).toMatchObject({ id: "a", name: "A", count: 1 });
 });
 
 it("commits photo privacy and sharing together or leaves both unchanged", async () => {
@@ -223,7 +237,12 @@ it("closes the editor when a save moves the post out of its source", async () =>
   body.set("data", JSON.stringify({ shares: { a: false, b: true } }));
   const result = await PATCH(new Request("https://example.invalid", { method: "PATCH", body }),
     { params: Promise.resolve({ group: "a", id: "w" }) });
-  expect(await result.json()).toBeNull();
+  expect(result.status).toBe(403);
+  expect(state.workouts[0].shares[0].group).toBe("a");
+  state.groups[0].people[1].left = true;
+  const moved = await PATCH(new Request("https://example.invalid", { method: "PATCH", body }),
+    { params: Promise.resolve({ group: "a", id: "w" }) });
+  expect(await moved.json()).toBeNull();
   expect(state.workouts[0].shares).toEqual([{ group: "b", by: "0", sharedAt: expect.any(String) }]);
   expect(postsIn(state, "b", "2")[0].people).toEqual(["0"]);
 });
@@ -268,4 +287,47 @@ it("shows row names only when the companions differ from the receipt", () => {
   expect(rows()).toEqual([false, false]);
   state.groups[1].people.push({ id: "1", name: "P1" });
   expect(rows()).toEqual([false, true]);
+});
+
+it("omits former members from destination names and receipts", () => {
+  const state = fixture();
+  state.groups[0].people[1].left = true;
+  state.groups[1].people.push({ id: "1", name: "Former", left: true });
+  expect(destinations(state, "a", "w", "0").map(row => row.others)).toEqual([[], []]);
+});
+
+it("restores the old share only while the workout is unchanged", () => {
+  const state = share(fixture());
+  const original = state.workouts[0].shares[1];
+  original.sharedAt = "2025-01-01";
+  state.groups[1].people.push({ id: "1", name: "Former", left: true, leftAt: "2025-02-01" });
+  const removed = toggleShare(state, "a", "w", "0", "b", false);
+  expect(toggleShare(removed, "a", "w", "0", "b", true).workouts[0].shares[1]).toEqual(original);
+  removed.workouts[0].notes.push({ by: "1", text: "New" });
+  expect(postsIn(toggleShare(removed, "a", "w", "0", "b", true), "b", "0")[0].people).toEqual(["0"]);
+});
+
+it("locks the last accessible group and never returns another participant's private group", () => {
+  const state = share(fixture());
+  const row = () => destinations(state, "a", "w", "0")[0];
+  expect(keepsAccess(row().required, new Set(["b"]))).toBe(false);
+  state.workouts[0].shares.push({ group: "c", by: "1" });
+  expect(keepsAccess(row().required, new Set(["b"]))).toBe(true);
+  expect(row().required.flat()).not.toContain("c");
+  const moved = changeShare(state, "a", "w", "0", "a", false);
+  expect(postsIn(moved, "c", "1")[0].photos[0].id).toBe("hidden");
+});
+
+it("treats a share after the undo window as new for former members", () => {
+  const state = share(fixture());
+  state.workouts[0].shares[1].sharedAt = "2025-01-01";
+  state.groups[1].people.push({ id: "1", name: "Former", left: true, leftAt: "2025-02-01" });
+  const removed = toggleShare(state, "a", "w", "0", "b", false);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181_000);
+  try {
+    const restored = toggleShare(removed, "a", "w", "0", "b", true);
+    expect(postsIn(restored, "b", "0")[0].people).toEqual(["0"]);
+  } finally {
+    clock.mockRestore();
+  }
 });

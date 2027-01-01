@@ -1,11 +1,16 @@
-import { joinWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
-import type { Post } from "@/lib/domain/posts";
-
-const join: (group: string, target: string, photo: Blob | null, once: boolean,
-  note?: string, owner?: string) => Promise<Post> = joinWorkout;
+import { joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 
 export function submitDraft(group: string, owner: string, draft: Draft, target?: string) {
-  if (target) return join(group, target, draft.photo, draft.once, draft.note, owner);
-  const owned = { ...draft, owner };
-  return saveWorkout(group, owned);
+  return target
+    ? joinWorkout(group, target, draft.photo, draft.once, draft.note, owner)
+    : saveWorkout(group, { ...draft, owner });
+}
+
+export function saveRecovery(error: unknown) {
+  const code = error instanceof RequestError ? error.code : "network";
+  if (code === "network") return "retry";
+  if (code === "signed_out") return "login";
+  if (code === "already_attached") return "attached";
+  if (code === "failed") return "refresh";
+  return "error";
 }

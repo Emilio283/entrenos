@@ -13,7 +13,7 @@ type Draft = { id?: string; text: string; replyTo?: string; prefix?: string };
 const drafts = new Map<string, Draft>();
 
 export function Comments({ thread, notes, open, target, children, show }: {
-  thread: ReturnType<typeof useThread>;
+  thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data">;
   notes: Note[];
   open: boolean;
   target?: string;
@@ -42,9 +42,9 @@ export function Comments({ thread, notes, open, target, children, show }: {
     } else drafts.delete(key);
     setDraft(next);
   }
-  async function remove(id: string) {
+  async function remove({ id, text }: Note) {
     if (await write("DELETE", { id })) undo(t.removed, async () => {
-      if (!await write("PATCH", { id })) throw new Error();
+      if (!await write("PATCH", { id, text })) throw new Error();
     });
   }
   return <>
@@ -56,7 +56,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
           <Avatar person={author} size={32} />
           <div><b>{author.name}</b><p>{note.text}</p></div>
           {author.id === me.id
-            ? <IconButton label={t.remove} icon={Trash2} disabled={pending} onClick={() => remove(note.id)} />
+            ? <IconButton label={t.remove} icon={Trash2} disabled={pending} onClick={() => remove(note)} />
             : <IconButton label={t.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
               const prefix = t.prefix(author.name);
               change({ text: prefix, prefix, replyTo: author.id });
@@ -69,6 +69,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
     <form className={styles.compose} onSubmit={async e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim() && await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
+        input.current?.blur();
         change({ text: "" });
         setFocus(undefined);
         show();

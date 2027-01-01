@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { UndoProvider } from "@/components/ui/undo";
 import { GroupProvider } from "@/components/group/context";
 import { currentAccount, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
@@ -28,17 +29,19 @@ async function Content({ params }: Props) {
   }
   const { state, group, me } = await requireMember(id);
   const members = membersOf(state, id);
-  const posts = postsIn(state, id, me.id).filter(item => item.id === post);
+  const posts = postsIn(state, id, me.id);
+  const linked = posts.find(item => item.id === post);
+  if (!linked) redirect("/g/"+encodeURIComponent(id)+"/hoy");
   return (
     <GroupProvider group={{
       id, name: group.name, me, members, history: historyOf(state, id),
       types: typesIn(state, group), today: await today(), timeZone: await requestTimeZone(),
     }}>
-      <LinkedPost post={posts[0]} />
+      <LinkedPost post={linked} day={posts} />
     </GroupProvider>
   );
 }
 
 export default function Page(props: Props) {
-  return <Suspense fallback={null}><Content {...props} /></Suspense>;
+  return <UndoProvider><Suspense fallback={null}><Content {...props} /></Suspense></UndoProvider>;
 }

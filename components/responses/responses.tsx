@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
+import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
+import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
@@ -41,7 +42,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     return write("PUT", { kind: mine === kind ? null : kind });
   }
   return <div className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && <p role="alert">{data ? t.saveFailed : t.failed}</p>}
+    {failed && <div role="alert">{failed === "write" ? t.saveFailed : t.failed}
+      {failed === "read" && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
+    </div>}
     <div className={styles.summary}>
       {!full && unlocked && <button type="button" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
@@ -74,7 +77,6 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>
           {emoji[kind]}
-          {mine === kind && <Check size={22} strokeWidth={1.75} aria-hidden />}
         </button>)}
       </div>
     </Comments>}

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { markRead } from "./use-news";
 import type { Post } from "@/lib/domain/posts";
-import { visibleSlide, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
+import { visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -52,22 +52,31 @@ it("counts only the active slide of a mixed post", () => {
   expect(visibleSlide()).toBe(true);
 });
 
-it("records a bell visit in the originating group before its stack mounts", () => {
+it("keeps older workouts out of the news when a notice opens another group", () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
   try {
-    markRead("other", "c", tagged.id);
-    const read = new Set<string>(JSON.parse(storage.get(JSON.stringify(["entrenos", "other", "c"]))!));
-    expect(newsSince([tagged], read, "c")).toEqual([]);
+    const key = JSON.stringify(["entrenos", "other", "c"]);
+    const posts = Array.from({ length: 10 }, (_, i) => ({ ...tagged, id: String(i) }));
+    markRead("other", "c", posts[5].id);
+    expect(storage.has(key)).toBe(false);
+    const read = initialRead(posts, null, "c");
+    expect(newsSince(posts, read, "c")).toEqual(posts.slice(0, 3));
+
+    storage.set(key, JSON.stringify([...read]));
+    markRead("other", "c", posts[0].id);
+    const saved = new Set<string>(JSON.parse(storage.get(key)!));
+    expect(newsSince(posts, saved, "c")).toEqual(posts.slice(1, 3));
   } finally {
     vi.unstubAllGlobals();
   }
 });
 
-it("only edits a current workout owned by the viewer", () => {
-  expect(editable([tagged, own], tagged.id)).toBeUndefined();
-  expect(editable([own], own.id)).toBe(own);
-  expect(editable([], own.id)).toBeUndefined();
+it("edits current workouts owned by the viewer or containing their own photo", () => {
+  expect(editable([tagged, own], "b", tagged.id)).toBeUndefined();
+  expect(editable([own], "b", own.id)).toBe(own);
+  expect(editable([own, tagged], "a", tagged.id)).toBe(tagged);
+  expect(editable([], "b", own.id)).toBeUndefined();
 });
 
 it("keeps the order but resolves new photos and drops removed posts on refresh", () => {
@@ -111,4 +120,22 @@ it("marks only the displayed image, ignoring covers, failed loads and abandoned 
   image.complete = true;
   markWhenViewed(image, () => read.add("decoded"));
   expect([...read]).toEqual(["shown", "decoded"]);
+});
+
+it("shows new photos from friends on my workouts without replaying my own photo", () => {
+  const mine = { ...tagged.photos[0], by: "b", id: "mine", once: false };
+  const friend = { ...mine, by: "a", id: "friend" };
+  const original = { ...own, photos: [mine] };
+  const read = initialRead([original], null, "b");
+  const shared = { ...own, photos: [mine, friend] };
+  expect(newsSince([original], read, "b")).toEqual([]);
+  expect(firstAvailable(newsSince([shared], read, "b")[0])?.id).toBe(friend.id);
+  expect(readKey(shared, "b", "/api/photos/mine")).toBeUndefined();
+  const viewed = readKey(shared, "b", "/api/photos/friend");
+  expect(viewed).toBeDefined();
+  if (viewed) read.add(viewed);
+  expect(newsSince([shared], read, "b")).toEqual([]);
+  const added = { ...shared, photos: [...shared.photos, { ...friend, by: "c", id: "new", once: true }] };
+  expect(firstAvailable(newsSince([added], read, "b")[0])?.id).toBe("new");
+  expect(newsSince([{ ...shared, photos: [mine, { ...friend, once: true, opened: true }] }], null, "b")).toEqual([]);
 });
