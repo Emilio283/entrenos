@@ -3,13 +3,19 @@ import { destination, displacement, edgeSpeed, lift, reorder, settle } from "./s
 
 const slots = [{ y: 0, h: 58 }, { y: 58, h: 78 }, { y: 136, h: 58 }];
 
-test("the middle of the lifted row must cross a neighbour's middle in either direction", () => {
-  expect(destination(slots, 0, 67)).toBe(0);
-  expect(destination(slots, 0, 68)).toBe(1);
-  expect(destination(slots, 2, -67)).toBe(2);
-  expect(destination(slots, 2, -68)).toBe(1);
+test("a lifted row reaches its neighbour within one pixel of the middle", () => {
+  expect(destination(slots, 0, 66.99)).toBe(0);
+  expect(destination(slots, 0, 67)).toBe(1);
+  expect(destination(slots, 2, -66.99)).toBe(2);
+  expect(destination(slots, 2, -67)).toBe(1);
   expect(destination(slots, 1, 1000)).toBe(2);
   expect(destination(slots, 1, -1000)).toBe(0);
+});
+
+test("fractional edge scrolling reaches both end slots", () => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({ y: i * 58, h: 58 }));
+  expect(destination(rows, 0, 289.906)).toBe(5);
+  expect(destination(rows, 5, -289.906)).toBe(0);
 });
 
 test("neighbours yield one row and the fixed last entry never moves", () => {

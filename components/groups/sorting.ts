@@ -12,11 +12,12 @@ export function reorder<T extends { id: string }>(rows: T[], { id, index }: Move
 }
 
 export function destination(slots: Slot[], from: number, dy: number) {
+  const tolerance = 1;
   const middle = slots[from].y + slots[from].h / 2 + dy;
   let to = from;
   slots.forEach(({ y, h }, i) => {
-    if (i > from && middle >= y + h / 2) to = i;
-    if (i < from && middle <= y + h / 2) to = Math.min(to, i);
+    if (i > from && middle >= y + h / 2 - tolerance) to = i;
+    if (i < from && middle <= y + h / 2 + tolerance) to = Math.min(to, i);
   });
   return to;
 }
