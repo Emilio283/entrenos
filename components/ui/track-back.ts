@@ -8,8 +8,13 @@ type Layer = { id: number; previous?: number; close?: () => void };
 const layers: Layer[] = [];
 let sequence = 0;
 let leaving = false;
+let returning = false;
 
 function back() {
+  if (returning) {
+    returning = false;
+    return;
+  }
   const layer = layers.at(-1);
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
@@ -47,9 +52,10 @@ export function trackBack(close: () => void) {
         leaving = false;
         return;
       }
-      if (history.state?.overlay !== current) return;
+      if (!count || history.state?.overlay !== current) return;
+      returning = layers.length > 0;
       if (count === 1) history.back();
-      if (count > 1) history.go(-count);
+      else history.go(-count);
     });
   };
 }
