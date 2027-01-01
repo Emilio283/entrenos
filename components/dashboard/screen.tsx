@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
+import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
 import { useCapture } from "@/components/log/photo";
@@ -72,13 +73,15 @@ export function Dashboard({ posts }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      <div ref={spread} className={s.spread}>
-        <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
-        <div className={s.annual}>
-          <Year posts={posts} compact />
-          <Album dashboard posts={posts} open={open} />
+      {!posts.length ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
+        <div ref={spread} className={s.spread}>
+          <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
+          <div className={s.annual}>
+            <Year posts={posts} compact />
+            <Album dashboard posts={posts} open={open} />
+          </div>
         </div>
-      </div>
+      )}
       {viewer}
       {(post || initial) && (
         <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>

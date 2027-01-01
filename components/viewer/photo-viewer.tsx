@@ -4,10 +4,9 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
-import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { markRead } from "@/components/news/use-news";
-import { visibleSlide } from "@/components/news/rules";
+import { markWhenViewed, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
@@ -19,7 +18,7 @@ import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, navigate, slidesFor, type Cursor } from "./story";
+import { locate, navigate, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
@@ -36,21 +35,24 @@ export type PhotoViewerProps = {
 export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { id, me, history } = useGroup();
+  const group = useGroup();
+  const { id, me } = group;
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
-  const index = cursor ? locate(slides, cursor) : -1;
+  const target = cursor ? locate(slides, cursor) : -1;
+  const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
-  const { frame, caption } = usePicture(slides, index);
   const close = useEffectEvent(onClose);
   const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
     ? slide?.post.id : undefined;
   useEffect(() => {
-    if (visiblePost) markRead(id, me.id, visiblePost);
-  }, [id, me.id, visiblePost]);
+    if (!visiblePost) return;
+    const image = dialog.current?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
+    return markWhenViewed(image ?? null, () => markRead(id, me.id, visiblePost));
+  });
 
   const [threads] = useState<Threads>(() => new Map());
   const active = slide ? posts.indexOf(slide.post) : -1;
@@ -82,7 +84,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   if (!slide || !cursor) return null;
   const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
-  const people = participants(post.people, history);
+  const people = viewerPeople(group, post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
@@ -94,7 +96,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   }
 
   function move(step: number) {
-    const next = slides[index + step];
+    const next = slides[target + step];
     if (next) go({ post: next.post.id, photo: next.id });
     else if (step > 0) go(null);
   }
@@ -124,15 +126,15 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           <ParticipantNames people={people} onNavigate={() => closeForLink(onClose)} />
         </div>
         <small>{nameOf(post.type)}</small>
-        <PostMenu post={post} onRemoved={onClose}
+        <PostMenu key={post.id} post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.once ? photo.id : "public"} frame={frame} caption={caption} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
-        <Strip key={slide.id ?? post.id} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

@@ -54,7 +54,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
         {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
       </span>
       <span className={s.summary}>
-        <span className={s.number}><FlipNumber value={total}/></span>
+        <span className={s.number}><FlipNumber value={total} tiles/></span>
         <strong>{nameOf(post.type)}</strong>
         {note && <DoneNote text={note}/>}
         <span className={s.names}>{!moved && <Faces people={people}/>}

@@ -1,7 +1,7 @@
 html:has(.page), body:has(.page) { background: var(--paper); }
 
 .page, .header, .menu, .stack, .personMenu {
-  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif;
+  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums;
   color: var(--primary-text);
   overflow-wrap: anywhere;
 }
@@ -67,7 +67,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   min-width: 0;
 }
 .plain, .trigger strong, .page h1, .person strong, .person small, .mobile strong,
-.switchGroup strong, .type span, .stack h2, .stack [data-kind="quiet"] span {
+.switchGroup > :first-child, .type span, .stack h2, .stack [data-kind="quiet"] span {
   display: block;
   min-width: 0;
   white-space: nowrap;
@@ -98,7 +98,8 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .line[aria-current] { background: var(--wash); border-radius: 12px; }
 .line[aria-current] :global(.avatar) { border-color: var(--wash); background: var(--paper); }
 .menu .switchGroup { grid-template-columns: minmax(0, 1fr) 112px; min-height: 44px; gap: 10px; }
-.switchGroup strong { font-weight: 600; }
+.switchGroup > :first-child { font-weight: 600; letter-spacing: normal; }
+.menu .pencil svg, .page .row a svg, .page .row :global(.lucide-pencil) { color: var(--primary-text); }
 .faces { display: flex; }
 .pencil, .sources { justify-content: center; min-height: 44px; }
 .create { gap: 6px; }
@@ -276,6 +277,11 @@ button.cover {
     border-radius: 20px;
     box-shadow: 0 8px 40px color-mix(in srgb, var(--on-gold) 13%, transparent);
     animation: none;
+  }
+  dialog[data-kind="panel"]:has(> .menu) {
+    left: clamp(8px, var(--group-left, var(--left)), calc(100vw - 430px));
+    max-height: min(85dvh, calc(100dvh - var(--top) - 14px));
+    overflow-y: auto;
   }
   dialog[data-kind="menu"]:has(> .personMenu) {
     width: 258px;

@@ -1,12 +1,11 @@
-import { useState, type ReactNode, type RefObject } from "react";
+import { useState, type ReactNode, type RefCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
-import { access } from "./story";
-import type { Description } from "./use-picture";
+import { access, viewerPeople } from "./story";
 import { Caption } from "@/components/post/caption";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
@@ -14,8 +13,9 @@ import styles from "./viewer.module.css";
 type Opened = { photo: Blob; note: string | null };
 
 type Props = {
-  frame: RefObject<HTMLSpanElement | null>;
-  caption?: Description;
+  frame: RefCallback<HTMLSpanElement>;
+  note?: string;
+  slideId: string;
   pending: boolean;
   setPending: (pending: boolean) => void;
   post: Post;
@@ -28,16 +28,17 @@ type Props = {
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ frame, caption, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
+export function Slide({ frame, note, slideId, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
-  const { me, history } = useGroup();
+  const group = useGroup();
+  const { me } = group;
   const router = useRouter();
   const [opened, setOpened] = useState<Opened>();
   const [failed, setFailed] = useState(false);
   const mode = photo && access(photo, me.id, consumed);
-  const author = history.find(m => m.id === photo?.by);
+  const author = photo && viewerPeople(group, [photo.by])[0];
   const own = photo?.once && photo.by === me.id;
-  const seen = history.filter(m => photo?.seenBy.includes(m.id) && m.id !== me.id);
+  const seen = viewerPeople(group, photo?.seenBy ?? []).filter(m => m.id !== me.id);
 
   async function reveal() {
     if (!photo || pending) return;
@@ -54,7 +55,7 @@ export function Slide({ frame, caption, pending, setPending, post, photo, consum
     }
   }
 
-  const description = opened?.note ?? caption?.text;
+  const description = opened?.note ?? note;
   const current = opened && !own
     ? { ...post, photos: post.photos.map(p => p.id === photo?.id ? { ...p, opened: true } : p) }
     : post;
@@ -72,12 +73,12 @@ export function Slide({ frame, caption, pending, setPending, post, photo, consum
               </div>
             ) : <span>{t.post.seen}</span>}
         </Stage>
-        {description && <Caption key={caption?.id} text={description} viewer large={!!caption?.fallback} />}
+        {description && <Caption key={slideId} text={description} viewer large={!photo} />}
         {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       </div>
       <div className={styles.footer}>
         {children}
-        <div className={styles.responses} key={post.id}>{footer?.(current)}</div>
+        <div className={styles.responses} key={`responses:${post.id}`}>{footer?.(current)}</div>
       </div>
     </>
   );

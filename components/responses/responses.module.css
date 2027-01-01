@@ -83,6 +83,8 @@
 
 .compose input::placeholder { color: var(--secondary-text); }
 .compose button { border-radius: 50%; background: var(--gold); }
+.compose button:disabled { opacity: 1; }
+
 .thread {
   position: relative;
   flex: 1;

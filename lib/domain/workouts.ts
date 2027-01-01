@@ -60,7 +60,7 @@ export function joinWorkout(
 }
 
 export function shareWorkout(workouts: Workout[], id: string, share: Share) {
-  return joinWorkout(workouts, id, [], undefined, share);
+  return joinWorkout(workouts, id, [], undefined, { ...share, sharedAt: new Date().toISOString() });
 }
 
 export function unshareWorkout(workouts: Workout[], id: string, groupId: string) {

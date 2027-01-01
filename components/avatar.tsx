@@ -6,7 +6,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
   if (person.photo) {
     return (
       <Image
-        className={styles.avatar}
+        className={`avatar ${styles.avatar}`}
         src={person.photo}
         unoptimized={person.photo.startsWith("/api/people/photos/")}
         alt=""
@@ -24,7 +24,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
     .join("")
     .toUpperCase();
   return (
-    <svg aria-hidden className={styles.avatar} width={size} height={size} viewBox="0 0 40 40">
+    <svg aria-hidden className={`avatar ${styles.avatar}`} width={size} height={size} viewBox="0 0 40 40">
       <text x="20" y="25">{initials}</text>
     </svg>
   );

@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { workoutTime } from "./dates";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -11,12 +13,14 @@ export function FreshDot() {
   return <span className={styles.dot}><span className="sr-only">{t.day.fresh} </span></span>;
 }
 
-export function useDates(zone?: string) {
-  const { today, timeZone } = useGroup();
+const subscribe = () => () => {};
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function useDates(timeZone?: string) {
+  const { today, timeZone: groupZone } = useGroup();
   const { t, locale } = useText();
-  const clock = new Intl.DateTimeFormat(locale, {
-    timeStyle: "short", timeZone: zone ?? timeZone, hourCycle: locale.startsWith("es") ? "h23" : undefined,
-  });
+  const zone = useSyncExternalStore(subscribe, browserZone, () => timeZone ?? groupZone);
+  const clock = workoutTime(locale, zone);
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return {
     time: (at: string) => clock.format(new Date(at)),

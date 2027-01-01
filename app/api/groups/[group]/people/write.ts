@@ -1,8 +1,9 @@
-import { requireAdmin } from "@/lib/access";
+import { remember, receipt } from "@/app/g/[group]/admin/changes";
+import { bootstrapAdmin, requireAdmin } from "@/lib/access";
 import { administers, canCreate, claimGroup, GroupError, type Fields } from "@/lib/domain/groups";
 import type { State, Group } from "@/lib/domain/types";
 import { getSession } from "@/lib/session";
-import { HOME_GROUP, updateState } from "@/lib/state";
+import { updateState } from "@/lib/state";
 
 export type Context = { params: Promise<{ group: string }> };
 export type PersonContext = { params: Promise<{ group: string; id: string }> };
@@ -15,10 +16,20 @@ export async function write(request: Request | null, change: (state: State, emai
     const { email } = session;
     if (options.create && !canCreate(email, process.env.GROUP_CREATORS)) throw new GroupError("forbidden", 403);
     if (options.group) await requireAdmin(options.group, "route");
-    const fields = request ? await request.json().catch(() => null) : {};
+    const raw = await request?.text();
+    let fields;
+    try {
+      fields = raw === undefined || (!raw && request?.method === "DELETE") ? {} : JSON.parse(raw);
+    } catch {
+      throw new GroupError("invalid");
+    }
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new GroupError("invalid");
-    await updateState(state => change(state, email, fields));
-    return Response.json({ id: options.create });
+    const token = crypto.randomUUID();
+    const saved = await updateState(state => {
+      const next = change(state, email, fields);
+      return options.group ? remember(state, next, options.group, email, token) : next;
+    });
+    return Response.json({ id: options.create, undo: receipt(saved, token)?.token });
   } catch (error) {
     if (error instanceof Error && "status" in error && typeof error.status === "number") {
       return Response.json({ error: error.message }, { status: error.status });
@@ -32,7 +43,7 @@ export async function manage(request: Request | null, context: Context,
   const { group } = await context.params;
   return write(request, (state, email, fields) => {
     const target = state.groups.find(item => item.id === group);
-    const bootstrap = group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+    const bootstrap = bootstrapAdmin(group, email);
     if (!target || !administers(state, target, email, bootstrap)) throw new GroupError("forbidden", 403);
     const next = change(state, target, fields, email);
     return bootstrap && !target.admins.length ? claimGroup(next, group, email) : next;

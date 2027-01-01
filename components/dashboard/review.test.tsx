@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { useStories } from "@/components/news/viewer";
 import type { PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/components/language";
 import { DayNavigation } from "@/components/day/date";
 import { Year } from "@/components/year/year";
 import { Dashboard } from "./screen";
@@ -55,11 +57,17 @@ const post: Post = {
   photos: ["first", "second"].map((id, i) => ({ id, by: String(i), once: false, opened: false, seenBy: [] })),
 };
 
-it.each([0, 1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
+it.each([1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
   const posts = Array.from({ length: count }, (_, i) => ({ ...post, id: String(i) }));
   const html = renderToStaticMarkup(<Dashboard posts={posts} />);
   expect(html.match(/<article\b/g) ?? []).toHaveLength(count);
   expect(html).toMatch(/<\/section><div[^>]*><section[^>]*>.*<ol.*<\/section><section[^>]*>.*\/galeria/);
+});
+
+it("invites an empty group to add its first workout", () => {
+  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
+  expect(html).toContain("brand-state");
+  expect(html).not.toContain("<ol");
 });
 
 function feed(list: Post[], news: Post[]) {
@@ -110,4 +118,46 @@ it("offers edit and group management on the shared viewer with the latest photo"
     return null;
   }
   renderToStaticMarkup(<Story />);
+});
+
+const css = readFileSync(new URL("./dashboard.module.css", import.meta.url), "utf8");
+
+it("limits recent photos to three other workouts, excluding my participation", () => {
+  const news = ["mine", "one", "two", "three", "four"].map(id => ({
+    ...post, id, people: id === "mine" ? ["0", group.me.id] : ["0"],
+    photos: [{ ...post.photos[0], id }],
+  }));
+  const html = feed([], news);
+  expect(html.match(/<img\b/g)).toHaveLength(3);
+  for (const id of ["one", "two", "three"]) expect(html).toContain("/api/photos/" + id);
+  expect(html).not.toContain("/api/photos/mine");
+  expect(html).not.toContain("/api/photos/four");
+  expect(feed([], news.slice(0, 1))).not.toContain("<img");
+});
+
+it("keeps the desktop byline on one row with scrollable names", () => {
+  expect(css).toMatch(/article > div:first-child\s*\{[^}]*flex-wrap: nowrap/);
+  expect(css).toMatch(/div:has\(\+ small\)\s*\{[^}]*min-width: 0[^}]*overflow-x: auto[^}]*white-space: nowrap/);
+});
+
+it("keeps the member link before the bell in the desktop header", () => {
+  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
+  expect(html).toContain("lucide-bell");
+  expect(html).toMatch(/<header[^>]*>.*href="\/g\/g\/admin\?view=people".*lucide-bell/);
+  expect(css).not.toContain('a[href$="/admin?view=people"] { display: none; }');
+});
+
+it("shades recent photos across their full height and gives the name a shadow", () => {
+  expect(css).toMatch(/button:has\(img\) time\s*\{[^}]*inset: 0[^}]*linear-gradient\(transparent, #0006 40%, #000e\)/);
+  expect(css).toContain("text-shadow: 0 1px 3px #000");
+});
+
+it("omits the trailing period on Spanish recent dates", () => {
+  const older = { ...post, date: "2026-11-26" };
+  const privatePost = { ...older, id: "private", photos: [{ ...older.photos[0], once: true }] };
+  const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
+    <Feed list={[]} news={[older, privatePost]} day={group.today} move={vi.fn()} open={vi.fn()} edit={vi.fn()} />
+  </LanguageProvider>);
+  expect(html).toContain("26 nov ·");
+  expect(html).toContain("26 nov</time>");
 });

@@ -86,15 +86,40 @@
   text-overflow: ellipsis;
   pointer-events: none;
   background: linear-gradient(#000d, transparent);
+  text-shadow: 0 1px 3px #000;
 }
 
 .cell a { display: block; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
 .cell :focus-visible { outline-offset: -3px; }
-.cell button:has(img) time { bottom: 0; padding-block: 44px 6px; background: linear-gradient(transparent, #000e); }
+.cell button:has(img) time {
+  inset: 0;
+  display: flex;
+  align-items: end;
+  padding-bottom: 6px;
+  background: linear-gradient(transparent, #0006 40%, #000e);
+}
 .cell[data-private=true] { color: var(--primary-text); }
-.cell[data-private=true] > div { background: none; }
+.cell[data-private=true] > div { background: none; text-shadow: none; }
 .cell[data-private=true] button { font-size: 12px; }
 .cell[data-private=true] time { color: var(--secondary-text); }
 .cell b { font-weight: 600; max-height: 2.7em; overflow: hidden; }
 
+.daily > div:has(> h2) > button svg,
+.daily article > div:first-child button[aria-haspopup=menu] svg { translate: 0 2px; }
 .daily:has(.recent) { --day-photo-height: 136px; }
+.daily article > div:first-child { flex-wrap: nowrap; }
+.daily article > div:first-child > div:has(+ small) {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.daily article > div:first-child > div:has(+ small) > * { flex: none; }
+.daily article > div:first-child > small { max-width: 36%; }
+
+.annual:lang(es) select:last-of-type:has(option[value=""]) option:not([value=""]),
+.annual:lang(es) select:last-of-type:has(option[value=""]):not(:has(option[value=""]:checked)) {
+  text-transform: lowercase;
+}

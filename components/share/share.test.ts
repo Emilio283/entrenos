@@ -215,6 +215,7 @@ it("commits photo privacy and sharing together or leaves both unchanged", async 
 
 it("closes the editor when a save moves the post out of its source", async () => {
   let state = fixture();
+  state.groups[1].people.push({ id: "1", name: "Former", left: true, leftAt: "2020-01-01T00:00:00Z" });
   state.workouts[0].createdBy = "0";
   vi.mocked(readState).mockResolvedValue(state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
@@ -223,7 +224,8 @@ it("closes the editor when a save moves the post out of its source", async () =>
   const result = await PATCH(new Request("https://example.invalid", { method: "PATCH", body }),
     { params: Promise.resolve({ group: "a", id: "w" }) });
   expect(await result.json()).toBeNull();
-  expect(state.workouts[0].shares).toEqual([{ group: "b", by: "0" }]);
+  expect(state.workouts[0].shares).toEqual([{ group: "b", by: "0", sharedAt: expect.any(String) }]);
+  expect(postsIn(state, "b", "2")[0].people).toEqual(["0"]);
 });
 
 it("recognizes a previously exhausted photo without a stored marker when expanding its audience", () => {

@@ -23,8 +23,6 @@
 .top > button {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  background: var(--wash);
 }
 .top > header {
   flex: 1;
@@ -180,6 +178,21 @@
   font-size: 14px;
 }
 .year[data-dashboard=true] .options button { padding: 0 8px; }
+@supports (grid-template-columns: subgrid) {
+  .year ol {
+    display: grid;
+    grid-template-columns: max-content fit-content(min(32%, 200px)) minmax(0, 1fr) max-content;
+    column-gap: 10px;
+    align-content: start;
+  }
+  .year li,
+  .year li > :is(a,div) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .year li span { min-width: 58px; }
+}
 .breakdown { font-size: 14px; }
 .stat .row { overflow-wrap: anywhere; }
 .stat i { display: block; background: var(--primary-text); height: 3px; margin: 4px 0 12px; }

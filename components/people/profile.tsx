@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { ProfileLink } from "@/components/gallery/profile-link";
 import { Avatar } from "@/components/avatar";
 import { ChangePhoto } from "./change-photo";
 import { useGroup } from "@/components/group/context";
@@ -12,7 +12,7 @@ import type { Member } from "@/lib/domain/types";
 import s from "../gallery/gallery.module.css";
 
 export function Profile({ member, posts, year }: { member: Member; posts: Post[]; year: string }) {
-  const { id, members, me } = useGroup();
+  const { members, me } = useGroup();
   const { t, locale } = useText();
   const large = members.length > 4;
   const row = annualRanking(members, posts, year).find(r => r.person.id === member.id);
@@ -20,9 +20,9 @@ export function Profile({ member, posts, year }: { member: Member; posts: Post[]
   return <>
     {members.length > 1 && <nav className={s.friends} data-large={large}>
       {members.filter(m => m.id !== member.id).map(m =>
-        <Link key={m.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(m.id)}`} replace>
+        <ProfileLink key={m.id} person={m.id} replace>
           <Avatar person={m} size={large ? 36 : 32} /><span>{m.name}</span>
-        </Link>)}
+        </ProfileLink>)}
     </nav>}
     <div className={s.bio} data-large={large}>
       <div>

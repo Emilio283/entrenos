@@ -70,8 +70,10 @@
   overflow: hidden;
   background: var(--wash);
 }
-.preview:has(svg) img { filter: brightness(.43); }
-.preview > svg { position: relative; color-scheme: dark; color: var(--primary-text); }
+.replace { position: absolute; inset: 0; display: grid; place-items: center; background: none; border: none; color: inherit; }
+.preview .remove { position: absolute; right: 8px; top: 8px; background: var(--paper); border-radius: 50%; }
+.replace:has(svg) img { filter: brightness(.43); }
+.replace > svg { position: relative; color-scheme: dark; color: var(--primary-text); }
 .pencil {
   position: absolute;
   right: 12px;
@@ -200,10 +202,7 @@
 .number {
   font-size: clamp(56px, 21cqh, 104px);
   line-height: 1.1;
-  background: var(--gold);
-  color: var(--on-gold);
-  padding-inline: .1em;
-  border-radius: .045em;
+  display: flex;
 }
 .hero[data-photo=false] .summary { align-items: center; gap: 18px; }
 .hero[data-photo=false] .number { font-size: clamp(64px, 29cqh, 120px); }

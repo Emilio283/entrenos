@@ -23,12 +23,14 @@ test("comment markup is rendered as plain text", () => {
 test("the first frame reserves the full response slot and keeps private posts locked", () => {
   const render = (once: boolean) => renderToStaticMarkup(
     <GroupProvider group={group}>
-      <Responses full post={{
+      <Responses full target="" post={{
         id: "p", people: ["b"], mine: false, type: "gym", date: "", createdAt: "", notes: [],
         photos: [{ id: "f", by: "b", once, opened: false, seenBy: [] }],
       }} />
     </GroupProvider>
   );
+  expect(render(false)).toMatch(/<div\b[^>]*aria-label=/);
+  expect(render(true)).not.toMatch(/<div\b[^>]*aria-label=/);
   expect(render(false)).toContain("<input");
   expect(render(false)).toContain('data-full="true"');
   expect(render(true)).toContain('data-full="true"');

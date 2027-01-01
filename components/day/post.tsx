@@ -55,11 +55,11 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
             <button key={id ?? post.id} className={s.tile} data-default={!photo}
               data-private={photo?.once} onClick={() => open(id)}>
               <Thumbnail post={post} photo={photo} />
-              <Caption text={note ?? (!photo ? type : undefined)} large={!photo} />
+              <Caption text={note?.trim() || (!photo ? type : undefined)} large={!photo} />
             </button>
           ))}
         </div>
-        {canAttach(post, me.id) && <Attach post={post} />}
+        {canAttach(post, me.id) && <Attach key={me.id} post={post} />}
       </div>
       {children}
     </article>

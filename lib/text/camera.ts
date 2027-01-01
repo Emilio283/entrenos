@@ -11,10 +11,17 @@ const es = {
   join: (type: string) => `Sí, sumarme a ${type}`,
   tagged: (name: string, type: string, count: number) => `${name} ya te ${count > 1 ? "sumaron" : "sumó"} a ${type} hoy.`,
   logged: (name: string, type: string, count: number) => `${name} ya ${count > 1 ? "registraron" : "registró"} ${type} hoy.`,
+  wrongAccount: "Hay otra cuenta activa. Volvé a la tuya.",
+  removePhoto: "Quitar foto",
+  privateNote: "El texto también es privado. ¿Borrás los dos?",
+  removeBoth: "Borrar foto y texto",
+  uncertain: "No pudimos confirmar el guardado.",
+  attached: "Ya hay una foto tuya en este entreno.",
+  viewSaved: "Ver entreno guardado",
   erase: "¿Eliminar el entreno de todos los grupos?",
   warning: "Se borran las fotos y se descuenta el entreno de cada participante.",
   cancel: "Cancelar", done: "Listo", saving: "Guardando…", access: "No tenés acceso a este grupo.",
-  you: "Vos",
+  you: "Vos", more: (n: number) => `Vos y ${n.toLocaleString("es-UY")} más`,
 };
 
 const en: typeof es = {
@@ -30,10 +37,17 @@ const en: typeof es = {
   join: type => `Yes, join ${type}`,
   tagged: (name, type) => `${name} added you to ${type} today.`,
   logged: (name, type) => `${name} logged ${type} today.`,
+  wrongAccount: "Someone else is signed in. Switch back to your account.",
+  removePhoto: "Remove photo",
+  privateNote: "The text is private too. Delete both?",
+  removeBoth: "Delete photo and text",
+  uncertain: "We couldn’t confirm the save.",
+  attached: "You already have a photo on this workout.",
+  viewSaved: "View saved workout",
   erase: "Delete this workout from all groups?",
   warning: "This removes the photos and lowers everyone’s count.",
   cancel: "Cancel", done: "Done", saving: "Saving…", access: "You don’t have access to this group.",
-  you: "You",
+  you: "You", more: n => `You and ${n.toLocaleString("en-US")} others`,
 };
 
 export const camera = { es, en };
