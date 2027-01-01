@@ -6,14 +6,15 @@ import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { shrink } from "@/lib/client/image";
-import { joinWorkout } from "@/lib/client/workouts";
+import { prepare, useFailure } from "@/components/log/photo";
+import { joinWorkout, RequestError } from "@/lib/client/workouts";
 import styles from "./day.module.css";
 
 export function Attach({ postId }: { postId: string }) {
   const { id } = useGroup();
   const { t } = useText();
   const router = useRouter();
+  const failure = useFailure();
   const [selection, select] = useState<{ file: File; preview: string }>();
   const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,14 +28,15 @@ export function Attach({ postId }: { postId: string }) {
     if (!selection || busy) return;
     setBusy(true);
     fail("");
-    let photo: Blob | undefined;
     try {
-      photo = await shrink(selection.file);
+      const photo = await prepare(selection.file);
       await joinWorkout(id, postId, photo, once);
       select(undefined);
       router.refresh();
-    } catch {
-      fail(photo ? t.saveFailed : t.day.imageError);
+    } catch (error) {
+      if (error instanceof RequestError && error.code === "already_attached") fail(t.day.attached);
+      else if (error instanceof RequestError && error.code === "signed_out") fail(t.login);
+      else fail(failure(error));
     } finally {
       setBusy(false);
     }
