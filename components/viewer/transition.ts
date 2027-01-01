@@ -11,7 +11,15 @@ export function thumbnail(media: Pick<HTMLElement, "dataset">, previous: Element
   const matches = (tile: HTMLElement) => tile.dataset.storyPost === post && tile.dataset.storyBy === by;
   const pressed = previous?.querySelector<HTMLElement>("[data-story-post]");
   if (pressed?.isConnected && matches(pressed)) return pressed;
-  return Array.from(document.querySelectorAll<HTMLElement>("[data-story-post]:not([data-compact])"))
+  const section = pressed?.closest("section, main");
+  const selector = "[data-story-post]:not([data-compact])";
+  if (section?.isConnected) {
+    const day = !!pressed?.closest("article");
+    const local = Array.from(section.querySelectorAll<HTMLElement>(selector))
+      .find(tile => matches(tile) && !!tile.closest("article") === day && !tile.closest("dialog"));
+    if (local) return local;
+  }
+  return Array.from(document.querySelectorAll<HTMLElement>(selector))
     .find(tile => matches(tile) && !tile.closest("dialog"));
 }
 

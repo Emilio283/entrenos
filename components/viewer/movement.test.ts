@@ -110,3 +110,18 @@ it("uses the pressed day tile even when the recent row repeats the same photo", 
   media.dataset.by = "b";
   expect(thumbnail(media, pressed)).toBe(other);
 });
+
+it("returns to the day list after advancing when recents in the same section repeat the next post", async () => {
+  const { thumbnail } = await import("./transition");
+  const dataset = { storyPost: "next", storyBy: "b" };
+  const recent = { dataset, closest: () => null };
+  const day = { dataset, closest: (selector: string) => selector === "article" ? {} : null };
+  const section = { isConnected: true, querySelectorAll: () => [recent, day] };
+  const first = {
+    dataset: { storyPost: "first", storyBy: "a" }, isConnected: true,
+    closest: (selector: string) => selector === "article" ? {} : section,
+  };
+  const button = { querySelector: (selector: string) => selector === "[data-story-post]" ? first : null };
+  vi.stubGlobal("document", { querySelectorAll: () => [recent, day] });
+  expect(thumbnail({ dataset: { post: "next", by: "b" } }, button as unknown as Element)).toBe(day);
+});

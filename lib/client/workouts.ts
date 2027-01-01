@@ -15,6 +15,7 @@ export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
   shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
+  removePhotos?: string[];
 };
 
 export class RequestError extends Error {

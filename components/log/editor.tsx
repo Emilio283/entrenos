@@ -11,7 +11,7 @@ import { useText } from "@/components/language";
 import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
-import type { Post } from "@/lib/domain/posts";
+import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
@@ -45,6 +45,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
   const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState<"workout" | "private">();
+  const [removing, ask] = useState<PostPhoto>();
+  const [confirmedPhotos, setConfirmedPhotos] = useState<PostPhoto[]>([]);
   const [removePhoto, setRemovePhoto] = useState(false);
   const { save, recovery } = useSubmit(posts, onSaved, onDeleted);
   const [resume, setResume] = useState<() => Promise<void>>();
@@ -77,6 +79,16 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     }
   }
 
+  function togglePerson(person: string) {
+    const selected = draft.people.includes(person);
+    const photo = selected && post?.photos.find(p => p.by === person);
+    if (photo && removing?.id !== photo.id) return ask(photo);
+    if (photo) setConfirmedPhotos(items => [...items, photo]);
+    else if (!selected) setConfirmedPhotos(items => items.filter(p => p.by !== person));
+    ask(undefined);
+    update({ ...draft, people: selected ? draft.people.filter(id => id !== person) : [...draft.people, person] });
+  }
+
   function submit(next: Draft, target?: Post) {
     return run(async () => {
       if (!post) return save(next, target);
@@ -87,6 +99,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       }
       const saved = await editWorkout(id, post.id, !post.mine ? { note: next.note ?? "" } : {
         ...changes(post, me.id, next, removal),
+        removePhotos: confirmedPhotos.length ? confirmedPhotos.map(p => p.id) : undefined,
         shares: Object.keys(shares).length ? shares : undefined,
       }, me.id);
       if (saved) onSaved(saved, removal ? null : next.photo);
@@ -118,7 +131,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
         {post?.mine && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
-        <Button onClick={() => submit(draft)}>{t.save}</Button>
+        <PostingError error={error} />
+        <Button disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
       </> : <b>{name}</b>}
     </div>
     {post && !post.mine ? <>
@@ -151,6 +165,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       }}>{c.different}</Button>
     </> : <>
       <Picker draft={draft} update={update} original={post?.type}
+        removing={removing?.by} cancel={() => ask(undefined)}
+        toggle={togglePerson}
         photo={removePhoto ? undefined : original}
         onRemove={original && !removePhoto ? () => {
           update({ ...draft, photo: null });
@@ -172,6 +188,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    <PostingError error={error} />
+    {!editing && <PostingError error={error} />}
   </fieldset>;
 }

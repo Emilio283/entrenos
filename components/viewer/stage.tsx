@@ -62,7 +62,7 @@ export function Stage({ children, move, close }: Props) {
 
   return (
     <div className={styles.stage} onPointerDown={down} onPointerMove={drag}
-      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={e => { if (e.target === e.currentTarget) end(e); }}
       onClickCapture={e => {
         if (skip.current && e.detail) {
           e.stopPropagation();
