@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     date: body.date,
     createdAt: new Date().toISOString(),
   };
-  // El id lo genera el celular: si reintenta por mala señal, no se duplica.
+  // The client generates the id, so retrying on a bad connection never creates a duplicate.
   await updateWorkouts((all) => (all.some((w) => w.id === workout.id) ? all : [...all, workout]));
   return Response.json(workout, { status: 201 });
 }

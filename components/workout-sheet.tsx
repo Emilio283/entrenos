@@ -9,7 +9,7 @@ import { TypeIcon } from "./type-icon";
 type Props = {
   person: PersonId;
   today: string;
-  /** Si viene, la hoja edita ese entreno en vez de crear uno. */
+  /** When set, the sheet edits this workout instead of creating one. */
   editing?: Workout;
   onSave: (type: TypeId, date: string) => void;
   onDelete: () => void;

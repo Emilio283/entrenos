@@ -107,7 +107,7 @@ ul {
   min-height: 100dvh;
 }
 
-/* Encabezado */
+/* Header */
 
 .hero {
   padding: 16px 20px 20px;
@@ -162,7 +162,7 @@ ul {
   color: #c4d6cc;
 }
 
-/* Ranking */
+/* Leaderboard */
 
 .ranking ol {
   display: grid;
@@ -250,7 +250,7 @@ ul {
   transform: scale(0.93);
 }
 
-/* Tabla por tipo */
+/* Table by type */
 
 .by-type table {
   width: 100%;
@@ -329,7 +329,7 @@ ul {
   }
 }
 
-/* Historial */
+/* History */
 
 .day + .day {
   margin-top: 20px;
@@ -402,7 +402,7 @@ ul {
   font-weight: 700;
 }
 
-/* Hoja para anotar */
+/* Logging sheet */
 
 .sheet {
   width: 100%;
@@ -548,7 +548,7 @@ ul {
   color: var(--danger);
 }
 
-/* Avisos */
+/* Toasts */
 
 .toast-region {
   position: fixed;
@@ -592,7 +592,7 @@ ul {
   }
 }
 
-/* Pantallas grandes */
+/* Large screens */
 
 @media (min-width: 900px) {
   .page {

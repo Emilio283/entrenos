@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { PersonId } from "@/lib/data";
 
-/** Decorativo: el nombre siempre aparece escrito al lado. */
+/** Decorative: the name is always written next to it. */
 export function Avatar({ person, size }: { person: PersonId; size: number }) {
   return (
     <Image

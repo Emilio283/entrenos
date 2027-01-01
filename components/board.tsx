@@ -63,7 +63,7 @@ export function Board({
   const [toast, setToast] = useState<Toast | null>(null);
   const [visible, setVisible] = useState(HISTORY_PAGE);
   const pending = useRef(0);
-  // Cada cambio local sube la versión: una lectura que empezó antes se descarta.
+  // Every local change bumps the version: a read that started earlier is discarded.
   const version = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -76,7 +76,7 @@ export function Board({
     if (startedAt === version.current) setWorkouts(fresh);
   }, []);
 
-  // Al volver a la app se traen los entrenos que anotaron los demás.
+  // Coming back to the app fetches the workouts logged by others.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -91,7 +91,7 @@ export function Board({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  /** Muestra el cambio al instante; si no se pudo guardar, lo revierte y avisa. */
+  /** Shows the change instantly; if it can't be saved, reverts it and tells the user. */
   async function commit(
     apply: (all: Workout[]) => Workout[],
     revert: (all: Workout[]) => Workout[],

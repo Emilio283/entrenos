@@ -1,22 +1,22 @@
 # Entrenos
 
-Contador anual de entrenamientos entre Dikran, Javo, Nemo y Fede.
+Yearly workout counter for Dikran, Javo, Nemo and Fede. The interface is in Spanish.
 
-- **Cómo vamos:** ranking del año, con un botón para sumar un entreno a cada uno.
-- **Por tipo:** tabla de tipos de entrenamiento por persona.
-- **Historial:** entrenos agrupados por día; se pueden editar o borrar.
+- **Cómo vamos:** leaderboard for the year, with a button to log a workout for each person.
+- **Por tipo:** table of workout types per person.
+- **Historial:** workouts grouped by day; they can be edited or deleted.
 
-## Datos
+## Data
 
-Todo se guarda en un único archivo JSON dentro de un store privado de Vercel Blob
-(`entrenos-datos`). Producción usa `entrenos.json`; local y preview usan
-`dev/entrenos.json`, así las pruebas no tocan los datos reales.
+Everything is stored in a single JSON file in a private Vercel Blob store
+(`entrenos-datos`). Production uses `entrenos.json`; local and preview use
+`dev/entrenos.json`, so testing never touches real data.
 
-Cada entreno guarda `id`, `person`, `type`, `date` (día del entreno) y `createdAt`
-(momento en que se anotó). Las escrituras usan el ETag del archivo para que dos
-personas puedan anotar a la vez sin pisarse. Ver `lib/store.ts`.
+Each workout stores `id`, `person`, `type`, `date` (day of the workout) and
+`createdAt` (when it was logged). Writes are conditional on the file's ETag, so two
+people can log at the same time without overwriting each other. See `lib/store.ts`.
 
-## Desarrollo
+## Development
 
 ```sh
 npm install
@@ -25,10 +25,10 @@ vercel env pull .env.local
 npm run dev
 ```
 
-## Deploy
+## Deployment
 
 ```sh
 vercel --prod
 ```
 
-Las personas y los tipos de entrenamiento están en `lib/data.ts`; las fotos, en `public/fotos`.
+People and workout types are defined in `lib/data.ts`; photos live in `public/fotos`.
