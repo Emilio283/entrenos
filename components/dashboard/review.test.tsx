@@ -93,7 +93,7 @@ it("keeps one-time photos out of the strip and feed image requests", () => {
   expect(feed([privatePost], [privatePost])).not.toContain("/api/photos/first");
 });
 
-it("offers edit and group management on the shared viewer with the latest photo", () => {
+it("offers editing the latest photo without a group picker", () => {
   const edit = vi.fn();
   const post: Post = {
     id: "mine", date: group.today, type: "gym", people: ["5"], photos: [], notes: [],
@@ -107,7 +107,7 @@ it("offers edit and group management on the shared viewer with the latest photo"
       const props: PhotoViewerProps = viewer.props;
       expect(props.posts).toEqual([updated]);
       expect(props.onEdit).toBe(edit);
-      expect(props.onGroups).toBe(edit);
+      expect(props.onGroups).toBeUndefined();
     }
     return null;
   }
