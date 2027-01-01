@@ -98,8 +98,11 @@ export function Bell() {
       <h2 className={styles.heading}>{copy.bell}</h2>
       <div className={styles.list}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
-        {list?.corrections.map(c => <div key={c.id}>
-          <span>{c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}</span>
+        {list?.corrections.map(c => <div className={styles.correction} key={c.id}>
+          <span>
+            {c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}
+            {c.undo && <small>{t.person.undoWindow}</small>}
+          </span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
         {list && !list.corrections.length && !list.rows.length && <p>{copy.clear}</p>}

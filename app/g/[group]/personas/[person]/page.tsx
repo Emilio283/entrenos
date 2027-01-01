@@ -23,7 +23,7 @@ export default async function ProfilePage({ params }: Props) {
   return <ProfileSettings key={group + "/" + person}>
     <ProfileGroups person={person} groups={shared.map(g => ({
       ...g,
-      faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 3),
+      faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 2),
       count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
     }))} />
     <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>

@@ -4,7 +4,7 @@ import { membersOf } from "@/lib/domain/visibility";
 import { Button } from "@/components/ui/button";
 import { Recovery } from "@/components/people/account-options";
 import { FirstPhoto } from "@/components/people/change-photo";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
@@ -38,6 +38,13 @@ export async function generateMetadata({ searchParams }: PageProps<"/">) {
   if (group || grupo) return linkMetadata("group");
   if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
   return {};
+}
+
+async function HistoryLink() {
+  const { language } = await preferences();
+  return <Link className={personal.row + " " + personal.history} href="/historial">
+    {text[language].person.past}<ChevronRight aria-hidden />
+  </Link>;
 }
 
 async function Home({ searchParams }: PageProps<"/">) {
@@ -102,10 +109,11 @@ async function Home({ searchParams }: PageProps<"/">) {
       title={title} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <>{notice}{account?.person && !groups.length &&
-      <Link className={styles.action} href="/historial">{text[(await preferences()).language].person.past}</Link>}
+    return <>{notice}
       <Entry email={account?.email} title={linked ? title : undefined} denied={!!linked}
-      choose={choose} error={params.error === "login"} path={path} />
+        choose={choose} error={params.error === "login"} path={path}>
+        {account?.person && !groups.length && <HistoryLink />}
+      </Entry>
       {!account && !choose && <Recovery />}</>;
   }
   const { language } = await preferences();
@@ -116,7 +124,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       {notice}
       <div className={styles.row}><h1>{t.title}</h1><SignOut /></div>
       <p>{account.email}</p>
-      {account.person && <Link href="/historial">{text[language].person.past}</Link>}
+      {account.person && <HistoryLink />}
       {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
         const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const viewer = account.person!.id;

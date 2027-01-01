@@ -32,7 +32,9 @@
   stroke-width: 1.75;
   color: var(--secondary-text);
 }
-.page .row {
+.history { color: var(--primary-text); text-decoration: none; }
+.history svg { width: 22px; height: 22px; stroke-width: 1.75; color: var(--secondary-text); }
+.history, .page .row {
   width: 100%;
   min-height: 62px;
   padding: 6px 0;
@@ -94,8 +96,8 @@ dialog[data-kind="menu"]:has(> .menu) {
 }
 .menu form button { font-size: 14px; color: var(--secondary-text); font-weight: 400; }
 .menu [aria-current] { background: var(--wash); }
-.menu b:last-child { width: 30px; text-align: end; }
-.menu strong { flex: 1; font-weight: inherit; }
+.menu a > b { flex: 0 0 30px; text-align: end; font-variant-numeric: tabular-nums; }
+.menu strong { flex: 1; min-width: 0; font-weight: inherit; }
 .landing { display: grid; align-items: center; gap: 24px; }
 .page.landing .head h1 { font-size: 36px; letter-spacing: -1.4px; }
 .landing p { font-size: 18px; }
