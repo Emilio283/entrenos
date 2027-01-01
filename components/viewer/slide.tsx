@@ -5,7 +5,7 @@ import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
-import { access } from "./story";
+import { access, viewerPeople } from "./story";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
 
@@ -29,14 +29,15 @@ type Props = {
 
 export function Slide({ frame, note, slideId, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
-  const { me, members } = useGroup();
+  const group = useGroup();
+  const { me } = group;
   const router = useRouter();
   const [opened, setOpened] = useState<Opened>();
   const [failed, setFailed] = useState(false);
   const mode = photo && access(photo, me.id, consumed);
-  const author = members.find(m => m.id === photo?.by);
+  const author = photo && viewerPeople(group, [photo.by])[0];
   const own = photo?.once && photo.by === me.id;
-  const seen = members.filter(m => photo?.seenBy.includes(m.id) && m.id !== me.id);
+  const seen = viewerPeople(group, photo?.seenBy ?? []).filter(m => m.id !== me.id);
 
   async function reveal() {
     if (!photo || pending) return;

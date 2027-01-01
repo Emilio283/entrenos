@@ -4,13 +4,13 @@ import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { photoUrl } from "@/lib/client/workouts";
 import { decodeImage, imageLoader, imageWindow } from "./images";
-import { displayedIndex, type Cursor, type slidesFor } from "./story";
+import { displayedIndex, type Cursor, type slidesFor, viewerPeople } from "./story";
 
 type Ready = Cursor & { image: HTMLImageElement | null };
 
 export function usePicture(slides: ReturnType<typeof slidesFor>, target: number) {
   const { pictureOf } = useTypes();
-  const { members } = useGroup();
+  const group = useGroup();
   const { t } = useText();
   const [load] = useState(() => imageLoader(decodeImage));
   const [ready, setReady] = useState<Ready>();
@@ -34,7 +34,7 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
 
   const index = displayedIndex(slides, target, ready);
   const slide = slides[index];
-  const author = members.find(m => m.id === slide?.photo?.by);
+  const author = slide?.photo && viewerPeople(group, [slide.photo.by])[0];
   const alt = author ? t.post.photo(author.name) : t.post.empty;
   const image = ready && slide?.post.id === ready.post && slide.id === ready.photo ? ready.image : undefined;
   const frame = useCallback((node: HTMLSpanElement | null) => {
