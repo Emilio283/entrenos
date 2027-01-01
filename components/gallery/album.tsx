@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { album } from "@/lib/domain/gallery";
+import { album, latestMonth } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import { Grid } from "./grid";
 import s from "./gallery.module.css";
@@ -14,8 +14,8 @@ export function Album({ posts, profile, period, onMonth }: Props) {
   const { members, today } = useGroup();
   const { t, locale } = useText();
   const [person, choose] = useState(profile ?? "");
-  const [local, update] = useState(today.slice(0,7));
-  const month = period ?? local;
+  const [local, update] = useState<string>();
+  const month = period ?? local ?? latestMonth(posts, today, person);
   const select = onMonth ?? update;
   const end = new Date(today).getUTCFullYear();
   const months = Array.from({ length: (end - 2026) * 12 + Number(today.slice(5,7)) },

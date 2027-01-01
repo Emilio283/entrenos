@@ -26,7 +26,7 @@ export function Profile({ member, posts, year }: { member: Member; posts: Post[]
       <div>
         {member.id === me.id ? <ChangePhoto /> : <Avatar person={member} size={80} />}
         <h1>{member.name}</h1>
-        {row && <small>{t.gallery.place(row.place.toLocaleString(locale), members.length.toLocaleString(locale))}</small>}
+        {row && row.count > 0 && <small>{t.gallery.place(row.place.toLocaleString(locale), members.length.toLocaleString(locale))}</small>}
       </div>
       <FlipNumber value={row?.count ?? 0} />
     </div>
