@@ -85,7 +85,7 @@
 }
 
 .tabs button { flex: none; padding-inline: 12px; border-radius: 18px; font-size: 14px; }
-.tabs [aria-pressed="true"] { gap: 4px; font-weight: 700; }
+.tabs [aria-pressed="true"] { font-weight: 700; }
 .tabs [aria-pressed="true"], .row button[aria-pressed="true"] {
   background: var(--primary-text);
   color: var(--paper);
