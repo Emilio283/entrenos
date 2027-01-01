@@ -63,6 +63,7 @@ export type Note = {
 export type Share = {
   sharedAt?: string;
   history?: { people: string[]; photos: string[]; notes: string[] };
+  frozen?: { by: string; leftAt?: string; present: boolean; photos: string[]; note: boolean }[];
   group: string;
   by: string;
 };

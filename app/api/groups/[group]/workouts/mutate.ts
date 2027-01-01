@@ -128,6 +128,9 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (workouts === list && !data.shares) return current;
       const kept = workouts.flatMap(w => w.id === id || w.id === personalId ? w.photos : []);
       removed = old.photos.filter(p => !kept.some(k => k.id === p.id));
+      if (action === "join" || action === "edit") {
+        workouts = workouts.map(w => w.id === id ? preserveHistory(current, old, w) : w);
+      }
       const next = workouts === list ? current : { ...current, workouts };
       return data.shares ? changeShares(next, group, old.id, by, data.shares) : next;
     }
@@ -141,13 +144,6 @@ export async function mutate(request: Request, group: string, action: Action, ta
       const next = change(current);
       if (photo && !uploaded && next !== current &&
         next.workouts.some(w => w.photos.some(p => p.id === photo.id))) fail("retry", 409);
-      const before = current.workouts.find(w => w.id === id);
-      const after = next.workouts.find(w => w.id === id);
-      if (before && after && before !== after) {
-        const local = action === "join" || action === "rejoin" ? [by] : data.add ?? [];
-        const updated = preserveHistory(current, before, after, group, local);
-        return prune({ ...next, workouts: next.workouts.map(w => w === after ? updated : w) }, removed);
-      }
       return prune(next, removed);
     });
     if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;
