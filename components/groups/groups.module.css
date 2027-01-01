@@ -326,7 +326,7 @@ button.cover {
     animation: none;
   }
   dialog[data-kind="panel"]:has(> .menu) {
-    left: clamp(8px, var(--group-left, var(--left)), calc(100vw - 430px));
+    left: clamp(8px, var(--left), calc(100vw - 430px));
     max-height: min(85dvh, calc(100dvh - var(--top) - 14px));
     overflow-y: auto;
   }

@@ -62,8 +62,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
       saves.current = save.catch(() => {});
       try {
         await save;
-        if (change.action === "move") setError("");
-        else edit();
+        if (change.action !== "move") edit();
       } catch (reason) {
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||
@@ -75,6 +74,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   function pick(grip: HTMLButtonElement, from: number, pointer?: PointerEvent) {
     if (cancel.current || (pointer && (!pointer.isPrimary || pointer.button))) return;
     pointer?.preventDefault();
+    setError("");
     const id = visible[from].id;
     const message = (to: number) => t.move(name(id), number(to + 1), number(visible.length - 1));
     cancel.current = lift(grip, to => announce(message(to)), (index, positions) => {

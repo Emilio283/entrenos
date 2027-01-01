@@ -4,11 +4,12 @@ import { expect, test, vi } from "vitest";
 import { TypeList } from "./type-list";
 import type { Move } from "./sorting";
 
-const { save, refresh, move, tasks } = vi.hoisted(() => ({
-  save: vi.fn(), refresh: vi.fn(), move: vi.fn(), tasks: [] as Promise<void>[],
+const { save, refresh, move, tasks, update } = vi.hoisted(() => ({
+  update: vi.fn(), save: vi.fn(), refresh: vi.fn(), move: vi.fn(), tasks: [] as Promise<void>[],
 }));
 vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
+  useState: (initial: unknown) => [initial, update],
   useTransition: () => [true, (work: () => Promise<void>) => tasks.push(work())],
   useOptimistic: (rows: unknown[]) => [rows, move],
 }));
@@ -48,13 +49,17 @@ test.each([true, false])("two drags update immediately and save in order, first 
     buttons[types.findIndex(type => type.id === id)].onKeyDown!({
       key: " ", currentTarget: { isConnected: true }, preventDefault: vi.fn(),
     });
+    expect(update).toHaveBeenLastCalledWith("");
     drop(index);
   }
   expect(move.mock.calls.map(([change]) => change)).toEqual(moves);
   await Promise.resolve();
   expect(save).toHaveBeenCalledOnce();
+  update.mockClear();
   first.resolve(failed ? { error: "failed" } : {});
   await Promise.all(tasks);
   expect(save.mock.calls.map(([, change]) => change)).toEqual(moves.map(m => ({ ...m, action: "move" })));
   expect(refresh).toHaveBeenCalledTimes(failed ? 1 : 2);
+  if (failed) expect(update).toHaveBeenCalledExactlyOnceWith("Couldn’t save. Try again.");
+  else expect(update).not.toHaveBeenCalled();
 });
