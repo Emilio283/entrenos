@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import type { TypeInGroup } from "@/lib/domain/group-types";
 import type { Member } from "@/lib/domain/types";
 
@@ -11,11 +12,18 @@ type Group = {
   members: Member[];
   types: TypeInGroup[];
   today: string;
+  timeZone?: string;
 };
 
 const Context = createContext<Group | null>(null);
 
 export function GroupProvider({ group, children }: { group: Group; children: ReactNode }) {
+  const { refresh } = useRouter();
+  useEffect(() => {
+    const update = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [refresh]);
   return <Context value={group}>{children}</Context>;
 }
 

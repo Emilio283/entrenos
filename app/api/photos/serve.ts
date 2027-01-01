@@ -23,14 +23,14 @@ export function serve(once: boolean) {
     const { photo: id } = await context.params;
     const lookup = (state: State) => find(state, id, session.email, once);
     const initial = lookup(await readState());
-    if (!initial || (once && (initial.photo.by === initial.viewer.id ||
-      initial.photo.seenBy.includes(initial.viewer.id)))) return denied();
+    if (!initial || (once && initial.photo.seenBy.includes(initial.viewer.id))) return denied();
     const path = `photos/${id}.jpg`;
     const stream = await readPhoto(path);
     if (!stream) return denied();
     const bytes = await new Response(stream).arrayBuffer();
     let allowed = false;
     let exhausted = false;
+    let note: string | undefined;
     await updateState(state => {
       const current = lookup(state);
       allowed = exhausted = false;
@@ -40,7 +40,8 @@ export function serve(once: boolean) {
         const result = openOnce(state.workouts, id, viewer.id, audience);
         allowed = result.allowed;
         exhausted = result.exhausted;
-        return allowed ? { ...state, workouts: result.workouts } : state;
+        note = workout.notes.find(item => item.by === photo.by)?.text;
+        return result.workouts === state.workouts ? state : { ...state, workouts: result.workouts };
       }
       allowed = true;
       if (viewer.id === photo.by || photo.seenBy.includes(viewer.id)) return state;
@@ -50,6 +51,7 @@ export function serve(once: boolean) {
     if (!allowed) return denied();
     if (exhausted) await deletePhoto(path).catch(console.error);
     return new Response(bytes, { headers: {
+      ...(note && { "X-Workout-Note": Buffer.from(note).toString("base64url") }),
       "Content-Type": "image/jpeg",
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

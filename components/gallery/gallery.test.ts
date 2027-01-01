@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, page, standings } from "@/lib/domain/gallery";
+import { album, latestMonth, leaders, page, standings, workoutYears } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -7,7 +7,7 @@ const posts: Post[] = [
   { id: "3", people: ["a","b"], date: "2027-01-03", type: "gym" as const },
   { id: "2", people: ["a"], date: "2027-01-02", type: "cardio" as const },
   { id: "1", people: ["c"], date: "2026-01-01", type: "gym" as const },
-].map(p => ({ ...p, createdAt: p.date, mine: false, photos: [] }));
+].map(p => ({ ...p, createdAt: p.date, mine: false, photos: [], notes: [] }));
 
 it("includes tagged people and separates months across years", () => {
   expect(album(posts,"2027-01","b")).toEqual([posts[0]]);
@@ -39,4 +39,49 @@ it("ranks custom types and counts visiting types under other without relabeling 
   expect(totals.slice(0,2)).toEqual([{type:"rowing",count:2},{type:"otro",count:1}]);
   expect(rows.map(row => row.count)).toEqual([1,0,0]);
   expect(workouts[1].type).toBe("visiting");
+});
+
+it.each([4,5,8,12])("shows the top five and my row once for %i members", size => {
+  const group = Array.from({length: size}, (_, i) => ({ ...members[0], id: String(i) }));
+  const { rows } = standings(group, [], "2027", groupTypes);
+  const me = group[size - 1].id;
+  const visible = leaders(rows, me);
+  expect(visible).toHaveLength(Math.min(6, size));
+  expect(visible.at(-1)?.person.id).toBe(me);
+  expect(leaders(rows, "0")).toEqual(rows.slice(0,5));
+});
+
+it("keeps locked photos and default pictures in the all-months album", () => {
+  const locked = { ...posts[0], photos: [{ id: "p", by: "a", once: true, opened: true, seenBy: [] }] };
+  expect(album([locked, ...posts], "", "a")).toEqual([locked, ...posts.slice(0,2)]);
+});
+
+const photo = { id: "photo", by: "c", once: true, opened: false, seenBy: [] };
+
+it("opens the last month with photos independently of the latest workout year", () => {
+  const history = [posts[0], { ...posts[2], photos: [photo] }];
+  expect(latestMonth(history, "2028-01-01")).toBe("2026-01");
+  expect(workoutYears(history, "2028-01-01")).toEqual(["2027","2026"]);
+  expect(latestMonth(history, "2028-01-01", "b")).toBe("2027-01");
+});
+
+it("defaults to the latest workout without photos and today for an empty history", () => {
+  const today = "2028-01-01";
+  expect(latestMonth(posts, today)).toBe("2027-01");
+  expect(workoutYears(posts, today)).toEqual(["2027","2026"]);
+  expect(latestMonth([], today)).toBe("2028-01");
+  expect(workoutYears([], today)).toEqual(["2028"]);
+});
+
+it("uses the latest shared photo month for a participant's profile", () => {
+  const history = [{ ...posts[0], photos: [{ ...photo, by: "a" }] }, { ...posts[2], photos: [photo] }];
+  expect(latestMonth(history, "2028-01-01", "b")).toBe("2027-01");
+  expect(latestMonth(history, "2028-01-01", "c")).toBe("2026-01");
+});
+
+it("keeps zero rows in the group but counts only the selected member in profile totals", () => {
+  const { rows } = standings(members, posts, "2027", groupTypes);
+  expect(rows.find(row => row.person.id === "c")?.count).toBe(0);
+  const { totals } = standings([members[2]], posts, "2027", groupTypes);
+  expect(totals.every(row => row.count === 0)).toBe(true);
 });

@@ -53,6 +53,11 @@ export type Photo = {
   seenBy: string[];
 };
 
+export type Note = {
+  by: string;
+  text: string;
+};
+
 export type Share = {
   group: string;
   by: string;
@@ -66,6 +71,7 @@ export type Workout = {
   createdAt: string;
   createdBy: string;
   photos: Photo[];
+  notes: Note[];
   shares: Share[];
 };
 

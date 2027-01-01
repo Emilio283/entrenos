@@ -14,12 +14,12 @@ function fixture(size = 4): State {
   }));
   const members = people.map(({ id }) => ({ id, name: "P"+id }));
   return { people, groups: [
-    { id: "a", name: "A", adminEmail: null, people: members },
-    { id: "b", name: "B", adminEmail: null, people: [{ id: "0", name: "Ana" }, members[2]] },
-    { id: "c", name: "C", adminEmail: null, people: members.slice(1) },
+    { id: "a", name: "A", adminEmail: null, types: [], people: members },
+    { id: "b", name: "B", adminEmail: null, types: [], people: [{ id: "0", name: "Ana" }, members[2]] },
+    { id: "c", name: "C", adminEmail: null, types: [], people: members.slice(1) },
   ], workouts: [{
     id: "w", type: "escalada", createdBy: "1", people: ["0","1"], date: "2026-01-01",
-    createdAt: "", shares: [{ group: "a", by: "1" }],
+    createdAt: "", notes: [], shares: [{ group: "a", by: "1" }],
     photos: [{ id: "hidden", by: "1", once: false, seenBy: [] },
       { id: "private", by: "0", once: true, seenBy: [] }],
   }] };
@@ -113,4 +113,12 @@ it("keeps a photo attached only when mine and reusable, restoring blank sentence
   state.workouts[0].photos[1].once = false;
   const result = message(state,"a","w","0","es","link",{ sentence:" ", list:false });
   expect(result).toEqual({ text:"P0 sumó Escalada con P1 💪\nlink",photo:"private" });
+});
+
+it("names a visiting workout type in the destination language without translating the custom name", () => {
+  const state = fixture();
+  state.groups[0].types.push({ id: "t1", name: "Remo", photo: null, shown: true });
+  state.workouts[0].type = "t1";
+  expect(message(share(state), "b", "w", "0", "en", "link", { list: false }).text)
+    .toBe("Ana logged Remo 💪\nlink");
 });

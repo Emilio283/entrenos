@@ -12,6 +12,7 @@ export function toWorkout({ person, ...fields }: LegacyWorkout): Workout {
     people: [person],
     createdBy: person,
     photos: [],
+    notes: [],
     shares: [{ group: HOME_GROUP, by: person }],
   };
 }

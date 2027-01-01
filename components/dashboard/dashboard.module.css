@@ -42,16 +42,15 @@
   padding-block: 12px;
 }
 
-.spread > section, .detail, .tiles > div, .name { min-width: 0; }
+.spread > section, .detail, .name { min-width: 0; }
 
-.date, .toolbar, .entry, .people, .caption, .rank, .filters button {
+.entry, .people {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.date, .caption, .filters button { justify-content: space-between; }
-.date, .entries article, .rank { border-bottom: 1px solid var(--divider); }
+.entries article { border-bottom: 1px solid var(--divider); }
 .entry { padding-block: 4px; }
 .entry > :last-child:not(.detail) { align-self: flex-start; }
 .detail { flex: 1; }
@@ -62,7 +61,7 @@
 .people a { font-weight: bold; }
 .page .people a { display: block; line-height: 44px; }
 
-.type, .filters button, .thumb, .preview {
+.type, .thumb, .preview {
   background: transparent;
   border: 0;
   font: inherit;
@@ -89,105 +88,23 @@
 .thumb { width: 100%; box-sizing: border-box; }
 .preview img, .thumb img { object-fit: cover; }
 
-.lock {
-  color: var(--secondary-text);
-  display: grid;
-  justify-items: center;
-  font-size: 12px;
-  gap: 4px;
-}
+.preview, .thumb { font-size: 12px; overflow-wrap: anywhere; }
 
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.race {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 156px;
-  gap: 24px;
-}
-
-.filters { grid-area: 1 / 2; }
-.filters button {
-  overflow-wrap: anywhere;
-  text-align: start;
-  min-width: 0;
-  width: 100%;
-  padding-inline: 8px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.filters button:hover, .rank:hover { background: var(--wash); }
-.filters button[aria-pressed="true"] { background: var(--primary-text); color: var(--paper); }
-
-.list { padding: 0; margin: 0; list-style: none; }
-.page .rank {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 32px minmax(58px, 30%) 1fr auto;
-  padding: 4px;
-  min-height: 46px;
-}
-
-.rank :global(.avatar), .people :global(.avatar) {
-  border-radius: 50%;
-  background: var(--wash);
-  text-anchor: middle;
-  fill: currentColor;
-  font-size: 14px;
-}
-
-.track { height: 5px; background: var(--wash); }
-.track span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--secondary-text); }
-.rank[data-self="true"] { font-weight: bold; }
-.rank[data-self="true"] .track span { background: var(--gold); }
-
-.album { border-top: 1px solid var(--divider); }
-.toolbar { padding-block: 8px; }
-.toolbar h2 { margin-right: auto; }
-.toolbar select {
-  min-height: 44px;
-  max-width: 30%;
-  font: inherit;
-  background: var(--paper);
-  color: inherit;
-  border: 1px solid var(--divider);
-  border-radius: 4px;
-  padding-inline: 8px;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 8px;
-}
-
-.caption { font-size: 13px; }
-.caption time { flex: none; color: var(--secondary-text); }
 .page p { color: var(--secondary-text); }
 
 @media (max-width: 1100px) {
-  .race { grid-template-columns: minmax(0, 1fr) 130px; gap: 12px; }
   .preview { width: 64px; }
   .entry, .people { gap: 4px; }
 }
 
 .spread[data-stack="true"] { grid-template-columns: 1fr; gap: 12px; }
-.spread:has(.list[data-expanded="true"]) { grid-template-columns: 1fr; }
+.spread:has(section[data-expanded="true"]) { grid-template-columns: 1fr; }
 .spread[data-stack="true"] .entries,
-.spread:has(.list[data-expanded="true"]) .entries {
+.spread:has(section[data-expanded="true"]) .entries {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   gap: 0 24px;
 }
-
-.spread[data-stack="true"] .date { justify-content: flex-start; }
-.spread[data-stack="true"] .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-content: start; }
-.spread[data-stack="true"] .race { grid-template-columns: minmax(0, 1fr) 36%; }
 
 .news {
   display: grid;
@@ -206,9 +123,3 @@
   background: var(--on-gold);
   font-size: 12px;
 }
-
-.list[data-expanded="true"] {
-  columns: 2;
-  column-gap: 24px;
-}
-.list li { break-inside: avoid; }

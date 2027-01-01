@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { canAttach, latestPersonal, newsSince } from "./rules";
+import { canAttach, initialRead, latestPersonal, newsSince, visibleSlide } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
   date: "2026-12-31", createdAt: "2026-12-31T15:00:00Z",
-  photos: [{ id: "photo", by: "a", once: true, opened: false, seenBy: [] }],
+  notes: [], photos: [{ id: "photo", by: "a", once: true, opened: false, seenBy: [] }],
 };
 const own = { ...tagged, id: "own", mine: true, photos: [] };
 
@@ -30,4 +30,23 @@ it("prefers the last personal photo, then a workout, then gallery", () => {
   expect(latestPersonal([own, tagged], "a")).toBe(tagged);
   expect(latestPersonal([own, tagged], "b")).toBe(own);
   expect(latestPersonal([own, tagged], "c")).toBeUndefined();
+});
+
+it("keeps unopened news on reload without bringing back older posts", () => {
+  const posts = ["1", "2", "3", "4"].map(id => ({ ...tagged, id }));
+  const read = initialRead(posts, null);
+  expect(newsSince(posts, read)).toEqual(posts.slice(0, 3));
+  read.add("2");
+  const restored = initialRead(posts, new Set([...read]));
+  expect(newsSince(posts, restored)).toEqual([posts[0], posts[2]]);
+});
+
+it("counts only the active slide of a mixed post", () => {
+  const [cover] = tagged.photos;
+  const ordinary = { ...cover, id: "other", once: false };
+  expect(visibleSlide([cover, ordinary], 0)).toBe(false);
+  expect(visibleSlide([cover, ordinary], 1)).toBe(true);
+  expect(visibleSlide([{ ...cover, opened: true }, ordinary], 0)).toBe(true);
+  expect(visibleSlide([cover], 0)).toBe(false);
+  expect(visibleSlide([], 0)).toBe(true);
 });

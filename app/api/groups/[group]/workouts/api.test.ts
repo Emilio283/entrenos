@@ -21,6 +21,10 @@ beforeEach(async () => {
   };
 });
 
+function image() {
+  return sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } }).jpeg().toBuffer();
+}
+
 async function signIn() {
   const { people: [a,b] } = await updateState(s => ({
     ...s, people: s.people.map(p => ({ ...p, email: p.id })),
@@ -55,10 +59,11 @@ test("only enabled group types can be selected, but edits can retain hidden type
 
 test("retry, replace, leave and undo a shared workout", async () => {
   const { a, b } = await signIn();
-  const jpeg = await sharp({create:{width:2,height:2,channels:3,background:"white"}}).jpeg().toBuffer();
+  const jpeg = await image();
   const run = (action: Parameters<typeof mutate>[2], bytes = new Uint8Array(jpeg)) => {
     const body = new FormData();
-    body.set("data", JSON.stringify({ id:"w", type:"gym", people:[b.id] }));
+    body.set("data", JSON.stringify(action === "save" ? { id:"w", type:"gym", people:[b.id] } :
+      action === "join" ? { once: true, note: "Private" } : { type: "gym" }));
     body.set("photo", new Blob([bytes], {type:"image/jpeg"}));
     return mutate(new Request("https://example.test",{method:"POST",body}), "entrenos", action, "w");
   };
@@ -68,13 +73,96 @@ test("retry, replace, leave and undo a shared workout", async () => {
   expect(await (await run("save")).json()).toEqual(post);
   expect((await run("edit")).ok).toBe(true);
   expect(await readPhoto("photos/"+post.photos[0].id+".jpg")).toBeNull();
+  const conflict = await run("join");
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toEqual({ error: "already_attached" });
+  expect((await readState()).workouts[0].notes).toEqual([]);
   await startSession(b.id);
   expect((await run("edit")).status).toBe(403);
   expect((await run("rejoin")).ok).toBe(false);
+  expect((await run("join")).ok).toBe(true);
+  const before = await updateState(state => ({
+    ...state,
+    groups: state.groups.map(g => ({ ...g, people: g.people.filter(p => p.id !== a.id) })),
+    workouts: state.workouts.map(w => ({ ...w, shares: [...w.shares, { group: "other", by: a.id }] })),
+  }));
   expect((await run("leave")).ok).toBe(true);
   expect((await readState()).workouts[0].people).toEqual([a.id]);
   expect((await run("rejoin")).ok).toBe(true);
-  expect((await readState()).workouts).toMatchObject([{people:[a.id,b.id]}]);
+  const restored = (await readState()).workouts;
+  expect(restored).toEqual(before.workouts);
+  expect(await readPhoto("photos/" + restored[0].photos[1].id + ".jpg")).not.toBeNull();
+});
+
+test("notes count graphemes and normalized line breaks and belong to the session", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "save" | "join" | "edit", note: unknown) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ note, by: a.id, ...(action === "save" && { type: "gym" }) }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "n");
+  };
+  const text = "🏋🏽‍♀️".repeat(250);
+  for (const invalid of [text + "a", "a\nb\nc\nd\ne", { by: b.id, text }]) {
+    expect((await submit("save", invalid)).status).toBe(400);
+  }
+  const first = { by: a.id, text };
+  expect((await (await submit("save", " " + text + " ")).json()).notes).toEqual([first]);
+  await startSession(b.id);
+  const second = { by: b.id, text: "a\nb\nc\nd" };
+  expect((await (await submit("join", " a\r\nb\nc\nd ")).json()).notes).toEqual([first, second]);
+  expect((await (await submit("edit", "  ")).json()).notes).toEqual([first]);
+  expect((await readState()).workouts[0].notes).toEqual([first]);
+});
+
+test("a concurrent shared log needs confirmation and later edits preserve new joins", async () => {
+  const { a, b } = await signIn();
+  const c = (await readState()).people[2];
+  const send = (action: "save" | "edit" | "join", id: string, data: object) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify(data));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, id);
+  };
+  expect((await send("save", "one", { type: "gym", people: [b.id] })).ok).toBe(true);
+  await startSession(b.id);
+  const draft = { type: "gym", people: [a.id] };
+  expect((await send("save", "two", draft)).status).toBe(409);
+  expect((await readState()).workouts).toHaveLength(1);
+  expect((await send("save", "two", { ...draft, confirmed: ["one"] })).ok).toBe(true);
+  await startSession(c.id);
+  await send("join", "one", { note: "Keep" });
+  await startSession(a.id);
+  const edit = await send("edit", "one", { remove: [b.id] });
+  expect(await edit.json()).toMatchObject({ people: [a.id, c.id], notes: [{ by: c.id, text: "Keep" }] });
+  expect((await (await send("edit", "one", { add: [b.id] })).json()).people).toEqual([a.id,c.id,b.id]);
+});
+
+test("solo undo restores the contribution once and expired entries are collected on the next write", async () => {
+  await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const send = (action: Parameters<typeof mutate>[2], id: string) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ type: "gym", note: "Solo", once: true }));
+    if (action === "save" && id === "solo") body.set("photo", jpeg);
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, id);
+  };
+  await send("save", "solo");
+  const before = (await readState()).workouts;
+  const path = "photos/" + before[0].photos[0].id + ".jpg";
+  await send("leave", "solo");
+  expect((await readState()).workouts).toEqual([]);
+  expect((await send("rejoin", "solo")).ok).toBe(true);
+  expect((await readState()).workouts).toEqual(before);
+  expect(await readPhoto(path)).not.toBeNull();
+  expect((await send("rejoin", "solo")).ok).toBe(false);
+  await send("leave", "solo");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181_000);
+  try {
+    expect((await send("rejoin", "solo")).ok).toBe(false);
+    await send("save", "new");
+    expect(await readPhoto(path)).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("workout writes record tags, skip self-joins and clean up removed shares", async () => {

@@ -3,17 +3,19 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { namesOf, participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
-import { addDays } from "@/lib/data";
+import { trackBack } from "@/components/ui/track-back";
+import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, slidesFor } from "./story";
+import { locate, navigate, slidesFor, type Cursor } from "./story";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
 
@@ -29,12 +31,13 @@ export type PhotoViewerProps = {
 export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { members, today } = useGroup();
+  const { members } = useGroup();
+  const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [cursor, setCursor] = useState(start);
+  const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
-  const index = locate(slides, cursor);
+  const index = cursor ? locate(slides, cursor) : -1;
   const slide = slides[index];
   const close = useEffectEvent(onClose);
 
@@ -43,7 +46,9 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
     if (!node) return;
     const previous = document.activeElement;
     node.showModal();
+    const release = trackBack(() => close());
     return () => {
+      release();
       node.close();
       if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
@@ -58,38 +63,17 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
     if (index < 0) close();
   }, [index]);
 
-  useEffect(() => {
-    const key = performance.now();
-    let active = true;
-    function back() {
-      if (history.state?.viewer === key) return;
-      close();
-    }
-    queueMicrotask(() => {
-      if (!active) return;
-      history.pushState({ viewer: key }, "", location.href);
-      window.addEventListener("popstate", back);
-    });
-    return () => {
-      active = false;
-      window.removeEventListener("popstate", back);
-      if (history.state?.viewer === key) history.back();
-    };
-  }, []);
-
-  if (!slide) return null;
+  if (!slide || !cursor) return null;
+  const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
-  const people = post.people.flatMap(id => members.filter(m => m.id === id));
-  const day = post.date === today ? t.today : post.date === addDays(today, -1) ? t.yesterday :
-    new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(post.date));
-  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(post.createdAt));
+  const people = participants(post.people, members);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
   function move(step: number) {
     const next = slides[index + step];
-    if (next) setCursor({ post: next.post.id, photo: next.photo?.id });
-    else if (step > 0) onClose();
+    if (next) go({ post: next.post.id, photo: next.photo?.id });
+    else if (step > 0) go(null);
   }
 
   return (
@@ -108,24 +92,25 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
           slides.map((s, i) => <i key={s.photo?.id ?? s.post.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
-        <time dateTime={post.createdAt}>{day} · {time}</time>
+        <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
         <IconButton label={t.close} icon={X} onClick={onClose} />
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <strong>{new Intl.ListFormat(locale).format(people.map(m => m.name))}</strong>
+        <strong>{namesOf(people, locale)}</strong>
         <small>{nameOf(post.type)}</small>
         <PostMenu post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
       <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
+        pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={current => <>
           {footer?.(current)}
           <Responses post={current} full target={current.id === start.post ? start.comment : undefined} />
         </>}>
-        <Strip post={post} active={photo?.id} choose={id => setCursor({ post: post.id, photo: id })} />
+        <Strip post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

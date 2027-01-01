@@ -23,7 +23,7 @@
 .page a, .stack a { display: flex; align-items: center; }
 .page a[aria-label] { justify-content: center; min-width: 44px; }
 
-.page svg:not(:global(.avatar)), .stack svg, .trigger svg, .menu :is(a, button) > svg {
+:is(.page, .stack, .trigger, .menu) svg:global(.lucide) {
   width: 22px;
   height: 22px;
   stroke-width: 1.75;
@@ -66,7 +66,6 @@
 }
 
 .tile { display: grid; place-items: center; width: 56px; height: 56px; }
-.person :global(.avatar) { border-radius: 50%; background: var(--wash); object-fit: cover; flex: none; }
 .person text { text-anchor: middle; fill: var(--primary-text); }
 .stack label { display: grid; gap: 8px; margin-bottom: 16px; }
 .stack input {

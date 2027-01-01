@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { canAttach } from "@/components/news/rules";
@@ -12,13 +13,12 @@ import { useStories } from "@/components/news/viewer";
 import { PostMenu } from "@/components/post/post-menu";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
-import { IconButton } from "@/components/ui/icon-button";
-import { addDays } from "@/lib/data";
+import { DayNavigation, useDates } from "./date";
 import type { Post } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import styles from "./day.module.css";
 
-export function Day({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
+export function Day({ posts }: { posts: Post[] }) {
   const { id } = useGroup();
   const { t } = useText();
   const root = "/g/" + encodeURIComponent(id);
@@ -27,40 +27,29 @@ export function Day({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
       <Link className={styles.close} href={root} aria-label={t.close}>
         <X size={22} strokeWidth={1.75} aria-hidden />
       </Link>
-      <DayFeed posts={posts} timeZone={timeZone} />
-      <Link href={root + "/galeria"} className={styles.gallery}>{t.day.gallery}</Link>
+      <DayFeed posts={posts} />
+      <Link href={root + "/galeria"} className={styles.gallery}>{t.gallery.title}</Link>
     </main>
   );
 }
 
-function DayFeed({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
+function DayFeed({ posts }: { posts: Post[] }) {
   const { id, me, members, today } = useGroup();
   const { nameOf } = useTypes();
-  const { t, locale } = useText();
+  const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
   const [selected, select] = useState<string>();
   const date = selected ?? today;
   const root = "/g/" + encodeURIComponent(id);
   const list = posts.filter(post => post.date === date);
-  const heading = new Intl.DateTimeFormat(locale, {
-    day: "numeric", month: "long", timeZone: "UTC",
-    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-  }).format(new Date(date));
-  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
-  const stamp = date === today ? t.today : date === addDays(today, -1) ? t.yesterday
-    : new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(date));
+  const { stamp, time } = useDates();
 
   return (
     <section className={styles.feed}>
-      <div className={styles.date}>
-        <IconButton icon={ChevronLeft} label={t.day.previous} onClick={() => select(addDays(date, -1))} />
-        <h2 aria-live="polite">{date === today && <>{t.today} · </>}{heading}</h2>
-        <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
-          onClick={() => select(addDays(date, 1))} />
-      </div>
+      <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
       {list.map(post => {
-        const people = post.people.flatMap(pid => members.filter(person => person.id === pid));
+        const people = participants(post.people, members);
         const photos = post.photos.length ? post.photos : [undefined];
         const fresh = news.some(item => item.id === post.id);
         return (
@@ -86,7 +75,7 @@ function DayFeed({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
                   </button>
                 ))}
                 <time dateTime={post.createdAt} className={styles.stamp}>
-                  {stamp} · {clock.format(new Date(post.createdAt))}{fresh && <> · {t.day.fresh}</>}
+                  {stamp(date)} · {time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}
                 </time>
               </div>
               {canAttach(post, me.id) && <Attach postId={post.id} />}

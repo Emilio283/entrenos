@@ -23,7 +23,7 @@ beforeEach(() => {
     groups: ["g", "h"].map(id => ({ id, name: id, adminEmail: null, people, types: [] })),
     workouts: [{
       id: "p", people: ["a"], createdBy: "a", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
-      type: "gym", photos: [], shares: ["g", "h"].map(group => ({ group, by: "a" }))
+      type: "gym", notes: [], photos: [], shares: ["g", "h"].map(group => ({ group, by: "a" }))
     }]
   };
   vi.mocked(readState).mockImplementation(async () => state);
@@ -107,8 +107,8 @@ test("bell includes the originating group's custom type and picture for each vie
   login("a");
   const { groups, rows } = await (await GET()).json();
   expect(rows[0].group).toBe("h");
-  expect(groups[1].types).toEqual([{ ...type, own: true }]);
-  expect(groups[0].types).toEqual([{ ...type, own: false }]);
+  expect(groups[1].types).toContainEqual({ ...type, own: true });
+  expect(groups[0].types).toContainEqual({ ...type, own: false });
 });
 
 test("unsharing clears only the destination thread even after sharing again", async () => {

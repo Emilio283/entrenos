@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Comments } from "./comments";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 test("comment markup is rendered as plain text", () => {
   const me = { id: "a", name: "Ada", photo: null, joined: true };
