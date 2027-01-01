@@ -1,11 +1,21 @@
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
-type Slide = { post: Post; photo?: PostPhoto };
+type StoryPost = Post & { notes?: { by: string; text: string }[] };
+type Slide = { post: Post; photo?: PostPhoto; id?: string; note?: string };
 
-export function slidesFor(posts: Post[]) {
-  return posts.flatMap<Slide>(post =>
-    post.photos.length ? post.photos.map(photo => ({ post, photo })) : [{ post }]
-  );
+export function frames(post: StoryPost): Slide[] {
+  const notes = new Map(post.notes?.map(note => [note.by, note.text]));
+  const slides: Slide[] = post.photos.map(photo => {
+    const note = notes.get(photo.by);
+    notes.delete(photo.by);
+    return { post, photo, id: photo.id, note: photo.once ? undefined : note };
+  });
+  for (const [by, note] of notes) slides.push({ post, note, id: `note:${by}` });
+  return slides.length ? slides : [{ post }];
+}
+
+export function slidesFor(posts: StoryPost[]) {
+  return posts.flatMap(frames);
 }
 
 export type Cursor = { post: string; photo?: string; opening?: boolean };
@@ -17,7 +27,7 @@ export function navigate(current: Cursor | null, origin: Cursor, next: Cursor | 
 export function locate(slides: Slide[], start: Cursor) {
   const first = slides.findIndex(s => s.post.id === start.post);
   if (!start.photo || first < 0) return first;
-  return Math.max(first, slides.findIndex(s => s.post.id === start.post && s.photo?.id === start.photo));
+  return Math.max(first, slides.findIndex(s => s.post.id === start.post && s.id === start.photo));
 }
 
 export function access(photo: PostPhoto, me: string, consumed: boolean) {
