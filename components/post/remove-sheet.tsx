@@ -1,32 +1,13 @@
-import { useLayoutEffect, useRef } from "react";
 import { useText } from "@/components/language";
-import { Button } from "@/components/ui/button";
-import { Sheet } from "@/components/ui/sheet";
-import styles from "./post-menu.module.css";
+import type { MenuItem } from "@/components/ui/menu";
 
-type Props = {
-  mine: boolean;
-  busy: boolean;
-  failed: boolean;
-  onClose: () => void;
-  onRemove: () => void;
-};
-
-export function RemoveSheet({ mine, busy, failed, onClose, onRemove }: Props) {
+export function useDeleteConfirmation(busy: boolean): NonNullable<MenuItem["confirm"]> {
   const { t } = useText();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const title = mine ? t.post.confirm : t.post.leave;
-  useLayoutEffect(() => { cancel.current?.focus(); }, []);
-
-  return (
-    <Sheet open kind="bottom" title={title} onClose={onClose}>
-      <div className={styles.confirm} data-delete={mine}>
-        <h2>{title}</h2>
-        {mine && <p>{t.post.consequences}</p>}
-        {failed && <p role="alert">{t.saveFailed}</p>}
-        <Button disabled={busy} onClick={onRemove}>{mine ? t.post.deleteAll : t.retry}</Button>
-        <Button kind="quiet" autoFocus ref={cancel} disabled={busy} onClick={onClose}>{t.post.cancel}</Button>
-      </div>
-    </Sheet>
-  );
+  return {
+    title: t.post.confirm,
+    cancelLabel: t.post.cancel,
+    confirmLabel: t.delete,
+    busyLabel: busy ? t.camera.saving : undefined,
+    children: <p>{t.post.consequences}</p>,
+  };
 }
