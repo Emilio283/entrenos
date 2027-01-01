@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
+import { readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -88,4 +88,22 @@ it("marks only the displayed image, ignoring covers, failed loads and abandoned 
   image.complete = true;
   markWhenViewed(image, () => read.add("decoded"));
   expect([...read]).toEqual(["shown", "decoded"]);
+});
+
+it("shows new photos from friends on my workouts without replaying my own photo", () => {
+  const mine = { ...tagged.photos[0], by: "b", id: "mine", once: false };
+  const friend = { ...mine, by: "a", id: "friend" };
+  const original = { ...own, photos: [mine] };
+  const read = initialRead([original], null, "b");
+  const shared = { ...own, photos: [mine, friend] };
+  expect(newsSince([original], read, "b")).toEqual([]);
+  expect(firstAvailable(newsSince([shared], read, "b")[0])?.id).toBe(friend.id);
+  expect(readKey(shared, "b", "/api/photos/mine")).toBeUndefined();
+  const viewed = readKey(shared, "b", "/api/photos/friend");
+  expect(viewed).toBeDefined();
+  if (viewed) read.add(viewed);
+  expect(newsSince([shared], read, "b")).toEqual([]);
+  const added = { ...shared, photos: [...shared.photos, { ...friend, by: "c", id: "new", once: true }] };
+  expect(firstAvailable(newsSince([added], read, "b")[0])?.id).toBe("new");
+  expect(newsSince([{ ...shared, photos: [mine, { ...friend, once: true, opened: true }] }], null, "b")).toEqual([]);
 });

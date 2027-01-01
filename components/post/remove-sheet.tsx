@@ -20,7 +20,7 @@ export function RemoveSheet({ mine, busy, failed, onClose, onRemove }: Props) {
 
   return (
     <Sheet open kind="bottom" title={title} onClose={onClose}>
-      <div className={styles.confirm}>
+      <div className={styles.confirm} data-delete={mine}>
         <h2>{title}</h2>
         {mine && <p>{t.post.consequences}</p>}
         {failed && <p role="alert">{t.saveFailed}</p>}

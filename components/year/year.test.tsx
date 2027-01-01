@@ -2,6 +2,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { Member } from "@/lib/domain/types";
 import type { Post } from "@/lib/domain/posts";
+import { LanguageProvider } from "@/components/language";
 import { Year } from "./year";
 
 const me = { id: "me", name: "Sam", photo: null, joined: true };
@@ -17,11 +18,15 @@ const post: Post = {
   mine: true, photos: [], notes: [],
 };
 
-it("uses a numeric heading for one year and a single picker for more", () => {
-  const single = render(<Year posts={[post]} />);
-  expect(single).toContain("<h2>2026</h2>");
+it("labels the phone year separately and keeps the desktop heading numeric", () => {
+  const single = render(<LanguageProvider language="es" theme={null}>
+    <Year posts={[post]} />
+  </LanguageProvider>);
+  expect(single).toContain("<h2>El año</h2><small>2026</small>");
+  expect(render(<Year posts={[post]} compact />)).toContain("<h2>2026</h2>");
   expect(single.match(/<li\b/g)).toHaveLength(1);
   const years = render(<Year posts={[{ ...post, id: "y", date: "2027-01-01" }, post]} />);
+  expect(years).toContain("<small><select");
   expect(years.match(/<select/g)).toHaveLength(1);
   expect(years).toContain("2026");
   expect(years).toContain("2027");
