@@ -48,7 +48,7 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
     </div>
   ) : story && (
     <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}
-      onEdit={onEdit} onGroups={onEdit} onClose={close}
+      onEdit={onEdit} onClose={close}
       footer={post => <Viewed post={post} read={markRead} />} />
   );
   return { news, open, viewer, onEdit };
