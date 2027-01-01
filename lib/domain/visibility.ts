@@ -27,7 +27,9 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
     const { id } = person;
     const profile = profiles.get(id);
     if (!profile) return [];
-    return [{ ...person, photo: profile.photo, joined: profile.joined }];
+    const member = { ...person, photo: profile.photo, joined: profile.joined };
+    delete member.joinedAt;
+    return [member];
   });
 }
 

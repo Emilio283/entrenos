@@ -13,7 +13,7 @@ export type Thread = {
   workout: string;
   reactions: Reaction[];
   comments: Note[];
-  locks?: { photo: string; readers: string[]; comments: string[] }[];
+  locks?: { photo: string; readers: string[]; comments: string[]; exhausted?: boolean }[];
   tags?: (Event & { to: string })[];
   deleted?: { note: Note; until: string; digest?: string }[];
 };
@@ -34,15 +34,12 @@ function thread(state: State, group: string, workout: string): Thread {
 
 function protect(data: Thread, photos: Photo[]) {
   if (!photos.length) return data;
-  const notes = [...data.comments, ...(data.deleted ?? []).map(d => d.note)];
+  const comments = [...data.comments.map(c => c.id), ...(data.deleted ?? []).map(d => d.note.id)];
   const locks = new Map(data.locks?.map(lock => [lock.photo, lock]));
   for (const photo of photos) {
-    const previous = locks.get(photo.id);
-    const readers = [photo.by, ...photo.seenBy];
-    const protectedIds = new Set(previous?.comments);
-    const comments = notes.filter(note => !previous || protectedIds.has(note.id) || readers.includes(note.by))
-      .map(note => note.id);
-    locks.set(photo.id, { photo: photo.id, readers, comments });
+    locks.set(photo.id, {
+      photo: photo.id, readers: [photo.by, ...photo.seenBy], comments, exhausted: !!photo.exhaustedIn,
+    });
   }
   return { ...data, locks: [...locks.values()] };
 }
@@ -53,10 +50,19 @@ function expired(state: State, post: Post) {
     p.once && p.exhaustedIn && post.photos.some(photo => photo.id === p.id));
 }
 
-function visible(data: Thread, post: Post, me: string, members: Member[], exhausted: Photo[]): Summary {
+function visible(state: State, data: Thread, post: Post, me: string, members: Member[]): Summary {
+  const exhausted = expired(state, post);
   const ids = new Set(members.map(m => m.id));
-  const hidden = new Set(protect(data, exhausted).locks?.filter(lock => !lock.readers.includes(me)).flatMap(lock => lock.comments));
-  const comments = data.comments.filter(c => ids.has(c.by) && !hidden.has(c.id))
+  const hidden = new Set<string>();
+  const dated = new Set<string>();
+  for (const lock of protect(data, exhausted).locks ?? []) {
+    if (lock.readers.includes(me) || (lock.exhausted && post.people.includes(me))) continue;
+    const restricted = lock.exhausted ? dated : hidden;
+    for (const id of lock.comments) restricted.add(id);
+  }
+  const joinedAt = state.groups.find(group => group.id === data.group)?.people.find(member => member.id === me)?.joinedAt;
+  const comments = data.comments.filter(c => ids.has(c.by) && !hidden.has(c.id) &&
+    (!dated.has(c.id) || c.by === me || (joinedAt && c.at >= joinedAt)))
     .map(c => c.replyTo && !ids.has(c.replyTo) ? { ...c, replyTo: null } : c);
   const count = comments.length;
   if (post.photos.some(p => p.once && !p.opened && p.by !== me && !exhausted.some(e => e.id === p.id))) return { count };
@@ -66,7 +72,7 @@ function visible(data: Thread, post: Post, me: string, members: Member[], exhaus
 export function feedSummaries(state: State, group: string, me: string, ids: Set<string>) {
   const members = membersOf(state, group);
   const pairs = postsIn(state, group, me).filter(post => ids.has(post.id)).map(post => {
-    const view = visible(thread(state, group, post.id), post, me, members, expired(state, post));
+    const view = visible(state, thread(state, group, post.id), post, me, members);
     if (view.comments) view.comments = [];
     return [post.id, view] as const;
   });
@@ -83,12 +89,11 @@ export function respond(state: State, group: string, workout: string, me: string
   if (!post) throw new ResponseError(404);
   const members = membersOf(state, group);
   const previous = thread(state, group, workout);
-  const exhausted = expired(state, post);
-  const view = visible(previous, post, me, members, exhausted);
+  const view = visible(state, previous, post, me, members);
   if (action === "read") return { state, view };
   if (!view.comments && !(action === "delete" && previous.comments.some(c => c.by === me && c.id === body.id)))
     throw new ResponseError(403);
-  const next = { ...protect(previous, exhausted), deleted: previous.deleted?.filter(d => d.until > at) ?? [] };
+  const next = { ...previous, deleted: previous.deleted?.filter(d => d.until > at) ?? [] };
   const { kind, text, replyTo = null, id } = body;
   switch (action) {
     case "react": {
@@ -134,7 +139,7 @@ export function respond(state: State, group: string, workout: string, me: string
     default: throw new ResponseError(400);
   }
   const responses = [...(state.responses ?? []).filter(r => r !== previous), next];
-  return { state: { ...state, responses }, view: visible(next, post, me, members, exhausted) };
+  return { state: { ...state, responses }, view: visible(state, next, post, me, members) };
 }
 
 export type Notice = Event & {
@@ -163,7 +168,7 @@ export function inbox(state: State, email: string, me: string, deferred?: Record
       const data = threads.get(post.id);
       if (!data) continue;
       const base = { group: id, post };
-      const view = visible(data, post, me, members, expired(state, post));
+      const view = visible(state, data, post, me, members);
       const key = JSON.stringify([id, post.id]);
       const last = person?.bellDeferred?.[key] ?? read;
       if (deferred && !view.comments && (data.comments.length || data.reactions.length)) deferred[key] = last;
