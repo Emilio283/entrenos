@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UndoProvider } from "@/components/ui/undo";
 import { GroupProvider } from "@/components/group/context";
@@ -6,7 +7,7 @@ import { currentAccount, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
 import { postsIn } from "@/lib/domain/posts";
 import { postGroup } from "@/lib/domain/share";
-import { historyOf, membersOf } from "@/lib/domain/visibility";
+import { groupsOf, historyOf, membersOf } from "@/lib/domain/visibility";
 import { preferences } from "@/lib/preferences";
 import { text } from "@/lib/text";
 import { requestTimeZone, today } from "@/lib/today";
@@ -25,7 +26,13 @@ async function Content({ params }: Props) {
   const id = postGroup(account.state, account.email, post);
   if (!id) {
     const { language } = await preferences();
-    return <main className={styles.denied}>{text[language].share.denied}</main>;
+    const t = text[language];
+    return <main className={styles.denied}>
+      {groupsOf(account.state, account.email).length ? <div>
+        <p>{t.share.unavailable}</p>
+        <Link href="/?groups=1">{t.groups.title}</Link>
+      </div> : t.share.denied}
+    </main>;
   }
   const { state, group, me } = await requireMember(id);
   const members = membersOf(state, id);
