@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { BellProvider } from "@/components/bell/bell";
+import { currentAccount } from "@/lib/access";
+import { invitationsFor } from "@/lib/domain/responses";
+import { requestTimeZone, today } from "@/lib/today";
 import { LanguageProvider } from "@/components/language";
 import { preferences } from "@/lib/preferences";
 import { es } from "@/lib/text/es";
@@ -20,13 +24,17 @@ export const viewport: Viewport = { themeColor: "#ffbf50", viewportFit: "cover" 
 
 async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">) {
   const { language, theme } = await preferences();
+  const account = await currentAccount();
+  const content = account?.person ? <BellProvider key={account.person.id} person={account.person.id}
+    today={await today()} timeZone={await requestTimeZone()}
+    initial={invitationsFor(account.state, account.email, account.person.id)}>{children}</BellProvider> : children;
   const lang = language === "es" ? "es" : "en";
   const scheme = theme === "light" || theme === "dark" ? theme : "";
   const script = `document.documentElement.lang='${lang}';document.documentElement.dataset.theme='${scheme}'`;
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: script }} />
-      <LanguageProvider language={language} theme={theme}>{children}</LanguageProvider>
+      <LanguageProvider language={language} theme={theme}>{content}</LanguageProvider>
     </>
   );
 }

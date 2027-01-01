@@ -2,10 +2,13 @@
 
 import { EmailUndo } from "@/components/people/email-undo";
 import Image from "next/image";
-import { Bell as BellIcon, Eye } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { closeForLink } from "@/components/ui/track-back";
+import { usePathname, useRouter } from "next/navigation";
+import { peopleHref } from "@/components/groups/panel";
+import { Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
+import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
-import { GroupProvider, useGroup } from "@/components/group/context";
+import { GroupProvider } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -28,8 +31,65 @@ export function when(at: string, locale: string, now = new Date()) {
   return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
 }
 
+type Invitations = Inbox["invitations"];
+const Controls = createContext<{
+  button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
+  pending: boolean; unread: number; dot: boolean; shortcut: ReactNode;
+} | null>(null);
+
 export function Bell() {
-  const group = useGroup();
+  const controls = useContext(Controls);
+  const { t, locale } = useText();
+  const unread = controls?.unread ?? 0;
+  const number = unread.toLocaleString(locale);
+  return <div className={styles.anchor}>
+    <button type="button" ref={controls?.button} className={styles.bell} aria-haspopup="dialog"
+      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : t.groups.notices}
+      onClick={controls?.show}>
+      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
+    </button>
+  </div>;
+}
+
+export function InvitedHome({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  return useContext(Controls)?.pending ? children : fallback;
+}
+
+export function InvitationShortcut() {
+  return useContext(Controls)?.shortcut ?? null;
+}
+
+type Action = "accept" | "defer" | "decline";
+
+function InviteRow({ item, inside, busy, answer }: {
+  item: Invitations[number]; inside: boolean; busy: boolean; answer: (id: string, action: Action) => void;
+}) {
+  const { t: { groups: copy } } = useText();
+  return <>
+    <div className={styles.line}>
+      <Avatar person={{ name: item.by, photo: null }} size={inside ? 32 : 40} />
+      <div>{copy.invited(item.by.trim().split(/\s+/)[0])} <b>{item.group}</b>
+        {item.count > 0 && <small>{copy.history(item.count)}</small>}
+      </div>
+    </div>
+    <div className={styles.choices}>
+      <Button kind="quiet" disabled={busy} onClick={() => answer(item.id, inside ? "decline" : "defer")}>
+        {inside ? copy.decline : copy.later}
+      </Button>
+      <Button disabled={busy} onClick={() => answer(item.id, "accept")}>{copy.join}</Button>
+    </div>
+  </>;
+}
+
+export function BellProvider({ person, today, timeZone, initial, children }: {
+  person: string; today: string; timeZone?: string; initial: Invitations; children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [invitations, setInvitations] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   const { t, locale } = useText();
   const copy = t.responses;
   const [list, setList] = useState<Inbox>();
@@ -43,9 +103,16 @@ export function Bell() {
     const current = ++version.current;
     try {
       const response = await fetch("/api/me/bell", { method: mark ? "POST" : "GET" });
+      if ((response.status === 403 || response.status === 401) && current === version.current) {
+        setList(undefined);
+        setInvitations([]);
+        setOpen(false);
+        return;
+      }
       if (!response.ok) throw new Error();
-      const data = await response.json();
+      const data: Inbox = await response.json();
       if (current === version.current) {
+        setInvitations(mark ? data.invitations.map(i => ({ ...i, deferred: true })) : data.invitations);
         setList(data);
         setFailed(false);
       }
@@ -58,7 +125,7 @@ export function Bell() {
   }, []);
 
   useEffect(() => {
-    if (open) return;
+    if (open || busy) return;
     function refresh() { if (!document.hidden) load(false); }
     refresh();
     window.addEventListener("focus", refresh);
@@ -67,40 +134,106 @@ export function Bell() {
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [open, load]);
+  }, [open, busy, load, pathname]);
 
-  const unread = !open && list ? list.rows.filter(row => row.unread).length + list.corrections.filter(c => c.at > list.read).length : 0;
+  const unread = invitations.length + (list ? list.rows.filter(row => row.unread).length +
+    list.entries.filter(e => e.unread).length + list.corrections.filter(c => c.at > list.read).length : 0);
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
-  const me = source?.members.find(m => m.id === group.me.id);
+  const me = source?.members.find(m => m.id === person);
 
-  return <div className={styles.anchor}>
-    <button type="button" ref={button} className={styles.bell} aria-haspopup="dialog" aria-expanded={open}
-      aria-label={unread ? copy.unread(number.format(unread)) : copy.bell}
-      onClick={() => {
-        setWide(window.matchMedia("(min-width: 900px)").matches);
-        setOpen(true);
-        load(true);
-      }}>
-      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
-      {!!unread && <sup>{number.format(unread)}</sup>}
-    </button>
-    <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
+  const showing = !open && invitations.some(i => !i.deferred);
+  function show() {
+    setWide(window.matchMedia("(min-width: 851px)").matches);
+    setOpen(true);
+    setError(false);
+    setBusy(true);
+    void load(true).finally(() => setBusy(false));
+  }
+
+  function navigate(path: string) {
+    if (open) {
+      closeForLink(() => setOpen(false));
+      router.replace(path);
+    } else router.push(path);
+  }
+
+  async function answer(id: string, action: Action) {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    ++version.current;
+    try {
+      const result = await fetch("/api/me/invitations", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
+      });
+      if (!result.ok) throw new Error();
+      const { group } = await result.json();
+      if (action === "accept") {
+        setInvitations(items => items.filter(i => i.id !== id));
+        setBusy(false);
+        navigate("/g/" + encodeURIComponent(group));
+        return;
+      }
+      if (action === "defer") setInvitations(items => items.map(i => i.id === id ? { ...i, deferred: true } : i));
+      else {
+        setInvitations(items => items.filter(i => i.id !== id));
+        if (invitations.length === 1) setOpen(false);
+      }
+    } catch {
+      setError(true);
+      await load(false);
+    }
+    setBusy(false);
+  }
+
+  const dot = !!invitations.length || !!list?.entries.some(e => e.unread);
+  const arrow = <ChevronRight aria-hidden size={22} strokeWidth={1.75} />;
+  const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
+    {t.groups.invites(invitations.length)}{arrow}
+  </button>;
+  return <Controls value={{ button, show, open, unread, dot, shortcut, pending: invitations.length > 0 }}>
+    {children}
+    {showing && <section className={styles.card} aria-live="polite">
+      {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
+        <button type="button" className={styles.line} onClick={show}>
+          <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
+          <span>{t.groups.invites(invitations.length)}</span>{arrow}
+        </button>}
+      {error && <small role="alert">{t.saveFailed}</small>}
+    </section>}
+    <div className={styles.anchor} hidden={!open}>
+    <Sheet anchor={button} title={t.groups.notices} kind={wide ? "panel" : "full"} open={open}
       onClose={() => {
         if (selected) select(undefined);
         else {
           setOpen(false);
-          setList(undefined);
+          setError(false);
         }
       }}>
-      <h2 className={styles.heading}>{copy.bell}</h2>
+      <h2 className={styles.heading}>{t.groups.notices}</h2>
       <div className={styles.list}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
+        {error && <p role="alert">{t.saveFailed}</p>}
+        {invitations.map(item => <div key={item.id} className={styles.invite}>
+          <InviteRow item={item} inside busy={busy} answer={answer} />
+        </div>)}
+        {list?.entries.map(entry => {
+          const origin = list.groups.find(g => g.id === entry.group);
+          if (!origin || !entry.who) return null;
+          return <button key={entry.id} type="button" className={styles.notice} data-new={entry.unread}
+            onClick={() => navigate(peopleHref(entry.group))}>
+            <Avatar person={{ name: entry.who, photo: null }} size={32} />
+            <span><b>{entry.who}</b> {t.groups.firstEntry(origin.name)}
+              <small><time dateTime={entry.at}>{when(entry.at, locale)}</time></small>
+            </span>{arrow}
+          </button>;
+        })}
         {list?.corrections.map(c => <div key={c.id}>
           <span>{t.person.changed(c.by, c.who)}</span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
-        {list && !list.corrections.length && !list.rows.length && <p>{copy.clear}</p>}
+        {list && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);
@@ -123,10 +256,11 @@ export function Bell() {
           </button>;
         })}
       </div>
-      {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today, timeZone: group.timeZone }}>
+      {source && selected && me && <GroupProvider group={{ ...source, me, today, timeZone }}>
         <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
           onClose={() => select(undefined)} />
       </GroupProvider>}
     </Sheet>
-  </div>;
+    </div>
+  </Controls>;
 }

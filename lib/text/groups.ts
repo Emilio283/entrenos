@@ -1,4 +1,10 @@
 const es = {
+  notices: "Avisos", noNotices: "No hay avisos.", noGroups: "Todavía no tenés grupos.",
+  invites: (n: number) => n === 1 ? "Tenés una invitación" : `Tenés ${n} invitaciones`,
+  invited: (by: string) => by ? `${by} te invitó a` : "Te invitaron a",
+  history: (n: number) => n === 1 ? "Tu entreno sigue ahí." : `Tus ${n} entrenos siguen ahí.`,
+  firstEntry: (group: string) => `entró a ${group} por primera vez.`,
+  later: "Ahora no", decline: "Rechazar", join: "Unirme",
   news: (n: number, locale: string) => n === 1 ? "1 entreno nuevo" : n.toLocaleString(locale) + " entrenos nuevos",
   title: "Tus grupos", switch: "Cambiar de grupo", group: "Grupo", create: "Crear grupo",
   mine: (year: string) => `Mis entrenos · ${year}`,
@@ -30,6 +36,12 @@ const es = {
 };
 
 const en: typeof es = {
+  notices: "Notifications", noNotices: "No notifications.", noGroups: "No groups yet.",
+  invites: n => n === 1 ? "You have an invitation" : `You have ${n} invitations`,
+  invited: by => by ? `${by} invited you to` : "You were invited to",
+  history: n => n === 1 ? "Your workout is still there." : `Your ${n} workouts are still there.`,
+  firstEntry: group => `joined ${group} for the first time.`,
+  later: "Not now", decline: "Decline", join: "Join",
   news: (n, locale) => n === 1 ? "1 new workout" : n.toLocaleString(locale) + " new workouts",
   title: "Your groups", switch: "Switch groups", group: "Group", create: "Create group",
   mine: year => `My workouts · ${year}`,

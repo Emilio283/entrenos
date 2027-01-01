@@ -108,6 +108,12 @@ dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
 
 .page .row { gap: 8px; margin-bottom: 20px; }
 .page .row h1 { font-size: 24px; }
+.page[data-invited] { display: flex; flex-direction: column; margin-inline: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.page[data-invited] .row { margin: 0; }
+.page[data-invited] footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+@media (min-width: 768px) {
+  .page[data-invited] { padding: 22px 24px; }
+}
 .page section + section { margin-top: 32px; }
 .person, .peopleAdd, .stack .candidate { min-height: 64px; border-bottom: 1px solid var(--divider); }
 .page .peopleAdd { width: 100%; min-height: 64px; border-radius: 0; }

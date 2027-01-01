@@ -1,3 +1,4 @@
+import { Bell, InvitationShortcut, InvitedHome } from "@/components/bell/bell";
 import { invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
@@ -90,10 +91,20 @@ async function Home({ searchParams }: PageProps<"/">) {
       title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <>{notice}{account?.person && !groups.length &&
-      <Link className={styles.action} href="/historial">{text[(await preferences()).language].person.past}</Link>}
-      <Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined} denied={!!linked}
-      choose={choose} error={params.error === "login"} path={path} /></>;
+    const t = text[(await preferences()).language];
+    const history = account?.person && !groups.length &&
+      <Link className={styles.action} href="/historial">{t.person.past}</Link>;
+    const entry = <>{history}<Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined}
+      denied={!!linked} choose={choose} error={params.error === "login"} path={path} /></>;
+    if (!account || choose || linked) return <>{notice}{entry}</>;
+    return <>{notice}<InvitedHome fallback={entry}>
+      <main className={styles.page} data-invited>
+        <div className={styles.row}><h1>{t.brand}</h1><Bell /></div>
+        <p>{t.groups.noGroups}</p>
+        <InvitationShortcut />
+        <footer>{history}<SignOut /></footer>
+      </main>
+    </InvitedHome></>;
   }
   const { language } = await preferences();
   const t = text[language].groups;
@@ -101,7 +112,8 @@ async function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className={styles.page}>
       {notice}
-      <div className={styles.row}><h1>{t.title}</h1><SignOut /></div>
+      <div className={styles.row}><h1>{t.title}</h1><Bell /><SignOut /></div>
+      {!groups.length && <><p>{t.noGroups}</p><InvitationShortcut /></>}
       <p>{account.email}</p>
       {account.person && <Link href="/historial">{text[language].person.past}</Link>}
       {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
