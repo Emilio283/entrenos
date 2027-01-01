@@ -114,6 +114,18 @@ test("notes count graphemes and normalized line breaks and belong to the session
   expect((await readState()).workouts[0].notes).toEqual([first]);
 });
 
+test("a second workout on the same day saves without asking about my own", async () => {
+  await signIn();
+  const save = (id: string) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ type: "gym" }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", "save", id);
+  };
+  expect((await save("morning")).ok).toBe(true);
+  expect((await save("evening")).ok).toBe(true);
+  expect((await readState()).workouts).toHaveLength(2);
+});
+
 test("a concurrent shared log needs confirmation and later edits preserve new joins", async () => {
   const { a, b } = await signIn();
   const c = (await readState()).people[2];
