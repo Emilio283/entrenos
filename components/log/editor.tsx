@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
@@ -11,7 +12,7 @@ import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
-import { editWorkout, joinWorkout, removeWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
+import { editWorkout, joinWorkout, removeWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, missingCompanions } from "./rules";
 import { shrink } from "@/lib/client/image";
 import { Photo, useFailure } from "./photo";
@@ -30,18 +31,19 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
+  const router = useRouter();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
   const [matches, setMatches] = useState(() =>
-    initial?.photo ? candidates(posts, today, me.id) : []);
+    initial?.photo ? candidates(posts, today, me.id).map(post => post.id) : []);
   const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const match = matches[0];
+  const match = posts.find(post => post.id === matches[0]);
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
   const names = (ids: string[]) => namesOf(participants(ids.filter(id => id !== me.id), members), locale);
@@ -54,7 +56,10 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     try {
       await action();
     } catch (err) {
-      setError(failure(err, image));
+      if (err instanceof RequestError && err.code === "same_day") {
+        setMatches(err.matches);
+        router.refresh();
+      } else setError(failure(err, image));
     } finally {
       setBusy(false);
     }
@@ -64,7 +69,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     return run(async () => {
       const saved = target
         ? await joinWorkout(id, target.id, next.photo, next.once)
-        : post ? await editWorkout(id, post.id, { ...changes(post, me.id, next), shares })
+        : post ? await editWorkout(id, post.id, { ...changes(post, me.id, next), shares: Object.keys(shares).length ? shares : undefined })
           : await saveWorkout(id, next);
       if (saved) onSaved(saved, next.photo);
       else onDeleted();
@@ -95,11 +100,13 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {draft.photo && <Once draft={draft} update={update}/>}
       <p>{(attach ? c.tagged : c.logged)(names(match.people), nameOf(match.type))}</p>
       <h2>{c.same}</h2>
-      <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? c.attach : c.join(nameOf(match.type))}</Button>
+      <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {
+        const next = { ...draft, confirmed: [...draft.confirmed ?? [], match.id] };
         setError("");
-        if (!attach && matches.length === 1) void submit(draft);
-        else setMatches(matches.slice(1));
+        update(next);
+        setMatches(matches.slice(1));
+        if (matches.length === 1 && !(attach && draft.photo)) void submit(next);
       }}>{c.different}</Button>
     </> : <>
       <Picker draft={draft} update={update} original={post?.type}
@@ -110,7 +117,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           update(next);
           if (post) return;
           const options = candidates(posts, today, me.id, next);
-          if (options.length) setMatches(options);
+          if (options.length) setMatches(options.map(post => post.id));
           else void submit(next);
         }}/>
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}

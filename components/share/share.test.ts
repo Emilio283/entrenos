@@ -207,3 +207,25 @@ it("recognizes a previously exhausted photo without a stored marker when expandi
   state.workouts[0].photos[1].seenBy = ["1", "2", "3"];
   expect(postsIn(share(state), "b", "2")[0].photos).toEqual([]);
 });
+
+it("excludes former and deleted groups from sharing and refuses their IDs", () => {
+  const state = fixture();
+  state.groups[1].people[0].left = true;
+  state.groups.push({ ...state.groups[0], id: "deleted", deleted: true });
+  expect(destinations(state, "a", "w", "0").map(row => row.id)).toEqual(["a"]);
+  for (const target of ["b", "deleted"]) {
+    expect(() => changeShare(state, "a", "w", "0", target, true)).toThrow();
+  }
+});
+
+it("does not let former authors share through a personal edit", async () => {
+  const state = fixture();
+  state.groups[0].people[0].left = true;
+  state.workouts[0].createdBy = "0";
+  vi.mocked(readState).mockResolvedValue(state);
+  const body = new FormData();
+  body.set("data", JSON.stringify({ shares: { b: true } }));
+  const response = await PATCH(new Request("https://example.invalid", { method: "PATCH", body }),
+    { params: Promise.resolve({ group: "a", id: "w" }) });
+  expect(response.status).toBe(403);
+});

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { canAttach, initialRead, latestPersonal, newsSince, visibleSlide } from "./rules";
+import { canAttach, initialRead, storyPosts, latestPersonal, newsSince, visibleSlide } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -49,4 +49,10 @@ it("counts only the active slide of a mixed post", () => {
   expect(visibleSlide([{ ...cover, opened: true }, ordinary], 0)).toBe(true);
   expect(visibleSlide([cover], 0)).toBe(false);
   expect(visibleSlide([], 0)).toBe(true);
+});
+
+it("resolves a viewer selection in its original order using refreshed posts", () => {
+  const updated = { ...own, photos: tagged.photos };
+  const ids = [own.id, "deleted", tagged.id];
+  expect(storyPosts([tagged, updated], ids)).toEqual([updated, tagged]);
 });

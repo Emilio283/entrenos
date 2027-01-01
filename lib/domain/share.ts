@@ -3,7 +3,7 @@ import { annualRanking } from "./gallery";
 import { postsIn } from "./posts";
 import { typeName, typesIn } from "./group-types";
 import type { Language, MessageStyle, State } from "./types";
-import { audienceOf, groupsOf, membersOf, workoutsIn } from "./visibility";
+import { audienceOf, currentMembers, groupsOf, membersOf, workoutsIn } from "./visibility";
 import { markExhausted, shareWorkout, unshareWorkout } from "./workouts";
 
 export function postGroup(state: State, email: string, id: string) {
@@ -20,10 +20,14 @@ function participant(state: State, source: string, id: string, me: string) {
   return post;
 }
 
+function shareGroups(state: State, me: string) {
+  return state.groups.filter(group => currentMembers(group).some(person => person.id === me));
+}
+
 export function destinations(state: State, source: string, id: string, me: string) {
   const post = participant(state, source, id, me);
   const participants = state.workouts.find(w => w.id === id)!.people;
-  return state.groups.filter(group => group.people.some(p => p.id === me))
+  return shareGroups(state, me)
     .map(({ id: group, name, people }) => {
       const posts = postsIn(state, group, me);
       const viewer = membersOf(state, group).filter(member => member.id === me);
@@ -42,7 +46,7 @@ export function changeShare(state: State, source: string, id: string, me: string
 
 export function changeShares(state: State, source: string, id: string, me: string, changes: Record<string, boolean>) {
   const post = participant(state, source, id, me);
-  const groups = new Set(state.groups.filter(g => g.people.some(p => p.id === me)).map(g => g.id));
+  const groups = new Set(shareGroups(state, me).map(g => g.id));
   const entries = Object.entries(changes);
   if (entries.some(([group]) => !groups.has(group))) throw new ShareError();
   let workouts = state.workouts;

@@ -5,10 +5,10 @@ import { currentAccount, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
 import { postsIn } from "@/lib/domain/posts";
 import { postGroup } from "@/lib/domain/share";
-import { membersOf } from "@/lib/domain/visibility";
+import { historyOf, membersOf } from "@/lib/domain/visibility";
 import { preferences } from "@/lib/preferences";
 import { text } from "@/lib/text";
-import { today } from "@/lib/today";
+import { requestTimeZone, today } from "@/lib/today";
 import { LinkedPost } from "./linked-post";
 import styles from "./page.module.css";
 
@@ -30,7 +30,10 @@ async function Content({ params }: Props) {
   const members = membersOf(state, id);
   const posts = postsIn(state, id, me.id).filter(item => item.id === post);
   return (
-    <GroupProvider group={{ id, name: group.name, me, members, types: typesIn(state, group), today: await today() }}>
+    <GroupProvider group={{
+      id, name: group.name, me, members, history: historyOf(state, id),
+      types: typesIn(state, group), today: await today(), timeZone: await requestTimeZone(),
+    }}>
       <LinkedPost post={posts[0]} />
     </GroupProvider>
   );

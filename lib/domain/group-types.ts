@@ -1,5 +1,5 @@
 import { TYPES } from "../data.ts";
-import { workoutsIn } from "./visibility";
+import { workoutsIn } from "./visibility.ts";
 import type { BuiltInType, Group, GroupType, State, WorkoutType } from "./types";
 
 export type TypeInGroup = GroupType & { own: boolean };
@@ -43,7 +43,7 @@ export function typeName(
   return types.find((type) => type.id === id)?.name ?? builtIn[isBuiltIn(id) ? id : "otro"];
 }
 
-export function typePicture(id: WorkoutType, types: GroupType[]) {
+export function typePicture(id: WorkoutType, types: GroupType[], group: string) {
   const photo = types.find((type) => type.id === id)?.photo;
-  return photo ? `/api/types/photos/${photo}` : `/tipos/${isBuiltIn(id) ? id : "otro"}.jpg`;
+  return photo ? `/api/groups/${encodeURIComponent(group)}?photo=${encodeURIComponent(photo)}` : `/tipos/${isBuiltIn(id) ? id : "otro"}.jpg`;
 }

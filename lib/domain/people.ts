@@ -25,10 +25,12 @@ export function assignEmail(state: State, personId: string, address: string): St
   const replace = (id: string) => (id === previous.id ? personId : id);
   const unique = (ids: string[]) => [...new Set(ids.map(replace))];
   const groups = state.groups.map((group) => {
-    const hasTarget = group.people.some((member) => member.id === personId);
+    const target = group.people.find(member => member.id === personId);
+    const source = group.people.find(member => member.id === previous.id);
     const members = group.people
-      .filter((member) => !hasTarget || member.id !== previous.id)
-      .map(({ id, name }) => ({ id: replace(id), name }));
+      .filter((member) => !target || member.id !== previous.id)
+      .map(member => member === target && member.left && source && !source.left
+        ? { id: personId, name: source.name } : { ...member, id: replace(member.id) });
     return { ...group, people: members, admins: unique(group.admins) };
   });
   const workouts = state.workouts.map((workout) => ({
@@ -43,5 +45,5 @@ export function assignEmail(state: State, personId: string, address: string): St
     notes: workout.notes.map((note) => ({ ...note, by: replace(note.by) })),
     shares: workout.shares.map((share) => ({ ...share, by: replace(share.by) })),
   }));
-  return { people, groups, workouts };
+  return { ...state, people, groups, workouts };
 }

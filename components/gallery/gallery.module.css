@@ -22,7 +22,7 @@
   outline: 2px solid var(--primary-text);
   outline-offset: -2px;
 }
-.screen a, .row, .options button, .race a, .tile > span, .grid a, .bio {
+.screen a, .row, .options button, .race :is(a, .former), .tile > span, .grid a, .bio {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -73,17 +73,19 @@
 .options button[aria-pressed=true] { background: var(--primary-text); color: var(--paper); }
 .race ol { margin: 0; padding: 0; list-style: none; min-width: 0; }
 .race li + li { border-top: 1px solid var(--divider); }
-.race a { gap: 10px; padding-inline: 4px; }
-.race a > span { width: 30%; }
-.race a > div { flex: 1; background: var(--wash); }
+.race :is(a, .former) { gap: 10px; padding-inline: 4px; }
+.race :is(a, .former) > span { width: 30%; }
+.race :is(a, .former) > div { flex: 1; background: var(--wash); }
 .race i, .stat i { display: block; height: 5px; background: var(--primary-text); }
 .race b { min-width: 3ch; text-align: right; }
+.race .former { color: var(--secondary-text); min-height: 44px; }
+.race .former i { background: currentColor; }
 .race .self { font-weight: bold; }
 .self i { background: var(--gold); }
 .stat i { height: 3px; margin: 4px 0 14px; }
 .friends { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
 .friends a { flex-direction: column; padding: 4px; max-width: 90px; }
-.friends span, .race a > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+.friends span, .race :is(a, .former) > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
 .bio { margin: 24px 0; }
 .bio h1 { font-size: 26px; margin: 4px 0; overflow-wrap: anywhere; }
 .bio > strong { font-size: 44px; }
@@ -105,3 +107,4 @@
     gap: 8px;
   }
 }
+.more { width: 100%; min-height: 44px; }
