@@ -93,6 +93,7 @@
   scrollbar-width: thin;
 }
 .people b { flex: none; margin-right: auto; }
+.people :global(.initials) { background: var(--wash); fill: var(--primary-text); }
 .people button {
   display: grid;
   place-items: center;
