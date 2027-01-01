@@ -8,7 +8,7 @@ import { CreateGroup } from "@/components/groups/editor";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
 import { currentAccount } from "@/lib/access";
-import { canCreate } from "@/lib/domain/groups";
+import { canCreate, soleGroup } from "@/lib/domain/groups";
 import { groupsOf, workoutsIn } from "@/lib/domain/visibility";
 import { countFor } from "@/lib/domain/workouts";
 import { returnPath } from "@/lib/google";
@@ -27,14 +27,14 @@ async function Home({ searchParams }: PageProps<"/">) {
     : typeof linked === "string" ? "/?group=" + encodeURIComponent(linked) : "/";
   const choose = params.local === "1" && localAccounts().length > 0;
   const groups = account ? groupsOf(account.state, account.email) : [];
-  const creator = account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const home = creator && account?.state.groups.find(group => group.id === HOME_GROUP && !group.adminEmail);
+  const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
+  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.adminEmail) : undefined;
   if (account && !choose) {
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
       return <Management id={home.id} />;
     }
     const target = linked ? groups.find(group => group.id === linked)
-      : groups.length === 1 && !params.groups ? groups[0] : null;
+      : params.groups ? null : soleGroup(groups, home);
     if (target) redirect("/g/" + target.id);
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
