@@ -1,5 +1,5 @@
 import { TYPES } from "../data.ts";
-import { workoutsIn } from "./visibility";
+import { workoutsIn } from "./visibility.ts";
 import type { BuiltInType, Group, GroupType, State, WorkoutType } from "./types";
 
 export type TypeInGroup = GroupType & { own: boolean };
