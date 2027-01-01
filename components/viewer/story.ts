@@ -8,7 +8,13 @@ export function slidesFor(posts: Post[]) {
   );
 }
 
-export function locate(slides: Slide[], start: { post: string; photo?: string }) {
+export type Cursor = { post: string; photo?: string; opening?: boolean };
+
+export function navigate(current: Cursor | null, origin: Cursor, next: Cursor | null) {
+  return current === origin && !current.opening ? next : current;
+}
+
+export function locate(slides: Slide[], start: Cursor) {
   const first = slides.findIndex(s => s.post.id === start.post);
   if (!start.photo || first < 0) return first;
   return Math.max(first, slides.findIndex(s => s.post.id === start.post && s.photo?.id === start.photo));

@@ -1,20 +1,30 @@
-type Layer = { id: number; close?: () => void };
+"use client";
+
+import { useEffectEvent, useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
+
+type Layer = { id: number; previous?: number; close?: () => void };
 
 const layers: Layer[] = [];
 let sequence = 0;
 
 function back() {
   const layer = layers.at(-1);
-  if (!layer || history.state?.overlay === layer.id) return;
+  const close = layer?.close;
+  if (!layer || !close || history.state?.overlay !== layer.previous) return;
+  flushSync(close);
+  if (layer.close) {
+    history.pushState({ overlay: layer.id }, "");
+    return;
+  }
   layers.pop();
   if (!layers.length) window.removeEventListener("popstate", back);
-  layer.close?.();
 }
 
 export function trackBack(close: () => void) {
   const top = layers.at(-1);
   const reuse = top && !top.close && history.state?.overlay === top.id;
-  const layer = reuse ? top : { id: ++sequence, close };
+  const layer = reuse ? top : { id: ++sequence, previous: history.state?.overlay, close };
   layer.close = close;
   if (!reuse) {
     history.pushState({ overlay: layer.id }, "");
@@ -37,4 +47,9 @@ export function trackBack(close: () => void) {
       if (count > 1) history.go(-count);
     });
   };
+}
+
+export function useOverlayBack(onClose: () => void) {
+  const dismiss = useEffectEvent(onClose);
+  useLayoutEffect(() => trackBack(() => dismiss()), []);
 }
