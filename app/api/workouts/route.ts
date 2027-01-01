@@ -1,0 +1,31 @@
+import { connection } from "next/server";
+import { isPerson, isType, isWorkoutDate, type Workout } from "@/lib/data";
+import { listWorkouts, updateWorkouts } from "@/lib/store";
+
+export async function GET() {
+  await connection();
+  return Response.json(await listWorkouts(), { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (
+    typeof body?.id !== "string" ||
+    !/^[0-9a-f-]{36}$/.test(body.id) ||
+    !isPerson(body.person) ||
+    !isType(body.type) ||
+    !isWorkoutDate(body.date)
+  ) {
+    return Response.json({ error: "Datos inválidos" }, { status: 400 });
+  }
+  const workout: Workout = {
+    id: body.id,
+    person: body.person,
+    type: body.type,
+    date: body.date,
+    createdAt: new Date().toISOString(),
+  };
+  // El id lo genera el celular: si reintenta por mala señal, no se duplica.
+  await updateWorkouts((all) => (all.some((w) => w.id === workout.id) ? all : [...all, workout]));
+  return Response.json(workout, { status: 201 });
+}
