@@ -23,7 +23,7 @@
 .page a, .stack a { display: flex; align-items: center; }
 .page a[aria-label] { justify-content: center; min-width: 44px; }
 
-.page svg:not(:global(.avatar)), .stack svg, .trigger svg {
+.page svg:not(:global(.avatar)), .stack svg, .trigger svg, .menu :is(a, button) > svg {
   width: 22px;
   height: 22px;
   stroke-width: 1.75;
@@ -31,7 +31,7 @@
   flex: none;
 }
 
-.header, .trigger, .row, .person, .choice, .options {
+.header, .trigger, .row, .person, .choice {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,7 +39,7 @@
 }
 
 .header > div:first-child { position: relative; min-width: 0; }
-.trigger, button.person, .options button {
+.trigger, button.person, .create {
   border: 0;
   background: none;
   color: inherit;
@@ -50,15 +50,12 @@
 }
 
 .trigger { gap: 4px; max-width: 100%; }
-.trigger strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trigger strong, .plain { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row h1, .person > span, .choice > span:nth-child(2) { flex: 1; min-width: 0; }
 .row button, .row .action { flex-shrink: 0; }
-.action, .tile, .options { background: var(--wash); border-radius: 16px; justify-content: center; }
+.action, .tile { background: var(--wash); border-radius: 16px; justify-content: center; }
 .action { padding: 0 16px; font-weight: 600; }
 .page > .action { margin-bottom: 16px; }
-.options { padding: 4px; gap: 4px; }
-.options button { flex: 1; border-radius: 12px; text-align: center; }
-.options button[aria-pressed=true] { background: var(--paper); font-weight: 700; }
 .choices, .columns, .stack { display: grid; gap: 16px; align-items: start; }
 .choices, .columns { margin: 28px 0; }
 .columns { gap: 28px; }
@@ -87,7 +84,7 @@
 .stack [role=alert] { color: var(--error); }
 .stack input[aria-invalid=true] { border-color: var(--error); }
 .stack button svg { margin-inline-end: 8px; }
-:is(.page, .stack, .header) :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+:is(.page, .stack, .header, .menu) :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
 
 @media (min-width: 850px) {
   .page { padding-block: 56px; }
@@ -97,3 +94,19 @@
 }
 .tile { overflow: hidden; flex: none; }
 .tile img { object-fit: cover; }
+
+.menu { color: var(--primary-text); font-family: var(--font-archivo), sans-serif; }
+.line, .switchGroup, .pencil, button.create {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.line + .line, button.create { border-top: 1px solid var(--divider); }
+.menu a { color: inherit; text-decoration: none; }
+.switchGroup { flex: 1; min-width: 0; font-weight: 600; padding-block: 12px; }
+.switchGroup > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.faces { display: flex; margin-top: 6px; }
+.pencil { width: 44px; justify-content: center; }
+button.create { width: 100%; padding-block: 14px; }

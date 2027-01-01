@@ -1,3 +1,4 @@
+import { standardTypes } from "@/lib/domain/group-types";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
@@ -24,7 +25,7 @@ beforeEach(() => {
     people: people.map(({ id }) => ({
       id, email: id + "@example.test", photo: null, joined: true, messages: {}, theme: null, language: null,
     })),
-    groups: [{ id: "g", name: "Group", adminEmail: email, people }],
+    groups: [{ id: "g", name: "Group", adminEmail: email, people, types: standardTypes }],
     workouts: [],
   };
   vi.mocked(getSession).mockResolvedValue({ email });
@@ -98,4 +99,25 @@ test("removal preserves history and revokes preferences for the last group", asy
   expect(state.workouts[0].people).toEqual(["b"]);
   vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
   expect((await preferences(request({ language: "es" }))).status).toBe(403);
+});
+
+test("group menu only includes memberships, faces and per-group permissions", async () => {
+  const group = state.groups[0];
+  state.groups.push({ ...group, id: "other", adminEmail: "b@example.test" },
+    { ...group, id: "hidden", people: [group.people[1]] });
+  const menu = await (await GET()).json();
+  expect(menu.creator).toBe(false);
+  expect(menu.groups.map(({ id, admin }: { id: string; admin: boolean }) => [id, admin]))
+    .toEqual([["g", true], ["other", false]]);
+  expect(menu.groups[0].members).toEqual([
+    { id: "a", name: "a", photo: null, joined: true },
+    { id: "b", name: "b", photo: null, joined: true },
+  ]);
+  expect(JSON.stringify(menu)).not.toContain("@example.test");
+});
+
+test("new groups start with the standard workout types", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  await create(request({ name: "Two" }));
+  expect(state.groups[1].types).toEqual(standardTypes);
 });

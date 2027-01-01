@@ -1,3 +1,4 @@
+import { standardTypes } from "./group-types";
 import { assignEmail } from "./people";
 import type { Group, Person, State } from "./types";
 import { groupsOf } from "./visibility";
@@ -42,7 +43,7 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   }
   const profile = withProfile(state, email, personId, true);
   const group = {
-    id, name, adminEmail: email, people: [{ id: profile.id, name: email.split("@")[0] }],
+    id, name, adminEmail: email, types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0] }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
