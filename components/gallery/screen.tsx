@@ -46,7 +46,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
       }} />
       {member ? heading : <GroupHeader>{children}</GroupHeader>}
     </div>
-    {member && year && <Profile member={member} posts={posts} year={year} />}
+    {member && year && <Profile member={member} posts={posts} year={year}>{children}</Profile>}
     <div className={s.columns}>
       <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person}
         onFilter={(month, person) => {
@@ -58,7 +58,6 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
       <Year posts={posts} member={member} year={year} />
     </div>
     {!member && <Link className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.today}</Link>}
-    {member && children}
     {viewer}
   </main></ProfileQuery>;
 }

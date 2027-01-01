@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Link as LinkIcon, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
+import { EmailUndo } from "../people/email-undo";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
 import { closeForLink } from "../ui/track-back";
@@ -18,8 +19,8 @@ import { TypeList } from "./type-list";
 import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
-export function Admin({ id, name, people, types, names }: {
-  id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+export function Admin({ leave, id, name, people, types, names }: {
+  leave?: boolean; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
   const me = people.find(person => person.self);
   const { t: labels, locale } = useText();
@@ -27,7 +28,7 @@ export function Admin({ id, name, people, types, names }: {
   const router = useRouter();
   const offer = useGroupUndo();
   const [editing, setEditing] = useState<Row | "add" | "rename">();
-  const [decision, setDecision] = useState<Decision>();
+  const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
@@ -102,6 +103,7 @@ export function Admin({ id, name, people, types, names }: {
             <span><strong>{person.self ? t.you(person.name) : !person.joined && person.email ? person.email : person.name}</strong>
               <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
             </span>
+            {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
             {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
         ))}

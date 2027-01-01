@@ -1,3 +1,10 @@
+import { PEOPLE } from "./data";
+import { changeMember, savePreferences, undoEmail } from "./domain/groups";
+import { assignEmail } from "./domain/people";
+import { inbox } from "./domain/responses";
+import type { State, Person } from "./domain/types";
+import { groupsOf, membersOf, sharedGroups } from "./domain/visibility";
+import { countFor } from "./domain/workouts";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -156,4 +163,71 @@ test("production reads legacy data only as fallback and writes only state", asyn
   await updateState((state) => ({ ...state }));
   expect(vi.mocked(put).mock.calls.map(([path]) => path)).toEqual(["state.json", "state.json"]);
   expect([...blobs.keys()]).toEqual(["state.json"]);
+});
+
+test("four legacy invitations preserve every workout and individual count", async () => {
+  const old = PEOPLE.flatMap(({ id }, i) => Array.from({ length: i + 1 }, (_, j) => ({
+    id: id + j, person: id, date: "2026-02-04", type: "gym", createdAt: "2026-02-04T10:00:00Z",
+  })));
+  mkdirSync(join(folder, "dev"));
+  const file = join(folder, "dev", "entrenos.json");
+  writeFileSync(file, JSON.stringify(old));
+  const before = await readState();
+  for (const { id, name } of PEOPLE) {
+    await updateState(s => changeMember(s, s.groups[0], "owner@example.test",
+      { name, originalEmail: null, email: id + "@example.test" }, "unused", id));
+  }
+  const after = await readState();
+  expect(after.workouts).toEqual(before.workouts);
+  expect(after.people.map(p => countFor(after.workouts, p.id))).toEqual([1, 2, 3, 4]);
+  expect(after.people.map(p => p.email)).toEqual(PEOPLE.map(p => p.id + "@example.test"));
+  expect(readFileSync(file, "utf8")).toBe(JSON.stringify(old));
+});
+
+test("two admins racing to correct one address cannot overwrite each other", async () => {
+  const initial = await updateState(s => ({
+    ...s, people: s.people.map(p => ({ ...p, email: p.id + "@example.test", joined: true })),
+    groups: s.groups.map(g => ({ ...g, admins: g.people.slice(0, 2).map(p => p.id) })),
+  }));
+  const [a, b, target, other] = initial.people;
+  const correct = (s: State, actor: Person, email: string) => changeMember(s, s.groups[0], actor.email!,
+    { originalEmail: target.email, name: "Alex", email }, "unused", target.id);
+  expect(() => correct(initial, a, other.email!)).toThrow("duplicateEmail");
+  expect(() => correct(initial, other, "new@example.test")).toThrow("forbidden");
+  expect(() => correct({ ...initial, groups: [...initial.groups, { ...initial.groups[0], id: "second" }] },
+    a, "new@example.test")).toThrow("anotherGroup");
+  const results = await Promise.allSettled([a,b].map(p =>
+    updateState(s => correct(s, p, "new" + p.id + "@example.test"))));
+  expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  const state = await readState();
+  const { correction, email } = state.people[2];
+  const key = correction!.id;
+  expect(groupsOf(state, target.email!)).toEqual([]);
+  expect(inbox(state, email!, target.id).corrections).toMatchObject([{ id: key, mine: true }]);
+  expect(inbox(state, b.email!, b.id).corrections).toHaveLength(1);
+  expect(inbox(state, other.email!, other.id).corrections).toEqual([]);
+  expect(undoEmail(state, a.email!, key).people[2].email).toBe(target.email);
+  expect(() => undoEmail(assignEmail(state, other.id, target.email!), email!, key)).toThrow("duplicateEmail");
+  correction!.at = "2000-01-01T00:00:00Z";
+  expect(() => undoEmail(state, email!, key)).toThrow("forbidden");
+});
+
+test("confirmed names follow authors without exposing private groups or changing old names", async () => {
+  const state = await readState();
+  const [viewer, owner] = state.people;
+  viewer.email = "v@example.test";
+  owner.email = "o@example.test";
+  const home = state.groups[0];
+  state.groups.push({ ...home, id: "second", people: home.people.map(m => ({ ...m, name: "Alias" })) },
+    { ...home, id: "secret", people: [home.people[1]] });
+  expect(membersOf(state, "second")[1].name).toBe("Alias");
+  const changed = savePreferences(state, owner.email, { name: "Alex", muted: true, group: "second", line: "Go!" });
+  expect(sharedGroups(changed, viewer.email, owner.id).map(g => g.id)).toEqual(["entrenos", "second"]);
+  for (const group of changed.groups) {
+    const member = membersOf(changed, group.id).find(m => m.id === owner.id);
+    expect(member?.name).toBe("Alex");
+    expect(member).not.toHaveProperty("email");
+  }
+  expect(changed.people[1].messages.second.line).toBe("Go!");
+  expect(changed.groups[1].people[1].name).toBe("Alias");
 });

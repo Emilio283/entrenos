@@ -30,7 +30,7 @@ function image() {
 
 async function signIn() {
   const { people: [a,b] } = await updateState(s => ({
-    ...s, people: s.people.map(p => ({ ...p, email: p.id })),
+    ...s, people: s.people.map(p => ({ ...p, email: p.id, name: p.id })),
   }));
   await startSession(a.id);
   return { a, b };
@@ -227,6 +227,27 @@ test("a former author can edit and delete their own workout without group access
   await startSession(a.id);
   expect((await submit("remove")).ok).toBe(true);
   expect((await readState()).workouts).toEqual([]);
+});
+
+test("a former author removing participation keeps their partner's workout", async () => {
+  const { a, b } = await signIn();
+  const body = new FormData();
+  body.set("data", JSON.stringify({ id: "shared", type: "gym", people: [b.id], note: "mine" }));
+  const request = new Request("https://example.test", { method: "POST", body });
+  expect((await mutate(request, "entrenos", "save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g,
+    people: g.people.map(p => p.id === a.id ? { ...p, left: true } : p),
+  })) }));
+  expect((await mutate(request, "entrenos", "remove", "shared")).ok).toBe(true);
+  expect((await readState()).workouts).toMatchObject([{ people: [b.id], notes: [] }]);
+});
+
+test("resuming a draft under another account cannot post it", async () => {
+  const { a, b } = await signIn();
+  await startSession(b.id);
+  const request = new Request("https://example.test", { method: "POST", headers: { "X-Author": a.id } });
+  expect((await mutate(request, "entrenos", "save")).status).toBe(401);
+  expect((await readState()).workouts).toHaveLength(0);
 });
 
 function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob | null, group = "entrenos") {

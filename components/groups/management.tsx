@@ -1,3 +1,4 @@
+import { canUndoEmail } from "@/lib/domain/people";
 import { after } from "next/server";
 import { updateState } from "@/lib/state";
 import { bootstrapAdmin, currentAccount, requireAdmin, requireMember } from "@/lib/access";
@@ -6,7 +7,7 @@ import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { typesIn } from "@/lib/domain/group-types";
 import { Admin } from "./admin";
 
-export async function Management({ id, view = false }: { id: string; view?: boolean }) {
+export async function Management({ id, view = false, leave }: { id: string; leave?: boolean; view?: boolean }) {
   const access = view ? await requireMember(id) : await requireAdmin(id);
   const { state, group } = access;
   const account = "email" in access ? access.email : (await currentAccount())?.email;
@@ -14,12 +15,15 @@ export async function Management({ id, view = false }: { id: string; view?: bool
   const email = account && administers(state, group, account, bootstrapAdmin(id, account))
     ? account : undefined;
   const people = membersOf(state, id).map(member => {
-    const address = email ? state.people.find(person => person.id === member.id)?.email ?? null : null;
+    const profile = email ? state.people.find(person => person.id === member.id) : undefined;
+    const address = profile?.email ?? null;
+    const c = profile?.correction;
+    const undo = c?.group === id && canUndoEmail(c.at) ? c.id : undefined;
     const self = "me" in access ? member.id === access.me.id : address?.toLowerCase() === email;
     const admin = group.admins.includes(member.id) || (!group.admins.length && self && !!email);
-    return { ...member, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
+    return { ...member, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
   }).sort((a, b) => Number(b.self) - Number(a.self));
   const types = !email ? undefined : typesIn(state, group).filter(type => type.own);
   const names = email ? groupsOf(state, email).map(item => item.name) : [];
-  return <Admin id={id} name={group.name} people={people} types={types} names={names} />;
+  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names} />;
 }

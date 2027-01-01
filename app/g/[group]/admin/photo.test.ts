@@ -27,7 +27,7 @@ beforeEach(() => {
 
 test("only admins can upload, only current members can read and replacements invalidate old URLs", async () => {
   const { people: [a, b] } = await updateState(state => ({
-    ...state, people: state.people.map(person => ({ ...person, email: person.id })),
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
     groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
   }));
   const upload = new FormData();
@@ -54,7 +54,7 @@ test("only admins can upload, only current members can read and replacements inv
 
 test.each([true, false])("ambiguous upload failure reconciles committed=%s", async committed => {
   const { people: [a] } = await updateState(state => ({
-    ...state, people: state.people.map(person => ({ ...person, email: person.id })),
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
     groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
   }));
   await startSession(a.id);
@@ -77,7 +77,7 @@ test.each([true, false])("ambiguous upload failure reconciles committed=%s", asy
 
 test("undo removes an unused new type but preserves one already logged", async () => {
   const { people: [a] } = await updateState(state => ({
-    ...state, people: state.people.map(person => ({ ...person, email: person.id })),
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
     groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
   }));
   await startSession(a.id);
@@ -93,7 +93,7 @@ test("undo removes an unused new type but preserves one already logged", async (
 
 test("invalid type action payloads return an error", async () => {
   const { people: [a] } = await updateState(state => ({
-    ...state, people: state.people.map(person => ({ ...person, email: person.id })),
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
     groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
   }));
   await startSession(a.id);

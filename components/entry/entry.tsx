@@ -17,6 +17,7 @@ function Brand({ name }: { name: string }) {
 }
 
 type Props = {
+  children?: React.ReactNode;
   email?: string;
   title?: string;
   denied: boolean;
@@ -25,7 +26,7 @@ type Props = {
   path: string;
 };
 
-export async function Entry({ email, title, denied, choose, error, path }: Props) {
+export async function Entry({ children, email, title, denied, choose, error, path }: Props) {
   const { language } = await preferences();
   const t = text[language];
   const accounts = localAccounts();
@@ -62,6 +63,7 @@ export async function Entry({ email, title, denied, choose, error, path }: Props
           <h1>{denied ? t.denied : t.empty}</h1>
           {!denied && <p>{t.invite}</p>}
           <Email address={email} compact={denied} />
+          {children}
           {denied && <p>{t.ask}</p>}
           {error && <p role="alert">{t.loginError}</p>}
           {denied && <a className="entry-action" href={href}>{t.retryAccount}</a>}

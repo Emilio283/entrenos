@@ -149,7 +149,7 @@ test("a group projection hides outsiders even in metadata", () => {
   expect(workoutsIn({ people: profiles, groups, workouts: [elsewhere] }, "home")).toEqual([]);
 });
 
-test("assigning an existing address unifies references and keeps each local name", () => {
+test("even a legacy profile cannot absorb another account", () => {
   const second = {
     ...workout,
     id: "two",
@@ -166,22 +166,11 @@ test("assigning an existing address unifies references and keeps each local name
     ],
     workouts: [workout, second],
   };
-  const merged = assignEmail(state, "a", "BEE@example.test");
-  expect(merged.people).toHaveLength(profiles.length - 1);
-  expect(merged.people.some((person) => person.id === "b")).toBe(false);
-  expect(merged.people[0]).toEqual({ ...profiles[1], id: "a" });
-  expect(merged.groups[1].people).toEqual([{ id: "a", name: "B" }]);
-  const memberships = groupsOf(merged, "Bee@example.test");
-  expect(memberships.map((group) => group.people[0].name)).toEqual(["A", "B"]);
-  expect(merged.workouts.map((workout) => workout.people)).toEqual([["a"], ["a"]]);
-  expect(merged.workouts[1]).toMatchObject({
-    createdBy: "a",
-    shares: [{ ...other, by: "a" }],
-    photos: [{ ...photo, seenBy: ["a"] }],
-  });
+  expect(() => assignEmail(state, "a", "BEE@example.test")).toThrow("Email belongs to someone else");
+  expect(state.workouts).toEqual([workout, second]);
 });
 
-test("identity merges preserve threads and map authors, replies, tags and the newest reaction", () => {
+test("a rejected merge preserves distinct authors, replies, tags and reactions", () => {
   const note = { by: "b", at: "1", id: "n", text: "hi", replyTo: "c" };
   const state: State = { ...base, responses: [{
     workout: "one", group: "home",
@@ -190,11 +179,7 @@ test("identity merges preserve threads and map authors, replies, tags and the ne
     tags: [{ by: "c", at: "1", to: "b" }],
     deleted: [{ note, until: "3" }],
   }, { workout: "other", group: "away", comments: [], reactions: [] }] };
-  const merged = assignEmail(state, "a", "bee@example.test");
-  expect(merged.responses).toMatchObject([{
-    reactions: [{ by: "a", kind: "heart" }],
-    comments: [{ by: "a", text: "hi" }, { by: "c", replyTo: "a" }],
-    tags: [{ by: "c", to: "a" }],
-    deleted: [{ note: { by: "a" } }],
-  }, { workout: "other" }]);
+  const before = structuredClone(state);
+  expect(() => assignEmail(state, "a", "bee@example.test")).toThrow("Email belongs to someone else");
+  expect(state).toEqual(before);
 });

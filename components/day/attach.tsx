@@ -78,7 +78,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
           }} />
       </label>
       <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
-        {selection && <Image unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
+        {selection && <Image data-draft={selection.person} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <Writing value={note} change={write} disabled={busy}/>
         <label className={picker.once}>
           {t.post.once}

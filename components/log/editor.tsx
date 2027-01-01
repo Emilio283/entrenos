@@ -15,7 +15,7 @@ import type { Post } from "@/lib/domain/posts";
 import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
-import { Photo, useFailure } from "./photo";
+import { Photo, PostingError, useFailure } from "./photo";
 import { Writing } from "./writing";
 import { saveRecovery } from "./submit";
 import { useSubmit } from "./use-submit";
@@ -88,13 +88,13 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       const saved = await editWorkout(id, post.id, !post.mine ? { note: next.note ?? "" } : {
         ...changes(post, me.id, next, removal),
         shares: Object.keys(shares).length ? shares : undefined,
-      });
+      }, me.id);
       if (saved) onSaved(saved, removal ? null : next.photo);
       else onDeleted();
     });
   }
 
-  if (resume) return <fieldset className={s.editor}>
+  if (resume) return <fieldset data-draft={me.id} className={s.editor}>
     <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>
     <Button onClick={() => run(resume)}>{t.retry}</Button>
     <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
@@ -113,7 +113,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   }
 
   const editing = post && !erase && !match;
-  return <fieldset className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
@@ -131,7 +131,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
       <Button onClick={() => run(async () => {
-        await removeWorkout(id, post.id);
+        await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
@@ -172,6 +172,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    {error && <p role="alert">{error}</p>}
+    <PostingError error={error} />
   </fieldset>;
 }

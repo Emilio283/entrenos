@@ -21,7 +21,7 @@ const Context = createContext<Group | null>(null);
 export function GroupProvider({ group, children }: { group: Group; children: ReactNode }) {
   const { refresh } = useRouter();
   useEffect(() => {
-    const update = () => document.visibilityState === "visible" && refresh();
+    const update = () => document.visibilityState === "visible" && !document.querySelector("[data-draft]") && refresh();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, [refresh]);

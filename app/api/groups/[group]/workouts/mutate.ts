@@ -6,6 +6,7 @@ import { syncResponses } from "@/lib/domain/responses";
 import type { Photo, State } from "@/lib/domain/types";
 import { currentMembers, preserveHistory, workoutsIn } from "@/lib/domain/visibility";
 import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNote } from "@/lib/domain/workouts";
+import { personalType } from "./personal";
 import { departure, prune, restore } from "./undo";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
@@ -20,6 +21,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
   const account = await currentAccount();
   if (!account?.person) return Response.json({ error: account ? "forbidden" : "signed_out" }, { status: account ? 403 : 401 });
   const { state, person: me, email } = account;
+  const author = request.headers.get("X-Author");
+  if (author && author !== me.id) return Response.json({ error: "signed_out" }, { status: 401 });
   function access(current: State, postId = target) {
     const activeGroup = current.groups.find(g => g.id === group);
     if (!activeGroup || activeGroup.deleted || !current.people.some(p => p.id === me.id && p.email?.toLowerCase() === email)) fail("forbidden", 403);
@@ -89,15 +92,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
         else {
           if (data.type !== old.type && !canLog(activeGroup, data.type!)) fail("invalid");
           if (data.type === old.type) return current;
-          if (old.people.length === 1) {
-            workouts = list.map(w => w === old ? { ...w, type: data.type! } : w);
-          } else {
-            resultId = personalId;
-            workouts = logWorkout(leaveWorkout(list, old.id, by), {
-              ...old, id: personalId, type: data.type!, createdBy: by, people: [by],
-              photos: old.photos.filter(p => p.by === by), notes: old.notes.filter(n => n.by === by),
-            });
-          }
+          if (old.people.length > 1) resultId = personalId;
+          workouts = personalType(list, old, by, data.type!, personalId);
         }
       } else if (action === "join") {
         if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);

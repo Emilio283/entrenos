@@ -1,10 +1,11 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { signedCookie } from "./signed-cookie";
-import { copyGooglePhoto } from "@/app/api/people/photos/photos";
 import { verifiedIdentity } from "./google-token";
 
+type Change = { id: string; email: string; step: "current" | "new" };
 type Login = {
+  change?: Change;
   state: string;
   nonce: string;
   verifier: string;
@@ -12,6 +13,7 @@ type Login = {
   path: string;
 };
 
+export const verifiedChange = signedCookie<{ id: string; email: string; path: string; version?: string }>("verified_change", 600);
 const pending = signedCookie<Login>("login", 600);
 
 export function returnPath(input: string | null) {
@@ -32,10 +34,10 @@ function credentials() {
 
 const random = () => randomBytes(32).toString("base64url");
 
-export async function beginGoogle(origin: string, path: string | null) {
+export async function beginGoogle(origin: string, path: string | null, change?: Change) {
   const { client_id } = credentials();
   const login = {
-    state: random(),
+    change, state: random(),
     nonce: random(),
     verifier: random(),
     redirect: origin + "/api/auth/callback",
@@ -82,7 +84,6 @@ export async function finishGoogle(callback: URL) {
   });
   if (!response.ok) throw new Error("Code exchange failed");
   const token = await response.json();
-  const { email, picture } = await verifiedIdentity(token.id_token, client.client_id, login.nonce);
-  if (picture) await copyGooglePhoto(email, picture);
-  return { email, path: login.path };
+  const profile = await verifiedIdentity(token.id_token, client.client_id, login.nonce);
+  return { ...profile, path: login.path, change: login.change };
 }

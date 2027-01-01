@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailUndo } from "@/components/people/email-undo";
 import Image from "next/image";
 import { Bell as BellIcon, Eye } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -97,7 +98,14 @@ export function Bell() {
       <h2 className={styles.heading}>{copy.bell}</h2>
       <div className={styles.list}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
-        {list && !list.rows.length && <p>{copy.clear}</p>}
+        {list?.corrections.map(c => <div className={styles.correction} key={c.id}>
+          <span>
+            {c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}
+            {c.undo && <small>{t.person.undoWindow}</small>}
+          </span>
+          {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
+        </div>)}
+        {list && !list.corrections.length && !list.rows.length && <p>{copy.clear}</p>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);

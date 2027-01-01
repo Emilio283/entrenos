@@ -1,3 +1,4 @@
+import { canUndoEmail } from "@/lib/domain/people";
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
 import type { Member, Photo, State, Workout } from "./types";
@@ -157,10 +158,12 @@ export function inbox(state: State, email: string, me: string, deferred?: Record
   const rows: Notice[] = [];
   let unread = 0;
   function add(row: Notice) {
+    if (person?.muted?.includes(row.group)) return;
     if (row.unread) unread++;
     if (deferred) rows.push(row);
   }
-  const groups = groupsOf(state, email).flatMap(group => {
+  const memberships = groupsOf(state, email);
+  const groups = memberships.flatMap(group => {
     const { id, name } = group;
     const members = membersOf(state, id);
     const threads = new Map(state.responses?.filter(r => r.group === id).map(r => [r.workout, r]));
@@ -187,7 +190,20 @@ export function inbox(state: State, email: string, me: string, deferred?: Record
     if (!deferred) return [];
     return { id, name, members, history: historyOf(state, id), types: typesIn(state, group) };
   });
-  return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50), groups, read, unread };
+  const corrections = state.people.flatMap(p => {
+    const c = p.correction;
+    if (!c || !canUndoEmail(c.at)) return [];
+    const group = memberships.find(g => g.id === c.group);
+    const target = group && membersOf(state, group.id).find(m => m.id === p.id);
+    if (!group || !target || (p.id !== me && !group.admins.includes(me))) return [];
+    const actor = historyOf(state, group.id).find(m => m.id === c.by);
+    if (!actor) return [];
+    const by = actor.name;
+    return [{ id: c.id, at: c.at, by, who: target.name, mine: me === p.id,
+      email: me === p.id ? p.email : undefined, undo: true }];
+  });
+  unread += corrections.filter(c => c.at > read).length;
+  return { corrections, rows: rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50), groups, read, unread };
 }
 
 function privatePhotos(state: State, group: string, workout?: Workout) {

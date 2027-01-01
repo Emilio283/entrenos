@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -12,26 +13,47 @@ import { Sheet } from "@/components/ui/sheet";
 import { crop, drawCrop } from "./crop";
 import s from "./photo.module.css";
 
+type Subject = { id: string; name: string; photo: string | null };
 export function ChangePhoto() {
-  const { me } = useGroup();
+  const { id, me } = useGroup();
+  return <PhotoControl id={id} me={me} />;
+}
+
+export function FirstPhoto({ person }: { person: Subject }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, show] = useState("");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  return <>
+    <PhotoControl id="" me={{ ...person, photo: preview || person.photo }} choose={body => {
+      const files = new DataTransfer();
+      files.items.add(new File([body], "profile.jpg", { type: "image/jpeg" }));
+      input.current!.files = files.files;
+      show(URL.createObjectURL(body));
+    }} />
+    <input ref={input} name="photo" type="file" hidden disabled={!preview} />
+  </>;
+}
+
+type Control = { id: string; me: Subject; choose?: (body: Blob) => void };
+
+function PhotoControl({ id, me, choose }: Control) {
   const { t } = useText();
   const [open, show] = useState(false);
   const [busy, saving] = useState(false);
   return <>
-    <button className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
-      <Avatar person={me} size={64} />
+    <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
+      {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
       <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
     </button>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
-      {open && <Editor busy={busy} saving={saving} close={() => show(false)} />}
+      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} />}
     </Sheet>
   </>;
 }
 
 type Props = { busy: boolean; saving: (value: boolean) => void; close: () => void };
 
-function Editor({ busy, saving, close }: Props) {
-  const { id, me } = useGroup();
+function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   const { t } = useText();
   const router = useRouter();
   const camera = useRef<HTMLInputElement>(null);
@@ -47,9 +69,9 @@ function Editor({ busy, saving, close }: Props) {
   useEffect(() => {
     let active = true;
     const url = file ? URL.createObjectURL(file) : undefined;
-    const src = url ?? me.photo;
+    const src = url ?? (choose && me.photo?.startsWith("https:") ? null : me.photo);
     if (!src) return;
-    const photo = new Image();
+    const photo = new window.Image();
     photo.src = src;
     photo.decode().then(() => {
       if (active) load(photo);
@@ -58,7 +80,7 @@ function Editor({ busy, saving, close }: Props) {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file, me.photo, t]);
+  }, [file, me.photo, choose, t]);
 
   const frame = image && crop(image.width,image.height,zoom,offset.x,offset.y);
   useEffect(() => {
@@ -76,6 +98,7 @@ function Editor({ busy, saving, close }: Props) {
     const next = input.files?.[0];
     if (!next) return;
     input.value = "";
+    if (next.size > 10 * 1024 * 1024) return report(t.camera.large);
     load(undefined);
     pick(next);
     report("");
@@ -88,6 +111,12 @@ function Editor({ busy, saving, close }: Props) {
     try {
       const body = remove ? null : await new Promise<Blob | null>(resolve =>
         canvas.current!.toBlob(resolve,"image/jpeg",.92));
+      if (choose && body) {
+        choose(body);
+        close();
+        return;
+      }
+      if (!remove && !body) throw new Error();
       const params = new URLSearchParams({group:id, person:me.id});
       const result = await fetch("/api/people/photos?" + params, { method: remove ? "DELETE" : "PUT", body });
       if (!result.ok) throw new Error();
@@ -102,7 +131,7 @@ function Editor({ busy, saving, close }: Props) {
 
   return <div className={s.editor}>
     <div>
-      {me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
+      {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
       <Button disabled={!image || busy} onClick={() => save()}>{t.save}</Button>
     </div>
     <div className={s.square}>

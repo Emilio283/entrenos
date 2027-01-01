@@ -1,8 +1,8 @@
 import { standardTypes } from "./group-types";
 import { syncResponses } from "./responses";
-import { assignEmail } from "./people";
+import { assignEmail, canUndoEmail } from "./people";
 import type { Group, Person, State } from "./types";
-import { currentMembers, groupsOf } from "./visibility";
+import { currentMembers, groupsOf, workoutsIn } from "./visibility";
 
 export { groupTypePhoto } from "./group-types";
 
@@ -175,6 +175,23 @@ export function addPeople(state: State, group: Group, actor: string, value: unkn
   }, state);
 }
 
+function correctionScope(state: State & { groupChanges?: { expires: number; before: Group }[] }): State {
+  const now = Date.now();
+  const active = state.groupChanges?.filter(change => change.expires > now);
+  if (!active?.length) return state;
+  return { ...state, groups: state.groups.map(group => group.deleted
+    ? active.find(change => change.before.id === group.id)?.before ?? group : group) };
+}
+
+function checkEmailChange(state: State, group: Group, id: string, replacingInvite = false) {
+  const scope = correctionScope(state);
+  if (scope.groups.some(g => !g.deleted && g.admins.includes(id))) throw new GroupError("isAdmin", 403);
+  if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
+    throw new GroupError("anotherGroup", 403);
+  if (!replacingInvite && scope.groups.some(g => g.id !== group.id && g.people.some(m => m.id === id && m.left) &&
+    workoutsIn(scope, g.id).some(w => w.people.includes(id)))) throw new GroupError("anotherGroup", 403);
+}
+
 export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
   if (id !== undefined && (!current || !currentMembers(group).some(member => member.id === id))) {
@@ -184,45 +201,90 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   const address = current?.email?.toLowerCase();
   const admin = current && (address === actor || group.admins.includes(current.id));
   const email = typeof fields.email === "string" ? fields.email.trim().toLowerCase() : "";
-  if (admin && email !== address) throw new GroupError("forbidden", 403);
+  if (admin && email !== address) throw new GroupError("isAdmin", 403);
   const name = nameOf(fields.name);
   if (email !== address && !validEmail(email)) throw new GroupError("invalidEmail");
-  if (current && hasEntered(state, group, current.id) && address && address !== email) throw new GroupError("forbidden", 403);
+  if (current && email !== address) {
+    const by = memberId(state, group, actor);
+    if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
+    const replacingInvite = !hasEntered(state, group, current.id) && (current.joined || state.groups.some(g =>
+      g.id !== group.id && g.people.some(member => member.id === current.id)));
+    checkEmailChange(state, group, current.id, replacingInvite);
+    if (replacingInvite) {
+      const roster = { ...group, people: group.people.map(m => m.id === current.id ? departed(m) : m) };
+      return changeMember(replaceGroup(state, roster), roster, actor, { email, name }, newId);
+    }
+    const unused = state.people.find(p => p.email?.toLowerCase() === email);
+    if (unused) {
+      if (unused.joined || unused.name || unused.photo || unused.correction ||
+        state.groups.some(g => g.people.some(m => m.id === unused.id && !m.left)) ||
+        state.workouts.some(w => w.people.includes(unused.id) || w.createdBy === unused.id) ||
+        state.departures?.some(d => d.by === unused.id)) throw new GroupError("duplicateEmail");
+      state = { ...state, people: state.people.map(p => p === unused ? { ...p, email: null } : p) };
+    }
+    const next = assignEmail(state, current.id, email);
+    if (!address || !by) return next;
+    const corrected = !current.name && !hasEntered(state, group, current.id) && name === address.split("@")[0].slice(0, 40)
+      ? replaceGroup(next, { ...group, people: group.people.map(p => p.id === id
+          ? { ...p, name: email.split("@")[0].slice(0, 40) } : p) }) : next;
+    const correction = { id: crypto.randomUUID(), group: group.id, by, old: address, at: new Date().toISOString() };
+    return { ...corrected, people: corrected.people.map(p => p.id === id ? { ...p, correction } : p) };
+  }
   const profile = withProfile(state, email, newId);
   if (currentMembers(group).some(member => member.id !== id && member.id === profile.id)) {
     throw new GroupError("duplicateEmail");
   }
-  const legacy = current && !current.email;
-  const next = legacy ? assignEmail(state, current.id, email) : { ...state, people: profile.people };
+  const next = { ...state, people: profile.people };
   const roster = next.groups.find(item => item.id === group.id)!;
-  const memberId = legacy ? current.id : profile.id;
-  const index = roster.people.findIndex(p => p.id === id);
-  const previous = roster.people.find(p => p.id === memberId);
-  const correcting = !!address && email !== address;
-  const correctedName = correcting && name === address.split("@")[0].slice(0, 40)
-    ? email.split("@")[0].slice(0, 40) : name;
+  const targetId = profile.id;
+  const index = roster.people.findIndex(p => p.id === targetId);
+  const previous = roster.people[index];
   const member = {
-    id: memberId,
-    name: previous?.left ? previous.name : correctedName,
-    ...(!current || legacy || correcting || (previous && pending(previous)) ? { pending: true as const } : {}),
+    id: targetId,
+    name: previous?.left ? previous.name : name,
+    ...(!current || (previous && pending(previous)) ? { pending: true as const } : {}),
   };
-  const history = id !== undefined && correcting && state.workouts.some(w => w.shares.some(s => s.group === group.id) &&
-    (w.createdBy === id || w.people.includes(id) || w.photos.some(p => p.by === id)));
-  const people = roster.people.filter(p => p.id !== memberId && (p.id !== id || history))
-    .map(p => p.id === id ? departed(p) : p);
+  const people = roster.people.filter(p => p.id !== targetId);
   people.splice(index < 0 ? people.length : index, 0, member);
   return replaceGroup(next, { ...roster, people });
 }
 
+export function undoEmail(state: State, email: string, key: string) {
+  const person = state.people.find(p => p.correction?.id === key);
+  const change = person?.correction;
+  const group = state.groups.find(g => g.id === change?.group);
+  if (!person || !change || !group || !groupsOf(state, email).includes(group) ||
+    !currentMembers(group).some(m => m.id === person.id) ||
+    (person.email !== email && !administers(state, group, email, false)) ||
+    !canUndoEmail(change.at)) throw new GroupError("forbidden", 403);
+  checkEmailChange(state, group, person.id);
+  if (state.people.some(p => p.email?.toLowerCase() === change.old)) throw new GroupError("duplicateEmail");
+  return assignEmail(state, person.id, change.old);
+}
+
 export function savePreferences(state: State, email: string, fields: Fields) {
   if (!groupsOf(state, email).length) throw new GroupError("forbidden", 403);
-  const { language, theme } = fields;
-  if ((language !== undefined && language !== "es" && language !== "en") ||
+  if (typeof fields.undo === "string") return undoEmail(state, email, fields.undo);
+  const { language, theme, group, line, muted } = fields;
+  const name = fields.name === undefined ? undefined : nameOf(fields.name);
+  if (name && name.length > 40) throw new GroupError("invalid");
+  if (line !== undefined || muted !== undefined) {
+    if (typeof group !== "string" || !groupsOf(state, email).some(g => g.id === group) ||
+      (line !== undefined && (typeof line !== "string" || line.length > 280)) ||
+      (muted !== undefined && typeof muted !== "boolean")) throw new GroupError("invalid");
+  }
+  if ((language != null && language !== "es" && language !== "en") ||
       (theme !== undefined && theme !== null && theme !== "light" && theme !== "dark")) {
     throw new GroupError("invalid");
   }
   const people = state.people.map<Person>(person => person.email?.toLowerCase() === email
-    ? { ...person, language: language ?? person.language, theme: theme === undefined ? person.theme : theme }
+    ? { ...person, name: name ?? person.name, language: language === undefined ? person.language : language,
+        theme: theme === undefined ? person.theme : theme,
+        muted: typeof muted === "boolean" && typeof group === "string"
+          ? [...(person.muted ?? []).filter(id => id !== group), ...muted ? [group] : []] : person.muted,
+        messages: typeof line === "string" && typeof group === "string"
+          ? { ...person.messages, [group]: { ...(person.messages[group] ?? { photo: true, list: true }), line } }
+          : person.messages }
     : person);
   return { ...state, people };
 }

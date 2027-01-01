@@ -24,17 +24,17 @@ export class RequestError extends Error {
 }
 
 type Api = {
-  saveWorkout: (groupId: string, draft: Draft & { owner: string }) => Promise<Post>;
-  editWorkout: (groupId: string, postId: string, changes: Changes) => Promise<Post | null>;
-  removeWorkout: (groupId: string, postId: string) => Promise<void>;
-  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, owner?: string) => Promise<Post>;
+  saveWorkout: (groupId: string, draft: Draft & { owner: string }, author?: string) => Promise<Post>;
+  editWorkout: (groupId: string, postId: string, changes: Changes, author?: string) => Promise<Post | null>;
+  removeWorkout: (groupId: string, postId: string, author?: string) => Promise<void>;
+  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, author?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;
   rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
   openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
 };
 
-async function request(url: string, method: string, body?: FormData) {
-  const response = await fetch(url, { method, body }).catch(() => {
+async function request(url: string, method: string, body?: FormData, author?: string) {
+  const response = await fetch(url, { method, body, ...(author && { headers: { "X-Author": author } }) }).catch(() => {
     throw new RequestError("network");
   });
   if (!response.ok) {
@@ -59,15 +59,15 @@ export const photoUrl = (id: string) => `/api/photos/${encodeURIComponent(id)}`;
 export const {
   saveWorkout, editWorkout, removeWorkout, joinWorkout, leaveWorkout, rejoinWorkout, openOnce,
 }: Api = {
-  saveWorkout: async (group, draft) =>
-    (await request(workouts(group), "POST", fields(draft))).json(),
-  editWorkout: async (group, id, changes) =>
-    (await request(workouts(group, id), "PATCH", fields(changes))).json(),
-  removeWorkout: async (group, id) => {
-    await request(workouts(group, id), "DELETE");
+  saveWorkout: async (group, draft, author) =>
+    (await request(workouts(group), "POST", fields(draft), author)).json(),
+  editWorkout: async (group, id, changes, author) =>
+    (await request(workouts(group, id), "PATCH", fields(changes), author)).json(),
+  removeWorkout: async (group, id, author) => {
+    await request(workouts(group, id), "DELETE", undefined, author);
   },
   joinWorkout: async (group, id, photo, once, note, owner) =>
-    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note, owner }))).json(),
+    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note, owner }), owner)).json(),
   leaveWorkout: async (group, id) => {
     await request(workouts(group, id) + "?leave", "POST");
   },

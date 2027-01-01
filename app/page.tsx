@@ -1,3 +1,12 @@
+import { canReject, invitation } from "./api/me/confirm/invitation";
+import { identity } from "@/lib/session";
+import { membersOf } from "@/lib/domain/visibility";
+import { Button } from "@/components/ui/button";
+import { Recovery } from "@/components/people/account-options";
+import { FirstPhoto } from "@/components/people/change-photo";
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
+import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
 import { linkMetadata } from "@/lib/preview";
 import { DepartureUndo } from "@/components/groups/undo";
@@ -31,6 +40,13 @@ export async function generateMetadata({ searchParams }: PageProps<"/">) {
   return {};
 }
 
+async function HistoryLink() {
+  const { language } = await preferences();
+  return <Link className={personal.row + " " + personal.history} href="/historial">
+    {text[language].person.past}<ChevronRight aria-hidden />
+  </Link>;
+}
+
 async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const account = await currentAccount();
@@ -43,6 +59,40 @@ async function Home({ searchParams }: PageProps<"/">) {
     ? returnPath(params.returnTo)
     : typeof linked === "string" ? "/?" + new URLSearchParams({ group: linked, ...(title && { title }), tried: "1" }) : "/";
   const choose = params.local === "1" && localAccounts().length > 0;
+  const user = await identity();
+  if (!account && user && !choose) {
+    const state = user.state;
+    const owner = state.people.find(p => p.email?.toLowerCase() === user.email);
+    const group = invitation(state, user.email, path);
+    if (!group) return <Entry email={user.email} denied choose={false} error={false} path={path} />;
+    if (owner && group) {
+      const member = membersOf(state, group.id).find(m => m.id === owner.id)!;
+      const count = group.count;
+      const t = text[(await preferences()).language].person;
+      const photo = owner.photo ?? (!owner.joined ? user.picture : null) ?? null;
+      const rejectable = canReject(state, owner) && (count > 0 || !!owner.correction);
+      const history = rejectable && count > 0;
+      return <main className={personal.page + " " + personal.solo}>
+        <header className={personal.head}>
+          <form action="/api/auth/logout" method="post">
+            <IconButton type="submit" icon={ArrowLeft} label={text[(await preferences()).language].back} />
+          </form>
+          <h1>{history ? t.history(count) : t.appear}</h1>
+        </header>
+        <form action="/api/me/confirm" method="post" encType="multipart/form-data">
+          <input type="hidden" name="id" value={owner.id} />
+          <input type="hidden" name="returnTo" value={path} />
+          {history && <p>{member.name} · {group.name}</p>}
+          <div className={personal.portrait}><FirstPhoto person={{ id: owner.id, name: user.name || member.name, photo }} /></div>
+          <label className={personal.field}>{t.name}<input name="name" required pattern=".*\S.*" maxLength={40}
+            defaultValue={user.name || member.name} /></label>
+          <p>{t.applies}</p>
+          <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
+          {rejectable && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
+        </form>
+      </main>;
+    }
+  }
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
   const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
@@ -52,15 +102,19 @@ async function Home({ searchParams }: PageProps<"/">) {
     }
     const target = linked ? groups.find(group => group.id === linked)
       : params.groups ? null : soleGroup(groups, home);
-    if (target) redirect("/g/" + target.id);
+    if (target) redirect("/g/" + target.id + (linked && groups.length > 1 ? "?welcome=1" : ""));
   }
   if (account && !choose && typeof linked === "string" && linked) {
     return <Invitation group={linked} signedIn wrong={params.tried === "1"}
       title={title} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <>{notice}<Entry email={account?.email} title={linked ? title : undefined} denied={!!linked}
-      choose={choose} error={params.error === "login"} path={path} /></>;
+    return <>{notice}
+      <Entry email={account?.email} title={linked ? title : undefined} denied={!!linked}
+        choose={choose} error={params.error === "login"} path={path}>
+        {account?.person && !groups.length && <HistoryLink />}
+      </Entry>
+      {!account && !choose && <Recovery />}</>;
   }
   const { language } = await preferences();
   const t = text[language].groups;
@@ -70,6 +124,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       {notice}
       <div className={styles.row}><h1>{t.title}</h1><SignOut /></div>
       <p>{account.email}</p>
+      {account.person && <HistoryLink />}
       {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
         const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const viewer = account.person!.id;

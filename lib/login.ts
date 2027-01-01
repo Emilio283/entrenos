@@ -1,7 +1,7 @@
 import "server-only";
-import { markJoined } from "./access";
+import { groupsOf } from "./domain/visibility";
 import { startSession } from "./session";
-import { updateState } from "./state";
+import { readState } from "./state";
 
 export function localAccounts() {
   if (process.env.NODE_ENV !== "development" || !process.env.LOCAL_DATA_DIR) return [];
@@ -16,9 +16,12 @@ export function formOrigin(request: Request) {
   return request.headers.get("origin") === origin ? origin : null;
 }
 
-export async function login(email: string, path: string, origin: string) {
-  await updateState((state) => markJoined(state, email));
-  await startSession(email);
+export async function login(email: string, path: string, origin: string, name?: string, picture?: string) {
+  const state = await readState();
+  const person = state.people.find(p => p.email?.toLowerCase() === email);
+  await startSession(email, { id: person?.id, name, picture, version: person?.version ?? "" });
+  if (person && !person.name && groupsOf(state, email).length && path !== "/")
+    path = "/?returnTo=" + encodeURIComponent(path);
   return Response.redirect(new URL(path, origin), 303);
 }
 

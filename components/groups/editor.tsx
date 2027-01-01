@@ -21,7 +21,7 @@ type Props = {
 };
 
 export function Editor({ group, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t } } = useText();
+  const { t: { groups: t, person: copy } } = useText();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -59,7 +59,8 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
         if (result.error === "duplicateName") setSecond(false);
         if (response.status === 409) router.refresh();
         const code: string = result.error;
-        setError(code === "duplicateName" || code === "duplicateEmail" || code === "invalidEmail" ||
+        setError(code === "anotherGroup" || code === "isAdmin" ? copy[code] :
+          code === "duplicateEmail" ? copy.taken : code === "duplicateName" || code === "invalidEmail" ||
           code === "conflict" ? t[code] : t.failed);
         return;
       }
@@ -88,6 +89,7 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
     <Sheet open title={title} kind="bottom" onClose={back}>
       <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
         <h2>{title}</h2>
+        {person && <strong>{person.name}</strong>}
         {naming ? <input maxLength={40} value={name} aria-label={t.groupName} placeholder={t.groupName}
           aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
           <textarea rows={3} value={value} aria-label={title} autoCapitalize="none" spellCheck={false}

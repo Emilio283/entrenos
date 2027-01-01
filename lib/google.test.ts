@@ -1,4 +1,5 @@
 import "./testing/cookies";
+import { POST as confirm } from "@/app/api/me/confirm/route";
 import sharp from "sharp";
 import { GET } from "@/app/api/auth/callback/route";
 import { getSession } from "./session";
@@ -109,7 +110,7 @@ test.each([true, false])("first login succeeds with picture available: %s", asyn
   const email = "a@example.test";
   state = {
     people: [{ id: "a", email, photo: null, joined: false, messages: {}, language: null, theme: null }],
-    groups: [{ id: "g", name: "G", admins: [], types: [], people: [{ id: "a", name: "A" }] }],
+    groups: [{ id: "entrenos", name: "G", admins: [], types: [], people: [{ id: "a", name: "A" }] }],
     workouts: [],
   };
   claims.picture = "https://lh3.googleusercontent.com/a/test";
@@ -121,7 +122,11 @@ test.each([true, false])("first login succeeds with picture available: %s", asyn
     return new Response(new Uint8Array(image));
   });
   const response = await GET(new Request(callback));
-  expect(response.headers.get("location")).toBe(origin + "/?group=entrenos");
+  expect(new URL(response.headers.get("location")!).searchParams.get("returnTo")).toBe("/?group=entrenos");
+  expect(await getSession()).toBeNull();
+  const accepted = await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
+    body: new URLSearchParams({ id: "a", name: "A", returnTo: "/?group=entrenos" }) }));
+  expect(accepted.status).toBe(303);
   expect(await getSession()).toEqual({ email });
   expect(state.people[0].joined).toBe(true);
   expect(state.people[0].photo).toEqual(available ? expect.stringMatching(/^\/api\/people\/photos\//) : null);

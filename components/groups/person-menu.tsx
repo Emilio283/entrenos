@@ -10,7 +10,7 @@ import { menuIndex } from "../ui/menu";
 import { Overlay } from "../ui/overlay";
 import styles from "./groups.module.css";
 
-export type Row = Member & { email: string | null; admin: boolean; self: boolean };
+export type Row = Member & { undo?: string; email: string | null; admin: boolean; self: boolean };
 export type PersonAction = "edit" | "remove" | "promote" | "demote";
 
 export function PersonMenu({ person, select }: { person: Row; select: (action: PersonAction) => void }) {
@@ -45,6 +45,8 @@ export function PersonMenu({ person, select }: { person: Row; select: (action: P
           <button role="menuitem" onClick={() => choose(action)}>
             <Icon aria-hidden />{person.self ? t.stepDown : t[action]}
           </button>
+          {person.joined && !person.self && !person.admin &&
+            <button role="menuitem" onClick={() => choose("edit")}><Pencil aria-hidden />{labels.person.change}</button>}
           {!person.self && <button role="menuitem" className={styles.danger} onClick={() => choose("remove")}>
             <UserMinus aria-hidden />{t.remove}
           </button>}

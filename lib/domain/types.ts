@@ -8,6 +8,10 @@ export type Language = "es" | "en";
 export type Theme = "light" | "dark";
 
 export type Person = {
+  version?: string;
+  name?: string;
+  muted?: string[];
+  correction?: { id: string; group: string; by: string; old: string; at: string };
   bellReadAt?: string;
   bellDeferred?: Record<string, string>;
   id: string;
