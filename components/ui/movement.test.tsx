@@ -1,7 +1,8 @@
 import { Sheet } from "./sheet";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
-import { X } from "lucide-react";
+import { Pencil, Trash2, UserMinus, X } from "lucide-react";
+import { menuRows } from "./menu";
 import { motion, reducedMotion } from "./motion";
 import { Button } from "./button";
 import { IconButton } from "./icon-button";
@@ -97,4 +98,12 @@ it("leaves the card available when an action declines confirmation", async () =>
   const lock = { current: false };
   expect(await submitOnce(lock, () => false)).toBe(false);
   expect(lock.current).toBe(false);
+});
+
+it("puts destructive actions last while preserving the caller's order", () => {
+  const items = [Trash2, Pencil, UserMinus, X].map(icon => ({ icon, label: String(icon), onSelect: vi.fn() }));
+  const rows = menuRows(items);
+  expect(rows.map(row => row.icon)).toEqual([Pencil, X, Trash2, UserMinus]);
+  expect(rows.map(row => row.danger)).toEqual([false, false, true, true]);
+  expect(items[0].icon).toBe(Trash2);
 });

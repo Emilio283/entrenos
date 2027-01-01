@@ -6,7 +6,7 @@ import { closeForLink } from "@/components/ui/track-back";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
 import { ArrowLeft, Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
-import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useDesktop } from "../group/phone-only";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider } from "@/components/group/context";
@@ -38,11 +38,11 @@ export function when(at: string, locale: string, now = new Date()) {
 }
 
 type Invitations = Inbox["invitations"];
-type Pending = boolean | { id: string; from: string };
+type Pending = boolean | { id: string };
 
-export function invitationStatus(items: Invitations, pending: Pending, pathname: string) {
+export function invitationStatus(items: Invitations, pending: Pending, navigating: boolean) {
   if (typeof pending === "boolean") return { items, busy: pending };
-  if (pending.from === pathname) return { items, busy: true };
+  if (navigating) return { items, busy: true };
   return { items: items.filter(i => i.id !== pending.id), busy: false };
 }
 
@@ -57,6 +57,7 @@ const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
   arrival: number; unread: number; dot: boolean; shortcut: ReactNode;
   linked: (id: string) => ReactNode;
+  dashboardNotice: ReactNode;
 } | null>(null);
 
 export function useBellOpen() {
@@ -72,15 +73,21 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
     <button data-press="" type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
       aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
       onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
-      <BellIcon key={controls?.arrival} className={controls?.arrival ? styles.ring : undefined} aria-hidden size={22} strokeWidth={1.75} />
+      <span className={styles.symbol}>
+        <BellIcon key={controls?.arrival} className={controls?.arrival ? styles.ring : undefined} aria-hidden size={22} strokeWidth={1.75} />
+        {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
+      </span>
       {label && <span data-label>{t.responses.bell}</span>}
-      {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
     </button>
   </div>;
 }
 
 export function LinkedInvitation({ id }: { id: string }) {
   return useContext(Controls)?.linked(id) ?? null;
+}
+
+export function DashboardNotice() {
+  return useContext(Controls)?.dashboardNotice ?? null;
 }
 
 export function InvitationShortcut() {
@@ -116,7 +123,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const router = useRouter();
   const [items, setInvitations] = useState(initial);
   const [pending, setPending] = useState<Pending>(false);
-  const { items: invitations, busy } = invitationStatus(items, pending, pathname);
+  const [navigating, startNavigation] = useTransition();
+  const { items: invitations, busy } = invitationStatus(items, pending, navigating);
   if (invitations !== items) {
     setInvitations(invitations);
     setPending(false);
@@ -259,8 +267,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       if (!result.ok) throw new Error();
       const { group } = await result.json();
       if (action === "accept") {
-        setPending({ id, from: pathname });
-        navigate("/g/" + encodeURIComponent(group));
+        setPending({ id });
+        startNavigation(() => navigate("/g/" + encodeURIComponent(group)));
         return;
       }
       if (action === "defer") {
@@ -291,8 +299,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     </section>;
   }
 
-  return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked }}>
-    {children}
+  const dashboard = sidebar && /^\/g\/[^/]+\/?$/.test(pathname);
+  const card = <>
     {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar} role="alert">{t.groups.inactive}</section>}
     {showing && error !== "inactive" && <section className={styles.card} data-sidebar={sidebar} aria-live="polite">
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
@@ -302,6 +310,10 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         </button>}
       {error && <small role="alert">{t.saveFailed}</small>}
     </section>}
+  </>;
+  return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, dashboardNotice: dashboard && card }}>
+    {children}
+    {!dashboard && card}
     <div className={styles.anchor} data-sidebar={sidebar}>
     <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>

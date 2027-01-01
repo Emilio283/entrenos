@@ -13,8 +13,18 @@ it("keeps group overflow text out of the avatar circles", () => {
 });
 
 it("uses the destructive label colour for the icon too", () => {
-  expect(css).toMatch(/\.item:has\([^{}]+\)\s*\{[^}]*--item-icon: currentColor/);
-  expect(css).toContain("color: var(--item-icon, var(--secondary-text))");
+  expect(css).toContain('.item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }');
+  expect(css).not.toMatch(/\.item svg\s*\{[^}]*color:/);
+});
+
+it("anchors the compact menu at every width with matching entry and exit", () => {
+  const menu = css.slice(css.indexOf(".menu {"));
+  expect(menu).not.toContain("@media");
+  expect(menu).toContain("position: fixed");
+  expect(menu).toContain("min(270px, 100vw - 16px)");
+  expect(menu).toContain("transform var(--surface) var(--arrive)");
+  expect(menu.match(/scale\(\.62, \.28\)/g)).toHaveLength(2);
+  expect(css).toContain(".item + .item { border-top: 1px solid var(--divider)");
 });
 
 it("keeps tabular digits when controls reset their font", () => {
