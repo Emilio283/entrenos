@@ -4,7 +4,7 @@ import { dismiss, locate, slidesFor, access } from "./story";
 
 const photo = { id: "a", by: "me", once: true, seenBy: [], opened: false };
 const post: Post = {
-  id: "first", photos: [photo, { ...photo, id: "b" }], people: ["me"],
+  id: "first", notes: [], photos: [photo, { ...photo, id: "b" }], people: ["me"],
   type: "gym", date: "", createdAt: "", mine: true,
 };
 const slides = slidesFor([post, { ...post, id: "second", photos: [] }]);
