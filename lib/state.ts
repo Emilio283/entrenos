@@ -32,7 +32,7 @@ async function legacyState(): Promise<State> {
     groups: [{
       id: HOME_GROUP,
       name: "Entrenos",
-      adminEmail: null,
+      admins: [],
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
       types: standardTypes,
     }],
