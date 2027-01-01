@@ -20,8 +20,8 @@ export function ChangePhoto() {
   const [busy, saving] = useState(false);
   return <>
     <button className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
-      <Avatar person={me} size={80} />
-      <Camera aria-hidden size={22} strokeWidth={1.75} />
+      <Avatar person={me} size={64} />
+      <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
     </button>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
       {open && <Editor busy={busy} saving={saving} close={() => show(false)} />}
@@ -112,24 +112,26 @@ function Editor({ busy, saving, close }: Props) {
       {me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
       <Button disabled={!image || busy} onClick={() => save()}>{t.save}</Button>
     </div>
-    <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
-      onKeyDown={e => {
-        const x = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
-        const y = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
-        if (x || y) { e.preventDefault(); pan(x/40,y/40); }
-      }}
-      onPointerDown={e => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x:e.clientX, y:e.clientY };
-      }}
-      onPointerMove={e => {
-        if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-        const width = e.currentTarget.clientWidth;
-        pan((e.clientX-drag.current.x)/width,(e.clientY-drag.current.y)/width);
-        drag.current = { x:e.clientX, y:e.clientY };
-      }}
-      onLostPointerCapture={() => drag.current = null} />
-    {!image && <Avatar person={{...me, photo:null}} size={80} />}
+    <div className={s.square}>
+      <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
+        onKeyDown={e => {
+          const x = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+          const y = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+          if (x || y) { e.preventDefault(); pan(x/40,y/40); }
+        }}
+        onPointerDown={e => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x:e.clientX, y:e.clientY };
+        }}
+        onPointerMove={e => {
+          if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          const width = e.currentTarget.clientWidth;
+          pan((e.clientX-drag.current.x)/width,(e.clientY-drag.current.y)/width);
+          drag.current = { x:e.clientX, y:e.clientY };
+        }}
+        onLostPointerCapture={() => drag.current = null} />
+      {!image && <Avatar person={{...me, photo:null}} size={64} />}
+    </div>
     <div>
       <IconButton label={t.gallery.take} icon={Camera} disabled={busy} onClick={() => camera.current?.click()} />
       <input hidden type="file" accept="image/*" capture="user" ref={camera} onChange={e => select(e.target)} />

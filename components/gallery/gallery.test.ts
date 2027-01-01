@@ -117,3 +117,11 @@ it("includes a new month across time zones and extends back to the oldest workou
   expect(albumMonths(history.slice(0,1), "2027-02-01")).toEqual(["2027-02","2027-01"]);
   expect(albumMonths(history.slice(0,1), "2026-12-31")).toEqual(["2027-01","2026-12"]);
 });
+
+it("starts the desktop album with two whole rows and extends it without skipping the last partial row", () => {
+  const list = Array.from({ length: 31 }, (_, i) => ({ ...posts[0], id: String(i) }));
+  expect(page(list, 1, 9)).toEqual(list.slice(0,18));
+  expect(page(list, 2, 9)).toEqual(list.slice(0,27));
+  expect(page(list, 3, 9)).toEqual(list);
+  expect(page(list, 1, 10)).toEqual(list.slice(0,20));
+});

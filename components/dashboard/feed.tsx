@@ -1,19 +1,13 @@
 import type { ComponentType } from "react";
 import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
-import { ParticipantNames } from "@/components/group/participant-names";
-import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
-import { Attach } from "@/components/day/attach";
-import { canAttach } from "@/components/news/rules";
 import type { OpenStory } from "@/components/news/viewer";
-import { PostMenu } from "@/components/post/post-menu";
-import { Faces } from "@/components/ui/faces";
 import type { Post } from "@/lib/domain/posts";
 import { Thumbnail } from "@/components/news/thumbnail";
-import dayStyles from "@/components/day/day.module.css";
+import { DayPost } from "@/components/day/post";
 import s from "./dashboard.module.css";
 
 export type Social = {
@@ -61,44 +55,21 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
 }
 
 export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
-  const { history, me } = useGroup();
+  const { timeZone } = useGroup();
   const { t } = useText();
-  const { nameOf } = useTypes();
-  const { stamp, time } = useDates();
   return (
     <section className={s.daily}>
       {!!news.length && <Recent news={news} open={open} />}
       <DayNavigation date={day} select={move} compact />
       {!list.length && <p>{t.day.empty}</p>}
-      {list.map(post => {
-        const people = participants(post.people, history);
-        const fresh = news.some(item => item.id === post.id);
-        return <article key={post.id}>
-          <div className={dayStyles.row}>
-            <Faces people={people} />
-            <div className={s.names}><ParticipantNames people={people} /></div>
-            <small>{nameOf(post.type)}</small>
-            <PostMenu post={post} onEdit={() => edit(post)} />
-          </div>
-          <div className={dayStyles.media}>
-            <div className={dayStyles.photos}>
-              {(post.photos.length ? post.photos : [undefined]).map(photo => {
-                const note = photo ? post.notes.find(item => item.by === photo.by) : post.notes[0];
-                return <button key={photo?.id ?? post.id} className={dayStyles.tile}
-                  onClick={() => open({ posts: list, start: { post: post.id, photo: photo?.id } })}>
-                  <Thumbnail post={post} photo={photo} />
-                  {!photo?.once && (note || !photo) && <span className={s.caption}>{note?.text ?? nameOf(post.type)}</span>}
-                </button>;
-              })}
-              <time className={dayStyles.stamp} dateTime={post.createdAt}>
-                {stamp(day)} · {time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}
-              </time>
-            </div>
-            {canAttach(post, me.id) && <Attach postId={post.id} />}
-          </div>
+      {list.map(post => (
+        <DayPost key={post.id} post={post} desktop timeZone={timeZone}
+          fresh={news.some(item => item.id === post.id)}
+          onEdit={() => edit(post)}
+          open={photo => open({ posts: list, start: { post: post.id, photo } })}>
           {Responses && <Responses post={post} posts={list} />}
-        </article>;
-      })}
+        </DayPost>
+      ))}
     </section>
   );
 }

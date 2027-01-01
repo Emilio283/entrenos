@@ -1,8 +1,8 @@
 const es = {
   previous: "Día anterior",
   next: "Día siguiente",
+  gallery: "Galería",
   empty: "Sin entrenos",
-  add: "Agregar mi foto",
   mine: "Mi foto",
   fresh: "Nuevo",
   count: (n: number) => `${n.toLocaleString("es-UY")} ${n === 1 ? "nueva" : "nuevas"}`,
@@ -12,8 +12,8 @@ const es = {
 const en: typeof es = {
   previous: "Previous day",
   next: "Next day",
+  gallery: "Gallery",
   empty: "No workouts",
-  add: "Add my photo",
   mine: "My photo",
   fresh: "New",
   count: n => `${n.toLocaleString("en-US")} new`,

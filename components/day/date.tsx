@@ -6,10 +6,10 @@ import { IconButton } from "@/components/ui/icon-button";
 import { addDays } from "@/lib/data";
 import styles from "./day.module.css";
 
-export function useDates() {
+export function useDates(zone?: string) {
   const { today, timeZone } = useGroup();
   const { t, locale } = useText();
-  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
+  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: zone ?? timeZone });
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return {
     time: (at: string) => clock.format(new Date(at)),
