@@ -157,6 +157,9 @@ dialog[data-kind="menu"]:has(> .menu) {
   color: var(--primary-text);
   overflow-wrap: anywhere;
 }
+@media (min-width: 900px) {
+  .settings > .page { padding-top: 24px; }
+}
 @media (min-width: 768px) {
   .page { padding: 52px 24px 100px; }
   .page.landing { max-width: 1140px; }

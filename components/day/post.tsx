@@ -36,7 +36,7 @@ function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "f
       <span className={s.portrait}>
         <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
       </span>
-      <span><b>{author?.name} · {time}</b><br />{state}</span>
+      <span>{post.people.length > 1 && <><b>{author?.name}</b><br /></>}{state}</span>
     </button>
   );
 }
