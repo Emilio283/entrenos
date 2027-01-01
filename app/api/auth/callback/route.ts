@@ -7,7 +7,7 @@ import { updateState } from "@/lib/state";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   try {
-    const { email, path, change, name, picture } = await finishGoogle(url);
+    const { email, path, change, name, picture, invite } = await finishGoogle(url);
     if (change) {
       const account = await currentAccount();
       if (account?.person?.id !== change.id || account.email !== change.email) throw new Error("Session changed");
@@ -21,12 +21,12 @@ export async function GET(request: Request) {
         if (owner?.email?.toLowerCase() !== change.email || owner.version !== account.person?.version)
           throw new Error("Session changed");
         if (state.people.some(p => p.id !== change.id && p.email?.toLowerCase() === email)) return state;
-        return assignEmail(state, change.id, email);
+        return assignEmail(state, change.id, email, "verified");
       });
       if (!updated.people.some(p => p.id === change.id && p.email === email))
         return Response.redirect(new URL(path + "#taken", url.origin), 303);
     }
-    return await login(email, path, url.origin, name, picture);
+    return await login(email, path, url.origin, name, picture, invite);
   } catch (error) {
     return loginError(url.origin, error);
   }

@@ -3,8 +3,10 @@ import { after } from "next/server";
 import { updateState } from "@/lib/state";
 import { bootstrapAdmin, currentAccount, requireAdmin, requireMember } from "@/lib/access";
 import { administers, enter, hasEntered, pending } from "@/lib/domain/groups";
-import { groupsOf, membersOf } from "@/lib/domain/visibility";
+import { countFor } from "@/lib/domain/workouts";
+import { groupsOf, membersOf, workoutsIn } from "@/lib/domain/visibility";
 import { typesIn } from "@/lib/domain/group-types";
+import type { Row } from "./person-menu";
 import { Admin } from "./admin";
 
 export async function Management({ id, view = false, leave }: { id: string; leave?: boolean; view?: boolean }) {
@@ -14,16 +16,30 @@ export async function Management({ id, view = false, leave }: { id: string; leav
   if (account && "me" in access && pending(access.me)) after(() => updateState(current => enter(current, id, account)));
   const email = account && administers(state, group, account, bootstrapAdmin(id, account))
     ? account : undefined;
-  const people = membersOf(state, id).map(member => {
+  const members = membersOf(state, id);
+  const workouts = email && members.some(m => !state.people.find(p => p.id === m.id)?.email) ? workoutsIn(state, id) : [];
+  const people: Row[] = members.map(member => {
     const profile = email ? state.people.find(person => person.id === member.id) : undefined;
     const address = profile?.email ?? null;
     const c = profile?.correction;
     const undo = c?.group === id && canUndoEmail(c.at) ? c.id : undefined;
     const self = "me" in access ? member.id === access.me.id : address?.toLowerCase() === email;
     const admin = group.admins.includes(member.id) || (!group.admins.length && self && !!email);
-    return { ...member, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
+    const count = email && !address ? countFor(workouts, member.id) : undefined;
+    return { ...member, count, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
   }).sort((a, b) => Number(b.self) - Number(a.self));
+  if (email) {
+    for (const invite of group.invitations ?? []) {
+      const person = state.people.find(p => p.id === invite.person);
+      if (!person || person.email?.toLowerCase() !== invite.email) continue;
+      people.push({ id: person.id, invitation: invite.id, name: invite.name, photo: null,
+        email: invite.email, joined: !!person.name, admin: false, self: false });
+    }
+  }
   const types = !email ? undefined : typesIn(state, group).filter(type => type.own);
   const names = email ? groupsOf(state, email).map(item => item.name) : [];
-  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names} />;
+  const self = people.find(member => member.self);
+  const viewer = self && state.people.find(person => person.id === self.id);
+  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names}
+    line={viewer?.messages[id]?.line} muted={viewer?.muted?.includes(id)} />;
 }

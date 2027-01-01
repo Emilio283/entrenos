@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useText } from "@/components/language";
 import styles from "./controls.module.css";
 
-type Offer = (text: string, undo: () => void | Promise<void>) => void;
+type Offer = (text: string, undo?: () => void | Promise<void>) => void;
 type Notice = { id: number; text: string; undo?: Parameters<Offer>[1]; expires: number };
 
 const Context = createContext<Offer>(() => {});

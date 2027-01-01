@@ -1,8 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft, ChevronRight, ImageMinus, LogOut, Mail, UserMinus } from "lucide-react";
+import { ArrowLeft, ChevronRight, ImageMinus, LogOut, Mail } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
@@ -23,13 +22,12 @@ export function Heading({ title, back, children }: { title: string; back: () => 
 
 export function Options({ close, account, remove }: { close: () => void; account: () => void; remove: () => void }) {
   const { t } = useText();
-  const { id, name, me } = useGroup();
+  const { me } = useGroup();
   return <Overlay title={t.person.options} kind="menu" onClose={close}>
     <div className={s.menu}>
       <div className={s.identity}><Avatar person={me} size={44} />{me.name}</div>
       <button onClick={account}><Mail aria-hidden />{t.person.switch}</button>
       {me.photo && <button onClick={remove}><ImageMinus aria-hidden />{t.gallery.remove}</button>}
-      <Link href={"/g/" + id + "/admin?view=people&leave=1"}><UserMinus aria-hidden />{t.person.leave(name)}</Link>
       <form action="/api/auth/logout" method="post"><button><LogOut aria-hidden />{t.logout}</button></form>
     </div>
   </Overlay>;

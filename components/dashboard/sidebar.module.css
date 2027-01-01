@@ -70,5 +70,5 @@
   .bar { padding-inline: 10px; }
   .bar .row, .bar .brand { padding: 0; justify-content: center; }
   .brand svg { width: 28px; height: 28px; }
-  .brand span, .row span { display: none; }
+  .brand span, a.row span, .row [data-label] { display: none; }
 }

@@ -20,7 +20,9 @@ export function EmailUndo({ id, mine, done }: { id: string; mine?: boolean; done
         else done?.();
         router.refresh();
       } catch (error) {
-        report(error instanceof RequestError && error.code === "duplicateEmail" ? t.person.taken : t.saveFailed);
+        const code = error instanceof RequestError ? error.code : "";
+        report(code === "anotherGroup" || code === "isAdmin" ? t.person[code] :
+          code === "duplicateEmail" ? t.person.taken : t.saveFailed);
         wait(false);
       }
     }}>{t.ui.undo}</button>

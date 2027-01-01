@@ -27,8 +27,7 @@ export default async function ProfilePage({ params }: Props) {
       count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
     }))} />
     <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
-      {account && <Account {...account} originalName={viewer.name} language={viewer.language}
-        line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />}
+      {account && <Account {...account} originalName={viewer.name} language={viewer.language} />}
     </Screen>
   </ProfileSettings>;
 }

@@ -37,8 +37,13 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+.anchor > dialog[data-kind="panel"] {
+  --left: calc(50% - 190px);
+  --top: 56px;
+}
+
 .anchor[data-sidebar=true] > dialog[data-kind=panel] {
-  inset: 0 auto 0 var(--sidebar-width);
+  inset: 0 auto 0 200px;
   width: 380px;
   height: 100dvh;
   max-height: none;
@@ -46,6 +51,10 @@
   border-right: 1px solid var(--divider);
   border-radius: 0;
   box-shadow: 8px 0 22px #0002;
+}
+
+@media (width < 1024px) {
+  .anchor[data-sidebar=true] > dialog[data-kind=panel] { left: 72px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -133,3 +142,70 @@
   background: var(--wash);
   color: var(--secondary-text);
 }
+
+.dot {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.card {
+  position: fixed;
+  z-index: 5;
+  inset: max(56px, env(safe-area-inset-top)) 12px auto;
+  margin: auto;
+  max-width: 388px;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  box-shadow: 0 10px 35px #0003;
+  max-height: calc(100dvh - 170px);
+  overflow: auto;
+  line-height: 1.35;
+}
+
+body:has([data-opening-invitation], dialog[open], fieldset[aria-busy="true"], section[aria-busy="true"]) .card { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: drop .24s ease-out; }
+}
+@keyframes drop { from { transform: translateY(-135%); } }
+
+.invite { border-top: 1px solid var(--divider); padding: 16px 0; }
+.line, .shortcut, .choices {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary-text);
+  text-align: left;
+}
+
+.line { width: 100%; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.line > :is(div, span) { flex: 1; min-width: 0; }
+.line:only-child { min-height: 44px; font-weight: 600; }
+.line small, .invite .line small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--secondary-text);
+}
+
+.choices { justify-content: flex-end; margin-top: 12px; }
+.choices button { padding: 0 15px; min-width: 0; border-radius: 12px; }
+.choices button[data-kind="quiet"] {
+  background: transparent;
+  color: var(--secondary-text);
+  font-weight: 500;
+  font-size: 15px;
+}
+.card [role="alert"] { color: var(--error); }
+button.shortcut { font-weight: 600; width: 100%; min-height: 64px; justify-content: space-between; border-bottom: 1px solid var(--divider); }
+.notice:has(> svg:last-child) { grid-template-columns: 32px minmax(0,1fr) 22px; min-height: 82px; }
+.notice:has(> svg:last-child)::before { top: 34px; }
+.notice > svg:last-child { color: var(--secondary-text); }

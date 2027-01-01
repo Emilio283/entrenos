@@ -11,7 +11,6 @@ export default async function SettingsPage({ params }: PageProps<"/g/[group]/aju
   const account = profileAccount(me.id, viewer);
   if (!viewer || !account) notFound();
   return <ProfileSettings key={group}>
-    <Account page {...account} originalName={viewer.name} language={viewer.language}
-      line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />
+    <Account page {...account} originalName={viewer.name} language={viewer.language} />
   </ProfileSettings>;
 }

@@ -5,6 +5,7 @@ import { verifiedIdentity } from "./google-token";
 
 type Change = { id: string; email: string; step: "current" | "new" };
 type Login = {
+  invite?: string;
   change?: Change;
   state: string;
   nonce: string;
@@ -21,7 +22,7 @@ export function returnPath(input: string | null) {
   const base = "https://example.invalid";
   if (!URL.canParse(input, base)) return "/";
   const url = new URL(input, base);
-  if (url.origin !== base || url.pathname.startsWith("//")) return "/";
+  if (url.origin !== base || url.pathname.startsWith("//") || url.searchParams.has("invite")) return "/";
   return url.pathname + url.search + url.hash;
 }
 
@@ -34,10 +35,10 @@ function credentials() {
 
 const random = () => randomBytes(32).toString("base64url");
 
-export async function beginGoogle(origin: string, path: string | null, change?: Change) {
+export async function beginGoogle(origin: string, path: string | null, change?: Change, invite?: string) {
   const { client_id } = credentials();
   const login = {
-    change, state: random(),
+    change, invite, state: random(),
     nonce: random(),
     verifier: random(),
     redirect: origin + "/api/auth/callback",
@@ -85,5 +86,5 @@ export async function finishGoogle(callback: URL) {
   if (!response.ok) throw new Error("Code exchange failed");
   const token = await response.json();
   const profile = await verifiedIdentity(token.id_token, client.client_id, login.nonce);
-  return { ...profile, path: login.path, change: login.change };
+  return { ...profile, path: login.path, change: login.change, invite: login.invite };
 }

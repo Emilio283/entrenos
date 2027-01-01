@@ -20,7 +20,7 @@ import { Feed } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[] };
+type Props = { posts: Post[]; welcome?: React.ReactNode };
 
 export function useUpload(posts: Post[], move: (date: string) => void) {
   const router = useRouter();
@@ -45,7 +45,7 @@ export function useUpload(posts: Post[], move: (date: string) => void) {
   return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
 }
 
-export function Dashboard({ posts }: Props) {
+export function Dashboard({ posts, welcome }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -112,6 +112,7 @@ export function Dashboard({ posts }: Props) {
           if (file) void capture(file);
         }} />
       </header>
+      {welcome}
       {error && <p role="alert">{error}</p>}
       {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>

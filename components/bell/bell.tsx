@@ -2,10 +2,14 @@
 
 import { EmailUndo } from "@/components/people/email-undo";
 import Image from "next/image";
-import { ArrowLeft, Bell as BellIcon, Eye } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { closeForLink } from "@/components/ui/track-back";
+import { usePathname, useRouter } from "next/navigation";
+import { peopleHref } from "@/components/groups/panel";
+import { ArrowLeft, Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
+import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDesktop } from "../group/phone-only";
 import { Avatar } from "@/components/avatar";
-import { GroupProvider, useGroup } from "@/components/group/context";
+import { GroupProvider } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,16 +33,87 @@ export function when(at: string, locale: string, now = new Date()) {
   return date.toLocaleDateString(locale, { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 
-export function Bell({ label, className = "", onOpenChange }: {
-  label?: boolean; className?: string; onOpenChange?: (open: boolean) => void;
-} = {}) {
-  const group = useGroup();
+type Invitations = Inbox["invitations"];
+type AnswerError = { ids: string[]; inactive: boolean };
+
+export function invitationError(error: AnswerError | undefined, items: Invitations) {
+  if (!error || items.length !== error.ids.length || items.some((item, i) => item.id !== error.ids[i])) return;
+  return error.inactive ? "inactive" : "failed";
+}
+
+const Controls = createContext<{
+  button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
+  unread: number; dot: boolean; shortcut: ReactNode;
+} | null>(null);
+
+export function useBellOpen() {
+  return !!useContext(Controls)?.open;
+}
+
+export function Bell({ label, className = "" }: { label?: boolean; className?: string } = {}) {
+  const controls = useContext(Controls);
+  const { t, locale } = useText();
+  const unread = controls?.unread ?? 0;
+  const number = unread.toLocaleString(locale);
+  return <div className={styles.anchor}>
+    <button type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
+      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
+      onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
+      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      {label && <span data-label>{t.responses.bell}</span>}
+      {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
+    </button>
+  </div>;
+}
+
+export function InvitationShortcut() {
+  return useContext(Controls)?.shortcut ?? null;
+}
+
+type Action = "accept" | "defer" | "decline";
+
+function InviteRow({ item, inside, busy, answer }: {
+  item: Invitations[number]; inside: boolean; busy: boolean; answer: (id: string, action: Action) => void;
+}) {
+  const { t: { groups: copy } } = useText();
+  return <>
+    <div className={styles.line}>
+      <Avatar person={{ name: item.by, photo: null }} size={inside ? 32 : 40} />
+      <div>{copy.invited(item.by.trim().split(/\s+/)[0])} <b>{item.group}</b>
+        {item.count > 0 && <small>{copy.history(item.count)}</small>}
+      </div>
+    </div>
+    <div className={styles.choices}>
+      <Button kind="quiet" disabled={busy} onClick={() => answer(item.id, inside ? "decline" : "defer")}>
+        {inside ? copy.decline : copy.later}
+      </Button>
+      <Button disabled={busy} onClick={() => answer(item.id, "accept")}>{copy.join}</Button>
+    </div>
+  </>;
+}
+
+export function BellProvider({ person, today, timeZone, initial, children }: {
+  person: string; today: string; timeZone?: string; initial: Invitations; children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [invitations, setInvitations] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [failure, setError] = useState<AnswerError>();
+  const error = invitationError(failure, invitations);
+  useEffect(() => {
+    if (!failure) return;
+    const timer = setTimeout(() => setError(undefined), 6000);
+    return () => clearTimeout(timer);
+  }, [failure]);
   const { t, locale } = useText();
   const copy = t.responses;
+  const [newEntry, setNewEntry] = useState(false);
   const [count, setCount] = useState(0);
   const [list, setList] = useState<Inbox>();
   const [open, setOpen] = useState(false);
-  const [wide, setWide] = useState(false);
+  const wide = useDesktop();
+  const sidebar = wide && pathname.startsWith("/g/");
   const [selected, select] = useState<Notice>();
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -48,12 +123,24 @@ export function Bell({ label, className = "", onOpenChange }: {
     const current = ++version.current;
     try {
       const response = await fetch("/api/me/bell", { method: mark ? "POST" : "GET" });
+      if ((response.status === 403 || response.status === 401) && current === version.current) {
+        setList(undefined);
+        setInvitations([]);
+        setNewEntry(false);
+        setCount(0);
+        setOpen(false);
+        return [];
+      }
       if (!response.ok) throw new Error();
-      const data = await response.json();
+      const data: Inbox & { newEntry?: boolean } = await response.json();
       if (current === version.current) {
+        const items = data.invitations ?? [];
+        setInvitations(mark ? items.map(i => ({ ...i, deferred: true })) : items);
+        setNewEntry(!mark && !!data.newEntry);
         if (mark) setList(data);
         setCount(mark ? 0 : data.unread);
         setFailed(false);
+        return items;
       }
     } catch {
       if (current === version.current) {
@@ -64,7 +151,7 @@ export function Bell({ label, className = "", onOpenChange }: {
   }, []);
 
   useEffect(() => {
-    if (open) return;
+    if (open || busy) return;
     function refresh() { if (!document.hidden) load(false); }
     refresh();
     window.addEventListener("focus", refresh);
@@ -73,13 +160,14 @@ export function Bell({ label, className = "", onOpenChange }: {
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [open, load]);
+  }, [open, busy, load, pathname]);
 
-  const unread = open ? 0 : count;
+  const unread = open ? 0 : count + invitations.length;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
-  const me = source?.members.find(m => m.id === group.me.id);
-  const detail = !!(label && source && selected && me);
+  const me = source?.members.find(m => m.id === person);
+
+  const detail = !!(source && selected && me);
 
   useLayoutEffect(() => {
     if (!open || detail || !notice.current) return;
@@ -91,40 +179,114 @@ export function Bell({ label, className = "", onOpenChange }: {
     notice.current = null;
     select(undefined);
     setOpen(false);
-    onOpenChange?.(false);
+    setError(undefined);
     setList(undefined);
   }
 
-  return <div className={styles.anchor} data-sidebar={label}>
-    <button type="button" ref={button} className={styles.bell + " " + className} aria-haspopup="dialog" aria-expanded={open}
-      aria-label={unread ? copy.unread(number.format(unread)) : copy.bell}
-      onClick={event => {
-        if (open) return close();
-        event.currentTarget.focus({ preventScroll: true });
-        setWide(window.matchMedia("(min-width: 900px)").matches);
-        setOpen(true);
-        onOpenChange?.(true);
-        load(true);
-      }}>
-      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
-      {label && <span>{copy.bell}</span>}
-      {!!unread && <sup>{number.format(unread)}</sup>}
-    </button>
-    <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
+  useEffect(() => {
+    if (!detail) return;
+    function back(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+      if (!event.target.closest("dialog")?.querySelector("[data-inline]")) return;
+      event.preventDefault();
+      select(undefined);
+    }
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [detail]);
+
+  const showing = !open && invitations.some(i => !i.deferred);
+  function show() {
+    if (open) return close();
+    setOpen(true);
+    setError(undefined);
+    setBusy(true);
+    void load(true).finally(() => setBusy(false));
+  }
+
+  function navigate(path: string) {
+    if (open) {
+      closeForLink(close);
+      router.replace(path);
+    } else router.push(path);
+  }
+
+  async function answer(id: string, action: Action) {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    ++version.current;
+    try {
+      const result = await fetch("/api/me/invitations", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
+      });
+      if (!result.ok) throw new Error();
+      const { group } = await result.json();
+      if (action === "accept") {
+        setInvitations(items => items.filter(i => i.id !== id));
+        setBusy(false);
+        navigate("/g/" + encodeURIComponent(group));
+        return;
+      }
+      if (action === "defer") setInvitations(items => items.map(i => i.id === id ? { ...i, deferred: true } : i));
+      else {
+        setInvitations(items => items.filter(i => i.id !== id));
+        if (invitations.length === 1) close();
+      }
+    } catch {
+      const current = await load(false) ?? invitations;
+      setError({ ids: current.map(i => i.id), inactive: !current.some(i => i.id === id) });
+    }
+    setBusy(false);
+  }
+
+  const dot = !!invitations.length || newEntry;
+  const arrow = <ChevronRight aria-hidden size={22} strokeWidth={1.75} />;
+  const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
+    {t.groups.invites(invitations.length)}{arrow}
+  </button>;
+  return <Controls value={{ button, show, open, unread, dot, shortcut }}>
+    {children}
+    {!open && error === "inactive" && <section className={styles.card} role="alert">{t.groups.inactive}</section>}
+    {showing && error !== "inactive" && <section className={styles.card} aria-live="polite">
+      {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
+        <button type="button" className={styles.line} onClick={show}>
+          <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
+          <span>{t.groups.invites(invitations.length)}</span>{arrow}
+        </button>}
+      {error && <small role="alert">{t.saveFailed}</small>}
+    </section>}
+    <div className={styles.anchor} hidden={!open} data-sidebar={sidebar}>
+    <Sheet anchor={button} title={sidebar ? copy.bell : t.groups.notices} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>
       <h2 className={styles.heading}>
         {detail ? <>
           <IconButton autoFocus icon={ArrowLeft} label={t.back} onClick={() => select(undefined)} />
           <span>{source.name}</span>
-        </> : copy.bell}
+        </> : sidebar ? copy.bell : t.groups.notices}
       </h2>
       <div className={styles.list} inert={detail}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
+        {error && <p role="alert">{error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
+        {invitations.map(item => <div key={item.id} className={styles.invite}>
+          <InviteRow item={item} inside busy={busy} answer={answer} />
+        </div>)}
+        {list?.entries.map(entry => {
+          const origin = list.groups.find(g => g.id === entry.group);
+          if (!origin || !entry.who) return null;
+          return <button key={entry.id} type="button" className={styles.notice} data-new={entry.unread}
+            onClick={() => navigate(peopleHref(entry.group))}>
+            <Avatar person={{ name: entry.who, photo: null }} size={32} />
+            <span><b>{entry.who}</b> {t.groups.firstEntry(origin.name)}
+              <small><time dateTime={entry.at}>{when(entry.at, locale)}</time></small>
+            </span>{arrow}
+          </button>;
+        })}
         {list?.corrections.map(c => <div key={c.id}>
           <span>{c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}</span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
-        {list && !list.corrections.length && !list.rows.length && <p>{copy.clear}</p>}
+        {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);
@@ -136,7 +298,7 @@ export function Bell({ label, className = "", onOpenChange }: {
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
           return <button type="button" className={styles.notice} key={JSON.stringify([origin.id, post.id, kind, note?.id])}
             data-new={row.unread} onClick={event => {
-              if (label) notice.current = event.currentTarget;
+              notice.current = event.currentTarget;
               select(row);
             }}>
             <Avatar person={author} size={32} />
@@ -150,10 +312,11 @@ export function Bell({ label, className = "", onOpenChange }: {
           </button>;
         })}
       </div>
-      {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today, timeZone: group.timeZone }}>
+      {source && selected && me && <GroupProvider group={{ ...source, me, today, timeZone }}>
         <PhotoViewer inline={detail} onNavigate={close} posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
           onClose={() => select(undefined)} />
       </GroupProvider>}
     </Sheet>
-  </div>;
+    </div>
+  </Controls>;
 }

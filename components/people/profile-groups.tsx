@@ -45,12 +45,11 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
   </header>;
 }
 
-export function GroupMenu({ title, person, groups, close, settings }: {
-  title: string; person: string; groups: Group[]; close: () => void; settings?: boolean;
+export function GroupMenu({ title, person, groups, close }: {
+  title: string; person: string; groups: Group[]; close: () => void;
 }) {
   const { id } = useGroup();
   const { locale } = useText();
-  const desktop = useDesktop();
   return <Overlay title={title} kind="menu" onClose={close}>
       <div className={s.menu}>
         <strong>{title}</strong>
@@ -60,7 +59,7 @@ export function GroupMenu({ title, person, groups, close, settings }: {
               event.preventDefault();
               close();
             } else closeForLink(close);
-          }} href={"/g/" + g.id + (settings && desktop ? "/ajustes" : "/personas/" + person + (settings ? "#settings" : ""))}>
+          }} href={"/g/" + g.id + "/personas/" + person}>
           <Faces people={g.faces} />{g.name}<b>{g.count.toLocaleString(locale)}</b>
         </Link>)}
       </div>

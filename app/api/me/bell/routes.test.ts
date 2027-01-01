@@ -1,9 +1,14 @@
+import { serve } from "@/app/api/photos/serve";
+import { canRead } from "@/app/api/people/photos/photos";
+import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
+import { findInvitation, respond, withdraw } from "@/lib/domain/invitations";
+import { POST as answer } from "../invitations/route";
+import { identity, getSession } from "@/lib/session";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { changeRole, deleteGroup, undoGroup } from "@/app/g/[group]/admin/actions";
 import { editWorkout, joinWorkout } from "@/lib/domain/workouts";
 import { historyOf, membersOf } from "@/lib/domain/visibility";
-import { changeMember, createGroup, enter, updateRole } from "@/lib/domain/groups";
-import { getSession } from "@/lib/session";
+import { addPeople, changeMember, createGroup, enter, updateRole } from "@/lib/domain/groups";
 import { readState, updateState } from "@/lib/state";
 import { pruneResponses, syncResponses } from "@/lib/domain/responses";
 import type { State } from "@/lib/domain/types";
@@ -13,7 +18,7 @@ import * as notes from "@/app/api/groups/[group]/workouts/[id]/comments/route";
 import { PUT as share } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
 
-vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/session", () => ({ getSession: vi.fn(), identity: vi.fn() }));
 vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 let state: State;
 const login = (id: string) => vi.mocked(getSession).mockResolvedValue({ email: id + "@example.test" });
@@ -21,6 +26,11 @@ const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) 
 const req = (body: object) => new Request("https://example.test", {
   method: "POST", body: JSON.stringify("text" in body ? { id: crypto.randomUUID(), ...body } : body), headers: { "Content-Type": "application/json" }
 });
+function acceptInvitation(group: string, email: string) {
+  const invite = state.groups.find(g => g.id === group)!.invitations!.find(i => i.email === email)!;
+  state = respond(state, invite.id, email, "accept");
+}
+
 afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
@@ -36,6 +46,119 @@ beforeEach(() => {
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
   login("b");
+});
+
+test("a pending account can only see its invitation and cannot interact with posts", async () => {
+  const email = "b@example.test";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], "a@example.test", email, "new");
+  const id = state.groups[0].invitations![0].id;
+  const at = new Date().toISOString();
+  state.workouts[0].people.push("b");
+  state.responses = [{ group: "g", workout: "p", reactions: [{ by: "a", kind: "heart", at }],
+    comments: [{ by: "a", id: "private", text: "secret", replyTo: null, at }] }];
+  for (const handler of [GET, POST]) {
+    const result = await (await handler()).json();
+    expect(JSON.stringify(result)).not.toMatch(/heart|secret|joinedAt/);
+    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, deferred: false }]);
+    if (handler === GET) expect(result).toEqual({ unread: 0, invitations: result.invitations });
+    else expect(result).toMatchObject({ groups: [], rows: [], entries: [], unread: 0 });
+  }
+  expect(state.groups[0].invitations![0].deferred).toBe(true);
+  expect((await (await GET()).json()).invitations[0].deferred).toBe(true);
+  state.people[0].photo = "/avatar";
+  expect(canRead(state, "b", "/avatar")).toBe(false);
+  for (const once of [true, false]) {
+    state.workouts[0].photos = [{ id: "photo", by: "a", seenBy: [], once }];
+    expect((await serve(once)(req({}), { params: Promise.resolve({ photo: "photo" }) })).status).toBe(403);
+  }
+  for (const action of ["save", "join", "edit", "remove", "leave", "rejoin"] as const)
+    expect((await mutate(req({}), "g", action, "p")).status).toBe(403);
+  for (const handler of [notes.GET, notes.POST, notes.DELETE, notes.PATCH, PUT, share])
+    expect((await (handler as typeof PUT)(req({}), context())).status).toBe(403);
+});
+
+test("a creator without a profile can withdraw from the unclaimed home only", async () => {
+  const email = "owner@example.test";
+  vi.stubEnv("GROUP_CREATORS", email);
+  try {
+    state.groups[0].id = "entrenos";
+    state = addPeople(state, state.groups[0], email, "guest@example.test", "guest");
+    const id = state.groups[0].invitations![0].id;
+    vi.mocked(identity).mockResolvedValue({ email, state, version: "", person: undefined });
+    const request = req({ id, action: "withdraw" });
+    request.headers.set("origin", "https://example.test");
+    state.groups[0].id = "other";
+    expect((await answer(request.clone())).status).toBe(403);
+    state.groups[0].id = "entrenos";
+    expect((await answer(request)).status).toBe(200);
+    expect(state.groups[0].invitations).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test.each(["correct", "withdraw"])("undo %s restores the original link only for a withdrawal", async action => {
+  const email = "a@example.test";
+  state.groups[0].admins = ["a"];
+  state = addPeople(state, state.groups[0], email, "guest@example.test", "guest");
+  const id = state.groups[0].invitations![0].id;
+  vi.mocked(identity).mockResolvedValue({ state, email, version: "", person: { ...state.people[0], name: "Ana" } });
+  const request = req({ id, action, email: "correct@example.test" });
+  request.headers.set("origin", "https://example.test");
+  const response = await answer(request);
+  const { undo } = await response.json();
+  const guest = "guest@example.test";
+  expect(findInvitation(state, id, guest)).toBeUndefined();
+  expect(await undoGroup(undo)).toBeNull();
+  login("a");
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].invitations).toMatchObject([{ email: guest }]);
+  if (action === "correct") {
+    expect(findInvitation(state, id, guest)).toBeUndefined();
+    return;
+  }
+  const found = findInvitation(state, id, guest)!;
+  expect(found.group.id).toBe("g");
+  expect(findInvitation(state, id, email)).toBeUndefined();
+  Object.assign(found.person, { name: "Guest", joined: true });
+  vi.mocked(identity).mockResolvedValue({ state, email: guest, version: "", person: found.person });
+  const accept = req({ id, action: "accept" });
+  accept.headers.set("origin", "https://example.test");
+  expect(await (await answer(accept)).json()).toEqual({ group: "g" });
+  expect(state.groups[0].people.some(m => m.id === found.person.id)).toBe(true);
+  expect(await undoGroup(undo)).toBeNull();
+});
+
+test.each(["withdraw", "accept"])("losing request cannot overwrite %s on retry", async winner => {
+  const admin = "a@example.test";
+  const guest = "b@example.test";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], admin, guest, "new");
+  const id = state.groups[0].invitations![0].id;
+  const actor = state.people[winner === "withdraw" ? 1 : 0];
+  vi.mocked(identity).mockResolvedValue({ state, version: "", email: actor.email!, person: { ...actor, name: actor.id } });
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    change(state);
+    state = winner === "withdraw" ? withdraw(state, id, admin) : respond(state, id, guest, "accept");
+    return change(state);
+  });
+  const request = req({ id, action: winner === "withdraw" ? "accept" : "withdraw" });
+  request.headers.set("origin", "https://example.test");
+  expect((await answer(request)).status).toBe(403);
+  expect(state.groups[0].people.some(m => m.id === "b")).toBe(winner === "accept");
+});
+
+test("a confirmed account can open an empty bell after declining its only invitation", async () => {
+  state.people[1].name = "Bea";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], "a@example.test", "b@example.test", "unused");
+  state = respond(state, state.groups[0].invitations![0].id, "b@example.test", "decline");
+  for (const read of [GET, POST]) {
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject(read === GET ? { unread: 0 } : { invitations: [], groups: [], rows: [], entries: [] });
+  }
 });
 
 test("removed accounts cannot read or change anything", async () => {
@@ -189,7 +312,7 @@ test.each([
   } else if (late) {
     vi.setSystemTime(Date.now() + 1000);
     state = changeMember(state, group, "a@example.test", { name: "C", email: "c@example.test" }, "unused");
-    state = enter(state, "h", "c@example.test");
+    acceptInvitation("h", "c@example.test");
     login("c");
     expect(await read()).toMatchObject({ count: 0, comments: [], reactions: original.reactions });
     expect(await (await notes.GET(new Request("https://example.test?post=p"), context("h"))).json())
@@ -222,8 +345,9 @@ test.each([
     expect(JSON.stringify(bell)).not.toContain("joinedAt");
 
     vi.setSystemTime(Date.now() + 1000);
+    state.people.push({ ...state.people[0], id: "d", email: "d@example.test" });
     state = changeMember(state, state.groups[1], "a@example.test", { name: "D", email: "d@example.test" }, "d");
-    state = enter(state, "h", "d@example.test");
+    acceptInvitation("h", "d@example.test");
     login("d");
     expect(await read()).toMatchObject({ count: 0, comments: [] });
     login("c");
@@ -248,7 +372,7 @@ test.each([
     expect(await read()).toMatchObject({ count: 0, comments: [] });
     state = updateRole(state, "h", "c@example.test", "c", "leave");
     state = changeMember(state, state.groups[1], "a@example.test", { name: "C", email: "c@example.test" }, "unused");
-    state = enter(state, "h", "c@example.test");
+    acceptInvitation("h", "c@example.test");
     login("c");
     expect(state.groups[1].people.find(m => m.id === "c")!.joinedAt).not.toBe(joinedAt);
     expect(await read()).toMatchObject({ count: 1, comments: [{ text: "question" }] });
@@ -401,7 +525,7 @@ test("membership starts on entry, stays per group, and undo restores the server-
   state = changeMember(state, roster(), "a@example.test", { name: "B", email: "b@example.test" }, "unused");
   expect(joined("b")).toBeUndefined();
   vi.setSystemTime(Date.now() + 1000);
-  state = enter(state, "club", "b@example.test");
+  acceptInvitation("club", "b@example.test");
   const accepted = new Date().toISOString();
   expect(joined("b")).toBe(accepted);
   vi.setSystemTime(Date.now() + 1000);
@@ -449,7 +573,7 @@ test.each(["join", "tag"])("a later workout %s never reveals earlier private com
   await notes.POST(req({ text: "before" }), context());
   vi.setSystemTime(Date.now() + 1000);
   state = changeMember(state, state.groups[0], "a@example.test", { name: "C", email: "c@example.test" }, "unused");
-  state = enter(state, "g", "c@example.test");
+  acceptInvitation("g", "c@example.test");
   await notes.POST(req({ text: "after" }), context());
   const workouts = action === "join" ? joinWorkout(state.workouts, "p", ["c"])
     : editWorkout(state.workouts, "p", "a", { add: ["c"] });

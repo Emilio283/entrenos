@@ -56,6 +56,14 @@ it("selects the active destination across group routes", () => {
   expect(currentPlace(["nuevo"], "5")).toBe("create");
 });
 
+it("has all groups and creation permission on the first render after switching", () => {
+  const initial = { groups: [{ id: "a", name: "Swim" }, group], creator: true };
+  const html = renderToStaticMarkup(<Sidebar initial={initial} />);
+  expect(html).toContain('href="/g/a"');
+  expect(html).toContain('href="/g/g/nuevo"');
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+});
+
 it("includes me in five rows and offers expansion when I rank sixth", () => {
   const html = renderToStaticMarkup(<Year posts={[]} compact />);
   expect(html.match(/<li\b/g)).toHaveLength(5);

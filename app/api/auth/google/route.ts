@@ -1,3 +1,5 @@
+import { findInvitation } from "@/lib/domain/invitations";
+import { readState } from "@/lib/state";
 import { beginGoogle, verifiedChange } from "@/lib/google";
 import { currentAccount } from "@/lib/access";
 import { formOrigin, loginError } from "@/lib/login";
@@ -5,7 +7,10 @@ import { formOrigin, loginError } from "@/lib/login";
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
   try {
-    return Response.redirect(await beginGoogle(origin, searchParams.get("returnTo")), 303);
+    const id = searchParams.get("invite");
+    const invite = id ? findInvitation(await readState(), id)?.invite.id : undefined;
+    if (id && !invite) return Response.redirect(new URL("/?invite=" + encodeURIComponent(id), origin), 303);
+    return Response.redirect(await beginGoogle(origin, searchParams.get("returnTo"), undefined, invite), 303);
   } catch (error) {
     return loginError(origin, error);
   }

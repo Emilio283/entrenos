@@ -5,6 +5,7 @@ import { enterGroup } from "@/app/g/[group]/admin/actions";
 import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
 import { Faces } from "../ui/faces";
+import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
@@ -53,22 +54,14 @@ function GroupName() {
   const { menu, retry } = useGroupMenu();
   const [open, setOpen] = useState<"menu" | "create" | null>(null);
   const close = () => setOpen(null);
-  if (menu === null) {
-    return <button className={styles.trigger} aria-label={name + " · " + t.retry}
-      onClick={retry}>
-      <strong>{name}</strong><RotateCw aria-hidden />
-    </button>;
-  }
-  if (!menu || (!menu.creator && menu.groups.length === 1 && !menu.groups[0].admin)) {
-    return <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>;
-  }
   return <>
-    <button className={styles.trigger} aria-haspopup="dialog" aria-expanded={open !== null}
-      onClick={event => { event.currentTarget.focus(); setOpen("menu"); }}>
-      <strong>{name}</strong><ChevronDown aria-hidden />
-    </button>
-    {open === "menu" && <Panel menu={menu} close={close} create={() => setOpen("create")} />}
-    {open === "create" && <Editor names={menu.groups.map(item => item.name)} close={close} />}
+    <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
+    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
+    {menu && (menu.creator || menu.groups.length > 1) &&
+      <IconButton icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open !== null}
+        onClick={event => { event.currentTarget.focus(); setOpen("menu"); }} />}
+    {menu && open === "menu" && <Panel menu={menu} close={close} create={() => setOpen("create")} />}
+    {menu && open === "create" && <Editor names={menu.groups.map(item => item.name)} close={close} />}
   </>;
 }
 

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { Layers, Plus, RotateCw, Settings } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "../avatar";
-import { Bell } from "../bell/bell";
+import { Bell, useBellOpen } from "../bell/bell";
 import { useGroup } from "../group/context";
 import { useGroupMenu } from "../group/header";
 import { useDesktop } from "../group/phone-only";
 import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import layout from "./dashboard.module.css";
-import { Panel, type GroupMenu } from "../groups/panel";
+import { Panel } from "../groups/panel";
 import { useText } from "../language";
 import { Logo } from "../logo";
 import { Button } from "../ui/button";
@@ -19,6 +19,7 @@ import { closeForLink } from "../ui/track-back";
 import s from "./sidebar.module.css";
 
 type Place = "home" | "settings" | "people" | "profile" | "other" | "create";
+type Groups = { creator: boolean; groups: { id: string; name: string }[] };
 
 export function currentPlace([section, person]: string[], me: string): Place {
   switch (section) {
@@ -30,18 +31,18 @@ export function currentPlace([section, person]: string[], me: string): Place {
   }
 }
 
-export function GroupShell({ children }: { children: ReactNode }) {
+export function GroupShell({ children, initial }: { children: ReactNode; initial?: Groups }) {
   const { me, id } = useGroup();
   const segments = useSelectedLayoutSegments();
   const wide = useDesktop();
   return <div className={layout.shell}>
-    {wide && <Sidebar key={me.id + ":" + id} place={currentPlace(segments, me.id)} />}
+    {wide && <Sidebar key={me.id + ":" + id} initial={initial} place={currentPlace(segments, me.id)} />}
     <div className={layout.content}>{children}</div>
   </div>;
 }
 
 export function GroupList({ menu, limit, place }: {
-  menu: GroupMenu; limit: number; place: Place | "bell";
+  menu: Groups; limit: number; place: Place | "bell";
 }) {
   const { id } = useGroup();
   const { t } = useText();
@@ -76,13 +77,13 @@ export function GroupList({ menu, limit, place }: {
   </>;
 }
 
-export function Sidebar({ place = "home" }: { place?: Place }) {
+export function Sidebar({ place = "home", initial }: { place?: Place; initial?: Groups }) {
   const router = useRouter();
   const { id, me, name } = useGroup();
   const { t } = useText();
   const { menu, retry } = useGroupMenu();
   const [open, setOpen] = useState(false);
-  const [notifying, notify] = useState(false);
+  const notifying = useBellOpen();
   const active = notifying ? "bell" : place;
   const [limit, setLimit] = useState(groupLimit);
   const home = "/g/" + encodeURIComponent(id);
@@ -100,21 +101,18 @@ export function Sidebar({ place = "home" }: { place?: Place }) {
 
   return <nav className={s.bar}>
     <Link href={home} className={s.brand} aria-label="Entrenos"><Logo size={26} /><span>Entrenos</span></Link>
-    {menu === null ? <IconButton icon={RotateCw} label={t.retry} onClick={retry} /> :
-      <>
-        <div className={s.full}>
-          <GroupList menu={menu ?? { creator: false, groups: [{ id, name, members: [], admin: false }] }}
-            place={active} limit={limit} />
-        </div>
-        <IconButton className={s.compact} icon={Layers} label={t.post.groups} disabled={!menu} aria-haspopup="dialog"
-          aria-expanded={open} onClick={event => { event.currentTarget.focus(); setOpen(true); }} />
-      </>}
+    <div className={s.full}>
+      <GroupList menu={menu ?? initial ?? { creator: false, groups: [{ id, name }] }} place={active} limit={limit} />
+    </div>
+    {menu === null ? <IconButton className={s.compact} icon={RotateCw} label={t.retry} onClick={retry} /> :
+      <IconButton className={s.compact} icon={Layers} label={t.post.groups} disabled={!menu} aria-haspopup="dialog"
+        aria-expanded={open} onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
     {menu && open && <Panel menu={menu} close={close} create={() => {
       closeForLink(close);
       router.replace(home + "/nuevo");
     }} />}
     <hr />
-    <Bell label className={s.row} onOpenChange={notify} />
+    <Bell label className={s.row} />
     <Link href={home + "/ajustes"} className={s.row} aria-label={t.person.settings}
       aria-current={active === "settings" ? "page" : undefined}>
       <Settings size={22} strokeWidth={1.75} aria-hidden /><span>{t.person.settings}</span>

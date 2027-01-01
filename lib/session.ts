@@ -2,9 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { signedCookie } from "./signed-cookie";
 import { readState } from "./state";
-import { groupsOf } from "./domain/visibility";
+import { groupsOf, hasInvitation } from "./domain/visibility";
 
-type Identity = { email: string; id?: string; name?: string; picture?: string; version?: string };
+type Identity = { invite?: string; email: string; id?: string; name?: string; picture?: string; version?: string };
 const session = signedCookie<Identity>("session", 90 * 86400);
 export const endSession = session.clear;
 
@@ -20,7 +20,8 @@ export const identity = cache(async () => {
 
 export async function getSession() {
   const user = await identity();
-  if (!user || (user.person && !user.person.name && groupsOf(user.state, user.email).length)) return null;
+  if (!user || (user.person && !user.person.name &&
+    (groupsOf(user.state, user.email).length || hasInvitation(user.state, user.email)))) return null;
   return { email: user.email };
 }
 
