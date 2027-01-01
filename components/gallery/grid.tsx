@@ -1,70 +1,65 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTypes } from "@/components/group/types";
-import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
-import { Faces } from "@/components/ui/faces";
-import { photoUrl } from "@/lib/client/workouts";
+import type { useStories } from "@/components/news/viewer";
 import { page } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
+import { Tile } from "./tile";
 import s from "./gallery.module.css";
 
-type Props = { posts: Post[]; person?: string; profile?: boolean };
+export type OpenStory = ReturnType<typeof useStories>["open"];
+type Props = {
+  posts: Post[];
+  person?: string;
+  profile?: boolean;
+  openStory: OpenStory;
+  showMonth?: boolean;
+  dashboard?: boolean;
+};
 
-export function Grid({ posts, person, profile }: Props) {
-  const { id, me, members } = useGroup();
+export function Grid({ posts, person, profile, openStory, showMonth, dashboard }: Props) {
   const { t, locale } = useText();
-  const { nameOf, pictureOf } = useTypes();
-  const router = useRouter();
-  const [pages, extend] = useState(1);
-  const [start, open] = useState<PhotoViewerProps["start"]>();
+  const [{ pages, focus }, extend] = useState({ pages: 1, focus: -1 });
+  const [columns, resize] = useState<number | undefined>(dashboard ? 9 : undefined);
   const more = useRef<HTMLButtonElement>(null);
-  const visible = page(posts, pages);
+  const visible = page(posts, pages, columns);
+  const multiple = showMonth && posts[0]?.date.slice(0,4) !== posts.at(-1)?.date.slice(0,4);
+  const format = new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC", day: "numeric", month: showMonth ? "short" : undefined,
+    year: multiple ? "numeric" : undefined,
+  });
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = grid.current;
+    if (!dashboard || !node || !window.ResizeObserver) return;
+    const observer = new ResizeObserver(() => {
+      resize(getComputedStyle(node).gridTemplateColumns.split(" ").length);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [dashboard, posts.length]);
+
   useEffect(() => {
     if (!more.current || !window.IntersectionObserver) return;
+    const node = grid.current;
+    if (node) node.dataset.auto = "true";
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) extend(n => n + 1);
+      if (entry.isIntersecting && more.current !== document.activeElement) {
+        extend({ pages: pages + 1, focus: -1 });
+      }
     });
     observer.observe(more.current);
     return () => observer.disconnect();
-  }, [visible.length, posts.length]);
+  }, [pages, visible.length, posts.length]);
 
   if (!posts.length) return <p>{t.gallery.empty}</p>;
-  return <>
-    <div className={s.grid}>
-      {visible.map(post => {
-        const who = person || post.people[0];
-        const people = members.filter(m => post.people.includes(m.id));
-        const name = people.find(m => m.id === who)?.name;
-        const photo = post.photos.find(p => p.by === who) ?? post.photos[0];
-        const type = nameOf(post.type);
-        const day = Number(post.date.slice(-2)).toLocaleString(locale);
-        const status = photo?.once && (photo.by === me.id
-          ? photo.seenBy.length ? t.gallery.seen(photo.seenBy.length) : t.gallery.unseen
-          : photo.opened ? t.gallery.opened : t.gallery.once);
-        const caption = <>{profile ? type : name} <b>{day}</b></>;
-        return <div key={post.id} className={s.tile}>
-          <button onClick={() => open({post: post.id, photo: photo?.id})}
-            aria-label={[type, day, ...people.map(m => m.name), status].filter(Boolean).join(", ")}>
-            {!photo?.once
-              ? <Image unoptimized fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />
-              : <span><span className={s.secretType}>{type}</span><strong>{status}</strong></span>}
-            {people.length > 1 && <span className={s.faces}><Faces people={people} /></span>}
-          </button>
-          {profile ? <span>{caption}</span> :
-            <Link href={`/g/${id}/personas/${who}`}>{caption}</Link>}
-        </div>;
-      })}
-      {visible.length < posts.length && <button ref={more} onClick={() => extend(n => n+1)}>{t.more}</button>}
-    </div>
-    {start && <PhotoViewer posts={posts} start={start} onClose={() => {
-      open(undefined);
-      router.refresh();
-    }} />}
-  </>;
+  return <div ref={grid} className={s.grid}>
+    {visible.map((post, index) => <Tile key={post.id} autoFocus={index === focus} post={post} person={person} profile={profile}
+      day={format.format(new Date(post.date))}
+      onOpen={photo => openStory({ posts, start: { post: post.id, photo } })} />)}
+    {visible.length < posts.length && <button ref={more} className={s.more} onClick={() => {
+      extend({ pages: pages + 1, focus: visible.length });
+    }}>{t.more}</button>}
+  </div>;
 }
