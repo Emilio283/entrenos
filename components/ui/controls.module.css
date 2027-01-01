@@ -78,7 +78,7 @@
   width: 40px;
   height: 24px;
   border-radius: 12px;
-  background: var(--wash);
+  background: var(--mark);
   transition: background-color var(--adjust) var(--arrive);
 }
 
