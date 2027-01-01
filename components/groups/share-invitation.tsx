@@ -15,8 +15,12 @@ export function emailDraft(email: string, subject: string, body: string) {
     "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
 }
 
-export function ShareInvitation({ id, email, name, auto }: {
-  id: string; email: string; name: string; auto: boolean;
+export function sharePath(group: string, invitation?: string) {
+  return "/?" + new URLSearchParams(invitation ? { invite: invitation } : { group });
+}
+
+export function ShareInvitation({ group, invitation, email, name, auto }: {
+  group: string; invitation?: string; email: string; name: string; auto: boolean;
 }) {
   const { t: { groups: t, ui } } = useText();
   const rail = useRef<HTMLDivElement>(null);
@@ -57,7 +61,7 @@ export function ShareInvitation({ id, email, name, auto }: {
   async function pick(channel: "mail" | "copy" | "whatsapp") {
     expand(false);
     toggle.current?.focus({ preventScroll: true });
-    const link = location.origin + "/?invite=" + encodeURIComponent(id);
+    const link = location.origin + sharePath(group, invitation);
     const message = t.message(name) + " " + link;
     if (channel === "whatsapp") return send(message);
     if (channel === "mail") {

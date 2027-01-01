@@ -5,7 +5,8 @@ import { inbox } from "@/lib/domain/responses";
 import { updateState } from "@/lib/state";
 
 function available(state: State, email: string) {
-  return groupsOf(state, email).length > 0 || hasInvitation(state, email);
+  return state.people.some(p => p.email?.toLowerCase() === email && p.name) ||
+    groupsOf(state, email).length > 0 || hasInvitation(state, email);
 }
 
 async function bell(mark: boolean) {

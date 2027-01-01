@@ -1,8 +1,11 @@
 const es = {
+  addEmail: "Agregar correo", already: "¿Ya está en el grupo?",
+  workouts: (count: number) => count === 1 ? "1 entreno" : `${count.toLocaleString("es-UY")} entrenos`,
   awaiting: "Invitación pendiente", shareInvite: "Compartir invitación", withdraw: "Retirar invitación",
   resend: "Invitación restaurada. El enlace anterior ya no funciona. Volvé a enviar el enlace.",
   restored: "Invitación restaurada en Entrenos. El enlace anterior ya no funciona.",
   withdrawn: "Invitación retirada", revoke: "Retirar", inactive: "Esta invitación ya no está activa. Pedí que te vuelvan a sumar.",
+  revokeAccount: (email: string) => `La invitación desaparecerá de los avisos de ${email}.`,
   revokeInfo: (email: string) => `${email} ya no podrá entrar con el enlace.`,
   subject: (name: string) => `Invitación a ${name}`,
   message: (name: string) => `¡Te sumé a ${name} en Entrenos! Entrá con el correo que me pasaste.`,
@@ -46,10 +49,13 @@ const es = {
 };
 
 const en: typeof es = {
+  addEmail: "Add email", already: "Already in the group?",
+  workouts: count => count === 1 ? "1 workout" : `${count.toLocaleString("en-US")} workouts`,
   awaiting: "Invitation pending", shareInvite: "Share invitation", withdraw: "Withdraw invitation",
   resend: "Invitation restored. The old link no longer works. Send the link again.",
   restored: "Invitation restored in Entrenos. The old link no longer works.",
   withdrawn: "Invitation withdrawn", revoke: "Withdraw", inactive: "This invitation is no longer active. Ask to be added again.",
+  revokeAccount: email => `The invitation will be removed from notifications for ${email}.`,
   revokeInfo: email => `${email} will no longer have access through the link.`,
   subject: name => `Invitation to ${name}`,
   message: name => `I added you to ${name} on Entrenos! Sign in with the email you gave me.`,

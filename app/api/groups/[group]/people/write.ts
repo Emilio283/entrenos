@@ -32,6 +32,11 @@ export async function write(request: Request | null, change: (state: State, emai
       const previous = state.groups.find(g => g.id === group)?.invitations;
       share = next.groups.find(g => g.id === group)?.invitations?.find(i =>
         !previous?.some(p => p.id === i.id) && !next.people.find(p => p.id === i.person)?.name)?.id;
+      if (options.group && fields.originalEmail === null && typeof fields.email === "string") {
+        const address = fields.email.trim().toLowerCase();
+        const assigned = next.people.find(p => p.email === address && !p.joined);
+        if (assigned && state.people.some(p => p.id === assigned.id && p.email === null)) share = assigned.id;
+      }
       return options.group ? remember(state, next, options.group, email, token) : next;
     });
     return Response.json({ id: options.create, share, undo: receipt(saved, token)?.token });

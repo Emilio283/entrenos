@@ -19,9 +19,9 @@ import { Feed } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[] };
+type Props = { posts: Post[]; welcome?: React.ReactNode };
 
-export function Dashboard({ posts }: Props) {
+export function Dashboard({ posts, welcome }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -72,6 +72,7 @@ export function Dashboard({ posts }: Props) {
           if (file) void capture(file);
         }} />
       </GroupHeader>
+      {welcome}
       {error && <p role="alert">{error}</p>}
       {!posts.length ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>

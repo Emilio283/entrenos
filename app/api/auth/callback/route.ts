@@ -19,7 +19,7 @@ export async function GET(request: Request) {
         const owner = state.people.find(p => p.id === change.id);
         if (owner?.email?.toLowerCase() !== change.email || owner.version !== account.person?.version)
           throw new Error("Session changed");
-        return assignEmail(state, change.id, email);
+        return assignEmail(state, change.id, email, "verified");
       });
     }
     return await login(email, path, url.origin, name, picture, invite);

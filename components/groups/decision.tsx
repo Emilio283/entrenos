@@ -29,7 +29,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
         <p>{t.confirm}</p>
         <input aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
       </>}
-      {action === "remove" && <p>{person?.invitation ? t.revokeInfo(person.email!) : t.warning}</p>}
+      {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
       {action === "leave" && <p>{t.yours}</p>}
       {handover ? <>
         <p>{choices.length ? t.handover : t.wait}</p>

@@ -1,4 +1,5 @@
-import { Bell, InvitationShortcut, InvitedHome } from "@/components/bell/bell";
+import { pastGroups } from "./historial/history";
+import { Bell, InvitationShortcut } from "@/components/bell/bell";
 import { invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
@@ -90,21 +91,20 @@ async function Home({ searchParams }: PageProps<"/">) {
     return <Invitation group={linked} signedIn={!!account} wrong={params.tried === "1"}
       title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
   }
+  const history = account?.person && pastGroups(account.state, account.person.id).some(g => g.rows.length > 0);
   if (!account || choose || linked || (!creator && !groups.length)) {
     const t = text[(await preferences()).language];
-    const history = account?.person && !groups.length &&
-      <Link className={styles.action} href="/historial">{t.person.past}</Link>;
-    const entry = <>{history}<Entry email={account?.email} invite={invite}
-      denied={!!linked} choose={choose} error={params.error === "login"} path={path} /></>;
-    if (!account || choose || linked) return <>{notice}{entry}</>;
-    return <>{notice}<InvitedHome fallback={entry}>
+    if (!account?.person?.name || choose || linked) return <>{notice}
+      <Entry email={account?.email} invite={invite} denied={!!linked} choose={choose}
+        error={params.error === "login"} path={path} /></>;
+    return <>{notice}
       <main className={styles.page} data-invited>
         <div className={styles.row}><h1>{t.brand}</h1><Bell /></div>
         <p>{t.groups.noGroups}</p>
         <InvitationShortcut />
-        <footer>{history}<SignOut /></footer>
+        <footer>{history && <Link href="/historial">{t.person.past}</Link>}<SignOut /></footer>
       </main>
-    </InvitedHome></>;
+    </>;
   }
   const { language } = await preferences();
   const t = text[language].groups;
@@ -115,7 +115,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       <div className={styles.row}><h1>{t.title}</h1><Bell /><SignOut /></div>
       {!groups.length && <><p>{t.noGroups}</p><InvitationShortcut /></>}
       <p>{account.email}</p>
-      {account.person && <Link href="/historial">{text[language].person.past}</Link>}
+      {history && <Link href="/historial">{text[language].person.past}</Link>}
       {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
         const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const viewer = account.person!.id;
@@ -127,7 +127,7 @@ async function Home({ searchParams }: PageProps<"/">) {
         };
       })} />}
       {home && !groups.includes(home) &&
-        <Link className={styles.action} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
+        <Link className={`${styles.action} ${styles.manage}`} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
       {creator && <CreateGroup names={groups.map(group => group.name)} />}
     </main>
   );

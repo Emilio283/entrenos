@@ -32,9 +32,16 @@ export function when(at: string, locale: string, now = new Date()) {
 }
 
 type Invitations = Inbox["invitations"];
+type AnswerError = { ids: string[]; inactive: boolean };
+
+export function invitationError(error: AnswerError | undefined, items: Invitations) {
+  if (!error || items.length !== error.ids.length || items.some((item, i) => item.id !== error.ids[i])) return;
+  return error.inactive ? "inactive" : "failed";
+}
+
 const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
-  pending: boolean; unread: number; dot: boolean; shortcut: ReactNode;
+  unread: number; dot: boolean; shortcut: ReactNode;
 } | null>(null);
 
 export function Bell() {
@@ -50,10 +57,6 @@ export function Bell() {
       {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
     </button>
   </div>;
-}
-
-export function InvitedHome({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  return useContext(Controls)?.pending ? children : fallback;
 }
 
 export function InvitationShortcut() {
@@ -89,7 +92,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const router = useRouter();
   const [invitations, setInvitations] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [failure, setError] = useState<AnswerError>();
+  const error = invitationError(failure, invitations);
+  useEffect(() => {
+    if (!failure) return;
+    const timer = setTimeout(() => setError(undefined), 6000);
+    return () => clearTimeout(timer);
+  }, [failure]);
   const { t, locale } = useText();
   const copy = t.responses;
   const [list, setList] = useState<Inbox>();
@@ -107,7 +116,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         setList(undefined);
         setInvitations([]);
         setOpen(false);
-        return;
+        return [];
       }
       if (!response.ok) throw new Error();
       const data: Inbox = await response.json();
@@ -115,6 +124,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         setInvitations(mark ? data.invitations.map(i => ({ ...i, deferred: true })) : data.invitations);
         setList(data);
         setFailed(false);
+        return data.invitations;
       }
     } catch {
       if (current === version.current) {
@@ -146,7 +156,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   function show() {
     setWide(window.matchMedia("(min-width: 851px)").matches);
     setOpen(true);
-    setError(false);
+    setError(undefined);
     setBusy(true);
     void load(true).finally(() => setBusy(false));
   }
@@ -161,7 +171,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   async function answer(id: string, action: Action) {
     if (busy) return;
     setBusy(true);
-    setError(false);
+    setError(undefined);
     ++version.current;
     try {
       const result = await fetch("/api/me/invitations", {
@@ -181,8 +191,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         if (invitations.length === 1) setOpen(false);
       }
     } catch {
-      setError(true);
-      await load(false);
+      const current = await load(false) ?? invitations;
+      setError({ ids: current.map(i => i.id), inactive: !current.some(i => i.id === id) });
     }
     setBusy(false);
   }
@@ -192,9 +202,10 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
     {t.groups.invites(invitations.length)}{arrow}
   </button>;
-  return <Controls value={{ button, show, open, unread, dot, shortcut, pending: invitations.length > 0 }}>
+  return <Controls value={{ button, show, open, unread, dot, shortcut }}>
     {children}
-    {showing && <section className={styles.card} aria-live="polite">
+    {!open && error === "inactive" && <section className={styles.card} role="alert">{t.groups.inactive}</section>}
+    {showing && error !== "inactive" && <section className={styles.card} aria-live="polite">
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
         <button type="button" className={styles.line} onClick={show}>
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
@@ -208,13 +219,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         if (selected) select(undefined);
         else {
           setOpen(false);
-          setError(false);
+          setError(undefined);
         }
       }}>
       <h2 className={styles.heading}>{t.groups.notices}</h2>
       <div className={styles.list}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
-        {error && <p role="alert">{t.saveFailed}</p>}
+        {error && <p role="alert">{error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
           <InviteRow item={item} inside busy={busy} answer={answer} />
         </div>)}
@@ -233,7 +244,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           <span>{t.person.changed(c.by, c.who)}</span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
-        {list && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}
+        {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);

@@ -16,13 +16,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/g/
   const inviter = entry?.inviter ?? entry?.by;
   const by = state.people.find(p => p.id === inviter)?.name ?? group.people.find(m => m.id === inviter)?.name;
   const posts = postsIn(state, group.id, me.id);
-  return (
-    <>
-      {(await searchParams).welcome === "1" && <Welcome by={by} />}
-      <GroupHome
-        phone={<Camera posts={posts} />}
-        wide={<div className={styles.wide}><Dashboard posts={posts} /></div>}
-      />
-    </>
-  );
+  const welcome = (await searchParams).welcome === "1" && <Welcome by={by} />;
+  return <GroupHome
+    phone={<Camera posts={posts} welcome={welcome} />}
+    wide={<div className={styles.wide}><Dashboard posts={posts} welcome={welcome} /></div>}
+  />;
 }

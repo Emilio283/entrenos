@@ -1,12 +1,15 @@
 import "./testing/cookies";
 import { addPeople, createGroup } from "./domain/groups";
-import { withdraw } from "./domain/invitations";
-import { groupsOf } from "./domain/visibility";
+import { PATCH as editMember } from "@/app/api/groups/[group]/people/[id]/route";
+import { invitation } from "@/app/api/me/confirm/invitation";
+import { sharePath } from "@/components/groups/share-invitation";
+import { findInvitation, withdraw } from "./domain/invitations";
+import { groupsOf, workoutsIn } from "./domain/visibility";
 import { POST as answer } from "@/app/api/me/invitations/route";
 import { POST as confirm } from "@/app/api/me/confirm/route";
 import sharp from "sharp";
 import { GET } from "@/app/api/auth/callback/route";
-import { getSession } from "./session";
+import { getSession, startSession } from "./session";
 import type { State } from "./domain/types";
 
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
@@ -15,6 +18,7 @@ import { beginGoogle, finishGoogle, returnPath } from "./google";
 
 let state: State;
 vi.mock("./state", () => ({
+  HOME_GROUP: "entrenos",
   readState: async () => state,
   updateState: async (change: (input: State) => State) => state = change(state),
 }));
@@ -38,8 +42,8 @@ beforeEach(async () => {
   await prepare();
 });
 
-async function prepare(invite?: string) {
-  const login = await beginGoogle(origin, "/?group=entrenos", undefined, invite);
+async function prepare(invite?: string, path = "/?group=entrenos", change?: Parameters<typeof beginGoogle>[2]) {
+  const login = await beginGoogle(origin, path, change, invite);
   const params = login.searchParams;
   callback = new URL(params.get("redirect_uri")!);
   callback.searchParams.set("state", params.get("state")!);
@@ -65,6 +69,68 @@ async function prepare(invite?: string) {
   });
   vi.stubGlobal("fetch", exchange);
 }
+
+test("a legacy member shares a group link after address assignment and keeps all 48 workouts", async () => {
+  const admin = "owner@example.test";
+  const email = "a@example.test";
+  state = createGroup({ groups: [], people: [], workouts: [] }, admin, "Home", "entrenos", "owner");
+  state.people[0].name = "Owner";
+  state.people.push({ id: "ana", email: null, joined: false, language: null, theme: null, messages: {}, photo: null });
+  state.groups[0].people.push({ id: "ana", name: "Ana" });
+  state.workouts = Array.from({ length: 48 }, (_, index) => ({
+    id: String(index), date: "2026-01-01", createdAt: "2026-01-01T12:00:00Z", type: "gym",
+    people: ["ana"], createdBy: "ana", photos: [], notes: [], shares: [{ group: "entrenos", by: "ana" }],
+  }));
+  const workouts = structuredClone(state.workouts);
+  await startSession(admin, { id: "owner" });
+  const saved = await editMember(new Request(origin + "/api/groups/entrenos/people/ana", {
+    method: "PATCH", body: JSON.stringify({ originalEmail: null, name: "Ana", email }),
+  }), { params: Promise.resolve({ group: "entrenos", id: "ana" }) });
+  expect((await saved.json()).share).toBe("ana");
+  expect(state.groups[0].invitations).toBeUndefined();
+  const link = sharePath(state.groups[0].id);
+  expect(link).toBe("/?group=entrenos");
+  state = createGroup(state, admin, "Other", "other", "unused");
+  state = addPeople(state, state.groups[1], admin, email, "unused");
+  await prepare(undefined, link);
+  const login = await GET(new Request(callback));
+  const path = new URL(login.headers.get("location")!).searchParams.get("returnTo")!;
+  expect(path).toBe(link);
+  expect(invitation(state, email, path)?.count).toBe(48);
+  const profile = await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
+    body: new URLSearchParams({ id: "ana", name: "Ana", returnTo: path }) }));
+  expect(profile.headers.get("location")).toBe(origin + link);
+  expect(workoutsIn(state, "entrenos")).toHaveLength(48);
+  expect(state.workouts).toEqual(workouts);
+  expect(state.people.filter(p => p.email === email)).toHaveLength(1);
+  expect(state.groups[0].people.filter(m => m.id === "ana")).toHaveLength(1);
+  await prepare(undefined, "/");
+  await GET(new Request(callback));
+  expect(groupsOf(state, email).map(g => g.id)).toEqual(["entrenos"]);
+  expect(state.groups[1].invitations).toHaveLength(1);
+});
+
+test("changing a verified address moves pending invitations and invalidates old links", async () => {
+  const admin = "owner@example.test";
+  const email = "a@example.test";
+  state = createGroup({ groups: [], people: [], workouts: [] }, email, "Home", "home", "a");
+  state.people[0].name = "Ana";
+  state = createGroup(state, admin, "Other", "other", "owner");
+  state = addPeople(state, state.groups[1], admin, email, "unused");
+  const old = state.groups[1].invitations![0];
+  old.deferred = true;
+  await startSession(email, { id: "a" });
+  await prepare(undefined, "/", { id: "a", email, step: "new" });
+  claims.email = "next@example.test";
+  await GET(new Request(callback));
+  const moved = state.groups[1].invitations![0];
+  expect(moved).toMatchObject({ person: "a", email: claims.email, deferred: true, by: "owner" });
+  expect(moved.id).not.toBe(old.id);
+  expect(findInvitation(state, old.id)).toBeUndefined();
+  expect(findInvitation(state, moved.id, email)).toBeUndefined();
+  expect(findInvitation(state, moved.id, "next@example.test")?.group.id).toBe("other");
+  expect(groupsOf(state, "next@example.test").map(g => g.id)).toEqual(["home"]);
+});
 
 test.each(["direct", "link", "withdraw before callback", "withdraw before confirmation", "wrong"])(
   "invitation through Google: %s", async mode => {

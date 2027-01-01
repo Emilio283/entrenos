@@ -134,6 +134,18 @@ test.each(["withdraw", "accept"])("losing request cannot overwrite %s on retry",
   expect(state.groups[0].people.some(m => m.id === "b")).toBe(winner === "accept");
 });
 
+test("a confirmed account can open an empty bell after declining its only invitation", async () => {
+  state.people[1].name = "Bea";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], "a@example.test", "b@example.test", "unused");
+  state = respond(state, state.groups[0].invitations![0].id, "b@example.test", "decline");
+  for (const read of [GET, POST]) {
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ invitations: [], groups: [], rows: [], entries: [] });
+  }
+});
+
 test("removed accounts cannot read or change anything", async () => {
   state.groups = [];
   for (const handler of [GET, POST, notes.GET, notes.POST, notes.DELETE, notes.PATCH, PUT])

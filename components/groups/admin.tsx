@@ -11,6 +11,7 @@ import { Avatar } from "../avatar";
 import { useText } from "../language";
 import { closeForLink } from "../ui/track-back";
 import { ShareInvitation } from "./share-invitation";
+import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
@@ -109,8 +110,10 @@ export function Admin({ leave, id, name, people, types, names }: {
             <span><strong>{person.self ? t.you(person.name) : (person.invitation || !person.joined) && person.email ? person.email : person.name}</strong>
               <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
             </span>
-            {person.invitation && !person.joined && person.email &&
-              <ShareInvitation id={person.invitation} email={person.email} name={name} auto={share === person.invitation} />}
+            {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
+            {types && !person.joined && person.email &&
+              <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
+                auto={share === (person.invitation ?? person.id)} />}
             {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
             {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
@@ -127,7 +130,8 @@ export function Admin({ leave, id, name, people, types, names }: {
             <Trash2 aria-hidden />{t.destroy}
           </button>}
       </div>
-      {editing && <Editor group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
+        people={people} edit={person => select(person, "edit")} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
         close={() => setEditing(undefined)} />}

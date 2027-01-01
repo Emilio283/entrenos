@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import { addresses, validEmail } from "@/lib/domain/groups";
+import { Avatar } from "../avatar";
+import type { Row } from "./person-menu";
 import { useText } from "../language";
 import { closeForLink } from "../ui/track-back";
 import { Sheet } from "../ui/sheet";
@@ -14,6 +16,8 @@ import styles from "./groups.module.css";
 
 type Props = {
   group?: string;
+  people?: Row[];
+  edit?: (person: Row) => void;
   names?: string[];
   rename?: string;
   added?: (id: string) => void;
@@ -27,7 +31,7 @@ export function additions(value: string, emails: string[]) {
   return { fresh: all.filter(a => !emails.includes(a)), duplicates: all.filter(a => emails.includes(a)) };
 }
 
-export function Editor({ group, added, names = [], rename, person, emails = [], close }: Props) {
+export function Editor({ group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, person: copy } } = useText();
   const router = useRouter();
   const offer = useGroupUndo();
@@ -37,26 +41,31 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const naming = !!rename || (!group && !second);
-  const title = naming ? rename ? t.name : t.create : person?.invitation ? t.edit : person ? t.email : t.add;
+  const title = naming ? rename ? t.name : t.create : person?.email === null ? t.addEmail : person?.invitation ? t.edit : person ? t.email : t.add;
   const { fresh, duplicates } = additions(value, emails);
   const list = person ? addresses(value) : fresh;
   const adding = !!group && !rename && !person;
+  const missing = adding ? people.filter(p => !p.email) : [];
+  const timer = useRef<number>(undefined);
+  const lookup = useRef<Promise<unknown>>(undefined);
   const [details, describe] = useState<{ key: string; text: string }>();
   const key = adding && fresh.every(validEmail) ? fresh.join(" ") : "";
   useEffect(() => {
-    if (!key || !group) return;
+    if (!key || !group || busy) return;
     let active = true;
-    const timer = setTimeout(async () => {
+    timer.current = window.setTimeout(async () => {
       try {
-        const result = await invitationDetails(group, key);
+        const pending = invitationDetails(group, key);
+        lookup.current = pending;
+        const result = await pending;
         const text = [...result.returning.map(p => t.returns(p.name, p.count)), result.known && t.notify].filter(Boolean).join(" ");
         if (active) describe({ key, text });
       } catch {
         if (active) describe({ key, text: "" });
       }
     }, 350);
-    return () => { active = false; clearTimeout(timer); };
-  }, [key, group, t]);
+    return () => { active = false; clearTimeout(timer.current); };
+  }, [key, group, t, busy]);
   const info = [...duplicates.map(t.duplicate), details?.key === key && details.text].filter(Boolean).join(" ");
   const duplicate = names.some(n => n !== rename && n.toLowerCase() === name.trim().toLowerCase());
   const problem = list.find(address => !validEmail(address) || emails.includes(address));
@@ -71,8 +80,10 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
     if (naming && !group) return setSecond(true);
     if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
+    clearTimeout(timer.current);
     setBusy(true);
     try {
+      await lookup.current?.catch(() => undefined);
       const path = group ? "/" + group + (rename ? "" : "/people" + (person ? "/" + person.id : "")) : "";
       const body = person?.invitation ? { id: person.invitation, action: "correct", email: list[0] } : person
         ? { name: person.name, originalEmail: person.email, email: list[0] }
@@ -118,10 +129,18 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
     <Sheet open title={title} kind="bottom" onClose={back}>
       <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
         <h2>{title}</h2>
+        {edit && missing.length > 0 && <>
+          <h3>{t.already}</h3>
+          {missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
+            disabled={busy} onClick={() => edit(member)}>
+            <Avatar person={member} size={40} />
+            <span>{member.name}</span><small>{t.workouts(member.count ?? 0)}</small>
+          </Button>)}
+        </>}
         {person && !person.invitation && <strong>{person.name}</strong>}
         {naming ? <input maxLength={40} value={name} aria-label={t.groupName} placeholder={t.groupName}
           aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
-          person?.invitation ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
+          person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
             aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
           <textarea rows={adding ? 4 : 3} value={value} aria-label={title} autoCapitalize="none" spellCheck={false}
             aria-invalid={!!message} placeholder={group ? t.paste : t.optional}
