@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, page, standings, latestMonth, workoutYears } from "@/lib/domain/gallery";
+import { album, albumMonths, page, standings, latestMonth, workoutYears } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -62,4 +62,15 @@ it("uses the latest shared photo month for a participant's profile", () => {
   const history = [{ ...posts[0], photos: [{ ...photo, by: "a" }] }, { ...posts[2], photos: [photo] }];
   expect(latestMonth(history, "2028-01-01", "b")).toBe("2027-01");
   expect(latestMonth(history, "2028-01-01", "c")).toBe("2026-01");
+});
+
+it("includes a new month across time zones and extends back to the oldest workout", () => {
+  const history = [{ ...posts[0], date: "2027-01-01" }, { ...posts[1], date: "2025-12-31" }];
+  const months = albumMonths(history, "2026-12-31");
+  expect(months).toHaveLength(14);
+  expect(months.slice(0,2)).toEqual(["2027-01","2026-12"]);
+  expect(months.at(-1)).toBe("2025-12");
+  expect(albumMonths([], "2027-01-01")).toEqual(["2027-01"]);
+  expect(albumMonths(history.slice(0,1), "2027-02-01")).toEqual(["2027-02","2027-01"]);
+  expect(albumMonths(history.slice(0,1), "2026-12-31")).toEqual(["2027-01","2026-12"]);
 });

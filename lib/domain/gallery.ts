@@ -12,6 +12,20 @@ export function latestMonth(posts: Post[], today: string, person?: string) {
   return (latest?.date ?? today).slice(0,7);
 }
 
+export function albumMonths(posts: Post[], today: string) {
+  const newest = posts[0]?.date ?? today;
+  const oldest = posts.at(-1)?.date ?? today;
+  const start = new Date((oldest < today ? oldest : today).slice(0,7) + "-01");
+  const end = (newest > today ? newest : today).slice(0,7);
+  const cursor = new Date(end + "-01");
+  const months: string[] = [];
+  while (cursor >= start) {
+    months.push(cursor.toISOString().slice(0,7));
+    cursor.setUTCMonth(cursor.getUTCMonth() - 1);
+  }
+  return months;
+}
+
 export function workoutYears(posts: Post[], today: string) {
   if (!posts.length) return [today.slice(0,4)];
   return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();

@@ -7,6 +7,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
       <Image
         className="avatar"
         src={person.photo}
+        unoptimized={person.photo.startsWith("/api/people/photos/")}
         alt=""
         width={size}
         height={size}

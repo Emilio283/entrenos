@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { album, latestMonth } from "@/lib/domain/gallery";
+import { album, albumMonths, latestMonth } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import { Grid } from "./grid";
 import s from "./gallery.module.css";
@@ -17,11 +17,9 @@ export function Album({ posts, profile, period, onMonth }: Props) {
   const [local, update] = useState<string>();
   const month = period ?? local ?? latestMonth(posts, today, person);
   const select = onMonth ?? update;
-  const end = new Date(today).getUTCFullYear();
-  const months = Array.from({ length: (end - 2026) * 12 + Number(today.slice(5,7)) },
-    (_, i) => new Date(Date.UTC(2026,i,1))).reverse();
+  const months = albumMonths(posts, today);
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
-    year: end > 2026 ? "numeric" : undefined });
+    year: months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
   const Heading = profile || !period ? "h2" : "h1";
   return <section className={s.album}>
     <div className={s.row}>
@@ -31,8 +29,8 @@ export function Album({ posts, profile, period, onMonth }: Props) {
         {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
       </select>}
       <select aria-label={t.gallery.month} value={month} onChange={e => select(e.target.value)}>
-        {months.map(date => <option key={date.getTime()} value={date.toISOString().slice(0,7)}>
-          {format.format(date)}
+        {months.map(date => <option key={date} value={date}>
+          {format.format(new Date(date + "-01"))}
         </option>)}
       </select>
     </div>

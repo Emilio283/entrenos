@@ -22,7 +22,7 @@ beforeEach(() => {
       language: null, theme: null, joined: false, messages: {},
     })),
     groups: ["one","two"].map(id => ({
-      id, name: id, adminEmail: null, types: [], people: ["a","b"].map(id => ({ id, name: id })),
+      id, name: id, admins: [], types: [], people: ["a","b"].map(id => ({ id, name: id })),
     })),
     workouts: [],
   };
@@ -89,5 +89,27 @@ it("copies only from Google's image host on first login without a photo", async 
     expect(fetcher.mock.calls[0][1]?.redirect).toBe("error");
   } finally {
     fetcher.mockRestore();
+  }
+});
+
+it("retries failed cleanup after committing a replacement", async () => {
+  vi.mocked(deletePhoto).mockRejectedValueOnce(new Error("offline"));
+  const updated = await changePhoto(email,"a",bytes,"one");
+  expect(updated).toBe(state.people[0].photo);
+  expect(deletePhoto).toHaveBeenCalledTimes(2);
+  expect(deletePhoto).toHaveBeenLastCalledWith("photos/old.jpg");
+});
+
+it("keeps the result of a removal when cleanup remains unavailable", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(deletePhoto).mockRejectedValue(new Error("offline"));
+  try {
+    await expect(changePhoto(email,"a",null,"one")).resolves.toBeNull();
+    expect(state.people[0].photo).toBeNull();
+    expect(deletePhoto).toHaveBeenCalledTimes(3);
+    expect(log).toHaveBeenCalledOnce();
+  } finally {
+    vi.mocked(deletePhoto).mockReset();
+    log.mockRestore();
   }
 });

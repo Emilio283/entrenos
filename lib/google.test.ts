@@ -1,7 +1,19 @@
 import "./testing/cookies";
+import sharp from "sharp";
+import { GET } from "@/app/api/auth/callback/route";
+import { getSession } from "./session";
+import type { State } from "./domain/types";
+
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { beginGoogle, finishGoogle, returnPath } from "./google";
+
+let state: State;
+vi.mock("./state", () => ({
+  readState: async () => state,
+  updateState: async (change: (input: State) => State) => state = change(state),
+}));
+vi.mock("./storage", () => ({ writePhoto: vi.fn() }));
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const key = { ...publicKey.export({ format: "jwk" }), kid: "test", alg: "RS256" };
@@ -51,6 +63,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+test("requests access to the Google profile picture", async () => {
+  const url = await beginGoogle(origin, null);
+  expect(url.searchParams.get("scope")?.split(" ")).toContain("profile");
+});
+
 test("exchanges a PKCE code once and accepts a verified Google identity", async () => {
   expect(await finishGoogle(callback)).toEqual({ email: "a@example.test", path: "/?group=entrenos" });
   await expect(finishGoogle(callback)).rejects.toThrow();
@@ -86,4 +103,27 @@ test("a callback on another origin cannot use the pending login", async () => {
   callback.hostname = "outside.test";
   await expect(finishGoogle(callback)).rejects.toThrow();
   expect(exchange).not.toHaveBeenCalled();
+});
+
+test.each([true, false])("first login succeeds with picture available: %s", async available => {
+  const email = "a@example.test";
+  state = {
+    people: [{ id: "a", email, photo: null, joined: false, messages: {}, language: null, theme: null }],
+    groups: [{ id: "g", name: "G", admins: [], types: [], people: [{ id: "a", name: "A" }] }],
+    workouts: [],
+  };
+  claims.picture = "https://lh3.googleusercontent.com/a/test";
+  const fetchToken = exchange.getMockImplementation()!;
+  const image = await sharp({ create: { width: 64, height: 64, channels: 3, background: "white" } }).jpeg().toBuffer();
+  exchange.mockImplementation((url, options) => {
+    if (String(url) !== claims.picture) return fetchToken(url, options);
+    if (!available) throw new Error("offline");
+    return new Response(new Uint8Array(image));
+  });
+  const response = await GET(new Request(callback));
+  expect(response.headers.get("location")).toBe(origin + "/?group=entrenos");
+  expect(await getSession()).toEqual({ email });
+  expect(state.people[0].joined).toBe(true);
+  expect(state.people[0].photo).toEqual(available ? expect.stringMatching(/^\/api\/people\/photos\//) : null);
+  expect(exchange.mock.calls.filter(([url]) => String(url) === claims.picture)).toHaveLength(1);
 });

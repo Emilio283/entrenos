@@ -11,6 +11,7 @@ import { Profile } from "@/components/people/profile";
 import { YearSelection } from "@/components/year/selection";
 import { latestMonth } from "@/lib/domain/gallery";
 import { Year } from "@/components/year/year";
+import { canGoBack } from "./back";
 import { Album } from "./album";
 import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
@@ -33,8 +34,8 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
   return <main className={s.screen}>
     <div className={s.row}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={() => {
-        if (window.history.length > 1) router.back();
-        else router.push("/g/" + id);
+        if (canGoBack(window)) router.back();
+        else router.replace("/g/" + encodeURIComponent(id));
       }} />
       {member ? heading : <Link href={`/g/${id}/hoy`}>{t.today}</Link>}
     </div>
