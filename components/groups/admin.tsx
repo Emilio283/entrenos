@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Link as LinkIcon, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
@@ -8,6 +8,8 @@ import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
+import { closeForLink } from "../ui/track-back";
+import { Sheet } from "../ui/sheet";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
@@ -27,14 +29,16 @@ export function Admin({ id, name, people, types, names }: {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
+  const timer = useRef<number>(undefined);
   const href = "/g/" + id;
 
   async function copy() {
     const url = location.origin + "/?" + new URLSearchParams({ group: id, title: name });
+    clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(url);
       setLink(t.copied);
-      setTimeout(() => setLink(""), 1800);
+      timer.current = window.setTimeout(() => setLink(""), 6000);
     } catch {
       setLink(url);
     }
@@ -51,10 +55,13 @@ export function Admin({ id, name, people, types, names }: {
           router.refresh();
           return;
         }
-        setDecision(undefined);
-        if (action === "leave" || action === "destroy") router.replace("/");
-        else if (person?.self) router.replace(href);
-        else router.refresh();
+        if (action === "leave" || action === "destroy" || person?.self) {
+          closeForLink(() => setDecision(undefined));
+          router.replace(action === "demote" ? href : "/");
+        } else {
+          setDecision(undefined);
+          router.refresh();
+        }
       } catch {
         setError(t.failed);
       }
@@ -76,32 +83,36 @@ export function Admin({ id, name, people, types, names }: {
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
         <IconButton icon={LinkIcon} label={t.copy} onClick={copy} />
       </div>
-      <output className={styles.feedback}>{link}</output>
-      <div className={types ? styles.columns : undefined}>
-        {types && <TypeList group={id} types={types} />}
-        <section>
-          <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-          {people.map(person => (
-            <div key={person.id} className={styles.person}>
-              <Avatar person={person} size={44} />
-              <span><strong>{person.self ? t.you(person.name) : !person.joined && person.email || person.name}</strong>
-                <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
-              </span>
-              {types && <PersonMenu person={person} select={action => select(person, action)} />}
-            </div>
-          ))}
-          {types && <button className={styles.add} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
-          {error && !decision && <p role="alert">{error}</p>}
-          <div className={styles.end}>
-            {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
-              <LogOut aria-hidden />{t.leave}
-            </button>}
-            {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
-              <Trash2 aria-hidden />{t.destroy}
-            </button>}
+      {link === t.copied && <output className={styles.feedback}>{link}</output>}
+      {link && link !== t.copied && <Sheet open kind="bottom" title={t.link} onClose={() => setLink("")}>
+        <div className={styles.stack}>
+          <h2>{t.link}</h2>
+          <input aria-label={t.link} value={link} readOnly onClick={event => event.currentTarget.select()} />
+        </div>
+      </Sheet>}
+      {types && <TypeList group={id} types={types} />}
+      <section>
+        <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
+        {people.map(person => (
+          <div key={person.id} className={styles.person}>
+            <Avatar person={person} size={40} />
+            <span><strong>{person.self ? t.you(person.name) : !person.joined && person.email ? person.email : person.name}</strong>
+              <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
+            </span>
+            {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
-        </section>
-      </div>
+        ))}
+        {types && <button className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+        {error && !decision && <p role="alert">{error}</p>}
+        <div className={styles.end}>
+          {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
+            <LogOut aria-hidden />{t.leave}
+          </button>}
+          {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
+            <Trash2 aria-hidden />{t.destroy}
+          </button>}
+        </div>
+      </section>
       {editing && <Editor group={id} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
