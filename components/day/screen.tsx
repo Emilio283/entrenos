@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { selectedDay } from "./dates";
 import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
@@ -16,8 +17,12 @@ export function Day({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
   const { id, today } = useGroup();
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
-  const [selected, select] = useState<string>();
-  const date = selected ?? today;
+  const date = selectedDay(useSearchParams().get("date"), today);
+  function select(day: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", day);
+    window.history.replaceState(null, "", url);
+  }
   const list = posts.filter(post => post.date === date);
   const root = "/g/" + encodeURIComponent(id);
   return (

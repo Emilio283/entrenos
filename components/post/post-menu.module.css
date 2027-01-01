@@ -1,0 +1,4 @@
+.leave {
+  display: contents;
+  --danger: var(--primary-text);
+}
