@@ -26,8 +26,8 @@ import { Invitation } from "@/components/groups/invitation";
 import { UndoProvider } from "@/components/ui/undo";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
-import { currentAccount } from "@/lib/access";
-import { canCreate, soleGroup } from "@/lib/domain/groups";
+import { bootstrapAdmin, currentAccount, homeAwaitingLink } from "@/lib/access";
+import { administers, canCreate, soleGroup } from "@/lib/domain/groups";
 import { groupsOf, hasInvitation, workoutsIn } from "@/lib/domain/visibility";
 import { countFor } from "@/lib/domain/workouts";
 import { returnPath } from "@/lib/google";
@@ -115,7 +115,9 @@ async function Home({ searchParams }: PageProps<"/">) {
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
+  const waiting = creator && account ? homeAwaitingLink(account.state, account.email) : undefined;
+  const home = creator && account ? account.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length &&
+    administers(account.state, group, account.email, bootstrapAdmin(group.id, account.email))) : undefined;
   if (account && !choose) {
     const pending = account.person && account.state.groups.find(g => !g.deleted && g.id === linked)
       ?.invitations?.find(i => i.person === account.person?.id && i.email === account.email);
@@ -178,7 +180,8 @@ async function Home({ searchParams }: PageProps<"/">) {
       })} />}
       {home && !groups.includes(home) &&
         <Link className={`${styles.action} ${styles.manage}`} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
-      {creator && <CreateGroup names={groups.map(group => group.name)} />}
+      {waiting && !home && <p>{t.askAdmin(waiting.name)}</p>}
+      {creator && !waiting && <CreateGroup names={groups.map(group => group.name)} />}
     </main>
   );
 }
