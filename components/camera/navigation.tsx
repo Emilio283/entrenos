@@ -25,10 +25,10 @@ export function Navigation({ posts }: { posts: Post[] }) {
     <GroupHeader>
       <Bell />
       <Link data-press="" className={s.link} href={root + "/hoy"} aria-label={t.day.title}>
-        <GalleryVertical size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+        <GalleryVertical size={22} strokeWidth={1.75} aria-hidden/>
       </Link>
       <Link data-press="" className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
-        <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+        <Grid2X2 size={22} strokeWidth={1.75} aria-hidden/>
       </Link>
     </GroupHeader>
     <nav className={s.row} aria-label={t.standings}>
