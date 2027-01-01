@@ -30,3 +30,9 @@ it("keeps collapsed and expanded photo captions above the phone strip until comm
   expect(caption).toMatch(/\.caption\[data-viewer\]:not\(\[data-large=true\]\)\s*\{\s*padding-bottom: var\(--caption-bottom, 18px\);/);
   expect(css).not.toContain(".caption");
 });
+
+it("stacks the thumbnail strip above the entire photo and caption on both layouts", () => {
+  const shared = css.split("@media")[0];
+  expect(shared).toMatch(/\.media\s*\{[^}]*isolation: isolate;/);
+  expect(shared).toMatch(/\.strip\s*\{[^}]*z-index: 1;/);
+});
