@@ -30,7 +30,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const profileName = originalName ?? me.name;
   const [status, setStatus] = useState("");
   const router = useRouter();
-  const { busy, start, failed, fail, save } = usePreferences();
+  const { busy, start, failed, fail, save } = usePreferences(undefined, language);
   const { open, show } = useProfileSettings();
   const desktop = useDesktop();
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
@@ -136,7 +136,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
       {data?.past && <Link className={s.row} href="/historial">{copy.past}<ChevronRight aria-hidden /></Link>}
     </section>
   </div>;
-  if (page) return <main>{content}</main>;
+  if (page) return <main className={s.settings}>{content}</main>;
   return <>
     {desktop ? <Link href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></Link> :
       <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>}

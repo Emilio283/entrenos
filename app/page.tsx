@@ -1,5 +1,5 @@
 import { pastGroups } from "./historial/history";
-import { Bell, InvitationShortcut } from "@/components/bell/bell";
+import { Bell, InvitationShortcut, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
@@ -8,7 +8,7 @@ import { findInvitation } from "@/lib/domain/invitations";
 import { Button } from "@/components/ui/button";
 import { Recovery } from "@/components/people/account-options";
 import { FirstPhoto } from "@/components/people/change-photo";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
@@ -42,6 +42,13 @@ export async function generateMetadata({ searchParams }: PageProps<"/">) {
   if (group || grupo || invite) return linkMetadata("group");
   if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
   return {};
+}
+
+async function HistoryLink() {
+  const { language } = await preferences();
+  return <Link className={personal.row + " " + personal.history} href="/historial">
+    {text[language].person.past}<ChevronRight aria-hidden />
+  </Link>;
 }
 
 async function Home({ searchParams }: PageProps<"/">) {
@@ -110,6 +117,16 @@ async function Home({ searchParams }: PageProps<"/">) {
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
   const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
   if (account && !choose) {
+    const pending = account.person && account.state.groups.find(g => !g.deleted && g.id === linked)
+      ?.invitations?.find(i => i.person === account.person?.id && i.email === account.email);
+    if (pending) {
+      const t = text[(await preferences()).language];
+      return <main className={styles.page} data-invited>
+        <div className={styles.row}><Link href="/?groups=1" aria-label={t.back}><ArrowLeft aria-hidden /></Link>
+          <h1>{t.brand}</h1><Bell /></div>
+        <LinkedInvitation id={pending.id} />
+      </main>;
+    }
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
       return <Management id={home.id} />;
     }
@@ -126,14 +143,16 @@ async function Home({ searchParams }: PageProps<"/">) {
     const t = text[(await preferences()).language];
     if (!account?.person?.name || choose || linked) return <>{notice}
       <Entry email={account?.email} invite={invite} title={linked ? title : undefined} denied={!!linked} choose={choose}
-        error={params.error === "login"} path={path} />
+        error={params.error === "login"} path={path}>
+        {history && !groups.length && <HistoryLink />}
+      </Entry>
       {!account && !choose && <Recovery />}</>;
     return <>{notice}
       <main className={styles.page} data-invited>
         <div className={styles.row}><h1>{t.brand}</h1><Bell /></div>
         <p>{t.groups.noGroups}</p>
         <InvitationShortcut />
-        <footer>{history && <Link href="/historial">{t.person.past}</Link>}<SignOut /></footer>
+        <footer>{history && <HistoryLink />}<SignOut /></footer>
       </main>
     </>;
   }
@@ -146,7 +165,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       <div className={styles.row}><h1>{t.title}</h1><Bell /><SignOut /></div>
       {!groups.length && <><p>{t.noGroups}</p><InvitationShortcut /></>}
       <p>{account.email}</p>
-      {history && <Link href="/historial">{text[language].person.past}</Link>}
+      {history && <HistoryLink />}
       {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
         const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const viewer = account.person!.id;

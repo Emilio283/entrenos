@@ -491,6 +491,26 @@ test("group departure hides the same private text as workout departure", async (
   expect(await (await POST()).text()).not.toContain("secret");
 });
 
+test("first bell uses each membership date until the account has a read time", async () => {
+  login("a");
+  const at = "2026-03-01T00:00:00Z";
+  state.groups[0].people = [{ ...state.groups[0].people[0], joinedAt: "2026-04-01T00:00:00Z" },
+    ...state.groups[0].people.slice(1)];
+  state.responses = ["g", "h"].map(group => ({
+    group, workout: "p", reactions: [{ by: "b", kind: "heart", at }],
+    comments: [{ by: "b", id: group, text: "old", at, replyTo: null }],
+  }));
+  const poll = async () => (await (await GET()).json()).unread;
+  expect(await poll()).toBe(2);
+  state.people[0].bellReadAt = "2026-02-01T00:00:00Z";
+  expect(await poll()).toBe(4);
+  state.people[0].bellReadAt = undefined;
+  const { rows } = await (await POST()).json();
+  expect(rows).toHaveLength(4);
+  expect(rows.filter((r: { unread: boolean }) => r.unread).map((r: { group: string }) => r.group)).toEqual(["h", "h"]);
+  expect(await poll()).toBe(0);
+});
+
 test("polling only returns a count and opening limits the newest notices", async () => {
   const comments = Array.from({ length: 55 }, (_, i) => ({
     id: String(i), by: "b", at: new Date(i).toISOString(), text: "message", replyTo: null

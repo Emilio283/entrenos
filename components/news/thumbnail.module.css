@@ -1,0 +1,48 @@
+.tile {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: #111;
+  border: 0 solid white;
+}
+.tile > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.tile > svg {
+  background: #303030;
+  fill: white;
+}
+.tile:is([data-compact], [data-fresh=true], [data-seen=true]) {
+  border-width: 2px;
+  box-shadow: 0 0 0 1px #0004, 0 2px 5px #0003;
+}
+.tile[data-seen=true] {
+  border-color: #888;
+  filter: grayscale(1);
+  opacity: .72;
+}
+.tile[data-compact] { border-color: white; }
+.tile[data-fresh=true] { border-color: var(--gold); }
+.eye {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: 3px;
+  bottom: 3px;
+  width: 26px;
+  height: 26px;
+  color: black;
+  background: var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #111;
+}
+.tile[data-compact] .eye {
+  right: -5px;
+  bottom: -4px;
+  width: 23px;
+  height: 23px;
+}
+*:not(:last-child) > .tile[data-compact] .eye { display: none; }
