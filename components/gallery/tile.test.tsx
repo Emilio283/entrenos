@@ -63,7 +63,8 @@ it("marks only the unread participant and keeps seen states outside the picture"
   const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
   expect(viewed).toContain('data-fresh="false"');
   expect(viewed).toContain("lucide-eye-closed");
-  expect(viewed).toContain(">Already viewed</span>");
+  expect(viewed).toMatch(/>Sam<\/span>.*>24<\/time>.*>Already viewed<\/span>/);
+  expect(cover("a")).not.toContain("lucide-eye");
   const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
   expect(own).toContain(">K</text>");
   expect(own).toContain(">Seen by Sam and Lee</span>");

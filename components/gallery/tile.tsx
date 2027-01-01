@@ -29,7 +29,12 @@ export function Tile({ post, fresh, person, day, profile, autoFocus, onOpen }: P
   const type = nameOf(post.type);
   const names = history.filter(member => post.people.includes(member.id)).map(member => member.name);
   const { state, label } = usePhotoInfo(photo);
-  const caption = <><span>{author?.name}</span><time dateTime={post.date}>{day}</time></>;
+  const status = state && <span className={s.state} title={state}>{state}</span>;
+  const caption = <>
+    <span>{author?.name}</span>
+    <time dateTime={post.date}>{day}</time>
+    {status}
+  </>;
 
   return <div className={profile ? s.profile : s.tile}>
     <button type="button" autoFocus={autoFocus} onClick={() => onOpen(photo?.id)}
@@ -37,8 +42,7 @@ export function Tile({ post, fresh, person, day, profile, autoFocus, onOpen }: P
       <span className={s.cover}>
         {photo ? <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} /> : t.post.empty}
       </span>
-      {state && <span className={s.state}>{state}</span>}
-      {profile && <span className={s.label}>{type} · {day}</span>}
+      {profile && <><span className={s.label}>{type} · {day}</span>{status}</>}
     </button>
     {!profile && (author && !author.left
       ? <ProfileLink className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>

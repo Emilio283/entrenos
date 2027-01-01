@@ -30,12 +30,12 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
       const name = person && !person.left
         ? <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
         : person?.name;
-      return <div key={post.id} className={s.cell} data-private={photo?.once}>
+      return <div key={post.id} className={s.cell}>
         <button onClick={() => open({ posts: news, start: { post: post.id, photo: photo?.id } })}>
           <Thumbnail post={post} photo={photo} fresh />
           {!photo?.once && <time>{date} · {time(post.createdAt)}</time>}
         </button>
-        <div>{name}{photo?.once && <time>{date}</time>}</div>
+        {!photo?.once && <div>{name}</div>}
       </div>;
     })}
   </div>;

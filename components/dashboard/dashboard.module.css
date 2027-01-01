@@ -100,22 +100,6 @@
   padding-bottom: 6px;
   background: linear-gradient(transparent, #0006 40%, #000e);
 }
-.cell[data-private=true] > div {
-  position: static;
-  clip-path: none;
-  background: none;
-  color: var(--primary-text);
-  text-shadow: none;
-  line-height: 20px;
-  text-align: center;
-}
-.cell[data-private=true] button {
-  position: relative;
-  width: min(100%, 86px);
-  height: 86px;
-  margin: auto;
-}
-.cell[data-private=true] time { display: block; color: var(--secondary-text); }
 
 .daily > div:has(> h2) > button svg,
 .daily article > div:first-child button[aria-haspopup=menu] svg { translate: 0 2px; }

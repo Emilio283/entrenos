@@ -71,7 +71,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  grid-auto-rows: minmax(130px, auto);
+  grid-auto-rows: 130px;
   gap: 4px;
   max-height: 264px;
   overflow: auto;
@@ -79,7 +79,7 @@
 }
 .album[data-profile=true] .grid {
   grid-template-columns: repeat(3, minmax(0,1fr));
-  grid-auto-rows: minmax(124px, auto);
+  grid-auto-rows: 124px;
   max-height: 252px;
 }
 .album[data-dashboard=true] {
