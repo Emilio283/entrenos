@@ -19,7 +19,7 @@ const original: State = {
   groups: [{
     id: group,
     name: "Home",
-    adminEmail: null,
+    admins: [],
     people: [{ id: "a", name: "Ana" }],
     types: [],
   }],
@@ -62,7 +62,7 @@ test("a member gets a safe profile and only a creator can bootstrap the original
   vi.stubEnv("GROUP_CREATORS", "A@example.test");
   expect((await requireAdmin(group)).email).toBe(email);
   vi.mocked(readState).mockResolvedValue({
-    ...original, groups: [{ ...original.groups[0], adminEmail: "other@example.test" }],
+    ...original, groups: [{ ...original.groups[0], admins: ["other"] }],
   });
   await expect(requireAdmin(group)).rejects.toThrow();
 });
@@ -75,18 +75,18 @@ test("marks first entry once and leaves unknown accounts alone", () => {
   expect(markJoined(removed, email)).toBe(removed);
 });
 
-test("a removed administrator cannot rely on a stale admin address", async () => {
+test("a removed administrator cannot enter", async () => {
   vi.mocked(readState).mockResolvedValue({
     ...removed,
-    groups: [{ ...removed.groups[0], adminEmail: email }],
+    groups: [{ ...removed.groups[0], admins: ["a"] }],
   });
   await expect(requireAdmin(group, "route")).rejects.toMatchObject({ status: 403 });
 });
 
-test("a listed administrator can enter with a case-insensitive email match", async () => {
+test("every administrator can enter", async () => {
   vi.mocked(readState).mockResolvedValue({
     ...original,
-    groups: [{ ...original.groups[0], adminEmail: email.toUpperCase() }],
+    groups: [{ ...original.groups[0], admins: ["other", "a"] }],
   });
   expect((await requireAdmin(group, "route")).email).toBe(email);
 });
