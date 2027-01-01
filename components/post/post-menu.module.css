@@ -2,3 +2,8 @@
   display: contents;
   --danger: var(--primary-text);
 }
+
+.confirm h2 { font-size: 20px; margin: 16px 0 12px; }
+.confirm p { margin: 0 0 8px; }
+.confirm [role="alert"] { color: var(--error); }
+.confirm button { width: 100%; margin: 8px 0; }
