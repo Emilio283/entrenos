@@ -12,7 +12,7 @@ const workout: Workout = {
 };
 const state: State = {
   people: ["a","b","c"].map(id => ({id,email:id,joined:true,language:null,theme:null,photo:null,messages:{}})),
-  groups: [{id:"g",name:"",adminEmail:null,types:[],people:["a","b"].map(id=>({id,name:id}))}],
+  groups: [{id:"g",name:"",admins:[],types:[],people:["a","b"].map(id=>({id,name:id}))}],
   workouts:[workout],
 };
 let email = "c";
