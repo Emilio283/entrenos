@@ -12,10 +12,12 @@ it("uses the floating viewer from 851px", () => {
   expect(css).toMatch(/@media \(min-width: 851px\)\s*\{\s*\.viewer\s*\{[^}]*width: 420px/);
 });
 
-it("reserves the desktop footer and shrinks the photo only for the open comment list", () => {
+it("reserves the phone and desktop controls and shrinks only with comments open", () => {
   const desktop = css.split("@media (min-width: 851px) {")[1].split("@media")[0];
   expect(desktop).toContain("--responses: min(190px, 54dvh)");
-  const rules = desktop.split(".viewer:has(.responses [data-full=true] > div[aria-label])");
+  const shared = css.split("@media")[0];
+  expect(shared).toContain("--responses: min(140px, 54dvh)");
+  const rules = shared.split(".viewer:has(.responses [data-full=true] > div[aria-label])");
   expect(rules[1]).toMatch(/^ \.media\s*\{\s*flex: 0 0 140px;/);
   expect(rules[2]).toMatch(/^ \.footer\s*\{\s*flex: 1;/);
 });

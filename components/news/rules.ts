@@ -1,4 +1,5 @@
 import { frames } from "@/components/viewer/story";
+import { photoUrl } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 
 export function firstAvailable(post: Post) {
@@ -14,9 +15,28 @@ export function editable(posts: Post[], id?: string) {
   return posts.find(post => post.mine && post.id === id);
 }
 
-export function newsSince(posts: Post[], previous: Set<string> | null) {
-  const others = posts.filter(post => !post.mine && !previous?.has(post.id) && firstAvailable(post));
-  return previous ? others : others.slice(0, 3);
+const photoKey = (id: string) => `photo:${id}`;
+
+export function readKey(post: Post, me: string, source?: string) {
+  if (!post.mine) return post.id;
+  const photo = post.photos.find(p => p.by !== me && !p.once && photoUrl(p.id) === source);
+  return photo && photoKey(photo.id);
+}
+
+export function newsSince(posts: Post[], previous: Set<string> | null, me?: string) {
+  const news: Post[] = [];
+  for (const post of posts) {
+    if (post.mine) {
+      if (!me) continue;
+      const photos = post.photos.filter(photo => photo.by !== me && !(photo.once && photo.opened)
+        && !previous?.has(photoKey(photo.id)));
+      if (photos.length) news.push({ ...post, photos, notes: [] });
+    } else if (!previous?.has(post.id) && firstAvailable(post)) {
+      news.push(post);
+    }
+    if (!previous && news.length === 3) break;
+  }
+  return news;
 }
 
 export function canAttach(post: Post, me: string) {
@@ -28,10 +48,12 @@ export function latestPersonal(posts: Post[], me: string) {
     ?? posts.find(post => post.people.includes(me));
 }
 
-export function initialRead(posts: Post[], previous: Set<string> | null) {
+export function initialRead(posts: Post[], previous: Set<string> | null, me?: string) {
   if (previous) return previous;
-  const fresh = new Set(newsSince(posts, null).map(post => post.id));
-  return new Set(posts.filter(post => !fresh.has(post.id)).map(post => post.id));
+  const fresh = new Set(newsSince(posts, null, me).map(post => post.id));
+  return new Set(posts.filter(post => !fresh.has(post.id)).flatMap(post =>
+    post.mine ? post.photos.map(photo => photoKey(photo.id)) : [post.id]
+  ));
 }
 
 type DisplayImage = EventTarget & Pick<HTMLImageElement, "complete" | "naturalWidth">;

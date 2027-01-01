@@ -54,7 +54,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       <span className={s.summary}>
         <span className={s.number}><FlipNumber value={total} tiles/></span>
         <strong>{nameOf(post.type)}</strong>
-        <span className={s.names}>{!moved && <Faces people={people}/>}
+        <span className={s.names}>{!moved && <Faces people={people} size={34}/>}
           {names}
         </span>
       </span>

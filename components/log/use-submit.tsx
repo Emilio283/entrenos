@@ -4,15 +4,16 @@ import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
-import { RequestError, type Draft } from "@/lib/client/workouts";
-import { submitDraft } from "./submit";
+import type { Draft } from "@/lib/client/workouts";
+import { saveRecovery, submitDraft } from "./submit";
 import { committed } from "./rules";
 import s from "./log.module.css";
 
 export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null) => void, discard: () => void) {
   const { id, me } = useGroup();
   const router = useRouter();
-  const { t, t: { camera: c } } = useText();
+  const { t } = useText();
+  const c = t.camera;
   const [retry, setRetry] = useState<{ draft: Draft; target?: Post; attached: boolean }>();
 
   async function save(draft: Draft, target?: Post) {
@@ -20,13 +21,13 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
       const saved = await submitDraft(id, me.id, draft, target?.id);
       onSaved(saved, retry ? null : draft.photo);
     } catch (err) {
-      const code = err instanceof RequestError ? err.code : "network";
-      if (!["network", "failed", "already_attached"].includes(code)) {
+      const mode = saveRecovery(err);
+      if (mode === "error" || mode === "login") {
         setRetry(undefined);
         throw err;
       }
-      setRetry({ draft, target, attached: code === "already_attached" });
-      router.refresh();
+      setRetry({ draft, target, attached: mode === "attached" });
+      if (mode !== "retry") router.refresh();
     }
   }
 

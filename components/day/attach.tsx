@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { shrink } from "@/lib/client/image";
 import type { Post } from "@/lib/domain/posts";
 import { RequestError } from "@/lib/client/workouts";
+import picker from "@/components/log/log.module.css";
 import styles from "./day.module.css";
 
 export function Attach({ postId, onAdded }: { postId: string; onAdded?: (id: string) => void }) {
@@ -75,9 +76,9 @@ export function Attach({ postId, onAdded }: { postId: string; onAdded?: (id: str
       </label>
       <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
         {selection && <Image unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
-        <label className={styles.once}>
-          <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
+        <label className={picker.once}>
           {t.post.once}
+          <input type="checkbox" role="switch" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
         </label>
         {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
         {error && <p role="alert">{error}</p>}

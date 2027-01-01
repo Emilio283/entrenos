@@ -161,3 +161,10 @@ it("omits the trailing period on Spanish recent dates", () => {
   expect(html).toContain("26 nov ·");
   expect(html).toContain("26 nov</time>");
 });
+
+it("allows the activity and time to use the remaining byline width without clipping", () => {
+  const label = css.match(/article > div:first-child > small\s*\{([^}]*)\}/)?.[1];
+  expect(label).not.toContain("max-width");
+  expect(label).toContain("white-space: normal");
+  expect(label).toContain("overflow-wrap: anywhere");
+});

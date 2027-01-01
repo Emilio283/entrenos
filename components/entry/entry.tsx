@@ -4,7 +4,6 @@ import { localAccounts } from "@/lib/login";
 import { preferences } from "@/lib/preferences";
 import { text } from "@/lib/text";
 import { Logo } from "@/components/logo";
-import { readState } from "@/lib/state";
 import { Email } from "./email";
 import { SignOut } from "./sign-out";
 
@@ -19,14 +18,14 @@ function Brand({ name }: { name: string }) {
 
 type Props = {
   email?: string;
-  groupLink?: string;
+  title?: string;
   denied: boolean;
   choose: boolean;
   error: boolean;
   path: string;
 };
 
-export async function Entry({ email, groupLink, denied, choose, error, path }: Props) {
+export async function Entry({ email, title, denied, choose, error, path }: Props) {
   const { language } = await preferences();
   const t = text[language];
   const accounts = localAccounts();
@@ -71,7 +70,6 @@ export async function Entry({ email, groupLink, denied, choose, error, path }: P
     );
   }
 
-  const name = groupLink && (await readState()).groups.find(group => group.id === groupLink)?.name;
   return (
     <main className="entry landing">
       <div className="entry-art">
@@ -79,7 +77,7 @@ export async function Entry({ email, groupLink, denied, choose, error, path }: P
       </div>
       <section className="entry-intro">
         <h1><Brand name={t.brand} /></h1>
-        {name && <strong>{name}</strong>}
+        {title && <strong>{title}</strong>}
         <p>{t.intro}</p>
         {error && <p role="alert">{t.loginError}</p>}
         <a className="entry-action" href={href}>{t.login}</a>

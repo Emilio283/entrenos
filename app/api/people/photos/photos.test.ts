@@ -113,3 +113,20 @@ it("keeps the result of a removal when cleanup remains unavailable", async () =>
     log.mockRestore();
   }
 });
+
+it("revokes photo access when the viewer leaves the last shared group", () => {
+  state.groups[0].people[1].left = true;
+  expect(canRead(state, "b", old)).toBe(true);
+  state.groups[1].people[1].left = true;
+  expect(canRead(state, "b", old)).toBe(false);
+});
+
+it("does not grant photo access through deleted groups", () => {
+  for (const group of state.groups) group.deleted = true;
+  expect(canRead(state, "b", old)).toBe(false);
+});
+
+it("keeps former members' photos visible to current members in group history", () => {
+  for (const group of state.groups) group.people[0].left = true;
+  expect(canRead(state, "b", old)).toBe(true);
+});
