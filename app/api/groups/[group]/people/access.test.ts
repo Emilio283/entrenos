@@ -1,3 +1,4 @@
+import { soleGroup } from "@/lib/domain/groups";
 import { standardTypes } from "@/lib/domain/group-types";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getSession } from "@/lib/session";
@@ -84,7 +85,7 @@ test("bootstrap creators can assign legacy accounts without membership", async (
   state.groups[0].adminEmail = null;
   state.people[0].email = null;
   const params = Promise.resolve({ group: "entrenos", id: "a" });
-  expect((await PATCH(request({ name: "Owner", email: "Owner@example.test" }), { params })).ok).toBe(true);
+  expect((await PATCH(request({ name: "Owner", originalEmail: null, email: "Owner@example.test" }), { params })).ok).toBe(true);
   expect(state.people[0].email).toBe("owner@example.test");
   expect((await DELETE(request(), { params })).status).toBe(403);
 });
@@ -120,4 +121,30 @@ test("new groups start with the standard workout types", async () => {
   vi.stubEnv("GROUP_CREATORS", email);
   await create(request({ name: "Two" }));
   expect(state.groups[1].types).toEqual(standardTypes);
+});
+
+test("stale legacy edits cannot replace an assigned account", async () => {
+  const params = Promise.resolve({ group: "g", id: "b" });
+  state.people[1].email = null;
+  const edit = (email: string) => PATCH(request({ name: "Bee", originalEmail: null, email }), { params });
+  expect((await edit("first@example.test")).ok).toBe(true);
+  expect((await edit("second@example.test")).status).toBe(409);
+  expect(state.people[1].email).toBe("first@example.test");
+});
+
+test("admin can change only their display name", async () => {
+  const fields = { name: "Alex", email, originalEmail: email };
+  expect((await PATCH(request(fields), context)).ok).toBe(true);
+  expect(state.groups[0].people[0].name).toBe("Alex");
+  expect((await PATCH(request({ ...fields, email: "other@example.test" }), context)).status).toBe(403);
+  expect((await DELETE(request(), context)).status).toBe(403);
+  expect(state.people[0].email).toBe(email);
+});
+
+test("an additional bootstrap option keeps the selector visible", () => {
+  const group = state.groups[0];
+  const home = { ...group, id: "entrenos", adminEmail: null };
+  expect(soleGroup([group], home)).toBeUndefined();
+  expect(soleGroup([group])).toBe(group);
+  expect(soleGroup([home], home)).toBe(home);
 });

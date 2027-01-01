@@ -3,6 +3,7 @@ import { CameraOff, ImagePlus } from "lucide-react";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
+import { crop } from "./crop";
 import s from "./screen.module.css";
 
 export function Lens({ onPhoto, busy, children }: {
@@ -73,9 +74,13 @@ export function Lens({ onPhoto, busy, children }: {
     const source = video.current!;
     if (mode !== "live" || !source.videoWidth) return native.current?.click();
     const canvas = document.createElement("canvas");
-    canvas.width = source.videoWidth;
-    canvas.height = source.videoHeight;
-    canvas.getContext("2d")?.drawImage(source, 0, 0);
+    const { width, height } = source.getBoundingClientRect();
+    const context = canvas.getContext("2d");
+    if (!width || !height || !context) return native.current?.click();
+    const frame = crop(source.videoWidth, source.videoHeight, width, height);
+    canvas.width = Math.round(frame[2]);
+    canvas.height = Math.round(frame[3]);
+    context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(blob => blob ? onPhoto(blob) : native.current?.click(), "image/jpeg", 0.95);
   }
 

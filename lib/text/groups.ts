@@ -12,6 +12,7 @@ const es = {
   name: "Nombre", email: "Gmail", groupName: "Nombre del grupo",
   missing: "Escribí un nombre.", duplicateName: "Ya tenés un grupo con ese nombre.",
   invalidEmail: "Escribí una dirección de correo válida.", duplicateEmail: "Esta cuenta ya está en el grupo.",
+  conflict: "El correo cambió. Cerrá y volvé a abrir la ficha.",
   failed: "No se pudo guardar. Probá de nuevo.",
 };
 
@@ -29,6 +30,7 @@ const en: typeof es = {
   name: "Name", email: "Gmail", groupName: "Group name",
   missing: "Enter a name.", duplicateName: "You already have a group with that name.",
   invalidEmail: "Enter a valid email address.", duplicateEmail: "This account is already in the group.",
+  conflict: "The email changed. Close and reopen this form.",
   failed: "Couldn’t save. Try again.",
 };
 

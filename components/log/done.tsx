@@ -6,7 +6,7 @@ import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
 import { Faces } from "@/components/ui/faces";
-import { photoUrl } from "@/lib/client/workouts";
+import { previewPhoto } from "./rules";
 import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
@@ -26,18 +26,18 @@ export function Done({ post, file, posts, onEdit, onClose, AlsoShare, WhatsApp }
 }) {
   const { me, members, name } = useGroup();
   const { t, locale } = useText();
-  const { nameOf } = useTypes();
+  const { nameOf, pictureOf } = useTypes();
   const people = post.people.flatMap(id => members.filter(member => member.id === id));
   const companions = people.filter(person => person.id !== me.id);
   const names = companions.length > 3 ? t.camera.more(companions.length)
     : new Intl.ListFormat(locale).format([t.camera.you, ...companions.map(person => person.name)]);
-  const photo = post.photos.find(item => item.by === me.id) ?? post.photos.find(item => !item.once);
+  const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = countFor([...others, post], me.id);
   const Hero = post.mine ? "button" : "div";
   return <main className={s.done}>
-    <Hero className={s.hero} data-photo={!!photo} onClick={post.mine ? onEdit : undefined}>
-      {photo && <Photo file={file} url={photoUrl(photo.id)}/>}
+    <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={post.mine ? onEdit : undefined}>
+      <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
       {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
       <span className={s.top}>
         <strong className={s.group}>{name}</strong>

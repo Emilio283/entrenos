@@ -111,17 +111,24 @@
   from { transform: perspective(320px) rotateX(-90deg); }
 }
 
-.toast {
+.queue {
   position: fixed;
   inset: auto 16px max(16px, env(safe-area-inset-bottom));
   z-index: 1000;
+  display: grid;
+  gap: 8px;
+  max-height: 80dvh;
+  overflow: auto;
+  max-width: 420px;
+  margin: auto;
+}
+
+.toast {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  max-width: 420px;
   min-height: 44px;
-  margin: auto;
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--primary-text);

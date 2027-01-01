@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { shrink } from "@/lib/client/image";
-import { RequestError } from "@/lib/client/workouts";
+import type { PostPhoto } from "@/lib/domain/posts";
+import { photoUrl, RequestError } from "@/lib/client/workouts";
 import { useText } from "@/components/language";
 
 export async function prepare(file: Blob) {
@@ -23,7 +24,10 @@ export function useFailure() {
   };
 }
 
-export function Photo({ file, url }: { file?: Blob | null; url?: string }) {
+export function Photo({ file, photo, url: fallback }: {
+  file?: Blob | null; photo?: PostPhoto; url?: string;
+}) {
+  const { t } = useText();
   const layer = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!file || !layer.current) return;
@@ -34,5 +38,7 @@ export function Photo({ file, url }: { file?: Blob | null; url?: string }) {
   if (file) return <span ref={layer} aria-hidden style={{
     position: "absolute", inset: 0, backgroundSize: "cover", backgroundPosition: "center",
   }}/>;
+  if (photo?.once) return <span>{t.camera.once}</span>;
+  const url = photo ? photoUrl(photo.id) : fallback;
   return url ? <Image unoptimized fill src={url} alt="" style={{ objectFit: "cover" }}/> : null;
 }

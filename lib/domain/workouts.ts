@@ -89,10 +89,13 @@ export function openOnce(workouts: Workout[], photoId: string, personId: string,
     !audience.includes(personId) ||
     !workout ||
     !photo?.once ||
-    photo.by === personId ||
     photo.seenBy.includes(personId)
   ) {
     return { workouts, allowed: false, exhausted: false };
+  }
+  if (photo.by === personId) {
+    const allowed = !photo.seenBy.length || audience.some(id => id !== personId && !photo.seenBy.includes(id));
+    return { workouts, allowed, exhausted: false };
   }
   const seenBy = [...photo.seenBy, personId];
   const photos = workout.photos.map((item) => item === photo ? { ...item, seenBy } : item);
@@ -103,12 +106,13 @@ export function openOnce(workouts: Workout[], photoId: string, personId: string,
   };
 }
 
-type Edit = { type?: WorkoutType; people?: string[]; photo?: Photo | null; once?: boolean };
+type Edit = { type?: WorkoutType; add?: string[]; remove?: string[]; photo?: Photo | null; once?: boolean };
 
 export function editWorkout(workouts: Workout[], id: string, authorId: string, changes: Edit) {
   return modify(workouts, id, (workout) => {
     if (workout.createdBy !== authorId) throw new Error("forbidden");
-    const people = changes.people ? [...new Set([authorId, ...changes.people])] : workout.people;
+    const kept = workout.people.filter(id => id === authorId || !changes.remove?.includes(id));
+    const people = [...new Set([...kept, ...changes.add ?? []])];
     const photos = workout.photos.flatMap((photo) => {
       if (!people.includes(photo.by)) return [];
       if (photo.by !== authorId) return [photo];
