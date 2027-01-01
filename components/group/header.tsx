@@ -13,7 +13,7 @@ import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
 export function useGroupMenu() {
-  const { id, me } = useGroup();
+  const { id, me, name } = useGroup();
   const invited = pending(me);
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
@@ -42,7 +42,7 @@ export function useGroupMenu() {
       controller.abort();
       window.removeEventListener("online", refresh);
     };
-  }, [attempt, id, invited]);
+  }, [attempt, id, invited, name]);
 
   return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
 }

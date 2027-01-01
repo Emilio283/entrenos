@@ -16,6 +16,11 @@ type Props = {
   anchor?: RefObject<HTMLButtonElement | null>;
 };
 
+export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: Pick<HTMLElement, "focus" | "isConnected"> | null) {
+  dialog.close();
+  if (anchor?.isConnected) anchor.focus({ preventScroll: true });
+}
+
 export function Overlay({ kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +29,8 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
 
   useLayoutEffect(() => {
     const node = dialog.current!;
-    const button = anchor?.current ?? document.activeElement;
+    const trigger = anchor?.current;
+    const button = trigger ?? document.activeElement;
     node.showModal();
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     function align() {
@@ -43,7 +49,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
     return () => {
       window.removeEventListener("resize", align);
       observer.disconnect();
-      node.close();
+      closeDialog(node, trigger);
     };
   }, [anchor, kind]);
 

@@ -7,8 +7,8 @@ import { Avatar } from "../avatar";
 import { Bell } from "../bell/bell";
 import { useGroup } from "../group/context";
 import { useGroupMenu } from "../group/header";
-import { GroupHome } from "../group/phone-only";
-import { useRouter } from "next/navigation";
+import { useDesktop } from "../group/phone-only";
+import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import layout from "./dashboard.module.css";
 import { Panel, type GroupMenu } from "../groups/panel";
 import { useText } from "../language";
@@ -20,12 +20,24 @@ import s from "./sidebar.module.css";
 
 type Place = "home" | "settings" | "people" | "profile" | "other" | "create";
 
-export function Destination({ place, children }: { place: Place; children: ReactNode }) {
+export function currentPlace([section, person]: string[], me: string): Place {
+  switch (section) {
+    case undefined: return "home";
+    case "ajustes": return "settings";
+    case "nuevo": return "create";
+    case "personas": return person === me ? "profile" : "other";
+    default: return "people";
+  }
+}
+
+export function GroupShell({ children }: { children: ReactNode }) {
   const { me, id } = useGroup();
-  return <GroupHome phone={children} wide={<div className={layout.shell}>
-    <Sidebar key={me.id + ":" + id} place={place} />
-    <div>{children}</div>
-  </div>} />;
+  const segments = useSelectedLayoutSegments();
+  const wide = useDesktop();
+  return <div className={layout.shell}>
+    {wide && <Sidebar key={me.id + ":" + id} place={currentPlace(segments, me.id)} />}
+    <div className={layout.content}>{children}</div>
+  </div>;
 }
 
 export function GroupList({ menu, limit, place }: {
@@ -72,14 +84,14 @@ export function Sidebar({ place = "home" }: { place?: Place }) {
   const [open, setOpen] = useState(false);
   const [notifying, notify] = useState(false);
   const active = notifying ? "bell" : place;
-  const [limit, setLimit] = useState(12);
+  const [limit, setLimit] = useState(groupLimit);
   const home = "/g/" + encodeURIComponent(id);
   const profile = home + "/personas/" + encodeURIComponent(me.id);
   const close = () => setOpen(false);
 
   useEffect(() => {
     function measure() {
-      setLimit(window.innerWidth < 1024 ? 0 : Math.max(1, Math.min(12, Math.floor((window.innerHeight - 365) / 46))));
+      setLimit(groupLimit());
     }
     measure();
     window.addEventListener("resize", measure);
@@ -89,13 +101,17 @@ export function Sidebar({ place = "home" }: { place?: Place }) {
   return <nav className={s.bar}>
     <Link href={home} className={s.brand} aria-label="Entrenos"><Logo size={26} /><span>Entrenos</span></Link>
     {menu === null ? <IconButton icon={RotateCw} label={t.retry} onClick={retry} /> :
-      limit ? <GroupList menu={menu ?? { creator: false, groups: [{ id, name, members: [], admin: false }] }}
-        place={active} limit={limit} /> :
-      <IconButton icon={Layers} label={t.post.groups} disabled={!menu} aria-haspopup="dialog"
-        aria-expanded={open} onClick={() => setOpen(true)} />}
+      <>
+        <div className={s.full}>
+          <GroupList menu={menu ?? { creator: false, groups: [{ id, name, members: [], admin: false }] }}
+            place={active} limit={limit} />
+        </div>
+        <IconButton className={s.compact} icon={Layers} label={t.post.groups} disabled={!menu} aria-haspopup="dialog"
+          aria-expanded={open} onClick={event => { event.currentTarget.focus(); setOpen(true); }} />
+      </>}
     {menu && open && <Panel menu={menu} close={close} create={() => {
       closeForLink(close);
-      router.push(home + "/nuevo");
+      router.replace(home + "/nuevo");
     }} />}
     <hr />
     <Bell label className={s.row} onOpenChange={notify} />
@@ -110,4 +126,8 @@ export function Sidebar({ place = "home" }: { place?: Place }) {
       </Link>
     </div>
   </nav>;
+}
+
+function groupLimit() {
+  return typeof window === "undefined" ? 12 : Math.max(1, Math.min(12, Math.floor((window.innerHeight - 365) / 46)));
 }

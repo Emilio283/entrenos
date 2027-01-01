@@ -2,12 +2,13 @@
 
 import { EmailUndo } from "@/components/people/email-undo";
 import Image from "next/image";
-import { Bell as BellIcon, Eye } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bell as BellIcon, Eye } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider, useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
 import { photoUrl } from "@/lib/client/workouts";
@@ -41,6 +42,7 @@ export function Bell({ label, className = "", onOpenChange }: {
   const [selected, select] = useState<Notice>();
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const notice = useRef<HTMLButtonElement>(null);
   const version = useRef(0);
   const load = useCallback(async (mark: boolean) => {
     const current = ++version.current;
@@ -77,13 +79,20 @@ export function Bell({ label, className = "", onOpenChange }: {
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === group.me.id);
+  const detail = !!(label && source && selected && me);
+
+  useLayoutEffect(() => {
+    if (!open || detail || !notice.current) return;
+    notice.current.focus({ preventScroll: true });
+    notice.current = null;
+  }, [open, detail]);
 
   function close() {
-    if (selected) return select(undefined);
+    notice.current = null;
+    select(undefined);
     setOpen(false);
     onOpenChange?.(false);
     setList(undefined);
-    button.current?.focus({ preventScroll: true });
   }
 
   return <div className={styles.anchor} data-sidebar={label}>
@@ -103,8 +112,13 @@ export function Bell({ label, className = "", onOpenChange }: {
     </button>
     <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>
-      <h2 className={styles.heading}>{copy.bell}</h2>
-      <div className={styles.list}>
+      <h2 className={styles.heading}>
+        {detail ? <>
+          <IconButton autoFocus icon={ArrowLeft} label={t.back} onClick={() => select(undefined)} />
+          <span>{source.name}</span>
+        </> : copy.bell}
+      </h2>
+      <div className={styles.list} inert={detail}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
         {list?.corrections.map(c => <div key={c.id}>
           <span>{c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}</span>
@@ -121,7 +135,10 @@ export function Bell({ label, className = "", onOpenChange }: {
           const description = note ? copy.said(kind === "reply", note.text)
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
           return <button type="button" className={styles.notice} key={JSON.stringify([origin.id, post.id, kind, note?.id])}
-            data-new={row.unread} onClick={() => select(row)}>
+            data-new={row.unread} onClick={event => {
+              if (label) notice.current = event.currentTarget;
+              select(row);
+            }}>
             <Avatar person={author} size={32} />
             <span><b>{author.name}</b> {description}
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
@@ -134,7 +151,7 @@ export function Bell({ label, className = "", onOpenChange }: {
         })}
       </div>
       {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today, timeZone: group.timeZone }}>
-        <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
+        <PhotoViewer inline={detail} onNavigate={close} posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
           onClose={() => select(undefined)} />
       </GroupProvider>}
     </Sheet>

@@ -13,6 +13,9 @@ import { GroupMenu, useProfileSettings } from "./profile-groups";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Sheet } from "@/components/ui/sheet";
+import { useOverlayBack } from "@/components/ui/track-back";
+import { canGoBack } from "@/components/gallery/back";
+import { isDesktop, useDesktop } from "@/components/group/phone-only";
 import { useUndo } from "@/components/ui/undo";
 import { setPreferences } from "@/lib/client/preferences";
 import type { Language, Theme } from "@/lib/domain/types";
@@ -30,6 +33,8 @@ export function Account({ originalName, email, theme, language, line, muted, pag
   const router = useRouter();
   const undo = useUndo();
   const { open, show } = useProfileSettings();
+  const desktop = useDesktop();
+  const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
   const [menu, toggle] = useState(false);
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
@@ -53,6 +58,7 @@ export function Account({ originalName, email, theme, language, line, muted, pag
   }
 
   const [account, switchAccount] = useState(false);
+  useOverlayBack(close, page && account);
   const [list, showList] = useState(false);
   const [data, load] = useState<Awaited<ReturnType<typeof settingsGroups>>>();
   const [invalid, warn] = useState("");
@@ -60,6 +66,10 @@ export function Account({ originalName, email, theme, language, line, muted, pag
   useEffect(() => {
     const hash = location.hash;
     if (!["#settings", "#verify", "#taken"].includes(hash)) return;
+    if (!page && isDesktop()) {
+      router.replace(settingsPath + (hash === "#settings" ? "" : hash));
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       show(true);
       switchAccount(hash === "#verify");
@@ -67,7 +77,7 @@ export function Account({ originalName, email, theme, language, line, muted, pag
       history.replaceState(history.state, "", location.pathname + location.search);
     });
     return () => cancelAnimationFrame(frame);
-  }, [show]);
+  }, [show, page, router, settingsPath]);
   useEffect(() => {
     if (!page && !open) return;
     let active = true;
@@ -91,7 +101,10 @@ export function Account({ originalName, email, theme, language, line, muted, pag
   function close() {
     setStatus("");
     if (account) switchAccount(false);
-    else if (page) router.push("/g/" + encodeURIComponent(id));
+    else if (page) {
+      if (canGoBack(window)) router.back();
+      else router.replace("/g/" + encodeURIComponent(id));
+    }
     else { show(false); warn(""); }
   }
 
@@ -157,7 +170,8 @@ export function Account({ originalName, email, theme, language, line, muted, pag
       </div>;
   if (page) return <main>{content}</main>;
   return <>
-    <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>
+    {desktop ? <Link href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></Link> :
+      <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>}
     <Sheet open={open} title={copy.settings} kind="full" onClose={close}>{content}</Sheet>
   </>;
 }

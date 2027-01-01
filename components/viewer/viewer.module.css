@@ -24,7 +24,7 @@
   line-height: 1.4;
 }
 
-.viewer[open] {
+.viewer[open], .viewer[data-inline] {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -303,3 +303,16 @@
 @media (prefers-reduced-motion: reduce) {
   .stage { transition: none; transform: none !important; }
 }
+
+.viewer[data-inline] {
+  position: relative;
+  grid-area: 2 / 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.viewer[data-inline] .row { margin: 0; height: 32px; }

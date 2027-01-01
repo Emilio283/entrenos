@@ -70,6 +70,10 @@
 }
 
 [data-kind="full"] > .heading { margin-left: 16px; }
+.heading:has(button) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.heading button { pointer-events: auto; }
+.heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list[inert] { grid-area: 2 / 1; visibility: hidden; }
 [data-kind="panel"] > .list { margin-inline: -16px; }
 [data-kind="full"] > .list { padding-bottom: 12px; }
 

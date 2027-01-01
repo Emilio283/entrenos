@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/language";
 import { DayNavigation } from "@/components/day/date";
+import { Day } from "@/components/day/screen";
 import { Year } from "@/components/year/year";
 import { Dashboard } from "./screen";
-import { Destination } from "./sidebar";
+import { GroupShell, Sidebar, currentPlace } from "./sidebar";
 import { NewGroup } from "../groups/editor";
 import { Feed } from "./feed";
 import type { Post } from "@/lib/domain/posts";
@@ -15,24 +16,44 @@ import type { Post } from "@/lib/domain/posts";
 const members = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: "Participant".repeat(6) + i, joined: true, photo: null }));
 const group = { id: "g", name: "Club", me: members[5], members, history: members, today: "2027-01-01", types: [] };
 vi.mock("@/components/group/context", () => ({ useGroup: () => group }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({}), useSearchParams: () => new URLSearchParams(), useSelectedLayoutSegments: () => [],
+}));
 
 it("links the selected day to Hoy", () => {
   const html = renderToStaticMarkup(<DayNavigation date="2026-12-31" select={vi.fn()} compact />);
   expect(html).toContain('href="/g/g/hoy?date=2026-12-31"');
 });
 
+it("uses the same desktop navigation and people link in Hoy", () => {
+  const html = renderToStaticMarkup(<><Sidebar place="people" /><Day posts={[]} /></>);
+  expect(html.match(/lucide-bell/g)).toHaveLength(1);
+  expect(html.match(/admin\?view=people/g)).toHaveLength(1);
+  expect(html).toContain("6 members");
+});
+
 it.each([["settings", "/ajustes"], ["profile", "/personas/5"]] as const)("marks only %s", (place, path) => {
-  const html = renderToStaticMarkup(<Destination place={place}><main /></Destination>);
+  const html = renderToStaticMarkup(<Sidebar place={place} />);
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   const link = html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0];
   expect(link).toContain('href="/g/g' + path + '"');
 });
 
-it("opens the first creation step in the page", () => {
-  const html = renderToStaticMarkup(<Destination place="create"><NewGroup names={[]} home="/g/g" /></Destination>);
-  expect(html).toMatch(/<\/nav>.*<main.*<form.*group-name/);
+it("renders the creation page once without mounting the sidebar before hydration", () => {
+  const html = renderToStaticMarkup(<GroupShell><NewGroup names={[]} home="/g/g" /></GroupShell>);
+  expect(html).toMatch(/<main.*<form.*group-name/);
+  expect(html).not.toContain("lucide-bell");
+  expect(html.match(/<form/g)).toHaveLength(1);
   expect(html).not.toContain("<dialog");
+});
+
+it("selects the active destination across group routes", () => {
+  expect(currentPlace([], "5")).toBe("home");
+  expect(currentPlace(["hoy"], "5")).toBe("people");
+  expect(currentPlace(["personas", "5"], "5")).toBe("profile");
+  expect(currentPlace(["personas", "4"], "5")).toBe("other");
+  expect(currentPlace(["ajustes"], "5")).toBe("settings");
+  expect(currentPlace(["nuevo"], "5")).toBe("create");
 });
 
 it("includes me in five rows and offers expansion when I rank sixth", () => {
@@ -159,7 +180,7 @@ it("keeps the desktop byline on one row with scrollable names", () => {
 });
 
 it("keeps one bell in navigation and one people link in the header", () => {
-  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
+  const html = renderToStaticMarkup(<><Sidebar /><Dashboard posts={[]} /></>);
   expect(html.match(/lucide-bell/g)).toHaveLength(1);
   expect(html).toMatch(/lucide-bell.*<\/nav>.*<header[^>]*>.*href="\/g\/g\/admin\?view=people".*6 members/);
   expect(html.match(/admin\?view=people/g)).toHaveLength(1);

@@ -1,4 +1,3 @@
-import { Destination } from "@/components/dashboard/sidebar";
 import { ProfileGroups, ProfileSettings } from "@/components/people/profile-groups";
 import { countFor } from "@/lib/domain/workouts";
 import { today } from "@/lib/today";
@@ -21,17 +20,15 @@ export default async function ProfilePage({ params }: Props) {
   const account = profileAccount(person, viewer);
   const shared = sharedGroups(state, viewer.email!, person);
   const year = (await today()).slice(0, 4);
-  return <Destination place={account ? "profile" : "other"}>
-    <ProfileSettings key={group + "/" + person}>
-      <ProfileGroups person={person} groups={shared.map(g => ({
-        ...g,
-        faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 3),
-        count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
-      }))} />
-      <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
-        {account && <Account {...account} originalName={viewer.name} language={viewer.language}
-          line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />}
-      </Screen>
-    </ProfileSettings>
-  </Destination>;
+  return <ProfileSettings key={group + "/" + person}>
+    <ProfileGroups person={person} groups={shared.map(g => ({
+      ...g,
+      faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 3),
+      count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
+    }))} />
+    <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
+      {account && <Account {...account} originalName={viewer.name} language={viewer.language}
+        line={viewer.messages[group]?.line ?? ""} muted={!!viewer.muted?.includes(group)} />}
+    </Screen>
+  </ProfileSettings>;
 }

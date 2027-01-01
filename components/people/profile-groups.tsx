@@ -5,6 +5,7 @@ import { ChevronDown, Pencil } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { closeForLink } from "@/components/ui/track-back";
 import { useGroup } from "@/components/group/context";
+import { useDesktop } from "@/components/group/phone-only";
 import { useText } from "@/components/language";
 import { Faces } from "@/components/ui/faces";
 import { Overlay } from "@/components/ui/overlay";
@@ -31,6 +32,7 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
   const { t } = useText();
   const [open, show] = useState(false);
   const settings = useProfileSettings();
+  const desktop = useDesktop();
   const mine = person === me.id;
   const title = mine ? t.person.groups : t.person.common;
   return <header className={s.profile}>
@@ -38,7 +40,7 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
       e.currentTarget.focus();
       show(true);
     }}>{name}<ChevronDown aria-hidden /></button> : <b>{name}</b>}
-    {mine && <button type="button" onClick={() => settings.show(true)}>{t.person.settings}<Pencil aria-hidden /></button>}
+    {mine && !desktop && <button type="button" onClick={() => settings.show(true)}>{t.person.settings}<Pencil aria-hidden /></button>}
     {open && <GroupMenu title={title} person={person} groups={groups} close={() => show(false)} />}
   </header>;
 }
@@ -48,6 +50,7 @@ export function GroupMenu({ title, person, groups, close, settings }: {
 }) {
   const { id } = useGroup();
   const { locale } = useText();
+  const desktop = useDesktop();
   return <Overlay title={title} kind="menu" onClose={close}>
       <div className={s.menu}>
         <strong>{title}</strong>
@@ -57,7 +60,7 @@ export function GroupMenu({ title, person, groups, close, settings }: {
               event.preventDefault();
               close();
             } else closeForLink(close);
-          }} href={"/g/" + g.id + "/personas/" + person + (settings ? "#settings" : "")}>
+          }} href={"/g/" + g.id + (settings && desktop ? "/ajustes" : "/personas/" + person + (settings ? "#settings" : ""))}>
           <Faces people={g.faces} />{g.name}<b>{g.count.toLocaleString(locale)}</b>
         </Link>)}
       </div>

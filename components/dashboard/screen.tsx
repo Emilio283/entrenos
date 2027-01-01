@@ -3,10 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
-import Link from "next/link";
-import { Avatar } from "../avatar";
-import { peopleHref } from "../groups/panel";
-import { Sidebar } from "./sidebar";
+import { PeopleLink } from "../group/people-link";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { Done } from "@/components/log/done";
@@ -49,7 +46,7 @@ export function useUpload(posts: Post[], move: (date: string) => void) {
 }
 
 export function Dashboard({ posts }: Props) {
-  const { today, me, id, name, members } = useGroup();
+  const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
   const upload = useUpload(posts, move);
@@ -105,44 +102,35 @@ export function Dashboard({ posts }: Props) {
 
   const back = upload.editing ? upload.back : close;
   return (
-    <div className={s.shell}>
-      <Sidebar key={me.id + ":" + id} />
-      <main className={s.page}>
-        <header>
-          <Link href={peopleHref(id)} className={s.people}>
-            <h1 title={name}>{name}</h1>
-            <span>
-              {members.slice(0, 4).map(person => <Avatar key={person.id} person={person} size={23} />)}
-              {t.dashboard.members(members.length)}
-            </span>
-          </Link>
-          <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
-          <input hidden ref={input} type="file" accept="image/*" onChange={event => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void capture(file);
-          }} />
-        </header>
-        {error && <p role="alert">{error}</p>}
-        {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
-          <div ref={spread} className={s.spread}>
-            <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
-            <div className={s.annual}>
-              <Year posts={posts} compact />
-              <Album dashboard posts={posts} open={open} />
-            </div>
+    <main className={s.page}>
+      <header>
+        <PeopleLink />
+        <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
+        <input hidden ref={input} type="file" accept="image/*" onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void capture(file);
+        }} />
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
+        <div ref={spread} className={s.spread}>
+          <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
+          <div className={s.annual}>
+            <Year posts={posts} compact />
+            <Album dashboard posts={posts} open={open} />
           </div>
-        )}
-        {viewer}
-        {(post || initial || upload.done) && (
-          <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
-            onClose={upload.done ? upload.close : back}>
-            {upload.done ? <div className={s.receipt}>{upload.done}</div> :
-              <Editor posts={posts} initial={initial} post={post} onBack={back}
-                onDeleted={refresh} onSaved={saved} />}
-          </Sheet>
-        )}
-      </main>
-    </div>
+        </div>
+      )}
+      {viewer}
+      {(post || initial || upload.done) && (
+        <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
+          onClose={upload.done ? upload.close : back}>
+          {upload.done ? <div className={s.receipt}>{upload.done}</div> :
+            <Editor posts={posts} initial={initial} post={post} onBack={back}
+              onDeleted={refresh} onSaved={saved} />}
+        </Sheet>
+      )}
+    </main>
   );
 }

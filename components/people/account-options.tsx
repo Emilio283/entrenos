@@ -10,6 +10,7 @@ import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Overlay } from "@/components/ui/overlay";
+import { useOverlayBack } from "@/components/ui/track-back";
 import s from "./account.module.css";
 
 export function Heading({ title, back, children }: { title: string; back: () => void; children?: ReactNode }) {
@@ -39,6 +40,7 @@ export function LoginOptions({ email, back, verify }: { email: string; back: () 
   const { t: { person: copy } } = useText();
   const [step, select] = useState<"switch" | "access" | "current">("switch");
   const previous = () => select("switch");
+  useOverlayBack(previous, step !== "switch");
   if (verify || step === "current") return <div className={s.page + " " + s.solo}>
     <Heading title={verify ? copy.nextEmail : copy.current} back={verify ? back : previous} />
     <p>{verify ? copy.verifyNew : copy.verify}</p>

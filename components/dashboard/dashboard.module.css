@@ -4,9 +4,11 @@
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 }
 
+.content { grid-column: 2; min-width: 0; }
+
 @media (width < 900px) {
   .shell { display: block; }
-  .shell > nav { display: none; }
+  .content { display: contents; }
 }
 
 .page {
@@ -25,7 +27,7 @@
   border-bottom: 1px solid var(--divider);
 }
 
-.people { min-width: 0; margin-right: auto; }
+.people { min-width: 0; margin-right: auto; color: inherit; text-decoration: none; }
 .people h1 {
   margin: 0;
   font-size: 26px;

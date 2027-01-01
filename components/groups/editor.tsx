@@ -6,7 +6,8 @@ import { ArrowLeft, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
-import { closeForLink } from "../ui/track-back";
+import { closeForLink, useOverlayBack } from "../ui/track-back";
+import { canGoBack } from "../gallery/back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { useGroupUndo } from "./undo";
@@ -24,7 +25,7 @@ type Props = {
 
 export function NewGroup({ names, home }: { names: string[]; home: string }) {
   const router = useRouter();
-  return <Editor page names={names} close={() => router.replace(home)} />;
+  return <Editor page names={names} close={() => canGoBack(window) ? router.back() : router.replace(home)} />;
 }
 
 export function Editor({ page, group, names = [], rename, person, emails = [], close }: Props) {
@@ -44,6 +45,7 @@ export function Editor({ page, group, names = [], rename, person, emails = [], c
   const warning = naming ? duplicate && t.duplicateName : problem &&
     (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
   const message = warning || error;
+  useOverlayBack(() => { if (!busy) back(); }, !!page && second);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
