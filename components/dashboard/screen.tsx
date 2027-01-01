@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
 import { useText } from "@/components/language";
+import { Done, type Sharing } from "@/components/log/done";
 import { Editor } from "@/components/log/editor";
 import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
@@ -17,20 +18,46 @@ import { Feed, type Social } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[] } & Social;
+type Props = { posts: Post[] } & Social & Sharing;
 
-export function Dashboard({ posts, Bell, Responses }: Props) {
-  const { today } = useGroup();
+export function useUpload(posts: Post[], move: (date: string) => void, sharing: Sharing = {}) {
+  const router = useRouter();
+  const [saved, setSaved] = useState<{ post: Post; file: Blob | null }>();
+  const [editing, edit] = useState(false);
+
+  function close() {
+    edit(false);
+    setSaved(undefined);
+    router.refresh();
+  }
+
+  function onSaved(post: Post, file: Blob | null) {
+    move(post.date);
+    edit(false);
+    setSaved({ post, file });
+    router.refresh();
+  }
+
+  const done = saved && !editing ? <Done {...saved} {...sharing} posts={posts}
+    onEdit={() => edit(true)} onClose={close} /> : undefined;
+  return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
+}
+
+export function Dashboard({ posts, Bell, Responses, ...sharing }: Props) {
+  const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
+  const upload = useUpload(posts, move, sharing);
   const [initial, draft] = useState<Draft>();
   const { capture, busy, error } = useCapture(draft, posts.find(item => item.mine)?.type);
   const input = useRef<HTMLInputElement>(null);
-  const router = useRouter();
   const query = useSearchParams();
   const editId = query.get("edit");
-  const post = posts.find(item => item.id === editId && item.mine);
-  const { news, open, viewer, onEdit } = useStories(posts);
+  const post = upload.editing ?? posts.find(item => item.id === editId && item.mine);
+  const others: Post[] = [];
+  const personal: Post[] = [];
+  for (const item of posts) (item.people.includes(me.id) ? personal : others).push(item);
+  const { news, open, viewer, onEdit } = useStories([...others, ...personal]);
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);
 
@@ -54,11 +81,22 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
     }
   }
 
-  function refresh() {
-    close();
-    router.refresh();
+  function saved(post: Post, file: Blob | null) {
+    if (initial || upload.editing) {
+      draft(undefined);
+      upload.onSaved(post, file);
+    } else {
+      move(post.date);
+      refresh();
+    }
   }
 
+  function refresh() {
+    close();
+    upload.close();
+  }
+
+  const back = upload.editing ? upload.back : close;
   return (
     <main className={s.page}>
       <GroupHeader>
@@ -79,10 +117,12 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
         </div>
       </div>
       {viewer}
-      {(post || initial) && (
-        <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>
-          <Editor posts={posts} initial={initial} post={post} onBack={close}
-            onDeleted={refresh} onSaved={(saved: Post) => { move(saved.date); refresh(); }} />
+      {(post || initial || upload.done) && (
+        <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
+          onClose={upload.done ? upload.close : back}>
+          {upload.done ? <div className={s.receipt}>{upload.done}</div> :
+            <Editor posts={posts} initial={initial} post={post} onBack={back}
+              onDeleted={refresh} onSaved={saved} />}
         </Sheet>
       )}
     </main>

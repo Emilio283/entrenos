@@ -123,3 +123,5 @@
 .annual:lang(es) select:last-of-type:has(option[value=""]):not(:has(option[value=""]:checked)) {
   text-transform: lowercase;
 }
+
+.receipt > main { height: min(680px, calc(85dvh - 84px)); }
