@@ -2,7 +2,7 @@ import type { es } from "./es";
 
 export const en: typeof es = {
   brand: "Entrenos",
-  intro: "What did you train today?",
+  intro: "What was your workout today?",
   preview: { group: "Group invitation", workout: "View a workout" },
   loading: "Loading…",
   missingPage: "Page not found",

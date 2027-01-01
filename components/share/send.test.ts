@@ -1,7 +1,7 @@
 import { formatMessage } from "@/lib/domain/share";
 import { persist } from "./draft";
 import { afterEach, expect, it, vi } from "vitest";
-import { send } from "./send";
+import { canAttach, send } from "./send";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,6 +16,7 @@ it("shares the file and text together or opens WhatsApp directly", async () => {
   expect(share).toHaveBeenCalledWith({ text: "a & b", files: [file] });
   expect(open).not.toHaveBeenCalled();
   canShare.mockReturnValue(false);
+  expect(canAttach("a & b", file)).toBe(false);
   await send("a & b", file);
   await send("a & b");
   expect(open).toHaveBeenCalledTimes(2);
@@ -31,11 +32,10 @@ it("keeps 250 graphemes and line breaks through the WhatsApp URL", async () => {
 });
 
 it("reports a failed pinned-line flush even after the sheet closes", async () => {
-  const alert = vi.fn();
+  const failed = vi.fn();
   const fetch = vi.fn().mockResolvedValue({ ok: false });
-  vi.stubGlobal("window", { alert });
   vi.stubGlobal("fetch", fetch);
-  await persist("g", "w", { line: "Pinned" }, "Save failed");
-  expect(alert).toHaveBeenCalledWith("Save failed");
+  await persist("g", "w", { line: "Pinned" }, failed);
+  expect(failed).toHaveBeenCalledOnce();
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ line: "Pinned" });
 });

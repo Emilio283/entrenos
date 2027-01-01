@@ -28,6 +28,15 @@
   font-family: inherit;
   line-height: 1.4;
 }
+@media (min-width: 900px) {
+  .trigger + dialog[open] {
+    inset: 0;
+    margin: auto;
+    width: 420px;
+    height: fit-content;
+    border-radius: 22px;
+  }
+}
 .trigger + dialog::backdrop { background: #090f1980; }
 .trigger + dialog > div:first-child {
   flex: 0 0 44px;

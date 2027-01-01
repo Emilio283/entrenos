@@ -31,6 +31,7 @@ export function Bell() {
   const group = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
+  const [count, setCount] = useState(0);
   const [list, setList] = useState<Inbox>();
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
@@ -45,7 +46,8 @@ export function Bell() {
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (current === version.current) {
-        setList(data);
+        if (mark) setList(data);
+        setCount(mark ? 0 : data.unread);
         setFailed(false);
       }
     } catch {
@@ -68,7 +70,7 @@ export function Bell() {
     };
   }, [open, load]);
 
-  const unread = !open && list ? list.rows.filter(row => row.unread).length : 0;
+  const unread = open ? 0 : count;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === group.me.id);

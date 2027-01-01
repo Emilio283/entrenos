@@ -108,6 +108,7 @@ dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
 
 .page .row { gap: 8px; margin-bottom: 20px; }
 .page .row h1 { font-size: 24px; }
+.page :is(.row, .type, .person) > button > svg { translate: none; }
 .page section + section { margin-top: 32px; }
 .person, .peopleAdd, .stack .candidate { min-height: 64px; border-bottom: 1px solid var(--divider); }
 .page .peopleAdd { width: 100%; min-height: 64px; border-radius: 0; }
@@ -248,7 +249,7 @@ button.cover {
   :is(.page, .stack, .menu, .header) :is(button, a):hover { opacity: .76; }
   .page .type button:hover, .page .add:hover, .stack.typeForm [data-kind="quiet"]:hover { opacity: 1; background: var(--wash); }
 }
-@media (max-width: 767px) {
+@media (width < 900px) {
   .header .members { display: none; }
   .header .trigger { gap: 8px; font-weight: 700; }
   .header .trigger strong { font-weight: inherit; }
