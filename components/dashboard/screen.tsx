@@ -36,15 +36,17 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
   const list = posts.filter(item => item.date === day);
 
   const spread = useRef<HTMLDivElement>(null);
+  const empty = !posts.length;
   useEffect(() => {
+    if (!spread.current) return;
     const observer = new ResizeObserver(entries => {
       for (const { target, contentRect } of entries) {
         if (target instanceof HTMLElement) target.style.setProperty("--height", contentRect.height + "px");
       }
     });
-    for (const column of spread.current!.children) observer.observe(column);
+    for (const column of spread.current.children) observer.observe(column);
     return () => observer.disconnect();
-  }, []);
+  }, [empty]);
 
   function close() {
     draft(undefined);
@@ -72,7 +74,7 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      {!posts.length ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
+      {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
           <Feed Responses={Responses} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
