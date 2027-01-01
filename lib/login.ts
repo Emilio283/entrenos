@@ -22,6 +22,7 @@ export async function login(email: string, path: string, origin: string) {
   return Response.redirect(new URL(path, origin), 303);
 }
 
-export function loginError(origin: string) {
+export function loginError(origin: string, error: unknown) {
+  console.error("Sign-in failed:", error instanceof Error ? error.message : error);
   return Response.redirect(new URL("/?error=login", origin), 303);
 }
