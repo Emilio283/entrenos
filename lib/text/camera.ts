@@ -14,7 +14,7 @@ const es = {
   erase: "¿Eliminar el entreno de todos los grupos?",
   warning: "Se borran las fotos y se descuenta el entreno de cada participante.",
   cancel: "Cancelar", done: "Listo", saving: "Guardando…", access: "No tenés acceso a este grupo.",
-  you: "Vos", more: (n: number) => `Vos y ${n.toLocaleString("es-UY")} más`,
+  you: "Vos",
 };
 
 const en: typeof es = {
@@ -33,7 +33,7 @@ const en: typeof es = {
   erase: "Delete this workout from all groups?",
   warning: "This removes the photos and lowers everyone’s count.",
   cancel: "Cancel", done: "Done", saving: "Saving…", access: "You don’t have access to this group.",
-  you: "You", more: n => `You and ${n.toLocaleString("en-US")} others`,
+  you: "You",
 };
 
 export const camera = { es, en };

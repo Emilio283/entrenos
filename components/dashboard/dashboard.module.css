@@ -55,13 +55,10 @@
 .entry > :last-child:not(.detail) { align-self: flex-start; }
 .detail { flex: 1; }
 .people > :first-child { flex: none; }
-.people .name { display: flex; gap: 8px; }
-.people a:not(:first-child) { flex-shrink: 2; }
-.name, .people a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.people a { font-weight: bold; }
-.page .people a { display: block; line-height: 44px; }
+.name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold; }
+.page .people a { display: inline-block; line-height: 44px; }
 
-.type, .thumb, .preview {
+.type, .preview {
   background: transparent;
   border: 0;
   font: inherit;
@@ -74,7 +71,11 @@
 .type { overflow-wrap: anywhere; color: var(--secondary-text); font-size: 13px; text-align: left; }
 .type:hover { text-decoration: underline; }
 
-.preview, .thumb {
+.preview {
+  flex: none;
+  width: 88px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
   position: relative;
   display: grid;
   place-items: center;
@@ -84,11 +85,7 @@
   aspect-ratio: 1;
 }
 
-.preview { flex: none; width: 88px; }
-.thumb { width: 100%; box-sizing: border-box; }
-.preview img, .thumb img { object-fit: cover; }
-
-.preview, .thumb { font-size: 12px; overflow-wrap: anywhere; }
+.preview img { object-fit: cover; }
 
 .page p { color: var(--secondary-text); }
 
@@ -102,24 +99,15 @@
 .spread[data-stack="true"] .entries,
 .spread:has(section[data-expanded="true"]) .entries {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   gap: 0 24px;
 }
 
-.news {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 8px;
-}
-
-.news button > span:last-child {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--gold);
-  background: var(--on-gold);
-  font-size: 12px;
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--gold);
 }
