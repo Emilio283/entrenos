@@ -182,6 +182,8 @@
   outline-offset: -4px;
 }
 
+.error { color: var(--error); font-size: 14px; }
+
 .strip {
   padding: 2px;
   justify-content: safe center;
@@ -189,7 +191,7 @@
   scrollbar-width: none;
 }
 
-.strip button, .strip label {
+.strip > button, form.strip > label {
   position: relative;
   display: flex;
   flex: none;
@@ -211,8 +213,8 @@
 .strip button[aria-current], .strip button.add { width: 46px; height: 46px; }
 .strip button[aria-current=true] { outline: 2px solid var(--gold); }
 .strip button.add { border: 1px dashed var(--secondary-text); background: transparent; }
-.strip button:not([aria-current], .add), .strip label { padding-inline: 8px; }
-.strip button[type=submit] { background: var(--gold); color: var(--on-gold); }
+.strip > button:not([aria-current], .add), form.strip > label { padding-inline: 8px; }
+.strip > button[type=submit] { background: var(--gold); color: var(--on-gold); }
 
 .footer {
   display: flex;
@@ -284,6 +286,7 @@
 @media (min-width: 851px) {
   .viewer {
     width: 420px;
+    --responses: min(190px, 54dvh);
     height: min(96dvh, 880px);
     padding-top: 10px;
     border-radius: 22px;
@@ -291,6 +294,20 @@
   }
 
   .viewer::backdrop { background: #0008; }
+
+  .row button svg, .byline [aria-haspopup=menu] svg { translate: 0 2px; }
+
+  .strip { margin-block: -2px 2px; }
+  .strip > label:has(input[type=file]) { flex: 0 0 46px; height: 46px; }
+
+  .viewer:has(.responses [data-full=true] > div[aria-label]) .media {
+    flex: 0 0 140px;
+  }
+
+  .viewer:has(.responses [data-full=true] > div[aria-label]) .footer {
+    flex: 1;
+    min-height: 0;
+  }
 }
 
 @media (max-height: 690px) {
