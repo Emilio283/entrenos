@@ -1,7 +1,7 @@
+import { bootstrapAdmin } from "@/app/g/[group]/admin/changes";
 import { currentAccount } from "@/lib/access";
 import { addPeople, administers, canCreate, createGroup } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
-import { HOME_GROUP } from "@/lib/state";
 import { write } from "./[group]/people/write";
 
 export async function GET() {
@@ -15,7 +15,7 @@ export async function GET() {
     creator,
     groups: groups.map(group => ({
       id: group.id, name: group.name, members: membersOf(state, group.id),
-      admin: administers(state, group, email, creator && group.id === HOME_GROUP),
+      admin: administers(state, group, email, bootstrapAdmin(group.id, email)),
     })),
   });
 }

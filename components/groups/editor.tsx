@@ -8,6 +8,7 @@ import { useText } from "../language";
 import { closeForLink } from "../ui/track-back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
+import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 export function Editor({ group, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
+  const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
   const [second, setSecond] = useState(false);
   const [value, setValue] = useState(person?.email ?? "");
@@ -47,7 +49,7 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
       const path = group ? "/" + group + (rename ? "" : "/people" + (person ? "/" + person.id : "")) : "";
       const body = person
         ? { name: person.name, originalEmail: person.email, email: list[0] }
-        : { name, emails: list.join(" ") };
+        : { name, originalName: rename, emails: list.join(" ") };
       const response = await fetch("/api/groups" + path, {
         method: rename || person ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -62,6 +64,7 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
         return;
       }
       if (group) {
+        if (result.undo) offer(result.undo);
         close();
         router.refresh();
       } else {

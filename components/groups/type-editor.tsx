@@ -49,7 +49,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={close}>
     <form className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      run({ action: "save", id: type?.id, name: custom ? name : undefined }, image?.file);
+      run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
       <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>
