@@ -14,9 +14,9 @@ function fixture(size = 4): State {
   }));
   const members = people.map(({ id }) => ({ id, name: "P"+id }));
   return { people, groups: [
-    { id: "a", name: "A", adminEmail: null, types: [], people: members },
-    { id: "b", name: "B", adminEmail: null, types: [], people: [{ id: "0", name: "Ana" }, members[2]] },
-    { id: "c", name: "C", adminEmail: null, types: [], people: members.slice(1) },
+    { id: "a", name: "A", admins: [], types: [], people: members },
+    { id: "b", name: "B", admins: [], types: [], people: [{ id: "0", name: "Ana" }, members[2]] },
+    { id: "c", name: "C", admins: [], types: [], people: members.slice(1) },
   ], workouts: [{
     id: "w", type: "escalada", createdBy: "1", people: ["0","1"], date: "2026-01-01",
     createdAt: "", notes: [], shares: [{ group: "a", by: "1" }],

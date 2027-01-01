@@ -20,7 +20,7 @@ beforeEach(() => {
   const people = ["a", "b", "c"].map(id => ({ id, name: id }));
   state = {
     people: people.map(({ id }) => ({ id, email: id + "@example.test", joined: true, photo: null, language: null, theme: null, messages: {} })),
-    groups: ["g", "h"].map(id => ({ id, name: id, adminEmail: null, people, types: [] })),
+    groups: ["g", "h"].map(id => ({ id, name: id, admins: [], people, types: [] })),
     workouts: [{
       id: "p", people: ["a"], createdBy: "a", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
       type: "gym", notes: [], photos: [], shares: ["g", "h"].map(group => ({ group, by: "a" }))
