@@ -1,3 +1,4 @@
+import * as disclosure from "@/components/ui/disclosure";
 import * as confirmation from "@/components/ui/confirmation";
 import * as threads from "./use-thread";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -52,7 +53,12 @@ test("comments expand in the feed and only the viewer includes the five reaction
   const render = (full: boolean) => renderToStaticMarkup(
     <GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>
   );
+  const panel = vi.spyOn(disclosure, "useDisclosure");
   const inline = render(false);
+  const [active, , , , outsideEvent] = panel.mock.calls[0];
+  panel.mockRestore();
+  expect(active).toBe(true);
+  expect(outsideEvent).toBe(false);
   expect(inline).toContain('aria-expanded="true"');
   expect(inline).toContain("<form");
   expect(inline).not.toContain("<dialog");

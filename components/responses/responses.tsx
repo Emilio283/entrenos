@@ -49,7 +49,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
-  useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined));
+  useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
 
   function react(kind: Kind) {
     const drop = mine === kind;
