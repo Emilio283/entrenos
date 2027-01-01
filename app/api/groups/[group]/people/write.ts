@@ -1,5 +1,5 @@
-import { bootstrapAdmin, remember, receipt } from "@/app/g/[group]/admin/changes";
-import { requireAdmin } from "@/lib/access";
+import { remember, receipt } from "@/app/g/[group]/admin/changes";
+import { bootstrapAdmin, requireAdmin } from "@/lib/access";
 import { administers, canCreate, claimGroup, GroupError, type Fields } from "@/lib/domain/groups";
 import type { State, Group } from "@/lib/domain/types";
 import { getSession } from "@/lib/session";

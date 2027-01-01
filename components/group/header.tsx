@@ -30,7 +30,7 @@ function GroupName() {
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      if (invited) await enterGroup(id);
+      if (invited && await enterGroup(id)) throw new Error();
       const response = await fetch("/api/groups", { signal: controller.signal });
       if (!response.ok) throw new Error();
       const data: GroupMenu = await response.json();
