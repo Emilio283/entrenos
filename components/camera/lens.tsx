@@ -4,10 +4,11 @@ import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { drawFrame } from "./crop";
-import { cameraSession, type Mode } from "./session";
+import { cameraSession, type Facing, type Mode } from "./session";
 import s from "./screen.module.css";
 
-export function Lens({ onPhoto, busy, children }: {
+export function Lens({ side, onPhoto, busy, children }: {
+  side: { current: Facing };
   onPhoto: (file: () => Promise<Blob | null>) => void;
   busy: boolean;
   children: ReactNode;
@@ -20,7 +21,7 @@ export function Lens({ onPhoto, busy, children }: {
   const session = useRef<ReturnType<typeof cameraSession> | null>(null);
 
   useEffect(() => {
-    const camera = cameraSession(video.current!, setMode);
+    const camera = cameraSession(video.current!, setMode, side);
     session.current = camera;
     function visibility() {
       if (document.hidden) camera.stop();
@@ -33,7 +34,7 @@ export function Lens({ onPhoto, busy, children }: {
       camera.stop();
       session.current = null;
     };
-  }, []);
+  }, [side]);
 
   function shoot() {
     if (mode === "first") return void session.current?.start("enable");

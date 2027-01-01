@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { cameraSession, type Mode } from "./session";
+import { cameraSession, type Facing, type Mode } from "./session";
 import { LanguageProvider } from "@/components/language";
 import { Lens, CameraControls } from "./lens";
 
@@ -10,13 +10,13 @@ function stream(facingMode?: string) {
   return { stop, getTracks: () => [track], getVideoTracks: () => [track] };
 }
 
-function setup() {
+function setup(side: { current: Facing } = { current: "environment" }) {
   const getUserMedia = vi.fn<(options: MediaStreamConstraints) => Promise<ReturnType<typeof stream>>>(async () => stream());
   const enumerateDevices = vi.fn(async () => [{ kind: "videoinput" }, { kind: "videoinput" }]);
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia, enumerateDevices } });
   const video = { videoWidth: 1280, videoHeight: 720, after: vi.fn(), srcObject: null, style: { transform: "" }, play: vi.fn(async () => {}) };
   const modes: Mode[] = [];
-  const camera = cameraSession(video as unknown as HTMLVideoElement, mode => modes.push(mode));
+  const camera = cameraSession(video as unknown as HTMLVideoElement, mode => modes.push(mode), side);
   return { camera, video, getUserMedia, enumerateDevices, mode: () => modes.at(-1),
     requests: () => getUserMedia.mock.calls.map(([args]) => (args.video as MediaTrackConstraints).facingMode) };
 }
@@ -177,7 +177,7 @@ test("leaving during a switch erases the frozen frame immediately", async () => 
 });
 
 test("places the image picker before the shutter and keeps the floating controls disabled during capture", () => {
-  const html = renderToStaticMarkup(<Lens busy onPhoto={vi.fn()}><span>News</span></Lens>);
+  const html = renderToStaticMarkup(<Lens side={{ current: "environment" }} busy onPhoto={vi.fn()}><span>News</span></Lens>);
   expect(html).toMatch(/News.*disabled=""[^>]*>.*No photo.*Choose a photo.*Take photo/);
   expect(html).not.toContain("Enable camera");
   expect(html.match(/disabled=""/g)).toHaveLength(3);
@@ -190,4 +190,32 @@ test.each(["es", "en"] as const)("orders the three controls with translated icon
   expect(Array.from(html.matchAll(/aria-label="([^"]+)"/g), match => match[1])).toEqual(language === "es"
     ? ["Elegir una foto", "Sacar foto", "Cambiar cámara"]
     : ["Choose a photo", "Take photo", "Switch camera"]);
+});
+
+test("a new lens in the same visit starts with the last working camera, a fresh visit starts on the back", async () => {
+  const side = { current: "environment" as Facing };
+  const first = setup(side);
+  await first.camera.start("enable");
+  await first.camera.switchCamera();
+  first.camera.stop();
+  const returned = setup(side);
+  await returned.camera.start();
+  expect(returned.requests()).toEqual(["user"]);
+  expect(returned.video.style.transform).toBe("scaleX(-1)");
+  returned.camera.stop();
+  const fresh = setup();
+  await fresh.camera.start("enable");
+  expect(fresh.requests()).toEqual(["environment"]);
+});
+
+test.each([true, false])("a remembered front camera falls back once, recovery %s", async recovered => {
+  const side = { current: "user" as Facing };
+  const { camera, getUserMedia, requests, mode, video } = setup(side);
+  getUserMedia.mockRejectedValueOnce(new Error());
+  if (!recovered) getUserMedia.mockRejectedValueOnce(new Error());
+  await camera.start();
+  expect(requests()).toEqual(["user", "environment"]);
+  expect(mode()).toBe(recovered ? "multiple" : "blocked");
+  expect(side.current).toBe(recovered ? "environment" : "user");
+  expect(video.style.transform).toBe("");
 });

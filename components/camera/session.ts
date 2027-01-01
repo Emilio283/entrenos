@@ -1,16 +1,15 @@
 export type Mode = "first" | "starting" | "live" | "multiple" | "switching" | "blocked";
-type Facing = "environment" | "user";
+export type Facing = "environment" | "user";
 
 function release(stream?: MediaStream) {
   stream?.getTracks().forEach(track => track.stop());
 }
 
-export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => void) {
-  let facing: Facing = "environment";
+export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => void, side: { current: Facing }) {
   let stream: MediaStream | undefined;
   let generation = 0;
   let mode: Mode = "first";
-  let enabled = false;
+  let enabled = side.current === "user";
   let frozen: HTMLCanvasElement | undefined;
 
   function clearFrame() {
@@ -75,8 +74,10 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
       if (permission?.state !== "granted") return show(permission?.state === "denied" ? "blocked" : "first");
     }
     show(switching ? "switching" : "starting");
+    const facing = side.current;
     const attempts = [facing];
     if (switching) attempts.unshift(facing === "environment" ? "user" : "environment");
+    else if (facing === "user") attempts.push("environment");
     for (const requested of attempts) {
       try {
         const next = await devices.getUserMedia({
@@ -88,8 +89,8 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
         await video.play();
         if (current !== generation) return;
         const actual = next.getVideoTracks()[0]?.getSettings?.().facingMode;
-        facing = actual === "user" || actual === "environment" ? actual : requested;
-        video.style.transform = facing === "user" ? "scaleX(-1)" : "";
+        side.current = actual === "user" || actual === "environment" ? actual : requested;
+        video.style.transform = side.current === "user" ? "scaleX(-1)" : "";
         video.hidden = false;
         enabled = true;
         if (switching) {
