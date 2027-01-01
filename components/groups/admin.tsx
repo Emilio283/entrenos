@@ -107,7 +107,8 @@ export function Admin({ leave, id, name, people, types, names }: {
         {people.map(person => (
           <div key={person.invitation ?? person.id} data-waiting={person.invitation ? true : undefined} className={styles.person}>
             <Avatar person={person} size={40} />
-            <span><strong>{person.self ? t.you(person.name) : (person.invitation || !person.joined) && person.email ? person.email : person.name}</strong>
+            <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
+              {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
               <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
             </span>
             {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}

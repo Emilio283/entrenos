@@ -1,5 +1,5 @@
 import { pastGroups } from "./historial/history";
-import { Bell, InvitationShortcut } from "@/components/bell/bell";
+import { Bell, InvitationShortcut, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
@@ -110,6 +110,16 @@ async function Home({ searchParams }: PageProps<"/">) {
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
   const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
   if (account && !choose) {
+    const pending = account.person && account.state.groups.find(g => !g.deleted && g.id === linked)
+      ?.invitations?.find(i => i.person === account.person?.id && i.email === account.email);
+    if (pending) {
+      const t = text[(await preferences()).language];
+      return <main className={styles.page} data-invited>
+        <div className={styles.row}><Link href="/?groups=1" aria-label={t.back}><ArrowLeft aria-hidden /></Link>
+          <h1>{t.brand}</h1><Bell /></div>
+        <LinkedInvitation id={pending.id} />
+      </main>;
+    }
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
       return <Management id={home.id} />;
     }

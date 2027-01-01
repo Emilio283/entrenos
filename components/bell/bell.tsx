@@ -42,6 +42,7 @@ export function invitationError(error: AnswerError | undefined, items: Invitatio
 const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
   unread: number; dot: boolean; shortcut: ReactNode;
+  linked: (id: string) => ReactNode;
 } | null>(null);
 
 export function Bell() {
@@ -57,6 +58,10 @@ export function Bell() {
       {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
     </button>
   </div>;
+}
+
+export function LinkedInvitation({ id }: { id: string }) {
+  return useContext(Controls)?.linked(id) ?? null;
 }
 
 export function InvitationShortcut() {
@@ -174,7 +179,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     } else router.push(path);
   }
 
-  async function answer(id: string, action: Action) {
+  async function answer(id: string, action: Action, linked = false) {
     if (busy) return;
     setBusy(true);
     setError(undefined);
@@ -191,8 +196,10 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         navigate("/g/" + encodeURIComponent(group));
         return;
       }
-      if (action === "defer") setInvitations(items => items.map(i => i.id === id ? { ...i, deferred: true } : i));
-      else {
+      if (action === "defer") {
+        setInvitations(items => items.map(i => i.id === id ? { ...i, deferred: true } : i));
+        if (linked) router.replace("/?groups=1");
+      } else {
         setInvitations(items => items.filter(i => i.id !== id));
         if (invitations.length === 1) setOpen(false);
       }
@@ -208,7 +215,16 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
     {t.groups.invites(invitations.length)}{arrow}
   </button>;
-  return <Controls value={{ button, show, open, unread, dot, shortcut }}>
+  function linked(id: string) {
+    const item = invitations.find(i => i.id === id);
+    return <section className={styles.invite} data-linked-invitation>
+      {item ? <InviteRow item={item} inside={false} busy={busy}
+        answer={(id, action) => answer(id, action, true)} /> : <p>{t.groups.inactive}</p>}
+      {error === "failed" && <small role="alert">{t.saveFailed}</small>}
+    </section>;
+  }
+
+  return <Controls value={{ button, show, open, unread, dot, shortcut, linked }}>
     {children}
     {!open && error === "inactive" && <section className={styles.card} role="alert">{t.groups.inactive}</section>}
     {showing && error !== "inactive" && <section className={styles.card} aria-live="polite">

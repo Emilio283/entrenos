@@ -60,6 +60,7 @@ test("legacy members get the group link only once an email is assigned", () => {
   expect(render(null)).toContain("Add email");
   expect(render("ana@example.test")).not.toContain("Add email");
   expect(render("ana@example.test")).toContain("Share invitation");
+  expect(render("ana@example.test")).toContain("<strong>Ana</strong><small>ana@example.test</small>");
   expect(sharePath("home")).toBe("/?group=home");
   expect(sharePath("home", "token")).toBe("/?invite=token");
 });
