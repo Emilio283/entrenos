@@ -31,6 +31,7 @@ export function serve(once: boolean) {
     const bytes = await new Response(stream).arrayBuffer();
     let allowed = false;
     let exhausted = false;
+    let note: string | undefined;
     await updateState(state => {
       const current = lookup(state);
       allowed = exhausted = false;
@@ -40,6 +41,7 @@ export function serve(once: boolean) {
         const result = openOnce(state.workouts, id, viewer.id, audience);
         allowed = result.allowed;
         exhausted = result.exhausted;
+        note = workout.notes.find(item => item.by === photo.by)?.text;
         return allowed ? { ...state, workouts: result.workouts } : state;
       }
       allowed = true;
@@ -50,6 +52,7 @@ export function serve(once: boolean) {
     if (!allowed) return denied();
     if (exhausted) await deletePhoto(path).catch(console.error);
     return new Response(bytes, { headers: {
+      ...(note && { "X-Workout-Note": Buffer.from(note).toString("base64url") }),
       "Content-Type": "image/jpeg",
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
