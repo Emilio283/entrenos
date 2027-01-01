@@ -1,3 +1,4 @@
+import { namesOf } from "../text/names";
 import { text } from "../text";
 import { annualRanking } from "./gallery";
 import { postsIn } from "./posts";
@@ -109,7 +110,7 @@ export function message(
 ) {
   const parts = messageParts(state, group, id, me, language);
   return {
-    text: formatMessage(parts, link, options),
+    text: formatMessage(parts, link, { line: parts.line, ...options }),
     photo: options.photo === false ? undefined : parts.photo,
   };
 }
@@ -124,7 +125,7 @@ function messageParts(state: State, group: string, id: string, me: string, langu
   const t = text[language];
   const sentence = t.share.sentence(
     author.name, typeName(post.type, typesIn(state, destination), t.types),
-    new Intl.ListFormat(language).format(others.map(p => p.name)),
+    namesOf(others, language),
   );
   const long = members.length > 5;
   const number = new Intl.NumberFormat(language);
@@ -132,7 +133,10 @@ function messageParts(state: State, group: string, id: string, me: string, langu
     .map(({ person, count, place }) =>
       (long ? number.format(place)+". " : "")+person.name+" "+number.format(count))
     .join(long ? "\n" : " · ");
-  return { sentence, list, photo: post.photos.find(p => p.by === me && !p.once)?.id };
+  const photo = post.photos.find(p => p.by === me);
+  const saved = state.people.find(p => p.id === me)?.messages[group]?.line ?? "";
+  const note = photo?.once ? undefined : post.notes.find(n => n.by === me)?.text;
+  return { sentence, list, photo: photo?.once ? undefined : photo?.id, line: photo?.once ? "" : note ?? saved, once: !!photo?.once, fromNote: !!note };
 }
 
 const defaults = { line: "", list: true, photo: true };
@@ -166,7 +170,7 @@ export function saveStyle(state: State, group: string, id: string, me: string, s
 }
 
 export function limitLine(line: string) {
-  return Array.from(line).slice(0, 280).join("");
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line), part => part.segment).slice(0, 280).join("");
 }
 
 export function formatMessage(

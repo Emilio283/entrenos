@@ -72,10 +72,11 @@ it("keeps older workouts out of the news when a notice opens another group", () 
   }
 });
 
-it("only edits a current workout owned by the viewer", () => {
-  expect(editable([tagged, own], tagged.id)).toBeUndefined();
-  expect(editable([own], own.id)).toBe(own);
-  expect(editable([], own.id)).toBeUndefined();
+it("edits current workouts owned by the viewer or containing their own photo", () => {
+  expect(editable([tagged, own], "b", tagged.id)).toBeUndefined();
+  expect(editable([own], "b", own.id)).toBe(own);
+  expect(editable([own, tagged], "a", tagged.id)).toBe(tagged);
+  expect(editable([], "b", own.id)).toBeUndefined();
 });
 
 it("keeps the order but resolves new photos and drops removed posts on refresh", () => {

@@ -1,14 +1,17 @@
 import { useState } from "react";
-import type { Draft, Preview } from "./draft";
+import { messageDraft, type Draft, type Preview } from "./draft";
 
 export function useSteps() {
   const [open, setOpen] = useState(false);
   const [edits, setEdits] = useState(new Map<string, Partial<Draft>>());
   function draft(group: Preview): Draft {
-    return { ...group.style, pinned: !!group.style.line, sentence: group.sentence, ...edits.get(group.id) };
+    const base = messageDraft(group);
+    return messageDraft(group, { ...base, ...edits.get(group.id) });
   }
   function edit(group: Preview, changes: Partial<Draft>) {
-    const patch = "line" in changes ? { ...changes, pinned: false } : changes;
+    const patch = { ...changes };
+    if ("line" in changes) Object.assign(patch, { pinned: false, manual: true });
+    if ("pinned" in changes) Object.assign(patch, { saved: changes.pinned ? draft(group).line : "", manual: true });
     setEdits(previous => new Map(previous).set(group.id, { ...previous.get(group.id), ...patch }));
   }
   return { open, enter: () => setOpen(true), back: () => setOpen(false), draft, edit };

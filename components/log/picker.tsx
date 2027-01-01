@@ -10,6 +10,7 @@ import { pickerTypes } from "./rules";
 import type { PostPhoto } from "@/lib/domain/posts";
 import type { Draft } from "@/lib/client/workouts";
 import type { WorkoutType } from "@/lib/domain/types";
+import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
@@ -28,7 +29,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const input = useRef<HTMLInputElement>(null);
   const { t } = useText();
   const { me, members } = useGroup();
-  const others = members.filter(person => person.id !== me.id);
+  const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
   const { people } = draft;
   return <>
     <div className={s.preview}>
@@ -39,6 +40,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
       </button>
       {onRemove && <IconButton className={s.remove} label={t.camera.removePhoto} icon={X} onClick={onRemove}/>}
     </div>
+    <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = "";

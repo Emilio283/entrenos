@@ -2,7 +2,13 @@ import type { messageGroups } from "@/lib/domain/share";
 import type { MessageStyle } from "@/lib/domain/types";
 
 export type Preview = ReturnType<typeof messageGroups>[number];
-export type Draft = MessageStyle & { pinned: boolean; sentence: string };
+export type Draft = MessageStyle & { manual?: boolean; saved: string; pinned: boolean; sentence: string };
+
+export function messageDraft(group: Preview, previous?: Draft): Draft {
+  const base = previous ?? { ...group.style, saved: group.style.line, sentence: group.sentence };
+  if (previous?.manual && !group.once) return previous;
+  return { ...base, line: group.line, pinned: !group.fromNote && !!group.line };
+}
 
 function endpoint(group: string, post: string) {
   return "/api/groups/"+encodeURIComponent(group)+"/workouts/"+encodeURIComponent(post)+"/shares/message";

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access, viewerPeople } from "./story";
+import { Caption } from "@/components/post/caption";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
 
@@ -44,7 +45,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
     setPending(true);
     try {
       const data = await openOnce(photo.id);
-      setOpened(data instanceof Blob ? { photo: data, note: null } : data);
+      setOpened(data);
       if (!own) mark(photo.id);
     } catch {
       setFailed(true);
@@ -72,7 +73,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
               </div>
             ) : <span>{t.post.seen}</span>}
         </Stage>
-        {description && <Caption key={slideId} text={description} fallback={!photo} />}
+        {description && <Caption key={slideId} text={description} viewer large={!photo} />}
         {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       </div>
       <div className={styles.footer}>
@@ -80,15 +81,5 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
         <div className={styles.responses} key={`responses:${post.id}`}>{footer?.(current)}</div>
       </div>
     </>
-  );
-}
-
-function Caption({ text, fallback }: { text: string; fallback?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <button type="button" className={styles.caption} data-fallback={fallback}
-      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      <span>{text}</span>
-    </button>
   );
 }

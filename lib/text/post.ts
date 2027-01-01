@@ -1,4 +1,7 @@
+import { namesOf } from "./names";
+
 const es = {
+  write: "Contá algo…", more: "más",
   groups: "Grupos",
   options: "Más opciones",
   leave: "Salir del entreno",
@@ -18,12 +21,13 @@ const es = {
   once: "Ver una vez",
   seen: "Ya la viste",
   seenBy: (names: string[]) => names.length
-    ? `${names.length === 1 ? "La vio" : "La vieron"} ${new Intl.ListFormat("es").format(names)}`
+    ? `${names.length === 1 ? "La vio" : "La vieron"} ${namesOf(names.map(name => ({ name })), "es")}`
     : "Sin abrir",
   failed: "No se pudo abrir la foto.",
 };
 
 const en: typeof es = {
+  write: "Say something…", more: "more",
   groups: "Groups",
   options: "More options",
   leave: "Leave workout",
@@ -42,7 +46,7 @@ const en: typeof es = {
   wrongAccount: "Someone else is signed in. Switch back to your account.",
   once: "View once",
   seen: "Already viewed",
-  seenBy: names => names.length ? `Seen by ${new Intl.ListFormat("en").format(names)}` : "Unopened",
+  seenBy: names => names.length ? `Seen by ${namesOf(names.map(name => ({ name })), "en")}` : "Unopened",
   failed: "Couldn’t open the photo.",
 };
 

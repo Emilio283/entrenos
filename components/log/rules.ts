@@ -14,6 +14,7 @@ export function changes(post: Post, me: string, draft: Draft, erase?: "photo" | 
   const add = draft.people.filter(id => !post.people.includes(id));
   const remove = post.people.filter(id => !draft.people.includes(id));
   const result: Changes = {};
+  if (draft.note !== undefined && draft.note !== post.notes.find(n => n.by === me)?.text) result.note = draft.note;
   if (post.type !== draft.type) result.type = draft.type;
   if (erase) {
     result.photo = null;
@@ -36,6 +37,20 @@ export function pickerTypes(options: { id: string }[], original?: string) {
   const ids = options.map(option => option.id);
   if (original && !ids.includes(original)) ids.push(original);
   return ids;
+}
+
+export function notePreview(text: string, fits: (value: string) => boolean) {
+  if (fits(text)) return text;
+  const parts = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), p => p.segment);
+  let low = 0;
+  let high = parts.length;
+  const shorten = (count: number) => parts.slice(0, count).join("").replace(/[.\s…]+$/u, "") + "…";
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (fits(shorten(mid))) low = mid;
+    else high = mid;
+  }
+  return shorten(low);
 }
 
 export function committed(posts: Post[], draft: Draft, me: string, target?: string) {

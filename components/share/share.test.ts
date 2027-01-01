@@ -1,5 +1,6 @@
 import { toggleShare } from "@/app/api/groups/[group]/workouts/[id]/shares/toggle";
 import { PUT as PUTStyle } from "@/app/api/groups/[group]/workouts/[id]/shares/message/route";
+import { messageDraft } from "./draft";
 import { PATCH } from "@/app/api/groups/[group]/workouts/[id]/route";
 import { openOnce } from "@/lib/domain/workouts";
 import { receipt, messageGroups } from "@/lib/domain/share";
@@ -133,6 +134,29 @@ it("names a visiting workout type in the destination language without translatin
   state.workouts[0].type = "t1";
   expect(message(share(state), "b", "w", "0", "en", "link", { list: false }).text)
     .toBe("Ana logged Remo 💪\nlink");
+});
+
+it("prefills only the sender's public note and preserves the group default", () => {
+  const state = fixture();
+  state.people[0].messages.a = { line: "saved", list: false, photo: true };
+  const workout = state.workouts[0];
+  workout.notes = [{ by: "1", text: "other" }, { by: "0", text: "mine" }];
+  const preview = () => messageGroups(state, "a", "w", "0", "es")[0];
+  expect(preview()).toMatchObject({ line: "", photo: undefined });
+  expect(JSON.stringify(preview())).not.toMatch(/mine|other|private/);
+  workout.photos[1].once = false;
+  const own = workout.notes.pop()!;
+  expect(preview().line).toBe("saved");
+  workout.notes.push(own);
+  expect(preview()).toMatchObject({ line: "mine", style: { line: "saved" } });
+  expect(message(state,"a","w","0","es","link",{line:"edited"}).text).toContain("edited");
+  const draft = messageDraft(preview());
+  own.text = "new";
+  expect(messageDraft(preview(), draft).line).toBe("new");
+  const manual = { ...draft, manual: true, line: "edited" };
+  expect(messageDraft(preview(), manual)).toMatchObject({ line: "edited", saved: "saved" });
+  workout.photos[1].once = true;
+  expect(messageDraft(preview(), manual).line).toBe("");
 });
 
 it("counts January 1 by the workout year and destination in rows, previews and messages", () => {

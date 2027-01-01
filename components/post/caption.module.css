@@ -1,0 +1,80 @@
+.caption {
+  box-sizing: border-box;
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  padding: 56px 16px 16px;
+  border: 0;
+  text-align: left;
+  color: white;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  background: linear-gradient(transparent, #0009 54px, #000c);
+  pointer-events: none;
+}
+.caption span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.caption[data-viewer] {
+  max-height: 100%;
+  padding: 54px 16px 18px;
+  border-radius: 0 0 10px 10px;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.32;
+}
+.caption[data-large=true] {
+  display: grid;
+  align-content: center;
+  inset: 0;
+  padding: 18px;
+  text-align: center;
+  background: none;
+  font-size: 23px;
+  font-weight: 700;
+}
+.caption[data-viewer][data-large=true] {
+  padding: 16px;
+  text-align: left;
+  font-size: 25px;
+  font-weight: 600;
+}
+.caption[aria-expanded] { pointer-events: auto; z-index: 2; cursor: pointer; }
+.caption b { display: block; font-size: 14px; text-align: right; }
+.caption[aria-expanded=true] {
+  max-height: 100%;
+  overflow: auto;
+  touch-action: pan-y;
+  align-content: safe center;
+  background: #000c;
+  padding: 24px 16px 18px;
+  overscroll-behavior: contain;
+}
+.caption[data-viewer]:not([data-large=true]) {
+  padding-bottom: var(--caption-bottom, 18px);
+}
+.caption[data-large=true][aria-expanded=true] { font-size: 19px; }
+.caption[aria-expanded=true] span { display: block; overflow: visible; }
+.seen {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  gap: 10px;
+  align-items: center;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--secondary-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.seen > b { color: var(--primary-text); font-size: 15px; flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.seen small { font-size: 14px; max-width: 35%; overflow-wrap: anywhere; }

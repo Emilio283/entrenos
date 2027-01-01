@@ -1,5 +1,6 @@
 "use client";
 
+import { namesOf } from "@/lib/text/names";
 import { Check, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
@@ -91,9 +92,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
           <div key={id} className={styles.row}>
             <div>
               <b>{name}</b>
-              {showNames && <small>{others.length > 3
-                ? copy.more(others[0], (others.length - 1).toLocaleString(locale))
-                : new Intl.ListFormat(locale).format(others)}</small>}
+              {showNames && <small>{namesOf(others.map(name => ({ name })), locale)}</small>}
             </div>
             <b aria-live="polite">{count.toLocaleString(locale)}</b>
             <button type="button" className={styles.action} disabled={busy || locked}

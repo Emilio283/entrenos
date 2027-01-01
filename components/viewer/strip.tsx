@@ -26,7 +26,7 @@ export function Strip({ post, active, choose }: Props) {
             <picture><img alt="" src={photoUrl(p.id)} /></picture>}
         </button>
       ))}
-      {add && <Attach postId={post.id} onAdded={choose} />}
+      {add && <Attach post={post} onAdded={choose} />}
     </div>
   );
 }

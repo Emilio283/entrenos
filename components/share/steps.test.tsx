@@ -8,6 +8,7 @@ import { trackBack } from "@/components/ui/track-back";
 vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "a" }) }));
 
 const group = { id: "a", name: "Club", sentence: "Original", list: "A 1", photo: undefined,
+  line: "Pinned", once: false, fromNote: false,
   style: { line: "Pinned", photo: true, list: true } };
 
 it("returns to Done without losing either field or mixing groups", () => {
@@ -33,6 +34,8 @@ it("returns to Done without losing either field or mixing groups", () => {
       default:
         expect(draft).toMatchObject({ sentence: "Custom", line: "Today" });
         expect(steps.draft({ ...group, id: "b" }).line).toBe("Pinned");
+        expect(steps.draft({ ...group, id: "c", line: "Note", fromNote: true })).toMatchObject({ line: "Note", pinned: false });
+        expect(steps.draft({ ...group, once: true, line: "" }).line).toBe("");
     }
     return null;
   }
