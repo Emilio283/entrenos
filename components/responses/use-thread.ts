@@ -73,7 +73,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
-  const [failed, setFailed] = useState<"read" | "write">();
+  const [failed, setFailed] = useState<"read" | "write" | "delete">();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
 
@@ -139,7 +139,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       });
     } catch (error) {
       setData(previous => afterReadFailure(previous, error));
-      setFailed("write");
+      setFailed(method === "DELETE" ? "delete" : "write");
       return false;
     } finally {
       if (!reaction) setPending(false);

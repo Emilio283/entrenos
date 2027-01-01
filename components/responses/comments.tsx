@@ -14,7 +14,7 @@ import styles from "./responses.module.css";
 type Draft = { id?: string; text: string; replyTo?: string; prefix?: string };
 const drafts = new Map<string, Draft>();
 
-export function Comments({ thread, notes, open, full, target, children, show, onConfirming }: {
+export function Comments({ thread, notes, open, full, target, children, show, question, ask }: {
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data">;
   notes: Note[];
   open: boolean;
@@ -22,7 +22,8 @@ export function Comments({ thread, notes, open, full, target, children, show, on
   target?: string;
   children: React.ReactNode;
   show: () => void;
-  onConfirming?: (active: boolean) => void;
+  question?: string;
+  ask: (id?: string) => void;
 }) {
   const { me, members } = useGroup();
   const { t } = useText();
@@ -31,7 +32,6 @@ export function Comments({ thread, notes, open, full, target, children, show, on
   const { key, write, pending } = thread;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(key) ?? { text: "" });
   const [focus, setFocus] = useState(target);
-  const [question, setQuestion] = useState<string>();
   const [sending, setSending] = useState(false);
   const lock = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -54,15 +54,14 @@ export function Comments({ thread, notes, open, full, target, children, show, on
     setDraft(next);
   }
 
-  function ask(id?: string) {
-    setQuestion(id);
-    onConfirming?.(id !== undefined);
+  function finish(destination: HTMLElement | null) {
+    ask();
+    destination?.focus({ preventScroll: true });
   }
 
   async function remove({ id, text }: Note) {
     if (!await write("DELETE", { id })) throw new Error();
-    ask();
-    input.current?.focus({ preventScroll: true });
+    finish(list.current);
     undo(copy.removed, async () => {
       if (!await write("PATCH", { id, text })) throw new Error();
       setFocus(id);
@@ -84,7 +83,7 @@ export function Comments({ thread, notes, open, full, target, children, show, on
   }
 
   return <>
-    {open && <div ref={list} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite">
+    {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite">
       {thread.data?.count === 0 && !sending && <p>{copy.empty}</p>}
       {notes.map(note => {
         const author = members.find(m => m.id === note.by);
@@ -103,7 +102,7 @@ export function Comments({ thread, notes, open, full, target, children, show, on
             }} />}
           {question === note.id && <Confirmation title={copy.remove} cancelLabel={t.post.cancel}
             confirmLabel={t.delete} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
-            onCancel={() => ask()} onConfirm={() => remove(note)} />}
+            onCancel={() => finish(trigger.current)} onConfirm={() => remove(note)} />}
         </div>;
       })}
       {sending && !notes.some(note => note.id === draft.id) && <div className={styles.note} aria-busy="true">

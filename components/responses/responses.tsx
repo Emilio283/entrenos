@@ -28,7 +28,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const { t, locale } = useText();
   const copy = t.responses;
   const [panel, setPanel] = useState<"comments" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
-  const [confirming, setConfirming] = useState(false);
+  const [question, ask] = useState<string>();
   const [pulse, setPulse] = useState<{ kind: Kind; drop: boolean }>();
   const root = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLButtonElement>(null);
@@ -40,6 +40,8 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
+  const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
+  if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
   const reactions = optimistic(data?.reactions ?? [], me.id, unlocked ? choice : undefined);
   const mine = reactions.find(r => r.by === me.id)?.kind;
@@ -50,15 +52,14 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined));
 
   function react(kind: Kind) {
-    if (voters) setPanel(undefined);
     const drop = mine === kind;
     setPulse({ kind, drop });
     void choose(key, drop ? null : kind, next => write("PUT", { kind: next }));
   }
   const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
   return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && <div role="alert">{failed === "write" ? t.saveFailed : t.failed}
-      {failed === "read" && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? t.failed : t.saveFailed}
+      {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
@@ -80,7 +81,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     </div>
     <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
       aria-label={voters ? copy.reactions : undefined}>
-      {voters && reactions.map(({ by, kind }) => {
+      {reactions.map(({ by, kind }) => {
         const person = members.find(m => m.id === by);
         return person && <div className={styles.person} key={by}>
           <Avatar person={person} size={32} />{person.name}
@@ -89,7 +90,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       })}
     </div>
     {(full || showing) && unlocked && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
-      full={full} onConfirming={setConfirming} target={target} show={() => setPanel("comments")}>
+      full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
       {full && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading} onClick={() => react(kind)}>

@@ -1,3 +1,5 @@
+import * as confirmation from "@/components/ui/confirmation";
+import * as threads from "./use-thread";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
@@ -14,7 +16,7 @@ test("comment markup is rendered as plain text", () => {
   const note = { id: "n", by: me.id, text: "<em>hello</em>", at: "", replyTo: null };
   const html = renderToStaticMarkup(
     <GroupProvider group={group}>
-      <Comments thread={thread} notes={[note]} open show={() => { }}>{null}</Comments>
+      <Comments thread={thread} notes={[note]} open ask={vi.fn()} show={() => { }}>{null}</Comments>
     </GroupProvider>
   );
   expect(html).toContain("&lt;em&gt;hello&lt;/em&gt;");
@@ -56,4 +58,42 @@ test("comments expand in the feed and only the viewer includes the five reaction
   expect(inline).not.toContain("<dialog");
   expect(inline).not.toContain('data-kind="choice"');
   expect(render(true).match(/data-kind="choice"/g)).toHaveLength(5);
+});
+
+test("cancel returns focus to the delete button and the list can take focus after removal", () => {
+  const ask = vi.fn();
+  const focus = vi.fn();
+  const card = vi.spyOn(confirmation, "Confirmation").mockReturnValue(<div />);
+  try {
+    const thread = { key: "test", data: undefined, pending: false, write: async () => true };
+    const note = { id: "n", by: me.id, text: "hello", at: "", replyTo: null };
+    const html = renderToStaticMarkup(
+      <GroupProvider group={group}>
+        <Comments thread={thread} notes={[note]} full open question="n" ask={ask} show={vi.fn()}>{null}</Comments>
+      </GroupProvider>
+    );
+    expect(html).toMatch(/<div[^>]+tabindex="-1"[^>]+aria-live="polite"/i);
+    const props = card.mock.calls[0][0];
+    Object.assign(props.returnFocus!, { current: { focus } });
+    props.onCancel();
+    expect(ask).toHaveBeenCalledWith();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  } finally {
+    card.mockRestore();
+  }
+});
+
+test("a failed delete leaves the error to its confirmation unless the thread needs a retry", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const read = vi.spyOn(threads, "useThread");
+  try {
+    for (const data of [{ count: 1, comments: [] }, undefined]) {
+      read.mockReturnValue({ key: "p", data, failed: "delete", pending: false, retry: vi.fn(), write: async () => false });
+      const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
+      expect(html.includes('role="alert"')).toBe(!data);
+      expect(/Reintentar|Try again/.test(html)).toBe(!data);
+    }
+  } finally {
+    read.mockRestore();
+  }
 });

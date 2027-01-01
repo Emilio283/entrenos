@@ -59,7 +59,7 @@
 }
 .empty { margin: 0; padding: 12px 0; text-align: center; color: var(--secondary-text); }
 .post {
-  --photo-height: 150px;
+  --photo-height: var(--day-photo-height, 150px);
   padding-bottom: 6px;
   border-bottom: 1px solid var(--divider);
 }
