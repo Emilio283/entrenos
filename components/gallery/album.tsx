@@ -28,7 +28,7 @@ export function Album({ posts, profile, open, dashboard, onFilter, ...filters }:
   const month = filters.month ?? local?.month ?? latestMonth(posts, today, person);
   const months = filters.months ?? albumMonths(posts, today);
   const select = onFilter ?? ((month: string, person: string) => setLocal({ month, person }));
-  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
+  const format = new Intl.DateTimeFormat(locale.startsWith("es") ? "es" : locale, { month: "long", timeZone: "UTC",
     year: months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
   const Heading = profile || dashboard ? "h2" : "h1";
   return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard} data-large={members.length > 4}>

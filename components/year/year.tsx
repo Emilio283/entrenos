@@ -52,7 +52,10 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
   </section>;
 
   return <section className={s.year} data-dashboard={compact}>
-    <div className={s.row}><h2>{heading ?? period}</h2></div>
+    <div className={s.row}>
+      <h2>{compact ? heading ?? period : t.gallery.year}</h2>
+      {!compact && <small>{heading ?? period}</small>}
+    </div>
     <div className={s.race}>
       <div className={s.options}>
         {options.map(option => <button key={option.type ?? ""} aria-pressed={option.type === type}
