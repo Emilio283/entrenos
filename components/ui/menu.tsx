@@ -98,6 +98,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
                 onClick={() => {
                   if (confirm) return setStep(label);
                   close();
+                  trigger.current?.focus({ preventScroll: true });
                   onSelect();
                 }}>
                 <Icon size={20} strokeWidth={1.75} aria-hidden />
