@@ -48,15 +48,15 @@ export function ShareInvitation({ group, invitation, email, name, auto }: {
   useDisclosure(open, rail, toggle, () => expand(false));
 
   async function pick(channel: "mail" | "copy" | "whatsapp") {
-    expand(false);
-    toggle.current?.focus({ preventScroll: true });
     const link = location.origin + sharePath(group, invitation);
     const message = t.message(name) + " " + link;
-    if (channel === "whatsapp") return send(message);
     if (channel === "mail") {
       location.href = emailDraft(email, t.subject(name), message);
       return;
     }
+    expand(false);
+    toggle.current?.focus({ preventScroll: true });
+    if (channel === "whatsapp") return send(message);
     try {
       await navigator.clipboard.writeText(link);
       check(true);

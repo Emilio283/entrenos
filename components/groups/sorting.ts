@@ -49,8 +49,11 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   const list = row.parentElement!;
   const rows = Array.from(list.children).slice(0, -1) as HTMLElement[];
   const from = rows.indexOf(row);
+  rows.forEach(item => item.getAnimations?.().forEach(animation => animation.cancel()));
   const top = list.getBoundingClientRect().top;
   const slots = rows.map(item => ({ y: item.offsetTop, h: item.offsetHeight }));
+  const min = slots[0].y - slots[from].y;
+  const max = displacement(slots, from, slots.length - 1, from);
   const reduce = reducedMotion();
   let to = from;
   let y = pointer?.clientY ?? 0;
@@ -71,16 +74,24 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
     });
   }
 
+  function offset() {
+    return y - pointer!.clientY + top - list.getBoundingClientRect().top;
+  }
+
   function follow() {
-    const dy = y - pointer!.clientY + top - list.getBoundingClientRect().top;
-    position(destination(slots, from, dy), dy);
+    const dy = offset();
+    position(destination(slots, from, dy), Math.max(min, Math.min(max, dy)));
   }
 
   function scroll() {
     const speed = edgeSpeed(y, window.visualViewport?.height ?? innerHeight);
     if (speed) {
-      window.scrollBy(0, speed);
-      follow();
+      const dy = offset();
+      const step = speed > 0 ? Math.min(speed, max - dy) : Math.max(speed, min - dy);
+      if (step * speed > 0) {
+        window.scrollBy(0, step);
+        follow();
+      }
     }
     frame = requestAnimationFrame(scroll);
   }
@@ -119,6 +130,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
     cancelAnimationFrame(frame);
     window.removeEventListener("blur", cancel);
     window.removeEventListener("keydown", key, true);
+    grip.removeEventListener("blur", cancel);
     grip.removeEventListener("pointermove", move);
     for (const name of releases) grip.removeEventListener(name, release);
     if (pointer && grip.hasPointerCapture(pointer.pointerId)) grip.releasePointerCapture(pointer.pointerId);
@@ -133,6 +145,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   const releases = ["pointerup", "pointercancel", "lostpointercapture"] as const;
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", key, true);
+  if (!pointer) grip.addEventListener("blur", cancel);
   if (pointer) {
     grip.setPointerCapture(pointer.pointerId);
     grip.addEventListener("pointermove", move);

@@ -58,7 +58,7 @@ function dragFixture(reduce: boolean) {
   const start = (pointer?: PointerEvent) => lift(grip as unknown as HTMLButtonElement, announce, finish, pointer);
   const key = (key: string, repeat = false) => root.dispatchEvent(Object.assign(new Event("keydown"), { key, repeat }));
   const pointer = (type: string, y = 0) => grip.dispatchEvent(Object.assign(new Event(type), { pointerId: 2, clientY: y }));
-  return { children, grip, start, key, pointer, finish, announce };
+  return { root, list, children, grip, start, key, pointer, finish, announce };
 }
 
 test.each(["Escape", "Tab", " ", "Enter"])("keyboard drag finishes once on %s", key => {
@@ -93,5 +93,38 @@ test.each([true, false])("pointer capture, direct Y and cancellation with reduce
     f.start({ clientY: 0, pointerId: 2 } as PointerEvent);
     f.pointer("pointerup", 800);
     expect(f.finish).toHaveBeenLastCalledWith(2, expect.any(Map));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("moving focus away cancels a keyboard lift", () => {
+  const f = dragFixture(false);
+  try {
+    f.start();
+    f.key("ArrowDown");
+    f.grip.dispatchEvent(new Event("blur"));
+    f.key("Enter");
+    expect(f.finish).toHaveBeenCalledExactlyOnceWith(0, expect.any(Map));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("edge frames stop at the last movable slot even with the pointer beyond the window", () => {
+  const f = dragFixture(false);
+  let top = 0;
+  let tick = () => {};
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) => { tick = next; return 42; });
+  vi.stubGlobal("innerHeight", 800);
+  Object.assign(f.root, { scrollBy: (_: number, dy: number) => { top -= dy; } });
+  f.list.getBoundingClientRect = () => ({ top });
+  try {
+    f.start({ clientY: 790, pointerId: 2 } as PointerEvent);
+    for (let i = 0; i < 20; i++) tick();
+    expect(top).toBe(-116);
+    f.pointer("pointermove", 999);
+    tick();
+    expect(f.children[0].style.transform).toBe("translateY(116px)");
+    expect(top).toBe(-116);
+    f.pointer("pointermove", -100);
+    expect(f.children[0].style.transform).toBe("translateY(0px)");
+    f.pointer("pointercancel");
   } finally { vi.unstubAllGlobals(); }
 });

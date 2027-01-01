@@ -14,13 +14,17 @@ import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
 import { additions, Editor } from "./editor";
 
+vi.mock("react", async importOriginal => ({
+  ...await importOriginal<typeof import("react")>(),
+  useTransition: () => [false, (work: () => void) => work()],
+}));
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
 vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
-const back = vi.hoisted(() => vi.fn());
+const { back, changeRole } = vi.hoisted(() => ({ back: vi.fn(), changeRole: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), back }) }));
-vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup, changeRole }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
 
 test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
@@ -105,6 +109,7 @@ test("the add sheet puts existing members with no address before the new address
 });
 
 type Control = {
+  run?: () => void;
   children?: ReactNode; onClick?: () => void;
   href?: string; onNavigate?: (event: { preventDefault: () => void }) => void; value?: string;
   onChange?: (event: { target: { value: string } }) => void;
@@ -229,4 +234,19 @@ test("a new profile has a name and optional photo without a group or invitation 
   expect(html).toContain('name="name"');
   expect(html).toContain('type="file"');
   expect(html).not.toContain('name="invite"');
+});
+
+test("two presses on the Admin leave confirmation start one request", () => {
+  const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin: false };
+  let run: (() => void) | undefined;
+  function Page() {
+    const page = Admin({ id: "g", name: "Club", people: [me], names: [], leave: true });
+    run = controls(page).find(c => c.run)?.run;
+    return null;
+  }
+  renderToStaticMarkup(<Page />);
+  changeRole.mockResolvedValueOnce("conflict");
+  run!();
+  run!();
+  expect(changeRole).toHaveBeenCalledExactlyOnceWith("g", "me", "leave", undefined);
 });

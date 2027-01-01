@@ -156,6 +156,8 @@ dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
 .identity { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 56px; border-radius: 6px; }
 .person[data-waiting] { font-size: 14px; }
 .person[data-waiting] :global(.avatar) { opacity: .55; }
+.person:has(+ .undoEmail) { border-bottom: 0; }
+.undoEmail { padding-inline-start: 44px; border-bottom: 1px solid var(--divider); }
 .person:has(.rail) { gap: 4px; }
 .linkField { position: absolute; inset-inline: 0 96px; top: 50%; transform: translateY(-50%); width: auto; margin: 0; }
 .rail { display: flex; flex: none; height: 44px; margin-left: auto; }

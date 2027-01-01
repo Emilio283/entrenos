@@ -1,0 +1,60 @@
+import { Children, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+import { TypeList } from "./type-list";
+import type { Move } from "./sorting";
+
+const { save, refresh, move, tasks } = vi.hoisted(() => ({
+  save: vi.fn(), refresh: vi.fn(), move: vi.fn(), tasks: [] as Promise<void>[],
+}));
+vi.mock("react", async importOriginal => ({
+  ...await importOriginal<typeof import("react")>(),
+  useTransition: () => [true, (work: () => Promise<void>) => tasks.push(work())],
+  useOptimistic: (rows: unknown[]) => [rows, move],
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup: vi.fn() }));
+vi.mock("@/app/g/[group]/admin/type-action", () => ({ changeType: save }));
+vi.mock("./sorting", async importOriginal => ({
+  ...await importOriginal<typeof import("./sorting")>(),
+  lift: (_: unknown, __: unknown, finish: (to: number, positions: Map<HTMLElement, number>) => void) => {
+    drop = to => finish(to, new Map());
+    return () => {};
+  },
+}));
+
+let drop: (to: number) => void;
+type Grip = { children?: ReactNode; onKeyDown?: (e: object) => void };
+
+function grips(node: ReactNode): Grip[] {
+  return Children.toArray(node).flatMap(child =>
+    !isValidElement<Grip>(child) ? [] : child.props.onKeyDown ? [child.props] : grips(child.props.children));
+}
+
+test.each([true, false])("two drags update immediately and save in order, first failed=%s", async failed => {
+  const types = ["a", "b", "c", "otro"].map(id => ({ id, name: id, photo: null, shown: true }));
+  let buttons: Grip[] = [];
+  function Page() {
+    buttons = grips(TypeList({ group: "g", types }));
+    return null;
+  }
+  vi.clearAllMocks();
+  tasks.length = 0;
+  const first = Promise.withResolvers<{ error?: string }>();
+  save.mockReturnValueOnce(first.promise).mockResolvedValueOnce({});
+  renderToStaticMarkup(<Page />);
+  const moves: Move[] = [{ id: "a", index: 1 }, { id: "c", index: 0 }];
+  for (const { id, index } of moves) {
+    buttons[types.findIndex(type => type.id === id)].onKeyDown!({
+      key: " ", currentTarget: { isConnected: true }, preventDefault: vi.fn(),
+    });
+    drop(index);
+  }
+  expect(move.mock.calls.map(([change]) => change)).toEqual(moves);
+  await Promise.resolve();
+  expect(save).toHaveBeenCalledOnce();
+  first.resolve(failed ? { error: "failed" } : {});
+  await Promise.all(tasks);
+  expect(save.mock.calls.map(([, change]) => change)).toEqual(moves.map(m => ({ ...m, action: "move" })));
+  expect(refresh).toHaveBeenCalledTimes(failed ? 1 : 2);
+});

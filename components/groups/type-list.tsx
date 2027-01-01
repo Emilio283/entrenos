@@ -29,7 +29,9 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const cancel = useRef<() => void>(undefined);
   const before = useRef<Map<HTMLElement, number>>(undefined);
   const [visible, move] = useOptimistic(types.filter(type => type.shown || type.id === "otro"), reorder<GroupType>);
-  useLayoutEffect(() => () => cancel.current?.(), [types]);
+  const order = visible.map(type => type.id).join(",");
+  const saves = useRef(Promise.resolve());
+  useLayoutEffect(() => () => cancel.current?.(), [order]);
   useLayoutEffect(() => {
     if (before.current) settle(before.current);
     before.current = undefined;
@@ -53,12 +55,15 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function run(change: TypeChange, file?: Blob) {
-    if (busy) return;
+    if (busy && change.action !== "move") return;
     start(async () => {
       if (change.action === "move" && change.index !== undefined) move({ id: change.id, index: change.index });
+      const save = saves.current.then(() => apply(change, file));
+      saves.current = save.catch(() => {});
       try {
-        await apply(change, file);
-        edit();
+        await save;
+        if (change.action === "move") setError("");
+        else edit();
       } catch (reason) {
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||
@@ -68,7 +73,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function pick(grip: HTMLButtonElement, from: number, pointer?: PointerEvent) {
-    if (busy || cancel.current || (pointer && (!pointer.isPrimary || pointer.button))) return;
+    if (cancel.current || (pointer && (!pointer.isPrimary || pointer.button))) return;
     pointer?.preventDefault();
     const id = visible[from].id;
     const message = (to: number) => t.move(name(id), number(to + 1), number(visible.length - 1));

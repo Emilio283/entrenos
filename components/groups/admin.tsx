@@ -48,6 +48,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   const offer = useGroupUndo();
   const [editing, setEditing] = useState<Row | "add" | "rename">();
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
+  const submitting = useRef(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
@@ -71,7 +72,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   }, [id, router, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
-    if (busy) return;
+    if (busy || submitting.current) return;
+    submitting.current = true;
     setError("");
     start(async () => {
       try {
@@ -104,6 +106,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         }
       } catch {
         setError(t.failed);
+      } finally {
+        submitting.current = false;
       }
     });
   }
@@ -143,9 +147,9 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
                 {types && !person.joined && person.email &&
                   <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
                     auto={share === (person.invitation ?? person.id)} />}
-                {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
                 {types && <PersonMenu person={person} select={action => select(person, action)} />}
               </div>
+              {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
               {decision?.person?.id === person.id && decision.action !== "leave" && question}
             </Fragment>
           ))}
