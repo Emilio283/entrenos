@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
@@ -26,6 +27,7 @@ export type PhotoViewerProps = {
 
 export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
+  const { nameOf } = useTypes();
   const { members, today } = useGroup();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState(start);
@@ -111,7 +113,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       <div className={styles.byline}>
         <Faces people={people} />
         <strong>{new Intl.ListFormat(locale).format(people.map(m => m.name))}</strong>
-        <small>{t.types[post.type]}</small>
+        <small>{nameOf(post.type)}</small>
         <PostMenu post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />

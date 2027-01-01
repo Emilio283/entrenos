@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ type Props = {
 
 export function Slide({ post, photo, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
+  const { pictureOf } = useTypes();
   const { me, members } = useGroup();
   const router = useRouter();
   const [blob, setBlob] = useState<Blob>();
@@ -55,13 +57,14 @@ export function Slide({ post, photo, consumed, mark, close, move, children, foot
   return (
     <>
       <Stage move={move} close={close}>
-        {source ? <Picture source={source} name={author?.name ?? ""} /> :
+        {!photo ? <Picture source={pictureOf(post.type)} alt={t.post.empty} /> :
+          source ? <Picture source={source} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
           mode === "cover" ? (
             <div className={styles.cover}>
               {failed && <span role="alert">{t.post.failed}</span>}
               <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
             </div>
-          ) : <span>{photo ? t.post.seen : t.post.empty}</span>}
+          ) : <span>{t.post.seen}</span>}
       </Stage>
       {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       {children}
