@@ -72,7 +72,7 @@
   min-height: 44px;
 }
 
-.type { color: var(--secondary-text); font-size: 13px; text-align: left; }
+.type { overflow-wrap: anywhere; color: var(--secondary-text); font-size: 13px; text-align: left; }
 .type:hover { text-decoration: underline; }
 
 .preview, .thumb {
@@ -86,7 +86,7 @@
 }
 
 .preview { flex: none; width: 88px; }
-.thumb { width: 100%; }
+.thumb { width: 100%; box-sizing: border-box; }
 .preview img, .thumb img { object-fit: cover; }
 
 .lock {
@@ -113,6 +113,9 @@
 
 .filters { grid-area: 1 / 2; }
 .filters button {
+  overflow-wrap: anywhere;
+  text-align: start;
+  min-width: 0;
   width: 100%;
   padding-inline: 8px;
   border-bottom: 1px solid var(--divider);

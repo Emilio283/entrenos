@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
+import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
 import { prepare, useFailure } from "@/components/log/photo";
@@ -35,6 +36,7 @@ export function Dashboard(props: Props) {
 function Desktop({ posts, Bell, Responses }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
+  const { options } = useTypes();
   const [selected, move] = useState<string>();
   const [initial, draft] = useState<Draft>();
   const [busy, wait] = useState(false);
@@ -54,9 +56,10 @@ function Desktop({ posts, Bell, Responses }: Props) {
     fail("");
     try {
       const photo = await prepare(file);
+      const last = posts.find(item => item.mine)?.type;
       draft({
         id: crypto.randomUUID(), photo, people: [me.id], once: false,
-        type: posts.find(item => item.mine)?.type ?? "gym",
+        type: options.find(option => option.id === last)?.id ?? options[0]?.id ?? "otro",
       });
     } catch (error) {
       fail(failure(error, true));

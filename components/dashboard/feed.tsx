@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGroup } from "@/components/group/context";
+import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { Attach } from "@/components/day/attach";
 import { canAttach } from "@/components/news/rules";
@@ -31,6 +32,7 @@ type Props = Social & {
 export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
   const { today, id, members, me } = useGroup();
   const { t, locale } = useText();
+  const { nameOf } = useTypes();
   const date = new Intl.DateTimeFormat(locale, {
     day: "numeric", month: "long", timeZone: "UTC",
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
@@ -43,7 +45,7 @@ export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
           {news.map(post => (
             <button key={post.id} className={s.thumb}
               onClick={() => open({ posts: news, start: { post: post.id } })}>
-              {post.photos.length > 0 && <Media photo={post.photos[0]} />}
+              <Media type={post.type} photo={post.photos[0]} />
               <span>{members.find(member => member.id === post.people[0])?.name}</span>
             </button>
           ))}
@@ -69,12 +71,10 @@ export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
           return (
             <article key={post.id}>
               <div className={s.entry}>
-                {photo && (
-                  <button className={s.preview} onClick={show}>
-                    <Media photo={photo} />
-                    <span className={s.hidden}>{t.workout(people.map(person => person.name).join(", "))}</span>
-                  </button>
-                )}
+                <button className={s.preview} onClick={show}>
+                  <Media type={post.type} photo={photo} />
+                  <span className={s.hidden}>{t.workout(people.map(person => person.name).join(", "))}</span>
+                </button>
                 <div className={s.detail}>
                   <div className={s.people}>
                     <Faces people={people} />
@@ -85,7 +85,7 @@ export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
                     </div>
                   </div>
                   <button className={s.type} onClick={show}>
-                    {t.types[post.type]} · {clock.format(new Date(post.createdAt))}
+                    {nameOf(post.type)} · {clock.format(new Date(post.createdAt))}
                   </button>
                 </div>
                 {canAttach(post, me.id) && <Attach postId={post.id} />}

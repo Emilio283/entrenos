@@ -1,13 +1,15 @@
 import Image from "next/image";
 import { CircleCheck, CircleDashed } from "lucide-react";
+import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { photoUrl } from "@/lib/client/workouts";
 import type { PostPhoto } from "@/lib/domain/posts";
 import s from "./dashboard.module.css";
 
-export function Media({ photo }: { photo: PostPhoto }) {
+export function Media({ type, photo }: { type: string; photo?: PostPhoto }) {
   const { t } = useText();
-  if (photo.once) {
+  const { pictureOf } = useTypes();
+  if (photo?.once) {
     const State = photo.opened ? CircleCheck : CircleDashed;
     return (
       <span className={s.lock}>
@@ -16,5 +18,5 @@ export function Media({ photo }: { photo: PostPhoto }) {
       </span>
     );
   }
-  return <Image unoptimized fill src={photoUrl(photo.id)} alt="" />;
+  return <Image unoptimized fill src={photo ? photoUrl(photo.id) : pictureOf(type)} alt="" />;
 }

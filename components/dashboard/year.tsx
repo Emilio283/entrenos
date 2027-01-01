@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
+import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
@@ -13,11 +14,12 @@ import s from "./dashboard.module.css";
 export function Year({ posts }: { posts: Post[] }) {
   const { id, me, members, today } = useGroup();
   const { t, locale } = useText();
+  const types = useTypes();
   const [type, select] = useState<WorkoutType>();
   const [expanded, expand] = useState(false);
   const year = today.slice(0, 4);
   const { rows, options, total } = standings(
-    members, posts.filter(post => post.date.startsWith(year)), me.id, expanded, type,
+    types, members, posts.filter(post => post.date.startsWith(year)), me.id, expanded, type,
   );
   const filters: [WorkoutType | undefined, number][] = [[undefined, total], ...options];
   const number = new Intl.NumberFormat(locale);
@@ -27,14 +29,14 @@ export function Year({ posts }: { posts: Post[] }) {
       <div className={s.race}>
         <div className={s.filters}>
           {filters.map(([key, count]) => (
-            <button key={key ?? "all"} aria-pressed={type === key} onClick={() => select(key)}>
-              {key ? t.types[key] : t.dashboard.all}
+            <button key={key === undefined ? "all" : "type-" + key} aria-pressed={type === key} onClick={() => select(key)}>
+              {key ? types.nameOf(key) : t.dashboard.all}
               <b>{number.format(count)}</b>
             </button>
           ))}
         </div>
         <div>
-          <ol className={s.list} data-expanded={expanded} aria-label={type ? t.types[type] : t.dashboard.all}>
+          <ol className={s.list} data-expanded={expanded} aria-label={type ? types.nameOf(type) : t.dashboard.all}>
             {rows.map(({ person, count }) => (
               <li key={person.id}>
                 <Link className={s.rank} data-self={person.id === me.id}
