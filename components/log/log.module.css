@@ -1,0 +1,113 @@
+.editor, .done {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 12px 20px 28px;
+  background: var(--paper);
+  color: var(--primary-text);
+  gap: 8px;
+}
+.editor h2, .editor p { margin: 8px 0; }
+.editor h2 { font-size: 18px; }
+.editor [role=alert] { color: var(--error); }
+.bar, .once, .people, .actions, .names {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar, .once { justify-content: space-between; min-height: 44px; }
+.once input { width: 22px; height: 22px; accent-color: var(--primary-text); }
+.preview, .people button, .types button, .hero {
+  position: relative;
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.preview {
+  display: grid;
+  place-items: center;
+  height: 148px;
+  background: var(--wash);
+}
+.preview > span:last-child, .pencil, .badge {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--secondary-text);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.badge { left: 12px; }
+.people { overflow-x: auto; padding: 4px; }
+.people button, .types button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--divider);
+}
+.people button { white-space: nowrap; }
+.types { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.types button { border-color: var(--primary-text); }
+.types button:first-child { grid-column: span 2; }
+.types button:first-child:not([aria-pressed]), .editor button[aria-pressed=true] {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.types svg, .people button > svg:last-child:not(:first-child) { color: var(--secondary-text); flex: none; }
+.editor button[aria-pressed=true] svg:last-child, .types button:first-child:not([aria-pressed]) svg { color: var(--on-gold); }
+.done {
+  height: 100dvh;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.group { text-align: center; overflow-wrap: anywhere; }
+.done:has(.rows:not(:empty)) .group, .rows:empty { display: none; }
+.hero {
+  display: flex;
+  flex: 1 0 160px;
+  overflow: hidden;
+  text-align: center;
+  container-type: size;
+}
+.hero:not(button) { cursor: default; }
+.summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  font-size: 28px;
+}
+.hero[data-photo=true] .summary {
+  justify-content: flex-end;
+  padding-bottom: 16px;
+  background: linear-gradient(transparent, var(--on-gold) 95%);
+  color: var(--gold);
+}
+.number { font-size: clamp(44px, 30cqh, 96px); line-height: 1; }
+.names { font-size: 16px; padding-inline: 12px; overflow-wrap: anywhere; }
+.rows { overflow-y: auto; }
+.actions > :first-child { flex: 1; }
+@media (max-height: 690px) {
+  .preview { height: 96px; }
+  .types button { min-height: 44px; }
+  .editor { padding-top: 8px; }
+}

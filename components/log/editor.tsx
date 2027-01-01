@@ -1,0 +1,115 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowLeft, Trash2 } from "lucide-react";
+import { useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
+import type { Post } from "@/lib/domain/posts";
+import { editWorkout, joinWorkout, photoUrl, removeWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
+import { candidates, changes } from "./rules";
+import { Photo, prepare, useFailure } from "./photo";
+import { Once, Picker } from "./picker";
+import s from "./log.module.css";
+
+export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
+  posts: Post[];
+  post?: Post;
+  initial?: Draft;
+  onBack: (draft: Draft) => void;
+  onSaved: (post: Post, photo: Blob | null) => void;
+  onDeleted: () => void;
+}) {
+  const { id, members, me, today } = useGroup();
+  const { t, locale } = useText();
+  const c = t.camera;
+  const failure = useFailure();
+  const original = post?.photos.find(photo => photo.by === me.id);
+  const last = post?.type ?? posts.find(item => item.mine)?.type ?? "gym";
+  const [draft, update] = useState<Draft>(() => initial ?? {
+    id: post!.id, people: post!.people, type: last, photo: null, once: original?.once ?? false,
+  });
+  const [matches, setMatches] = useState(() =>
+    initial?.photo ? candidates(posts, today, me.id) : []);
+  const [erase, setErase] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const match = matches[0];
+  const attach = match?.people.includes(me.id);
+  const preview = match?.photos.find(photo => !photo.once);
+  const names = match && new Intl.ListFormat(locale).format(
+    members.filter(person => match.people.includes(person.id) && person.id !== me.id)
+      .map(person => person.name));
+  if (post && !post.mine) return null;
+
+  async function run(action: () => Promise<void>, image = false) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(failure(err, image));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(next: Draft, target?: Post) {
+    return run(async () => {
+      const saved = target
+        ? await joinWorkout(id, target.id, next.photo, next.once)
+        : post ? await editWorkout(id, post.id, changes(post, me.id, next))
+          : await saveWorkout(id, next);
+      onSaved(saved, next.photo);
+    });
+  }
+
+  function back() {
+    setError("");
+    if (erase) setErase(false);
+    else if (match) setMatches([]);
+    else onBack(draft);
+  }
+
+  return <fieldset className={s.editor} disabled={busy} aria-busy={busy}>
+    <div className={s.bar}>
+      <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
+      {post && !erase && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase(true)}/>}
+    </div>
+    {erase && post ? <>
+      <h2>{c.erase}</h2><p>{c.warning}</p>
+      <Button onClick={() => run(async () => {
+        await removeWorkout(id, post.id);
+        onDeleted();
+      })}>{t.delete}</Button>
+      <Button kind="quiet" onClick={back}>{c.cancel}</Button>
+    </> : match ? <>
+      {preview && <div className={s.preview}><Photo url={photoUrl(preview.id)}/></div>}
+      {draft.photo && <Once draft={draft} update={update}/>}
+      <p>{(attach ? c.tagged : c.logged)(names, t.types[match.type])}</p>
+      <h2>{c.same}</h2>
+      <Button onClick={() => submit(draft, match)}>{attach ? c.attach : c.join(t.types[match.type])}</Button>
+      <Button kind="quiet" onClick={() => {
+        setError("");
+        if (!attach && matches.length === 1) void submit(draft);
+        else setMatches(matches.slice(1));
+      }}>{c.different}</Button>
+    </> : <>
+      <Picker draft={draft} update={update} editing={!!post} last={last}
+        url={original && photoUrl(original.id)} locked={!!original?.seenBy.length && !draft.photo}
+        replace={file => run(async () => update({ ...draft, photo: await prepare(file) }), true)}
+        choose={type => {
+          const next = { ...draft, type };
+          update(next);
+          if (post) return;
+          const options = candidates(posts, today, me.id, next);
+          if (options.length) setMatches(options);
+          else void submit(next);
+        }}/>
+      {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
+    </>}
+    {busy && <span role="status">{c.saving}</span>}
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}
