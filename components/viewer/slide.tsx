@@ -23,7 +23,7 @@ type Props = {
   consumed: boolean;
   mark: (id: string) => void;
   close: () => void;
-  move: (step: number) => void;
+  move?: (step: number) => boolean;
   children: ReactNode;
   footer?: (post: Post) => ReactNode;
 };
@@ -62,14 +62,14 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
 
   return (
     <>
-      <div className={styles.media}>
+      <div className={styles.media} data-post={post.id} data-by={photo?.by} data-once={photo?.once}>
         <Stage move={move} close={close}>
           {!photo || mode === "public" ? <span ref={frame} role="status" /> :
             opened ? <Picture source={opened.photo} onReady={() => setPending(false)} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
             mode === "cover" ? (
-              <div className={styles.cover}>
+              <div className={styles.cover} data-reveal>
                 {failed && <span role="alert">{t.post.failed}</span>}
-                <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
+                <Button busyLabel={pending ? t.loading : undefined} onClick={reveal}>{t.post.once}</Button>
               </div>
             ) : <span>{t.post.seen}</span>}
         </Stage>

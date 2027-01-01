@@ -9,7 +9,7 @@ it("hides thumbnails only for focus inside responses, never the attachment check
 });
 
 it("uses the floating viewer from 851px", () => {
-  expect(css).toMatch(/@media \(min-width: 851px\)\s*\{\s*\.viewer\s*\{[^}]*width: 420px/);
+  expect(css).toMatch(/@media \(min-width: 851px\)\s*\{\s*\.viewer\s*\{[^}]*width: min\(94vw, 480px\)/);
 });
 
 it("reserves the phone and desktop controls and shrinks only with comments open", () => {

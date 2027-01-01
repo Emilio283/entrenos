@@ -36,7 +36,7 @@ export function access(photo: PostPhoto, me: string, consumed: boolean) {
 }
 
 export function dismiss(dx: number, dy: number, ms: number) {
-  return dy > Math.abs(dx) && (dy >= 100 || (dy >= 32 && dy > ms * 0.6));
+  return dy > Math.abs(dx) && (dy > 65 || (dy >= 32 && dy > ms * 0.6));
 }
 
 export function displayedIndex(slides: Slide[], target: number, ready?: Cursor) {

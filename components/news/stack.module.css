@@ -7,6 +7,7 @@
   color: var(--secondary-text);
 }
 .stack {
+  --hover-wash: transparent;
   border: none;
   padding: 8px;
   background: none;
@@ -19,6 +20,10 @@
   position: relative;
   width: 54px;
   height: 58px;
+  transition: opacity var(--adjust) var(--arrive);
+}
+@media (hover: hover) and (pointer: fine) {
+  .stack:hover .cards { opacity: .88; transition: opacity var(--touch) var(--press); }
 }
 .card {
   position: absolute;

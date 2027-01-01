@@ -1,9 +1,8 @@
-import { EyeOff } from "lucide-react";
+import { Thumbnail } from "@/components/news/thumbnail";
 import { Attach } from "@/components/day/attach";
 import { canAttach } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
-import { photoUrl } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { viewerPeople } from "./story";
 import styles from "./viewer.module.css";
@@ -20,10 +19,9 @@ export function Strip({ post, active, choose }: Props) {
   return (
     <div className={styles.strip}>
       {post.photos.map(p => (
-        <button key={p.id} type="button" aria-current={active === p.id} onClick={() => choose(p.id)}
+        <button data-press="" key={p.id} type="button" aria-current={active === p.id} onClick={() => choose(p.id)}
           aria-label={t.post.photo(viewerPeople(group, [p.by])[0]?.name ?? "")}>
-          {p.once ? <EyeOff size={22} strokeWidth={1.75} aria-hidden /> :
-            <picture><img alt="" src={photoUrl(p.id)} /></picture>}
+          <Thumbnail photo={p} post={post} />
         </button>
       ))}
       {add && <Attach post={post} onAdded={choose} />}

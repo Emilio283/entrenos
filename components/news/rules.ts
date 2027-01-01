@@ -19,7 +19,7 @@ export function editable(posts: Post[], me: string, id?: string | null) {
   return posts.find(post => post.id === id && canEdit(post, me));
 }
 
-const photoKey = (id: string) => `photo:${id}`;
+export const photoKey = (id: string) => `photo:${id}`;
 const notesKey = (id: string) => `notes:${id}`;
 
 export function readKey(post: Post, me: string, source?: string) {

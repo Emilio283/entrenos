@@ -39,9 +39,12 @@ export function Tile({ post, fresh, person, day, profile, autoFocus, onOpen }: P
   </>;
 
   return <div className={profile ? s.profile : s.tile}>
-    <button type="button" autoFocus={autoFocus} onClick={() => onOpen(photo?.id)}
+    <button type="button" autoFocus={autoFocus} data-press="" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      onOpen(photo?.id);
+    }}
       aria-label={[type, day, ...names, label].filter(Boolean).join(", ")}>
-      <span className={s.cover}>
+      <span className={s.cover} data-gallery-post={post.id}>
         {photo ? <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} /> : t.post.empty}
       </span>
       {profile && <><span className={s.label}>{type} · {day}</span>{status}</>}
