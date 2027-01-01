@@ -1,9 +1,17 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import type { TypeInGroup } from "@/lib/domain/group-types";
 import type { Member } from "@/lib/domain/types";
 
-type Group = { id: string; name: string; me: Member; members: Member[]; today: string };
+type Group = {
+  id: string;
+  name: string;
+  me: Member;
+  members: Member[];
+  types: TypeInGroup[];
+  today: string;
+};
 
 const Context = createContext<Group | null>(null);
 
