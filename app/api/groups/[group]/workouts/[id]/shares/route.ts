@@ -23,6 +23,7 @@ async function handle(request: Request, context: Context) {
           const next = toggleShare(current, group, id, me.id, body.target, body.on);
           return syncResponses(current, next, me.id, new Date().toISOString());
         });
+        if (body.on && body.target === body.origin) source = body.target;
         if (!body.on && body.target === group) {
           source = postGroup(state, email, id) ?? group;
         }

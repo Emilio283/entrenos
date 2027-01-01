@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -117,7 +116,7 @@ function Composer({ groups, post, close, fail }: Props & { groups: Preview[] }) 
           const button = event.currentTarget;
           requestAnimationFrame(() => button.scrollIntoView({ block: "nearest", inline: "nearest" }));
         }}>
-          {name}{selected === index && <Check size={22} strokeWidth={1.75} aria-hidden />}
+          {name}
         </button>)}
     </div>}
     <div key={group.id} className={s.scroll}>

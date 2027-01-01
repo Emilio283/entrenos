@@ -69,6 +69,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
     <form className={styles.compose} onSubmit={async e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim() && await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
+        input.current?.blur();
         change({ text: "" });
         setFocus(undefined);
         show();

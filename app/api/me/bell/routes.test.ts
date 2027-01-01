@@ -56,7 +56,7 @@ test("retries, group isolation, text, ownership, undo and cleanup", async () => 
   expect((await (await notes.PATCH(req({ id, text }), context())).json()).comments[0].text).toBe(text);
   expect(pruneResponses({ ...state, workouts: [] }).responses).toEqual([]);
   state.workouts[0].shares.shift();
-  expect(pruneResponses(state).responses).toEqual([]);
+  expect(pruneResponses(state).responses).toEqual(state.responses);
 });
 
 test("unopened photos hide text even in replies", async () => {
@@ -113,18 +113,78 @@ test("bell includes the originating group's custom type and picture for each vie
   expect(groups[0].types).toContainEqual({ ...type, own: false });
 });
 
-test("unsharing clears only the destination thread even after sharing again", async () => {
-  await notes.POST(req({ text: "keep" }), context());
-  await notes.POST(req({ text: "remove" }), context("h"));
+async function toggle(on: boolean) {
+  const request = new Request("https://example.test", {
+    method: "PUT", body: JSON.stringify({ target: "h", on }),
+  });
+  expect((await share(request, context())).ok).toBe(true);
+}
+
+test("unsharing hides the whole thread and sharing again restores it in its group only", async () => {
+  state.workouts[0].people.push("c");
+  await notes.POST(req({ text: "here" }), context());
+  await notes.POST(req({ text: "there" }), context("h"));
+  await PUT(req({ kind: "heart" }), context("h"));
+  login("c");
+  await toggle(false);
+  expect((await notes.GET(req({}), context("h"))).status).toBe(404);
+  expect((await notes.POST(req({ text: "no" }), context("h"))).status).toBe(404);
+  expect(await (await POST()).text()).not.toContain("there");
   login("a");
-  for (const on of [false, true]) {
-    const request = new Request("https://example.test", {
-      method: "PUT", body: JSON.stringify({ target: "h", on }),
-    });
-    expect((await share(request, context())).ok).toBe(true);
-  }
-  expect((await (await notes.GET(req({}), context())).json()).count).toBe(1);
-  expect((await (await notes.GET(req({}), context("h"))).json()).count).toBe(0);
+  await toggle(true);
+  const read = async (group: string) => (await notes.GET(req({}), context(group))).json();
+  expect(await read("g")).toMatchObject({ comments: [{ text: "here" }], reactions: [] });
+  expect(await read("h")).toMatchObject({ comments: [{ text: "there" }], reactions: [{ kind: "heart" }] });
+});
+
+test.each(["removed", "exhausted"])("a private photo %s while unshared keeps its old comments private on return", async mode => {
+  const workout = state.workouts[0];
+  workout.photos.push({ id: "once", by: "a", once: true, seenBy: ["b"] });
+  await notes.POST(req({ text: "secret" }), context("h"));
+  login("a");
+  await toggle(false);
+  const photos = mode === "removed" ? [] : [{ ...workout.photos[0], exhaustedIn: ["g"] }];
+  state = syncResponses(state, { ...state, workouts: [{ ...state.workouts[0], photos }] });
+  await toggle(true);
+  login("c");
+  expect(await (await notes.GET(req({}), context("h"))).text()).not.toContain("secret");
+  login("b");
+  expect(await (await notes.GET(req({}), context("h"))).text()).toContain("secret");
+});
+
+test("a late member can comment and react after exhaustion without seeing private text", async () => {
+  const workout = state.workouts[0];
+  workout.photos.push({ id: "once", by: "a", once: true, seenBy: ["b"] });
+  await notes.POST(req({ text: "secret" }), context());
+  workout.photos[0].exhaustedIn = ["g", "h"];
+  login("c");
+  expect(await (await notes.GET(req({}), context())).json()).toMatchObject({ comments: [] });
+  expect((await PUT(req({ kind: "heart" }), context())).ok).toBe(true);
+  const result = await notes.POST(req({ text: "new" }), context());
+  expect(await result.json()).toMatchObject({ comments: [{ text: "new" }], reactions: [{ kind: "heart" }] });
+  login("b");
+  expect((await (await notes.GET(req({}), context())).json()).count).toBe(2);
+});
+
+test("making the same photo public opens its thread", async () => {
+  const workout = state.workouts[0];
+  const photo = { id: "once", by: "a", once: true, seenBy: [] };
+  workout.photos.push(photo);
+  login("a");
+  await notes.POST(req({ text: "hello" }), context());
+  state = syncResponses(state, { ...state, workouts: [{ ...workout, photos: [{ ...photo, once: false }] }] });
+  login("b");
+  expect(await (await notes.GET(req({}), context())).text()).toContain("hello");
+});
+
+test("the writer can delete their own comment after a photo becomes private", async () => {
+  const { comments } = await (await notes.POST(req({ text: "old" }), context())).json();
+  const { id } = comments[0];
+  state.workouts[0].photos.push({ id: "once", by: "a", once: true, seenBy: [] });
+  login("c");
+  expect((await notes.DELETE(req({ id }), context())).status).toBe(403);
+  login("b");
+  expect(await (await notes.DELETE(req({ id }), context())).json()).toEqual({ count: 0 });
 });
 
 test("removing a private photo cannot reveal its comments in the thread or bell", async () => {
