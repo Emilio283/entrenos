@@ -11,7 +11,8 @@ export type Person = {
   version?: string;
   name?: string;
   muted?: string[];
-  correction?: { id: string; group: string; by: string; old: string; at: string };
+  correction?: { id: string; group: string; by: string; old: string; at: string;
+    invitations?: { group: string; invite: Invitation }[] };
   bellReadAt?: string;
   bellDeferred?: Record<string, string>;
   id: string;
@@ -36,12 +37,24 @@ export type GroupType = {
   shown: boolean;
 };
 
+export type Invitation = {
+  id: string;
+  person: string;
+  email: string;
+  name: string;
+  by?: string;
+  at: string;
+  deferred?: boolean;
+};
+
 export type Group = {
   id: string;
   name: string;
   deleted?: true;
+  invitations?: Invitation[];
+  entries?: { id: string; person: string; by?: string; at: string }[];
   admins: string[];
-  people: { id: string; name: string; left?: true; leftAt?: string }[];
+  people: { id: string; accepted?: string; name: string; left?: true; leftAt?: string }[];
   types: GroupType[];
 };
 

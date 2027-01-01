@@ -1,5 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { getSession } from "@/lib/session";
+import { serve } from "@/app/api/photos/serve";
+import { canRead } from "@/app/api/people/photos/photos";
+import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
+import { addPeople } from "@/lib/domain/groups";
+import { respond, withdraw } from "@/lib/domain/invitations";
+import { POST as answer } from "../invitations/route";
+import { identity, getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
 import { pruneResponses, syncResponses } from "@/lib/domain/responses";
 import type { State } from "@/lib/domain/types";
@@ -8,8 +14,8 @@ import * as notes from "@/app/api/groups/[group]/workouts/[id]/comments/route";
 import { PUT as share } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
 
-vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
-vi.mock("@/lib/state", () => ({ readState: vi.fn(), updateState: vi.fn() }));
+vi.mock("@/lib/session", () => ({ getSession: vi.fn(), identity: vi.fn() }));
+vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 let state: State;
 const login = (id: string) => vi.mocked(getSession).mockResolvedValue({ email: id + "@example.test" });
 const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) });
@@ -29,6 +35,70 @@ beforeEach(() => {
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
   login("b");
+});
+
+test("a pending account can only see its invitation and cannot interact with posts", async () => {
+  const email = "b@example.test";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], "a@example.test", email, "new");
+  const id = state.groups[0].invitations![0].id;
+  for (const handler of [GET, POST]) {
+    const result = await (await handler()).json();
+    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, deferred: false }]);
+    expect(result.groups).toEqual([]);
+    expect(result.rows).toEqual([]);
+  }
+  expect(state.groups[0].invitations![0].deferred).toBe(true);
+  expect((await (await GET()).json()).invitations[0].deferred).toBe(true);
+  state.people[0].photo = "/avatar";
+  expect(canRead(state, "b", "/avatar")).toBe(false);
+  for (const once of [true, false]) {
+    state.workouts[0].photos = [{ id: "photo", by: "a", seenBy: [], once }];
+    expect((await serve(once)(req({}), { params: Promise.resolve({ photo: "photo" }) })).status).toBe(403);
+  }
+  for (const action of ["save", "join", "edit", "remove", "leave", "rejoin"] as const)
+    expect((await mutate(req({}), "g", action, "p")).status).toBe(403);
+  for (const handler of [notes.GET, notes.POST, notes.DELETE, notes.PATCH, PUT, share])
+    expect((await (handler as typeof PUT)(req({}), context())).status).toBe(403);
+});
+
+test("a creator without a profile can withdraw from the unclaimed home only", async () => {
+  const email = "owner@example.test";
+  vi.stubEnv("GROUP_CREATORS", email);
+  try {
+    state.groups[0].id = "entrenos";
+    state = addPeople(state, state.groups[0], email, "guest@example.test", "guest");
+    const id = state.groups[0].invitations![0].id;
+    vi.mocked(identity).mockResolvedValue({ email, state, version: "", person: undefined });
+    const request = req({ id, action: "withdraw" });
+    request.headers.set("origin", "https://example.test");
+    state.groups[0].id = "other";
+    expect((await answer(request.clone())).status).toBe(403);
+    state.groups[0].id = "entrenos";
+    expect((await answer(request)).status).toBe(200);
+    expect(state.groups[0].invitations).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test.each(["withdraw", "accept"])("losing request cannot overwrite %s on retry", async winner => {
+  const admin = "a@example.test";
+  const guest = "b@example.test";
+  state.groups = [{ ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] }];
+  state = addPeople(state, state.groups[0], admin, guest, "new");
+  const id = state.groups[0].invitations![0].id;
+  const actor = state.people[winner === "withdraw" ? 1 : 0];
+  vi.mocked(identity).mockResolvedValue({ state, version: "", email: actor.email!, person: { ...actor, name: actor.id } });
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    change(state);
+    state = winner === "withdraw" ? withdraw(state, id, admin) : respond(state, id, guest, "accept");
+    return change(state);
+  });
+  const request = req({ id, action: winner === "withdraw" ? "accept" : "withdraw" });
+  request.headers.set("origin", "https://example.test");
+  expect((await answer(request)).status).toBe(403);
+  expect(state.groups[0].people.some(m => m.id === "b")).toBe(winner === "accept");
 });
 
 test("removed accounts cannot read or change anything", async () => {

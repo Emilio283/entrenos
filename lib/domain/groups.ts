@@ -22,7 +22,7 @@ export function soleGroup(groups: Group[], home?: Group) {
 
 export function administers(state: State, group: Group, email: string, bootstrap: boolean) {
   if (group.deleted) return false;
-  if (!group.admins.length) return bootstrap;
+  if (!group.admins.length) return bootstrap && !group.invitations?.some(i => i.email === email);
   const actor = memberId(state, group, email);
   return !!actor && group.admins.includes(actor);
 }
@@ -67,7 +67,7 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
 
-function replaceGroup(state: State, group: Group) {
+export function replaceGroup(state: State, group: Group) {
   const next = { ...state, groups: state.groups.map(item => item.id === group.id ? group : item) };
   return state.responses?.length ? syncResponses(state, next) : next;
 }
@@ -191,26 +191,28 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     const corrected = !current.name && !hasEntered(state, group, current.id) && name === address.split("@")[0].slice(0, 40)
       ? replaceGroup(next, { ...group, people: group.people.map(p => p.id === id
           ? { ...p, name: email.split("@")[0].slice(0, 40) } : p) }) : next;
-    const correction = { id: crypto.randomUUID(), group: group.id, by, old: address, at: new Date().toISOString() };
+    const invitations = state.groups.flatMap(g => (g.invitations ?? [])
+      .filter(i => i.person === id && i.email === address).map(invite => ({ group: g.id, invite })));
+    const correction = { id: crypto.randomUUID(), group: group.id, by, old: address, at: new Date().toISOString(),
+      invitations: invitations.length ? invitations : undefined };
     return { ...corrected, people: corrected.people.map(p => p.id === id ? { ...p, correction } : p) };
   }
   const profile = withProfile(state, email, newId);
   if (currentMembers(group).some(member => member.id !== id && member.id === profile.id)) {
     throw new GroupError("duplicateEmail");
   }
-  const next = { ...state, people: profile.people };
-  const roster = next.groups.find(item => item.id === group.id)!;
-  const targetId = profile.id;
-  const index = roster.people.findIndex(p => p.id === targetId);
-  const previous = roster.people[index];
-  const member = {
-    id: targetId,
-    name: previous?.left ? previous.name : name,
-    ...(!current || (previous && pending(previous)) ? { pending: true as const } : {}),
-  };
-  const people = roster.people.filter(p => p.id !== targetId);
-  people.splice(index < 0 ? people.length : index, 0, member);
-  return replaceGroup(next, { ...roster, people });
+  if (!current) {
+    const by = state.people.find(p => p.email?.toLowerCase() === actor)?.id;
+    if (!group.admins.length && email === actor) {
+      const people = group.people.filter(p => p.id !== profile.id);
+      return replaceGroup({ ...state, people: profile.people }, { ...group, people: [...people, { id: profile.id, name }] });
+    }
+    const invitations = group.invitations ?? [];
+    if (invitations.some(i => i.person === profile.id)) return state;
+    const invite = { id: crypto.randomUUID(), person: profile.id, email, name, by, at: new Date().toISOString() };
+    return replaceGroup({ ...state, people: profile.people }, { ...group, invitations: [...invitations, invite] });
+  }
+  return replaceGroup(state, { ...group, people: group.people.map(p => p.id === id ? { ...p, name } : p) });
 }
 
 export function undoEmail(state: State, email: string, key: string) {
@@ -224,7 +226,15 @@ export function undoEmail(state: State, email: string, key: string) {
   if (state.people.some(p => p.email?.toLowerCase() === change.old)) throw new GroupError("duplicateEmail");
   if (state.groups.some(g => !g.deleted && (g.admins.includes(person.id) ||
     (g !== group && currentMembers(g).some(m => m.id === person.id))))) throw new GroupError("forbidden", 403);
-  return assignEmail(state, person.id, change.old);
+  const next = assignEmail(state, person.id, change.old);
+  if (!change.invitations?.length) return next;
+  const groups = next.groups.map(g => {
+    const saved = change.invitations?.find(i => i.group === g.id)?.invite;
+    if (!saved || g.deleted || currentMembers(g).some(m => m.id === person.id) ||
+        g.invitations?.some(i => i.email === change.old)) return g;
+    return { ...g, invitations: [...g.invitations ?? [], { ...saved, id: crypto.randomUUID() }] };
+  });
+  return { ...next, groups };
 }
 
 export function savePreferences(state: State, email: string, fields: Fields) {

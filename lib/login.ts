@@ -1,7 +1,8 @@
 import "server-only";
-import { groupsOf } from "./domain/visibility";
+import { findInvitation, respond } from "./domain/invitations";
+import { groupsOf, hasInvitation } from "./domain/visibility";
 import { startSession } from "./session";
-import { readState } from "./state";
+import { readState, updateState } from "./state";
 
 export function localAccounts() {
   if (process.env.NODE_ENV !== "development" || !process.env.LOCAL_DATA_DIR) return [];
@@ -16,11 +17,17 @@ export function formOrigin(request: Request) {
   return request.headers.get("origin") === origin ? origin : null;
 }
 
-export async function login(email: string, path: string, origin: string, name?: string, picture?: string) {
-  const state = await readState();
+export async function login(email: string, path: string, origin: string, name?: string, picture?: string, invite?: string) {
+  const state = invite ? await updateState(current => {
+    const found = findInvitation(current, invite, email);
+    return found?.person.name ? respond(current, invite, email, "accept") : current;
+  }) : await readState();
+  const linked = invite && findInvitation(state, invite, email);
+  const joined = invite && groupsOf(state, email).find(g => g.people.some(m => m.accepted === invite));
+  if (joined) path = "/g/" + encodeURIComponent(joined.id);
   const person = state.people.find(p => p.email?.toLowerCase() === email);
-  await startSession(email, { id: person?.id, name, picture, version: person?.version ?? "" });
-  if (person && !person.name && groupsOf(state, email).length && path !== "/")
+  await startSession(email, { invite: linked ? invite : undefined, id: person?.id, name, picture, version: person?.version ?? "" });
+  if (person && !person.name && (groupsOf(state, email).length || hasInvitation(state, email)) && path !== "/")
     path = "/?returnTo=" + encodeURIComponent(path);
   return Response.redirect(new URL(path, origin), 303);
 }

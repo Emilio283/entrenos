@@ -2,7 +2,7 @@ import { canUndoEmail } from "@/lib/domain/people";
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
 import type { Member, State, Workout } from "./types";
-import { groupsOf, historyOf, membersOf } from "./visibility";
+import { groupsOf, historyOf, membersOf, workoutsIn } from "./visibility";
 
 export const kinds = ["heart", "fire", "strong", "clap", "laugh"] as const;
 export type Kind = typeof kinds[number];
@@ -111,6 +111,17 @@ export type Notice = Event & {
   note?: Pick<Note, "id" | "text">;
 };
 
+export function invitationsFor(state: State, email: string, me: string) {
+  if (!state.people.some(p => p.id === me && p.email?.toLowerCase() === email)) return [];
+  return state.groups.flatMap(group => group.deleted ? [] : (group.invitations ?? [])
+    .filter(i => i.person === me && i.email === email)
+    .map(i => ({
+      id: i.id, group: group.name, deferred: !!i.deferred,
+      by: historyOf(state, group.id).find(m => m.id === i.by)?.name ?? state.people.find(p => p.id === i.by)?.name ?? "",
+      count: group.people.some(m => m.id === me) ? workoutsIn(state, group.id).filter(w => w.people.includes(me)).length : 0,
+    })));
+}
+
 export function inbox(state: State, email: string, me: string, deferred: Record<string, string> = {}) {
   const person = state.people.find(p => p.id === me);
   const read = person?.bellReadAt ?? "";
@@ -152,7 +163,16 @@ export function inbox(state: State, email: string, me: string, deferred: Record<
     return [{ id: c.id, at: c.at, by, who: target.name, mine: me === p.id,
       undo: canUndoEmail(c.at) }];
   });
-  return { corrections, rows: rows.filter(row => !person?.muted?.includes(row.group)).sort((a, b) => b.at.localeCompare(a.at)), groups, read };
+  const invitations = invitationsFor(state, email, me);
+  const entries = state.groups.flatMap(group => {
+    const active = groups.find(g => g.id === group.id);
+    if (!active || !group.admins.includes(me)) return [];
+    return (group.entries ?? []).filter(e => (e.by ?? group.admins[0]) === me).map(e => ({
+      id: e.id, group: group.id, who: active.history.find(m => m.id === e.person)?.name,
+      at: e.at, unread: e.at > read,
+    }));
+  });
+  return { invitations, entries, corrections, rows: rows.filter(row => !person?.muted?.includes(row.group)).sort((a, b) => b.at.localeCompare(a.at)), groups, read };
 }
 
 function privatePhotos(state: State, group: string, workout?: Workout) {

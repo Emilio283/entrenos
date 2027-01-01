@@ -62,6 +62,7 @@ test("assigning a new address edits only the central record", () => {
   const changed = assignEmail(base, "a", "NEW@example.test");
   expect(changed.people[0]).toEqual({ ...profiles[0], email: "new@example.test" });
   expect(changed.groups).toBe(base.groups);
+  expect(assignEmail(base, "b", "new@example.test").groups).toBe(base.groups);
   expect(changed.workouts).toBe(all);
 });
 
