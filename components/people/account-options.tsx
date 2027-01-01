@@ -52,7 +52,10 @@ export function LoginOptions({ email, back }: { email: string; back: () => void 
     </div>
     <section>
       <Heading title={copy[step]} back={step === "switch" ? back : previous} />
-      {step === "access" ? <p>{copy.recovery}</p> : <>
+      {step === "access" ? <>
+        <p>{copy.recovery}</p>
+        <p>{copy.restrictions}</p>
+      </> : <>
         <p>{email}</p>
         <form action="/api/auth/google"><Button type="submit" className={s.primary}>{copy.use}</Button></form>
         <button className={s.row} onClick={() => select("current")}>{copy.loginEmail}<ChevronRight aria-hidden /></button>

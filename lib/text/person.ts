@@ -1,5 +1,7 @@
 export const person = {
   es: {
+    restrictions: "Si sos admin o estás en otro grupo, solo vos podés cambiarlo. El nuevo correo tiene que estar libre.",
+    declined: "No agregamos esos entrenos", tellAdmin: "Avisale a quien te invitó para que corrija el correo.",
     settings: "Ajustes", name: "Nombre", device: "Del dispositivo", muted: "Avisos silenciados", blank: "Sin frase",
     applies: "Tu nombre y tu foto aparecen en todos tus grupos, incluso en publicaciones anteriores.",
     groups: "Mis grupos", options: "Más opciones", switch: "Otra cuenta", use: "Usar otra cuenta", access: "Sin acceso",
@@ -22,6 +24,8 @@ export const person = {
     resume: "Volvé a entrar con la misma cuenta y regresá acá para publicar.",
   },
   en: {
+    restrictions: "If you’re an admin or belong to another group, only you can change it. The new email must be unused.",
+    declined: "Those workouts weren’t added", tellAdmin: "Ask the person who invited you to correct the email.",
     settings: "Settings", name: "Name", device: "Device", muted: "Muted", blank: "No line",
     applies: "Your name and photo appear in all your groups, including past posts.",
     groups: "My groups", options: "More options", switch: "Switch account", use: "Use another account", access: "Lost access",

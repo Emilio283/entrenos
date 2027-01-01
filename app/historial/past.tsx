@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useText } from "@/components/language";
 import { Heading } from "@/components/people/account-options";
 import { Button } from "@/components/ui/button";
-import { editWorkout, removeWorkout } from "@/lib/client/workouts";
+import { useUndo } from "@/components/ui/undo";
+import { updatePast } from "./actions";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import s from "@/components/people/account.module.css";
 import type { pastGroups } from "./history";
@@ -22,6 +23,7 @@ function picture(row: Row) {
 export function Past({ groups }: { groups: Groups }) {
   const { t, locale } = useText();
   const router = useRouter();
+  const undo = useUndo();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const [selection, select] = useState<{ group: string; id: string }>();
@@ -49,9 +51,14 @@ export function Past({ groups }: { groups: Groups }) {
   const change = (type?: string) => start(async () => {
     fail(false);
     try {
-      if (type) await editWorkout(group.id, row.id, { type });
-      else {
-        await removeWorkout(group.id, row.id);
+      if (type === row.type) return;
+      const key = await updatePast({ group: group.id, id: row.id, type: type ?? null });
+      undo(type ? t.person.saved : t.person.deleted, async () => {
+        await updatePast({ undo: key });
+        mark("");
+        router.refresh();
+      });
+      if (!type) {
         mark(group.id);
         confirm(false);
         select(undefined);
