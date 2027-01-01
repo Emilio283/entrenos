@@ -79,6 +79,9 @@ test("a long pending address yields space to Share without wrapping or moving th
   expect(css).toMatch(/\.identity \{[^}]*flex: 1;[^}]*min-width: 0;/);
   expect(css).not.toMatch(/\.person[^{]*\{[^}]*flex-wrap: wrap/);
   expect(css).not.toMatch(/\.rail\[data-open=true\][^{]*\.identity/);
+  expect(css).toMatch(/\.person \{[^}]*min-height: 61px/);
+  expect(css).toMatch(/\.rail button \{[^}]*align-items: center;[^}]*justify-content: center/);
+  expect(css).toMatch(/\.rail button > svg \{ translate: none/);
   expect(css).toMatch(/\.rail \{[^}]*height: 44px/);
   expect(css).toMatch(/\.rail\[data-open=true\] > div \{ width: 132px/);
 });
