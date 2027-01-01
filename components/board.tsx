@@ -1,5 +1,6 @@
 "use client";
 
+import { typeName } from "@/lib/domain/group-types";
 import type { Member, WorkoutType } from "@/lib/domain/types";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
@@ -50,7 +51,7 @@ export function Board({
       withWorkout(workout),
       () => send(`/api/workouts/${workout.id}`, "DELETE"),
       {
-        text: t.removed(t.types[workout.type], member(workout.people[0]).name),
+        text: t.removed(typeName(workout.type, [], t.types), member(workout.people[0]).name),
         undo: () => add(workout, t.restored),
       },
     );
@@ -72,7 +73,7 @@ export function Board({
     if (sheet.editing) return void edit(sheet.editing, type, date);
     void add(
       { id: crypto.randomUUID(), people: [sheet.person], type, date, createdAt: new Date().toISOString() },
-      t.added(t.types[type], member(sheet.person).name),
+      t.added(typeName(type, [], t.types), member(sheet.person).name),
     );
   }
 
@@ -133,7 +134,7 @@ export function Board({
                     </span>
                     <span className="kind">
                       <TypeIcon type={workout.type} size={18} />
-                      {t.types[workout.type]}
+                      {typeName(workout.type, [], t.types)}
                     </span>
                     <Pencil className="edit" aria-hidden size={18} />
                     <span className="sr-only">{t.edit}</span>
