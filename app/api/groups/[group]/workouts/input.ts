@@ -7,6 +7,7 @@ export function fail(error: string, status = 400): never {
 
 type Input = {
   id?: string;
+  owner?: string;
   type?: WorkoutType;
   people?: string[];
   add?: string[];
@@ -43,7 +44,7 @@ export async function input(request: Request): Promise<Input> {
     if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== "string"))) fail("invalid");
   }
   if (once !== undefined && typeof once !== "boolean") fail("invalid");
-  const fields = { id, type, people, once, add, remove, confirmed, note: parseNote(data.note) };
+  const fields = { owner: data.owner, id, type, people, once, add, remove, confirmed, note: parseNote(data.note) };
   const file = form.get("photo");
   if (file === null || file === "") return { ...fields, bytes: file === "" ? null : undefined };
   if (typeof file === "string" || file.type !== "image/jpeg") fail("invalid_photo");
