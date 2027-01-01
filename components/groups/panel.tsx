@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Users } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
@@ -10,6 +10,10 @@ import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
 import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
+
+export function peopleHref(id: string) {
+  return "/g/" + encodeURIComponent(id) + "/admin?view=people";
+}
 
 export type GroupMenu = {
   groups: { name: string; id: string; admin: boolean; members: Member[] }[];
@@ -39,12 +43,11 @@ export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => v
               <strong>{group.name}</strong>
               <span className={styles.faces}><Faces people={group.members} /></span>
             </Link>
-            {group.admin && (
-              <Link href={"/g/" + group.id + "/admin"} replace onClick={() => closeForLink(close)}
-                className={styles.pencil} aria-label={t.manageName(group.name)}>
-                <Pencil aria-hidden />
-              </Link>
-            )}
+            <Link href={group.admin ? "/g/" + group.id + "/admin" : peopleHref(group.id)}
+              replace onClick={() => closeForLink(close)} className={styles.pencil}
+              aria-label={group.admin ? t.manageName(group.name) : t.people}>
+              {group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
+            </Link>
           </div>
         ))}
         {menu.creator && <button className={styles.create} onClick={create}><Plus aria-hidden />{t.create}</button>}
