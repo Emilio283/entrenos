@@ -11,9 +11,9 @@ export function countFor(workouts: Counted[], id: string, type?: WorkoutType) {
 export function ranking(members: Member[], workouts: Counted[], type?: WorkoutType) {
   const rows = members
     .map((person) => ({ person, count: countFor(workouts, person.id, type), place: 0 }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => Number(!!a.person.left) - Number(!!b.person.left) || b.count - a.count);
   rows.forEach((row, i) => {
-    row.place = rows[i - 1]?.count === row.count ? rows[i - 1].place : i + 1;
+    row.place = rows[i - 1]?.count === row.count && rows[i - 1].person.left === row.person.left ? rows[i - 1].place : i + 1;
   });
   return rows;
 }

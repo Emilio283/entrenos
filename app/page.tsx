@@ -5,6 +5,8 @@ import { Choices } from "@/components/groups/choices";
 import { Entry } from "@/components/entry/entry";
 import { SignOut } from "@/components/entry/sign-out";
 import { CreateGroup } from "@/components/groups/editor";
+import { Invitation } from "@/components/groups/invitation";
+import { UndoProvider } from "@/components/ui/undo";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
 import { currentAccount } from "@/lib/access";
@@ -28,14 +30,18 @@ async function Home({ searchParams }: PageProps<"/">) {
   const choose = params.local === "1" && localAccounts().length > 0;
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length) : undefined;
+  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
   if (account && !choose) {
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
-      return <Management id={home.id} />;
+      return <UndoProvider><Management id={home.id} /></UndoProvider>;
     }
     const target = linked ? groups.find(group => group.id === linked)
       : params.groups ? null : soleGroup(groups, home);
     if (target) redirect("/g/" + target.id);
+  }
+  if (!choose && typeof linked === "string" && linked) {
+    return <Invitation group={linked} signedIn={!!account} wrong={params.tried === "1"}
+      title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
     return <Entry email={account?.email} groupLink={!!linked} denied={!!linked}
@@ -60,7 +66,7 @@ async function Home({ searchParams }: PageProps<"/">) {
       })} />}
       {home && !groups.includes(home) &&
         <Link className={styles.action} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
-      {creator && <CreateGroup />}
+      {creator && <CreateGroup names={groups.map(group => group.name)} />}
     </main>
   );
 }

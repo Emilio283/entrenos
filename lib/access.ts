@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { administers, canCreate } from "./domain/groups";
 import type { State } from "./domain/types";
 import { groupsOf, membersOf } from "./domain/visibility";
 import { getSession } from "./session";
@@ -39,7 +40,7 @@ async function access(groupId: string, mode: Mode) {
   if (!account) refuse(mode, 401, groupId);
   const { state, person, email } = account;
   const group = state.groups.find((item) => item.id === groupId);
-  if (!group) refuse(mode, 403, groupId);
+  if (!group || group.deleted) refuse(mode, 403, groupId);
   return { group, state, person, email };
 }
 
@@ -51,12 +52,9 @@ export async function requireMember(groupId: string, mode: Mode = "page") {
 }
 
 export async function requireAdmin(groupId: string, mode: Mode = "page") {
-  const { group, state, email, person } = await access(groupId, mode);
-  const creators = process.env.GROUP_CREATORS?.toLowerCase().split(",").map((item) => item.trim());
-  const allowed = group.admins.length
-    ? group.people.some(({ id }) => id === person?.id && group.admins.includes(id))
-    : groupId === HOME_GROUP && creators?.includes(email);
-  if (!allowed) refuse(mode, 403, groupId);
+  const { group, state, email } = await access(groupId, mode);
+  const bootstrap = groupId === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+  if (!administers(state, group, email, bootstrap)) refuse(mode, 403, groupId);
   return { state, group, email };
 }
 

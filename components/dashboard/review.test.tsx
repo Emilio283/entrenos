@@ -9,7 +9,7 @@ import { Feed } from "./feed";
 import type { Post } from "@/lib/domain/posts";
 
 const members = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: "Participant".repeat(6) + i, joined: true, photo: null }));
-const group = { id: "g", me: members[5], members, today: "2027-01-01", types: [] };
+const group = { id: "g", me: members[5], members, history: members, today: "2027-01-01", types: [] };
 vi.mock("@/components/group/context", () => ({ useGroup: () => group }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -22,6 +22,21 @@ it("does not offer expansion when my sixth row is already visible", () => {
   const html = renderToStaticMarkup(<Year posts={[]} compact />);
   expect(html.match(/<li\b/g)).toHaveLength(6);
   expect(html).not.toContain("aria-expanded");
+});
+
+it("shows former members last without linking to unavailable profiles", () => {
+  const former = { ...members[0], id: "past", name: "Former", left: true };
+  group.history = [former, ...members];
+  try {
+    const html = renderToStaticMarkup(<Year posts={[{
+      id: "one", date: group.today, type: "gym", people: ["past"], photos: [], notes: [],
+      createdAt: group.today, mine: false,
+    }]} />);
+    expect(html.indexOf("Former")).toBeGreaterThan(html.indexOf(members[5].name));
+    expect(html).not.toContain("/personas/past");
+  } finally {
+    group.history = members;
+  }
 });
 
 it("keeps both profile links and wraps long names instead of clipping them", () => {

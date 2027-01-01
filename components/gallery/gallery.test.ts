@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, latestMonth, leaders, nextPage, page, standings, tileDate, workoutYears } from "@/lib/domain/gallery";
+import { album, albumMonths, latestMonth, leaders, nextPage, page, standings, tileDate, workoutYears } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -105,4 +105,15 @@ it("focuses the first new tile only after a manual request and pauses while More
   expect(nextPage(1, 24, "manual")).toEqual({ pages: 2, focus: 24 });
   expect(nextPage(1, 24, "automatic")).toEqual({ pages: 2, focus: -1 });
   expect(nextPage(1, 24, "focused")).toBeUndefined();
+});
+
+it("includes a new month across time zones and extends back to the oldest workout", () => {
+  const history = [{ ...posts[0], date: "2027-01-01" }, { ...posts[1], date: "2025-12-31" }];
+  const months = albumMonths(history, "2026-12-31");
+  expect(months).toHaveLength(14);
+  expect(months.slice(0,2)).toEqual(["2027-01","2026-12"]);
+  expect(months.at(-1)).toBe("2025-12");
+  expect(albumMonths([], "2027-01-01")).toEqual(["2027-01"]);
+  expect(albumMonths(history.slice(0,1), "2027-02-01")).toEqual(["2027-02","2027-01"]);
+  expect(albumMonths(history.slice(0,1), "2026-12-31")).toEqual(["2027-01","2026-12"]);
 });

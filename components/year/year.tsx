@@ -24,13 +24,14 @@ export function Year(props: Props) {
 }
 
 function Results({ posts, member, period, heading, compact }: Props & { period: string; heading?: ReactNode }) {
-  const { members, me, id } = useGroup();
+  const { history, me, id } = useGroup();
   const { t, locale } = useText();
   const [type, choose] = useState<WorkoutType>();
   const [expanded, expand] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const types = useTypes();
-  const { rows, totals } = standings(member ? [member] : members, posts, period, types, type);
+  const { rows, totals } = standings(member ? [member] : history, posts, period, types, type);
+  const maximum = Math.max(1, ...rows.map(row => row.count));
   const preview = compact ? leaders(rows, me.id) : rows;
   const canExpand = preview.length < rows.length;
   const visible = expanded ? rows : preview;
@@ -69,14 +70,19 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
       </div>
       <div>
         <ol ref={list} aria-label={label(type)}>
-          {visible.map(({person,count,place}) => <li key={person.id} value={count ? place : undefined}>
-            <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`} className={me.id === person.id ? s.self : undefined}>
+          {visible.map(({person,count,place}) => {
+            const content = <>
               <Avatar person={person} size={30} />
               <span>{person.name}</span>
-              <div><i style={{width: count * 100 / (rows[0].count || 1) + "%"}} /></div>
+              <div><i style={{width: count * 100 / maximum + "%"}} /></div>
               <FlipNumber value={count} />
-            </Link>
-          </li>)}
+            </>;
+            return <li key={person.id} value={count ? place : undefined}>
+              {person.left ? <div className={s.former}>{content}</div> :
+                <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
+                  className={me.id === person.id ? s.self : undefined}>{content}</Link>}
+            </li>;
+          })}
         </ol>
         {canExpand && (
           <Button kind="quiet" aria-expanded={expanded} onClick={() => expand(!expanded)}>

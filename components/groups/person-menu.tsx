@@ -1,89 +1,55 @@
 "use client";
 
-import { LogOut, Pencil, ShieldMinus, ShieldPlus, UserMinus } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { changeRole } from "@/app/g/[group]/admin/actions";
-import type { RoleAction } from "@/lib/domain/groups";
+import { Ellipsis, Pencil, Shield, UserMinus, X } from "lucide-react";
+import { useRef, useState } from "react";
 import type { Member } from "@/lib/domain/types";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
-import { Button } from "../ui/button";
-import { Menu, type MenuItem } from "../ui/menu";
-import { Sheet } from "../ui/sheet";
+import { IconButton } from "../ui/icon-button";
+import { menuIndex } from "../ui/menu";
+import { Overlay } from "../ui/overlay";
 import styles from "./groups.module.css";
 
 export type Row = Member & { email: string | null; admin: boolean; self: boolean };
+export type PersonAction = "edit" | "remove" | "promote" | "demote";
 
-export function PersonMenu({ group, person, people, edit }: {
-  group: string; person: Row; people: Row[]; edit: () => void;
-}) {
-  const { t: { groups: t } } = useText();
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [confirm, setConfirm] = useState<RoleAction | null>(null);
-  const [error, setError] = useState("");
-  const others = people.filter(p => p.id !== person.id);
-  const handover = person.self && !others.some(p => p.admin);
-  const choices = others.filter(p => p.joined);
-  const title = confirm === "remove" ? t.confirm(person.name) : confirm === "leave" ? t.leave : t.stepDown;
-
-  function close() {
-    setConfirm(null);
-    setError("");
+export function PersonMenu({ person, select }: { person: Row; select: (action: PersonAction) => void }) {
+  const { t: labels } = useText();
+  const t = labels.groups;
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const label = !person.joined && person.email ? person.email : person.name;
+  const action = !person.joined ? "edit" : person.admin ? "demote" : "promote";
+  const Icon = action === "edit" ? Pencil : Shield;
+  const close = () => setOpen(false);
+  function choose(key: PersonAction) {
+    close();
+    select(key);
   }
-
-  function run(action: RoleAction, replacement?: string) {
-    start(async () => {
-      try {
-        const code = await changeRole(group, person.id, action, replacement);
-        if (code) {
-          setError(code === "last_admin" ? t.handover : t.failed);
-          router.refresh();
-          return;
-        }
-        close();
-        if (person.self) router.replace(action === "leave" ? "/" : "/g/" + group);
-        else router.refresh();
-      } catch {
-        setError(t.failed);
-      }
-    });
-  }
-
-  const items: MenuItem[] = [{ label: t.edit, icon: Pencil, onSelect: edit }];
-  if (person.self) {
-    items.push(
-      { label: t.stepDown, icon: ShieldMinus, onSelect: () => setConfirm("demote") },
-      { label: t.leave, icon: LogOut, onSelect: () => setConfirm("leave") },
-    );
-  } else {
-    if (person.joined && people.some(p => p.self)) {
-      items.push(person.admin
-        ? { label: t.demote, icon: ShieldMinus, onSelect: () => run("demote") }
-        : { label: t.promote, icon: ShieldPlus, onSelect: () => run("promote") });
-    }
-    items.push({ label: t.remove, icon: UserMinus, onSelect: () => setConfirm("remove") });
-  }
-
   return <>
-    <Menu label={t.options(person.name)} items={pending ? [] : items} />
-    {error && !confirm && <small role="alert">{error}</small>}
-    {confirm && <Sheet open title={title} kind="bottom" onClose={close}>
-      <div className={styles.stack}>
-        <h2>{title}</h2>
-        {confirm === "remove" && <p>{t.warning}</p>}
-        {handover ? <>
-          <p>{choices.length ? t.handover : t.wait}</p>
-          {choices.map(p => <Button key={p.id} disabled={pending} kind="quiet" onClick={() => run(confirm, p.id)}>
-            <Avatar person={p} size={32} />{p.name}
-          </Button>)}
-        </> : <Button disabled={pending} onClick={() => run(confirm)}>
-          {confirm === "remove" ? t.remove : title}
-        </Button>}
-        {error && <p role="alert">{error}</p>}
-        <Button kind="quiet" disabled={pending} onClick={close}>{t.cancel}</Button>
+    <IconButton ref={anchor} label={t.options(label)} icon={Ellipsis} aria-haspopup="menu" aria-expanded={open}
+      onClick={event => { event.currentTarget.focus(); setOpen(true); }} />
+    {open && <Overlay kind="menu" anchor={anchor} title={label} onClose={close}>
+      <div className={styles.personMenu}>
+        <div className={styles.mobile}>
+          <Avatar person={person} size={44} /><strong>{label}</strong>
+          <IconButton label={labels.ui.close} icon={X} onClick={close} />
+        </div>
+        <div role="menu" aria-label={label} onKeyDown={event => {
+          const items = Array.from(event.currentTarget.querySelectorAll("button"));
+          const index = menuIndex(event.key, items.indexOf(event.target as HTMLButtonElement), items.length);
+          if (index === undefined) return;
+          event.preventDefault();
+          items[index].focus();
+        }}>
+          <button role="menuitem" onClick={() => choose(action)}>
+            <Icon aria-hidden />{person.self ? t.stepDown : t[action]}
+          </button>
+          {!person.self && <button role="menuitem" className={styles.danger} onClick={() => choose("remove")}>
+            <UserMinus aria-hidden />{t.remove}
+          </button>}
+        </div>
       </div>
-    </Sheet>}
+    </Overlay>}
   </>;
 }
