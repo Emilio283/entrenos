@@ -8,7 +8,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
       <Image
         className={`avatar ${styles.avatar}`}
         src={person.photo}
-        unoptimized={person.photo.startsWith("/api/people/photos/")}
+        unoptimized={person.photo.startsWith("/api/people/photos/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
         alt=""
         width={size}
         height={size}

@@ -5,6 +5,7 @@ import { bootstrapAdmin, currentAccount, requireAdmin, requireMember } from "@/l
 import { administers, enter, hasEntered, pending } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { typesIn } from "@/lib/domain/group-types";
+import type { Row } from "./person-menu";
 import { Admin } from "./admin";
 
 export async function Management({ id, view = false, leave }: { id: string; leave?: boolean; view?: boolean }) {
@@ -14,7 +15,7 @@ export async function Management({ id, view = false, leave }: { id: string; leav
   if (account && "me" in access && pending(access.me)) after(() => updateState(current => enter(current, id, account)));
   const email = account && administers(state, group, account, bootstrapAdmin(id, account))
     ? account : undefined;
-  const people = membersOf(state, id).map(member => {
+  const people: Row[] = membersOf(state, id).map(member => {
     const profile = email ? state.people.find(person => person.id === member.id) : undefined;
     const address = profile?.email ?? null;
     const c = profile?.correction;
@@ -23,6 +24,14 @@ export async function Management({ id, view = false, leave }: { id: string; leav
     const admin = group.admins.includes(member.id) || (!group.admins.length && self && !!email);
     return { ...member, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
   }).sort((a, b) => Number(b.self) - Number(a.self));
+  if (email) {
+    for (const invite of group.invitations ?? []) {
+      const person = state.people.find(p => p.id === invite.person);
+      if (!person || person.email?.toLowerCase() !== invite.email) continue;
+      people.push({ id: person.id, invitation: invite.id, name: invite.name, photo: null,
+        email: invite.email, joined: !!person.name, admin: false, self: false });
+    }
+  }
   const types = !email ? undefined : typesIn(state, group).filter(type => type.own);
   const names = email ? groupsOf(state, email).map(item => item.name) : [];
   return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names} />;

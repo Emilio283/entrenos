@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { serve } from "@/app/api/photos/serve";
 import { canRead } from "@/app/api/people/photos/photos";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
+import { reverse } from "@/app/g/[group]/admin/changes";
 import { addPeople } from "@/lib/domain/groups";
 import { respond, withdraw } from "@/lib/domain/invitations";
 import { POST as answer } from "../invitations/route";
@@ -80,6 +81,20 @@ test("a creator without a profile can withdraw from the unclaimed home only", as
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test.each(["correct", "withdraw"])("undo %s restores a pending row without reviving the old link", async action => {
+  const email = "a@example.test";
+  state.groups[0].admins = ["a"];
+  state = addPeople(state, state.groups[0], email, "guest@example.test", "guest");
+  const id = state.groups[0].invitations![0].id;
+  vi.mocked(identity).mockResolvedValue({ state, email, version: "", person: { ...state.people[0], name: "Ana" } });
+  const request = req({ id, action, email: "correct@example.test" });
+  request.headers.set("origin", "https://example.test");
+  const response = await answer(request);
+  const restored = reverse(state, email, (await response.json()).undo);
+  expect(restored.groups[0].invitations).toMatchObject([{ email: "guest@example.test" }]);
+  expect(restored.groups[0].invitations![0].id).not.toBe(id);
 });
 
 test.each(["withdraw", "accept"])("losing request cannot overwrite %s on retry", async winner => {

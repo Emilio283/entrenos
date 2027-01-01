@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       const linked = user.invite && findInvitation(state, user.invite, user.email);
       const legacy = invitation(state, user.email, path);
       if (!legacy && !hasInvitation(state, user.email)) return state;
-      destination = linked ? "/g/" + encodeURIComponent(linked.group.id) : legacy ? path : "/";
+      destination = linked ? "/g/" + encodeURIComponent(linked.group.id) + "?welcome=1" : legacy ? path : "/";
       if (reject) {
         if (!legacy || owner.joined || owner.correction || state.groups.some(g => g.admins.includes(owner.id))) return state;
         return { ...state, groups: clearInvitations(state, owner.id), people: state.people.map(p => p === owner
@@ -54,6 +54,8 @@ export async function POST(request: Request) {
       await endSession();
       return Response.redirect(new URL("/no-soy", origin), 303);
     }
+    if (!confirmed && user.invite && !findInvitation(result, user.invite, user.email))
+      return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
     if (!confirmed) return denied();
     stored = true;
     const owner = result.people.find(p => p.id === form.get("id"))!;

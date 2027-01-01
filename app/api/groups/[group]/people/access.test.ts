@@ -4,7 +4,7 @@ import { audienceOf, membersOf, historyOf } from "@/lib/domain/visibility";
 import { ranking } from "@/lib/domain/workouts";
 import { assignEmail } from "@/lib/domain/people";
 import { departure, restore } from "../workouts/undo";
-import { undoGroup, enterGroup, deleteGroup, changeRole } from "@/app/g/[group]/admin/actions";
+import { invitationDetails, undoGroup, enterGroup, deleteGroup, changeRole } from "@/app/g/[group]/admin/actions";
 import { respond, withdraw } from "@/lib/domain/invitations";
 import { inbox } from "@/lib/domain/responses";
 import { checkMembership } from "@/lib/access";
@@ -255,6 +255,18 @@ test("claiming cannot merge an existing admin into a legacy profile", async () =
   const params = Promise.resolve({ group: "entrenos", id: "b" });
   expect((await PATCH(request({ name: "Bee", originalEmail: null, email }), { params })).ok).toBe(false);
   expect(state.groups.map(group => group.admins)).toEqual([["a"], []]);
+});
+
+test("only admins can preview returns and the first account needing a link opens once", async () => {
+  state.groups[0].people.pop();
+  state.people[1].name = "Bea";
+  const emails = "b@example.test c@example.test d@example.test";
+  expect(await invitationDetails("g", emails)).toMatchObject({ known: true });
+  const result = await (await POST(request({ emails }), context)).json();
+  expect(result.share).toBe(state.groups[0].invitations![1].id);
+  expect((await (await POST(request({ emails }), context)).json()).share).toBeUndefined();
+  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  await expect(invitationDetails("g", emails)).rejects.toMatchObject({ status: 403 });
 });
 
 test("creation and pasted invitations are atomic and case insensitive", async () => {
@@ -530,6 +542,7 @@ test("withdraw and accept recheck the winning write on retry", async () => {
   expect(() => withdraw(accepted, id, email)).toThrow();
   const handedOver = accept({ ...state, groups: [{ ...state.groups[0], admins: ["b"] }] });
   expect(inbox(handedOver, "b@example.test", "b").entries).toHaveLength(1);
+  expect(handedOver.groups[0].entries![0].inviter).toBe("a");
   expect(inbox(handedOver, email, "a").entries).toHaveLength(0);
   const removed = withdraw(state, id, email);
   expect(() => accept(removed)).toThrow();

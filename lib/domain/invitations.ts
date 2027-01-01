@@ -41,6 +41,6 @@ export function respond(state: State, id: string, email: string, action: string)
   const people = previous ? group.people.map(m => m === previous ? member : m) : [...group.people, member];
   const recipient = invite.by && group.admins.includes(invite.by) ? invite.by : group.admins[0];
   const entries = previous ? group.entries : [...group.entries ?? [],
-    { id, person: person.id, by: recipient, at: new Date().toISOString() }];
+    { id, person: person.id, inviter: invite.by, by: recipient, at: new Date().toISOString() }];
   return replaceGroup(state, { ...group, invitations, entries, people, admins: group.admins.filter(a => a !== person.id) });
 }

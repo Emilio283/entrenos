@@ -44,7 +44,9 @@ export function reverse(state: Stored, email: string, token: string): Stored {
     (w.shares.some(s => s.group === group.id) && invited.some(p => w.people.includes(p.id))))) {
     throw new GroupError("conflict");
   }
-  return { ...state, groups: state.groups.map(g => g === group ? before : g),
+  const restored = before.invitations ? { ...before, invitations: before.invitations.map(i =>
+    group.invitations?.some(current => current.id === i.id) ? i : { ...i, id: crypto.randomUUID() }) } : before;
+  return { ...state, groups: state.groups.map(g => g === group ? restored : g),
     groupChanges: state.groupChanges?.filter(c => c !== change) };
 }
 

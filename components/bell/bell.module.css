@@ -140,7 +140,7 @@
   line-height: 1.35;
 }
 
-body:has(dialog[open], fieldset[aria-busy="true"], section[aria-busy="true"]) .card { display: none; }
+body:has([data-opening-invitation], dialog[open], fieldset[aria-busy="true"], section[aria-busy="true"]) .card { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .card { animation: drop .24s ease-out; }

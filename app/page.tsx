@@ -2,8 +2,8 @@ import { Bell, InvitationShortcut, InvitedHome } from "@/components/bell/bell";
 import { invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
-import { Button } from "@/components/ui/button";
-import Image from "next/image";
+import { OpenInvitation, ConfirmProfile } from "@/components/entry/confirm";
+import { findInvitation } from "@/lib/domain/invitations";
 import Loading from "@/app/loading";
 import { linkMetadata } from "@/lib/preview";
 import { DepartureUndo } from "@/components/groups/undo";
@@ -21,18 +21,18 @@ import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
 import { currentAccount } from "@/lib/access";
 import { canCreate, soleGroup } from "@/lib/domain/groups";
-import { groupsOf, workoutsIn } from "@/lib/domain/visibility";
+import { groupsOf, hasInvitation, workoutsIn } from "@/lib/domain/visibility";
 import { countFor } from "@/lib/domain/workouts";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
 import { preferences } from "@/lib/preferences";
-import { HOME_GROUP } from "@/lib/state";
+import { HOME_GROUP, readState } from "@/lib/state";
 import { text } from "@/lib/text";
 import { today } from "@/lib/today";
 
 export async function generateMetadata({ searchParams }: PageProps<"/">) {
-  const { group, grupo, returnTo } = await searchParams;
-  if (group || grupo) return linkMetadata("group");
+  const { group, grupo, returnTo, invite } = await searchParams;
+  if (group || grupo || invite) return linkMetadata("group");
   if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
   return {};
 }
@@ -49,31 +49,31 @@ async function Home({ searchParams }: PageProps<"/">) {
     : typeof linked === "string" ? "/?group=" + encodeURIComponent(linked) : "/";
   const choose = params.local === "1" && localAccounts().length > 0;
   const user = await identity();
+  const invite = typeof params.invite === "string" ? params.invite : undefined;
+  if (invite && !choose) {
+    const state = user?.state ?? await readState();
+    const found = findInvitation(state, invite);
+    if (user && found?.invite.email === user.email) {
+      return <OpenInvitation id={invite} profile={!found.person.name} />;
+    }
+    const accepted = user && groupsOf(state, user.email).find(g =>
+      g.people.some(m => m.id === user.person?.id && m.accepted === invite));
+    if (accepted) redirect("/g/" + encodeURIComponent(accepted.id));
+    return <Invitation invite={invite} title={found?.group.name} inactive={!found} signedIn={!!user}
+      wrong={params.tried === "1" && !user?.person?.name} error={params.error === "login"} />;
+  }
   if (!account && user && !choose) {
     const state = user.state;
-    const owner = state.people.find(p => p.email?.toLowerCase() === user.email);
+    const owner = user.person;
     const group = invitation(state, user.email, path);
-    if (!group) return <Entry email={user.email} denied choose={false} error={false} path={path} />;
-    if (owner && group) {
-      const member = membersOf(state, group.id).find(m => m.id === owner.id)!;
-      const count = group.count;
-      const t = text[(await preferences()).language].person;
-      const photo = owner.photo ?? (!owner.joined && user.picture);
-      return <main className={styles.page}>
-        <form className={styles.stack} style={{maxWidth: 400, margin: "8vh auto"}} action="/api/me/confirm" method="post">
-          <h1>{group.name}</h1>
-          {photo && <Image unoptimized className="avatar" src={photo} alt="" width={88} height={88} />}
-          <p>{user.email}</p>
-          {!owner.joined && count > 0 && <strong>{t.history(count)}</strong>}
-          <input type="hidden" name="id" value={owner.id} />
-          <input type="hidden" name="returnTo" value={path} />
-          <label>{t.name}<input name="name" required pattern=".*\S.*" maxLength={40}
-            defaultValue={user.name || member.name} /></label>
-          <Button type="submit">{t.enter}</Button>
-          {!owner.joined && count > 0 && <button name="reject" formNoValidate>{t.wrong(member.name)}</button>}
-        </form><SignOut />
-      </main>;
-    }
+    if (user.invite && !findInvitation(state, user.invite, user.email) && !group && !hasInvitation(state, user.email))
+      return <Invitation inactive signedIn wrong={false} error={false} />;
+    if (!owner || (!group && !hasInvitation(state, user.email)))
+      return <Entry email={user.email} denied choose={false} error={false} path={path} />;
+    const member = group && membersOf(state, group.id).find(m => m.id === owner.id);
+    return <ConfirmProfile id={owner.id} email={user.email} path={path} initial={user.name || member?.name || ""}
+      picture={owner.photo ?? (!owner.joined && user.picture || null)}
+      history={!owner.joined && member && group?.count ? { count: group.count, name: member.name } : undefined} />;
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
@@ -94,7 +94,7 @@ async function Home({ searchParams }: PageProps<"/">) {
     const t = text[(await preferences()).language];
     const history = account?.person && !groups.length &&
       <Link className={styles.action} href="/historial">{t.person.past}</Link>;
-    const entry = <>{history}<Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined}
+    const entry = <>{history}<Entry email={account?.email} invite={invite}
       denied={!!linked} choose={choose} error={params.error === "login"} path={path} /></>;
     if (!account || choose || linked) return <>{notice}{entry}</>;
     return <>{notice}<InvitedHome fallback={entry}>

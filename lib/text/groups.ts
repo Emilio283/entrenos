@@ -1,4 +1,12 @@
 const es = {
+  awaiting: "Invitación pendiente", shareInvite: "Compartir invitación", withdraw: "Retirar invitación",
+  withdrawn: "Invitación retirada", revoke: "Retirar", inactive: "Esta invitación ya no está activa. Pedí que te vuelvan a sumar.",
+  revokeInfo: (email: string) => `${email} ya no podrá entrar con el enlace.`,
+  subject: (name: string) => `Invitación a ${name}`,
+  message: (name: string) => `¡Te sumé a ${name} en Entrenos! Entrá con el correo que me pasaste.`,
+  notify: "Quienes ya tienen cuenta reciben un aviso en Entrenos.",
+  returns: (name: string, count: number) => `${name} vuelve con ${count === 1 ? "su entreno" : "sus " + count + " entrenos"}.`,
+  added: (by: string, name: string) => `${by} te sumó a ${name}.`, profile: "Tu perfil",
   notices: "Avisos", noNotices: "No hay avisos.", noGroups: "Todavía no tenés grupos.",
   invites: (n: number) => n === 1 ? "Tenés una invitación" : `Tenés ${n} invitaciones`,
   invited: (by: string) => by ? `${by} te invitó a` : "Te invitaron a",
@@ -36,6 +44,14 @@ const es = {
 };
 
 const en: typeof es = {
+  awaiting: "Invitation pending", shareInvite: "Share invitation", withdraw: "Withdraw invitation",
+  withdrawn: "Invitation withdrawn", revoke: "Withdraw", inactive: "This invitation is no longer active. Ask to be added again.",
+  revokeInfo: email => `${email} will no longer have access through the link.`,
+  subject: name => `Invitation to ${name}`,
+  message: name => `I added you to ${name} on Entrenos! Sign in with the email you gave me.`,
+  notify: "People with an account get a notification in Entrenos.",
+  returns: (name, count) => `${name} returns with ${count} workout${count === 1 ? "" : "s"}.`,
+  added: (by, name) => `${by} added you to ${name}.`, profile: "Your profile",
   notices: "Notifications", noNotices: "No notifications.", noGroups: "No groups yet.",
   invites: n => n === 1 ? "You have an invitation" : `You have ${n} invitations`,
   invited: by => by ? `${by} invited you to` : "You were invited to",

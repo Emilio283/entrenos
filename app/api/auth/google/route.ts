@@ -9,6 +9,7 @@ export async function GET(request: Request) {
   try {
     const id = searchParams.get("invite");
     const invite = id ? findInvitation(await readState(), id)?.invite.id : undefined;
+    if (id && !invite) return Response.redirect(new URL("/?invite=" + encodeURIComponent(id), origin), 303);
     return Response.redirect(await beginGoogle(origin, searchParams.get("returnTo"), undefined, invite), 303);
   } catch (error) {
     return loginError(origin, error);

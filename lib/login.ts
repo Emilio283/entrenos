@@ -24,10 +24,11 @@ export async function login(email: string, path: string, origin: string, name?: 
   }) : await readState();
   const linked = invite && findInvitation(state, invite, email);
   const joined = invite && groupsOf(state, email).find(g => g.people.some(m => m.accepted === invite));
-  if (joined) path = "/g/" + encodeURIComponent(joined.id);
+  if (joined) path = "/g/" + encodeURIComponent(joined.id) + "?welcome=1";
+  else if (invite) path = linked ? "/" : "/?invite=" + encodeURIComponent(invite) + "&tried=1";
   const person = state.people.find(p => p.email?.toLowerCase() === email);
   await startSession(email, { invite: linked ? invite : undefined, id: person?.id, name, picture, version: person?.version ?? "" });
-  if (person && !person.name && (groupsOf(state, email).length || hasInvitation(state, email)) && path !== "/")
+  if (!invite && person && !person.name && (groupsOf(state, email).length || hasInvitation(state, email)) && path !== "/")
     path = "/?returnTo=" + encodeURIComponent(path);
   return Response.redirect(new URL(path, origin), 303);
 }

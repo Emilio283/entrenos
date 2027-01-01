@@ -21,7 +21,7 @@ export function returnPath(input: string | null) {
   const base = "https://example.invalid";
   if (!URL.canParse(input, base)) return "/";
   const url = new URL(input, base);
-  if (url.origin !== base || url.pathname.startsWith("//")) return "/";
+  if (url.origin !== base || url.pathname.startsWith("//") || url.searchParams.has("invite")) return "/";
   return url.pathname + url.search + url.hash;
 }
 

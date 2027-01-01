@@ -52,7 +52,7 @@ export type Group = {
   name: string;
   deleted?: true;
   invitations?: Invitation[];
-  entries?: { id: string; person: string; by?: string; at: string }[];
+  entries?: { id: string; person: string; inviter?: string; by?: string; at: string }[];
   admins: string[];
   people: { id: string; accepted?: string; name: string; left?: true; leftAt?: string }[];
   types: GroupType[];

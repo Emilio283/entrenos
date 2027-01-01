@@ -2,6 +2,7 @@ import "./testing/cookies";
 import { addPeople, createGroup } from "./domain/groups";
 import { withdraw } from "./domain/invitations";
 import { groupsOf } from "./domain/visibility";
+import { POST as answer } from "@/app/api/me/invitations/route";
 import { POST as confirm } from "@/app/api/me/confirm/route";
 import sharp from "sharp";
 import { GET } from "@/app/api/auth/callback/route";
@@ -81,14 +82,16 @@ test.each(["direct", "link", "withdraw before callback", "withdraw before confir
     const response = await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
       body: new URLSearchParams({ id: "guest-0", name: "Guest", returnTo: "/?group=entrenos" }) }));
     expect(groupsOf(state, email)).toHaveLength(mode === "link" ? 1 : 0);
+    if (mode === "link") expect(response.headers.get("location")).toBe(origin + "/g/entrenos?welcome=1");
     if (mode === "direct") {
+      expect(response.headers.get("location")).toBe(origin + "/");
       expect(response.status).toBe(303);
       expect(state.people[1].name).toBe("Guest");
       await prepare();
       await GET(new Request(callback));
       expect(groupsOf(state, email)).toHaveLength(0);
       await prepare(key);
-      await GET(new Request(callback));
+      expect((await GET(new Request(callback))).headers.get("location")).toBe(origin + "/g/entrenos?welcome=1");
       expect(groupsOf(state, email)).toHaveLength(1);
     }
   });
@@ -97,6 +100,32 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+test.each([true, false])("opening a link while signed in, profile complete: %s", async complete => {
+  const admin = "admin@example.test";
+  const email = "a@example.test";
+  state = createGroup({ groups: [], people: [], workouts: [] }, admin, "Other", "other", "admin");
+  state = addPeople(state, state.groups[0], admin, email, "guest");
+  const id = state.groups[0].invitations![0].id;
+  if (complete) Object.assign(state.people[1], { name: "Guest", joined: true });
+  await GET(new Request(callback));
+  expect(groupsOf(state, email)).toEqual([]);
+  const open = await answer(new Request(origin + "/api/me/invitations", {
+    method: "POST", headers: { origin }, body: JSON.stringify({ id, action: complete ? "accept" : "link" }),
+  }));
+  expect(await open.json()).toEqual(complete ? { group: "other" } : { profile: true });
+  if (!complete) {
+    expect(groupsOf(state, email)).toEqual([]);
+    await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
+      body: new URLSearchParams({ id: "guest-0", name: "Guest", returnTo: "/" }) }));
+  }
+  expect(groupsOf(state, email).map(g => g.id)).toEqual(["other"]);
+});
+
+test("a redirect target cannot turn ordinary sign-in into an invitation link", async () => {
+  expect(returnPath("/?invite=example")).toBe("/");
+  expect(returnPath("/?%69nvite=example&tried=1")).toBe("/");
 });
 
 test("rejecting a legacy profile clears invitations for the released address", async () => {

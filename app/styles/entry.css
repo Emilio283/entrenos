@@ -160,3 +160,13 @@
     padding: 20px 40px;
   }
 }
+
+.landing[data-invitation] .entry-art { height: min(34dvh, 260px); }
+.landing[data-invitation] .entry-intro { padding: 36px 20px; min-width: 0; }
+.landing[data-invitation] .entry-brand { font-size: clamp(28px, 2.5vw, 42px); gap: 8px; }
+.landing[data-invitation] p { max-width: 32ch; margin: 18px auto 24px; }
+.landing[data-invitation] .entry-action { min-height: 50px; }
+@media (min-width: 768px) {
+  .landing[data-invitation] { display: grid; grid-template-columns: 1fr 1fr; }
+  .landing[data-invitation] .entry-art { height: 100dvh; max-height: none; aspect-ratio: auto; }
+}

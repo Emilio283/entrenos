@@ -17,10 +17,10 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
   const { t: { groups: t } } = useText();
   const [typed, setTyped] = useState("");
   const { action, person } = decision;
-  const others = people.filter(p => !p.self);
+  const others = people.filter(p => !p.self && !p.invitation);
   const handover = person?.self && person.admin && !others.some(p => p.admin);
   const choices = others.filter(p => p.joined);
-  const title = action === "destroy" ? name : action === "remove" && person
+  const title = person?.invitation ? t.withdraw : action === "destroy" ? name : action === "remove" && person
     ? (!person.joined && person.email ? person.email : person.name) : action === "leave" ? t.leave : t.stepDown;
   return <Sheet open title={title} kind="bottom" onClose={close}>
     <div className={styles.stack}>
@@ -29,7 +29,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
         <p>{t.confirm}</p>
         <input aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
       </>}
-      {action === "remove" && <p>{t.warning}</p>}
+      {action === "remove" && <p>{person?.invitation ? t.revokeInfo(person.email!) : t.warning}</p>}
       {action === "leave" && <p>{t.yours}</p>}
       {handover ? <>
         <p>{choices.length ? t.handover : t.wait}</p>
@@ -37,7 +37,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
           <Avatar person={p} size={40} /><span>{p.name}</span>
         </Button>)}
       </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
-        {action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
+        {person?.invitation ? t.revoke : action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
       </Button>}
       {error && <p role="alert">{error}</p>}
     </div>

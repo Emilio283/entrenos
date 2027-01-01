@@ -9,5 +9,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const email = String(form.get("email"));
   if (!accounts.includes(email)) return new Response(null, { status: 403 });
-  return login(email, returnPath(String(form.get("returnTo"))), origin);
+  const invite = form.get("invite");
+  return login(email, returnPath(String(form.get("returnTo"))), origin, undefined, undefined,
+    typeof invite === "string" && invite ? invite : undefined);
 }

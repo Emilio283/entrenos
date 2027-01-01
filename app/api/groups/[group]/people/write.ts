@@ -25,11 +25,16 @@ export async function write(request: Request | null, change: (state: State, emai
     }
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new GroupError("invalid");
     const token = crypto.randomUUID();
+    let share: string | undefined;
     const saved = await updateState(state => {
       const next = change(state, email, fields);
+      const group = options.group ?? options.create;
+      const previous = state.groups.find(g => g.id === group)?.invitations;
+      share = next.groups.find(g => g.id === group)?.invitations?.find(i =>
+        !previous?.some(p => p.id === i.id) && !next.people.find(p => p.id === i.person)?.name)?.id;
       return options.group ? remember(state, next, options.group, email, token) : next;
     });
-    return Response.json({ id: options.create, undo: receipt(saved, token)?.token });
+    return Response.json({ id: options.create, share, undo: receipt(saved, token)?.token });
   } catch (error) {
     if (error instanceof Error && "status" in error && typeof error.status === "number") {
       return Response.json({ error: error.message }, { status: error.status });

@@ -116,6 +116,40 @@ dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
 }
 .page section + section { margin-top: 32px; }
 .person, .peopleAdd, .stack .candidate { min-height: 64px; border-bottom: 1px solid var(--divider); }
+.person { gap: 8px; }
+.person small { margin-top: 3px; }
+.stack > small { overflow-wrap: anywhere; color: var(--secondary-text); font-size: 14px; }
+.stack:has(> textarea[rows="4"]) > button[data-kind="primary"] { border-radius: 12px; font-weight: 700; }
+.person > :global(.avatar) { margin-right: 4px; }
+.person[data-waiting] > :global(.avatar) { opacity: .55; }
+.person:has(.rail) { gap: 4px; }
+.rail { position: relative; flex: none; width: 44px; height: 44px; overflow: clip; transition: width 205ms ease-in-out; }
+.rail[data-open=true] { width: 176px; }
+.rail button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 44px;
+  height: 44px;
+  background: var(--paper);
+  border-radius: 0;
+  opacity: 1;
+}
+.rail button:first-child { z-index: 4; }
+.rail button + button { transition: transform 145ms ease-in-out var(--back); pointer-events: none; }
+.rail[data-open=true] button + button { transform: translateX(var(--dx)); transition-delay: var(--delay); pointer-events: auto; }
+.rail button:nth-child(2) { --dx: -44px; --delay: 60ms; --back: 0ms; z-index: 3; }
+.rail button:nth-child(3) { --dx: -88px; --delay: 30ms; --back: 30ms; z-index: 2; }
+.rail button:nth-child(4) { --dx: -132px; --delay: 0ms; --back: 60ms; z-index: 1; }
+.page .rail button:hover { background: var(--wash); opacity: 1; }
+@media (max-width: 399px) {
+  .person:has(.rail) strong { font-size: 14px; }
+  .person:has(.rail) small { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail, .rail button + button { transition: none; }
+}
 .page .peopleAdd { width: 100%; min-height: 64px; border-radius: 0; }
 .end { margin-top: 48px; }
 .end button { color: var(--secondary-text); font-size: 14px; font-weight: 400; justify-content: center; }
@@ -178,7 +212,7 @@ dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { displ
 }
 .stack textarea { resize: vertical; }
 .stack [role=alert] { font-size: 14px; margin: 8px 0; }
-.stack [data-kind="primary"], .invitation a {
+.stack [data-kind="primary"] {
   display: flex;
   align-items: center;
   justify-content: center;

@@ -10,8 +10,8 @@ export function useGroupUndo() {
   const offer = useUndo();
   const router = useRouter();
   const { t: { groups: t } } = useText();
-  return useCallback((token: string, returnToGroup = false) => {
-    offer(t.saved, async () => {
+  return useCallback((token: string, returnToGroup = false, message = t.saved) => {
+    offer(message, async () => {
       const id = await undoGroup(token);
       if (!id) throw new Error(t.conflict);
       if (returnToGroup) router.replace("/g/" + id + "/admin?view=people");
