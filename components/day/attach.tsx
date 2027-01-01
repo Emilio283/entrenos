@@ -7,15 +7,16 @@ import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { prepare, useFailure } from "@/components/log/photo";
-import { joinWorkout, RequestError } from "@/lib/client/workouts";
+import { RequestError } from "@/lib/client/workouts";
 import styles from "./day.module.css";
 
 export function Attach({ postId }: { postId: string }) {
-  const { id } = useGroup();
+  const { id, me } = useGroup();
   const { t } = useText();
   const router = useRouter();
   const failure = useFailure();
-  const [selection, select] = useState<{ file: File; preview: string }>();
+  const [selection, select] = useState<{ file: File; preview: string; person: string }>();
+  const [login, signIn] = useState(false);
   const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
@@ -30,12 +31,21 @@ export function Attach({ postId }: { postId: string }) {
     fail("");
     try {
       const photo = await prepare(selection.file);
-      await joinWorkout(id, postId, photo, once);
+      const query = new URLSearchParams({ post: postId, person: selection.person });
+      const body = new FormData();
+      body.set("data", JSON.stringify({ once }));
+      body.set("photo", photo);
+      const result = await fetch(`/g/${encodeURIComponent(id)}/hoy/attach?${query}`, { method: "POST", body });
+      if (!result.ok) {
+        const response = await result.json().catch(() => null);
+        throw new RequestError(response?.error ?? (result.status === 413 ? "too_large" : "failed"));
+      }
       select(undefined);
       router.refresh();
     } catch (error) {
       if (error instanceof RequestError && error.code === "already_attached") fail(t.day.attached);
-      else if (error instanceof RequestError && error.code === "signed_out") fail(t.login);
+      else if (error instanceof RequestError && error.code === "signed_out") signIn(true);
+      else if (error instanceof RequestError && error.code === "account_changed") fail(t.day.changed);
       else fail(failure(error));
     } finally {
       setBusy(false);
@@ -49,9 +59,10 @@ export function Attach({ postId }: { postId: string }) {
         <input type="file" accept="image/*" aria-label={t.post.add} disabled={busy}
           onChange={event => {
             const file = event.target.files?.[0];
-            if (file) select({ file, preview: URL.createObjectURL(file) });
+            if (file) select({ file, person: me.id, preview: URL.createObjectURL(file) });
             event.target.value = "";
             setOnce(false);
+            signIn(false);
             fail("");
           }} />
       </label>
@@ -61,8 +72,9 @@ export function Attach({ postId }: { postId: string }) {
           <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
           {t.post.once}
         </label>
+        {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
         {error && <p role="alert">{error}</p>}
-        <Button disabled={busy} onClick={save}>{t.save}</Button>
+        <Button disabled={busy} onClick={save}>{login ? t.retry : t.save}</Button>
       </Sheet>
     </>
   );
