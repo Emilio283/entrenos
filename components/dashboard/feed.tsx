@@ -1,18 +1,13 @@
 import type { ComponentType } from "react";
+import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
-import { namesOf } from "@/lib/text/names";
-import { ParticipantNames } from "@/components/group/participant-names";
-import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
-import { Attach } from "@/components/day/attach";
-import { canAttach } from "@/components/news/rules";
 import type { OpenStory } from "@/components/news/viewer";
-import { PostMenu } from "@/components/post/post-menu";
-import { Faces } from "@/components/ui/faces";
 import type { Post } from "@/lib/domain/posts";
 import { Thumbnail } from "@/components/news/thumbnail";
+import { DayPost } from "@/components/day/post";
 import s from "./dashboard.module.css";
 
 export type Social = {
@@ -29,48 +24,52 @@ type Props = Social & {
   edit: (post: Post) => void;
 };
 
-export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
-  const { members, me } = useGroup();
+function Recent({ news, open }: Pick<Props, "news" | "open">) {
+  const { id, history } = useGroup();
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { time } = useDates();
+  const { stamp, time } = useDates();
+  const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  return <div className={s.recent}>
+    {news.map(post => {
+      const person = history.find(member => member.id === post.people[0]);
+      const photo = post.photos.find(item => item.by === person?.id) ?? post.photos[0];
+      const name = person && !person.left
+        ? <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
+        : person?.name;
+      return <div key={post.id} className={s.cell} data-private={photo?.once}>
+        <button onClick={() => open({ posts: news, start: { post: post.id, photo: photo?.id } })}>
+          {photo?.once ? <>
+            <b>{nameOf(post.type)}</b>
+            <time>{short.format(new Date(post.date))}</time>
+            {photo.opened ? t.post.seen : t.post.once}
+          </> : <>
+            <Thumbnail post={post} photo={photo} />
+            <time>{stamp(post.date)} · {time(post.createdAt)}</time>
+          </>}
+        </button>
+        <div>{name}</div>
+      </div>;
+    })}
+  </div>;
+}
+
+export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
+  const { timeZone } = useGroup();
+  const { t } = useText();
   return (
-    <section>
+    <section className={s.daily}>
+      {!!news.length && <Recent news={news} open={open} />}
       <DayNavigation date={day} select={move} compact />
       {!list.length && <p>{t.day.empty}</p>}
-      <div className={s.entries}>
-        {list.map(post => {
-          const people = participants(post.people, members);
-          const fresh = news.some(item => item.id === post.id);
-          const photo = post.photos[0];
-          const show = () => open({ posts: list, start: { post: post.id } });
-          return (
-            <article key={post.id}>
-              <div className={s.entry}>
-                <button className={s.preview} onClick={show}>
-                  <Thumbnail compact post={post} photo={photo} />
-                  <span className="sr-only">{t.workout(namesOf(people, locale))}</span>
-                </button>
-                <div className={s.detail}>
-                  <div className={s.people}>
-                    <Faces people={people} />
-                    <div className={s.name}>
-                      <ParticipantNames people={people} />
-                    </div>
-                  </div>
-                  <button className={s.type} onClick={show}>
-                    {fresh && <span className={s.dot}><span className="sr-only">{t.day.fresh} </span></span>}
-                    {nameOf(post.type)} · {time(post.createdAt)}
-                  </button>
-                </div>
-                {canAttach(post, me.id) && <Attach postId={post.id} />}
-                <PostMenu post={post} onEdit={() => edit(post)} />
-              </div>
-              {Responses && <Responses post={post} posts={list} />}
-            </article>
-          );
-        })}
-      </div>
+      {list.map(post => (
+        <DayPost key={post.id} post={post} desktop timeZone={timeZone}
+          fresh={news.some(item => item.id === post.id)}
+          onEdit={() => edit(post)}
+          open={photo => open({ posts: list, start: { post: post.id, photo } })}>
+          {Responses && <Responses post={post} posts={list} />}
+        </DayPost>
+      ))}
     </section>
   );
 }

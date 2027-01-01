@@ -15,8 +15,16 @@ describe("shared controls", () => {
     const people = Array.from("ABCDE", name => ({ name, id: name, joined: true, photo: null }));
     const stack = render(<Faces people={people} />);
     expect(stack.match(/<svg/g)).toHaveLength(3);
+    expect(stack).toContain('width="30"');
     expect(stack).toContain("+2");
+    expect(render(<Faces people={people} size={34} />)).toContain('width="34"');
     expect(render(<Faces people={people.slice(0, 3)} />)).not.toContain("+0");
+  });
+
+  it("keeps a formatted accessible total and a tile per digit", () => {
+    const score = render(<FlipNumber value={122} tiles />);
+    expect(score).toContain('aria-label="122"');
+    expect(score.match(/<span/g)).toHaveLength(3);
   });
 
   it("wraps arrow navigation and jumps to either end", () => {

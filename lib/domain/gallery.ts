@@ -31,8 +31,8 @@ export function workoutYears(posts: Post[], today: string) {
   return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();
 }
 
-export function page(posts: Post[], pages: number) {
-  return posts.slice(0, pages * 24);
+export function page(posts: Post[], pages: number, columns?: number) {
+  return posts.slice(0, columns ? columns * (pages + 1) : pages * 24);
 }
 
 export function annualRanking(members: Member[], posts: Post[], year: string) {

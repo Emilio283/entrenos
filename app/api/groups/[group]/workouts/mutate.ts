@@ -4,7 +4,7 @@ import { changeShares, ShareError } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo } from "@/lib/domain/types";
 import { currentMembers, workoutsIn } from "@/lib/domain/visibility";
-import { editWorkout, joinWorkout, leaveWorkout, logWorkout, setNote } from "@/lib/domain/workouts";
+import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNote } from "@/lib/domain/workouts";
 import { departure, prune, restore, type PrivateState } from "./undo";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
@@ -26,7 +26,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     const personal = !members.has(me.id);
     if (personal && !((action === "edit" || action === "remove") &&
         activeGroup.people.some(p => p.id === me.id) && current.workouts.some(w =>
-          w.id === target && w.createdBy === me.id && w.people.includes(me.id) && w.shares.some(s => s.group === group)))) {
+          w.id === target && ownsWorkout(w, me.id) && w.shares.some(s => s.group === group)))) {
       fail("forbidden", 403);
     }
     return { activeGroup, members, personal };
@@ -91,7 +91,9 @@ export async function mutate(request: Request, group: string, action: Action, ta
         const departures = [...current.departures ?? [], departure(old, group, by)];
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
-        if (old.createdBy !== by) fail("forbidden", 403);
+        if (!ownsWorkout(old, by)) fail("forbidden", 403);
+        if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
+          old.photos.some(p => p.by === by && p.once)) fail("private_note", 409);
         if (action === "edit" && data.type !== undefined && data.type !== old.type &&
           !canLog(activeGroup, data.type)) fail("invalid");
         workouts = action === "remove" ? list.filter(w => w !== old) :

@@ -4,25 +4,53 @@
   background: transparent;
   border: 0;
   padding: 0;
+  margin: 4px 0 10px;
+  cursor: pointer;
 }
-.portrait > svg:last-child {
+.portrait > :first-child {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.portrait > span {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  padding: 5px;
-  color: var(--secondary-text);
-  background: var(--paper);
+  right: -4px;
+  bottom: -2px;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 2px solid var(--paper);
+  display: grid;
+  place-items: center;
+  color: var(--on-gold);
+  background: var(--gold);
   border-radius: 50%;
 }
 .editor {
-  width: min(100%, 512px, 60dvh);
+  width: calc(100% - 40px);
+  max-width: 50dvh;
   margin: auto;
-  padding-block: 16px max(16px,env(safe-area-inset-bottom));
-  display: grid;
-  justify-items: center;
-  gap: 16px;
+  padding-bottom: max(20px,env(safe-area-inset-bottom));
 }
-.editor > div { width: 100%; display: flex; justify-content: space-between; }
-.editor canvas { width: 100%; touch-action: none; cursor: grab; }
-.editor input[type=range] { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--primary-text); }
+.editor > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.editor button[data-kind] { margin-left: auto; }
+.editor .square {
+  margin: 24px auto 14px;
+  background: var(--wash);
+  aspect-ratio: 1;
+  justify-content: center;
+}
+.square canvas { width: 100%; touch-action: none; cursor: grab; }
+.square canvas:active { cursor: grabbing; }
+.editor input[type=range] {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--my-mark, var(--gold));
+}
 .editor p { color: var(--error); }

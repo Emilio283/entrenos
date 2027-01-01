@@ -8,11 +8,12 @@
 }
 .stack {
   border: none;
-  padding: 0;
+  padding: 8px;
   background: none;
   color: inherit;
   font: inherit;
   font-size: 14px;
+  line-height: 1.4;
   gap: 6px;
 }
 .cards {
@@ -30,17 +31,17 @@
   line-height: 1.1;
   background: var(--wash);
   color: var(--primary-text);
-  border: 2px solid var(--paper);
+  border: 2px solid light-dark(var(--paper), white);
   border-radius: 6px;
-  outline: 1px solid var(--divider);
+  outline: 1px solid light-dark(color-mix(in srgb, var(--primary-text) 33%, transparent), transparent);
 }
 .card b {
-  display: block;
+  display: inline-block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 46px;
 }
 .card img { object-fit: cover; }
-.card:nth-last-child(2) { transform: translate(-6px,-6px) rotate(-12deg); }
-.card:nth-last-child(3) { transform: translate(6px,-10px) rotate(15deg); }
+.card:has(img):nth-last-child(2) { transform: translate(6px,-6px) rotate(9deg); }
+.card:nth-last-child(3) { transform: translate(10px,-11px) rotate(16deg); }

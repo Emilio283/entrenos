@@ -6,9 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { Button } from "@/components/ui/button";
-import { FlipNumber } from "@/components/ui/flip-number";
-import { leaders, standings } from "@/lib/domain/gallery";
+import { standings } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import type { Member, WorkoutType } from "@/lib/domain/types";
 import { YearSelection } from "./selection";
@@ -27,14 +25,10 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
   const { history, me, id } = useGroup();
   const { t, locale } = useText();
   const [type, choose] = useState<WorkoutType>();
-  const [expanded, expand] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const types = useTypes();
   const { rows, totals } = standings(member ? [member] : history, posts, period, types, type);
   const maximum = Math.max(1, ...rows.map(row => row.count));
-  const preview = compact ? leaders(rows, me.id) : rows;
-  const canExpand = preview.length < rows.length;
-  const visible = expanded ? rows : preview;
   const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
   const label = (key?: WorkoutType) => key ? types.nameOf(key) : t.gallery.all;
 
@@ -51,16 +45,16 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
   }
 
   if (member && !totals[0]?.count) return null;
-  if (member) return <section>
-    <h2>{t.byType}</h2>
+  if (member) return <section className={s.breakdown} aria-label={t.byType}>
+    {me.id === member.id && <h2>{t.byType}</h2>}
     {totals.filter(row => row.count > 0).map(({type,count}) => <div key={type} className={s.stat}>
       <div className={s.row}>{label(type)}<b>{count.toLocaleString(locale)}</b></div>
       <i style={{width: count * 100 / (totals[0].count || 1) + "%"}} />
     </div>)}
   </section>;
 
-  return <section className={s.year} data-expanded={canExpand && expanded}>
-    <div className={s.row}><h2>{t.gallery.year}</h2>{heading ?? <small>{period}</small>}</div>
+  return <section className={s.year} data-dashboard={compact}>
+    <div className={s.row}><h2>{heading ?? period}</h2></div>
     <div className={s.race}>
       <div className={s.options}>
         {options.map(option => <button key={option.type ?? ""} aria-pressed={option.type === type}
@@ -68,28 +62,21 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
           {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
         </button>)}
       </div>
-      <div>
-        <ol ref={list} aria-label={label(type)}>
-          {visible.map(({person,count,place}) => {
-            const content = <>
-              <Avatar person={person} size={30} />
-              <span>{person.name}</span>
-              <div><i style={{width: count * 100 / maximum + "%"}} /></div>
-              <FlipNumber value={count} />
-            </>;
-            return <li key={person.id} value={count ? place : undefined}>
-              {person.left ? <div className={s.former}>{content}</div> :
-                <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
-                  className={me.id === person.id ? s.self : undefined}>{content}</Link>}
-            </li>;
-          })}
-        </ol>
-        {canExpand && (
-          <Button kind="quiet" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-            {expanded ? t.dashboard.collapse : t.dashboard.expand}
-          </Button>
-        )}
-      </div>
+      <ol ref={list} aria-label={label(type)}>
+        {rows.map(({ person, count, place }) => {
+          const content = <>
+            <Avatar person={person} size={rows.length <= 5 ? 34 : 26} />
+            <span>{person.name}</span>
+            <div><i style={{ width: count * 100 / maximum + "%" }} /></div>
+            <b>{count.toLocaleString(locale)}</b>
+          </>;
+          return <li key={person.id} value={count ? place : undefined}>
+            {person.left ? <div>{content}</div> :
+              <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
+                className={me.id === person.id ? s.self : undefined}>{content}</Link>}
+          </li>;
+        })}
+      </ol>
     </div>
   </section>;
 }

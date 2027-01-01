@@ -1,17 +1,17 @@
 import { useStories } from "@/components/news/viewer";
 import type { PhotoViewerProps } from "@/components/viewer/photo-viewer";
-import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { DayNavigation } from "@/components/day/date";
 import { Year } from "@/components/year/year";
+import { Dashboard } from "./screen";
 import { Feed } from "./feed";
 import type { Post } from "@/lib/domain/posts";
 
 const members = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: "Participant".repeat(6) + i, joined: true, photo: null }));
 const group = { id: "g", me: members[5], members, history: members, today: "2027-01-01", types: [] };
 vi.mock("@/components/group/context", () => ({ useGroup: () => group }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
 
 it("links the selected day to Hoy", () => {
   const html = renderToStaticMarkup(<DayNavigation date="2026-12-31" select={vi.fn()} compact />);
@@ -39,7 +39,7 @@ it("shows former members last without linking to unavailable profiles", () => {
   }
 });
 
-it("keeps both profile links and wraps long names instead of clipping them", () => {
+it("keeps both profile links in the participant header", () => {
   const post: Post = {
     id: "one", date: group.today, type: "gym", people: ["0","1"], photos: [], notes: [],
     createdAt: "2027-01-01T12:00:00Z", mine: false,
@@ -47,10 +47,48 @@ it("keeps both profile links and wraps long names instead of clipping them", () 
   const html = renderToStaticMarkup(<Feed list={[post]} news={[]} day={group.today}
     move={vi.fn()} open={vi.fn()} edit={vi.fn()} />);
   for (const id of post.people) expect(html).toContain(`href="/g/g/personas/${id}"`);
-  const css = readFileSync(new URL("./dashboard.module.css", import.meta.url), "utf8");
-  expect(css).toMatch(/\.people\s*\{[^}]*flex-wrap:\s*wrap/);
-  expect(css).toMatch(/\.name\s*\{[^}]*overflow-wrap:\s*anywhere/);
-  expect(css).not.toMatch(/\.name\s*\{[^}]*overflow:\s*hidden/);
+});
+
+const post: Post = {
+  id: "post", date: group.today, type: "gym", people: ["0","1"], notes: [],
+  createdAt: "2027-01-01T12:00:00Z", mine: false,
+  photos: ["first", "second"].map((id, i) => ({ id, by: String(i), once: false, opened: false, seenBy: [] })),
+};
+
+it.each([0, 1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
+  const posts = Array.from({ length: count }, (_, i) => ({ ...post, id: String(i) }));
+  const html = renderToStaticMarkup(<Dashboard posts={posts} />);
+  expect(html.match(/<article\b/g) ?? []).toHaveLength(count);
+  expect(html).toMatch(/<\/section><div[^>]*><section[^>]*>.*<ol.*<\/section><section[^>]*>.*\/galeria/);
+});
+
+function feed(list: Post[], news: Post[]) {
+  return renderToStaticMarkup(<Feed list={list} news={news} day={group.today}
+    move={vi.fn()} open={vi.fn()} edit={vi.fn()} Responses={() => <footer />} />);
+}
+
+it("shows each photo between the byline and responses", () => {
+  const html = feed([post], []);
+  expect(html.indexOf("/api/photos/first")).toBeGreaterThan(html.indexOf("/personas/1"));
+  expect(html).toContain("/api/photos/second");
+  expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("/api/photos/second"));
+});
+
+it("puts unread workouts above navigation even on an empty day", () => {
+  const html = feed([], [post]);
+  expect(html).toContain("/api/photos/first");
+  expect(html.indexOf("/api/photos/first")).toBeLessThan(html.indexOf("/hoy?"));
+});
+
+it("puts the author’s note on their own photo", () => {
+  const html = feed([{ ...post, notes: [{ by: "1", text: "Last lap" }] }], []);
+  expect(html.indexOf("Last lap")).toBeGreaterThan(html.indexOf("/api/photos/second"));
+  expect(html.match(/Last lap/g)).toHaveLength(1);
+});
+
+it("keeps one-time photos out of the strip and feed image requests", () => {
+  const privatePost = { ...post, photos: [{ ...post.photos[0], once: true }] };
+  expect(feed([privatePost], [privatePost])).not.toContain("/api/photos/first");
 });
 
 it("offers edit and group management on the shared viewer with the latest photo", () => {

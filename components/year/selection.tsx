@@ -17,7 +17,7 @@ export function YearSelection({ posts, children }: Props) {
   const [selected, select] = useState<string>();
   const years = workoutYears(posts, today);
   const year = selected && years.includes(selected) ? selected : years[0];
-  const heading = years.length === 1 ? <small>{year}</small> : (
+  const heading = years.length === 1 ? year : (
     <select aria-label={t.gallery.year} value={year} onChange={event => select(event.target.value)}>
       {years.map(value => <option key={value}>{value}</option>)}
     </select>

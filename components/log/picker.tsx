@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { ArrowUpRight, Check, ImagePlus } from "lucide-react";
+import Image from "next/image";
+import { Check, Plus } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
@@ -20,7 +21,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   locked: boolean;
   original?: WorkoutType;
 }) {
-  const { options, nameOf } = useTypes();
+  const { options, nameOf, pictureOf } = useTypes();
   const editing = original !== undefined;
   const input = useRef<HTMLInputElement>(null);
   const { t } = useText();
@@ -29,8 +30,8 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const { people } = draft;
   return <>
     <button className={s.preview} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
-      {photo || draft.photo ? <Photo file={draft.photo} photo={photo}/> : t.camera.none}
-      <span><ImagePlus size={22} strokeWidth={1.75} aria-hidden/></span>
+      <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
+      {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
     </button>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
       const file = event.target.files?.[0];
@@ -38,27 +39,26 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
       if (file) replace(file);
     }}/>
     {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
-    {others.length > 0 && <>
-      <h2>{t.camera.people}</h2>
-      <div className={s.people}>
-        {others.map(person => {
-          const selected = people.includes(person.id);
-          return <button key={person.id} aria-pressed={selected}
-            onClick={() => update({ ...draft, people: selected
-              ? people.filter(id => id !== person.id) : [...people, person.id] })}>
-            <Avatar person={person} size={32}/>{person.name}
-            {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
-          </button>;
-        })}
-      </div>
-    </>}
-    <div className={s.types}>
+    {others.length > 0 && <div className={s.people}>
+      <b>{t.camera.people}</b>
+      {others.map(person => {
+        const selected = people.includes(person.id);
+        return <button key={person.id} aria-label={person.name} aria-pressed={selected}
+          onClick={() => update({ ...draft, people: selected
+            ? people.filter(id => id !== person.id) : [...people, person.id] })}>
+          <Avatar person={person} size={34}/>
+          {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
+        </button>;
+      })}
+    </div>}
+    <div className={s.types} onPointerDown={event => {
+      if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
+    }}>
       {pickerTypes(options, original).map(type =>
         <button key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
+          <Image unoptimized src={pictureOf(type)} alt="" width={32} height={32}/>
           {nameOf(type)}
-          {editing ? type === draft.type && <Check size={22} strokeWidth={1.75} aria-hidden/>
-            : <ArrowUpRight size={22} strokeWidth={1.75} aria-hidden/>}
         </button>)}
     </div>
   </>;

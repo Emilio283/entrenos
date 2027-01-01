@@ -27,7 +27,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
 }) {
-  const { id, members, me, today } = useGroup();
+  const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
@@ -86,6 +86,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   return <fieldset className={s.editor} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
+      <b>{name}</b>
       {post && !erase && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase(true)}/>}
     </div>
     {erase && post ? <>
