@@ -72,14 +72,14 @@ export function Stage({ children, move, close }: Props) {
   );
 }
 
-export function Picture({ source, alt, onReady }: { source: Blob | string; alt: string; onReady?: () => void }) {
+export function Picture({ source, alt, onReady }: { source: Blob; alt: string; onReady?: () => void }) {
   const ref = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
   const { t } = useText();
 
   useEffect(() => {
     const image = ref.current;
-    if (!image || typeof source === "string") return;
+    if (!image) return;
     const url = URL.createObjectURL(source);
     image.src = url;
     return () => URL.revokeObjectURL(url);
@@ -88,7 +88,7 @@ export function Picture({ source, alt, onReady }: { source: Blob | string; alt: 
   if (failed) return <span role="alert">{t.post.failed}</span>;
   return (
     <picture>
-      <img ref={ref} draggable={false} src={typeof source === "string" ? source : undefined}
+      <img ref={ref} draggable={false}
         alt={alt} onLoad={onReady} onError={() => { setFailed(true); onReady?.(); }} />
     </picture>
   );

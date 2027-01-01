@@ -44,3 +44,15 @@ test("undo refuses rejoined members and unrelated replacement workouts", () => {
   delete next.groups[0].people[0].left;
   expect(() => undoPast(next, "a", "key")).toThrow("expired");
 });
+
+test("changing a former participant's type and undoing it never changes a partner's type", () => {
+  const state = sample(["b"]);
+  state.workouts[0].createdBy = "b";
+  const next = changePast(state, "a", "g", "w", "otro", "key");
+  expect(next.workouts.find(w => w.people.includes("b"))?.type).toBe("gym");
+  expect(next.workouts.find(w => w.people.includes("a"))?.type).toBe("otro");
+  const restored = undoPast(next, "a", "key");
+  expect(restored.workouts).toHaveLength(1);
+  expect(restored.workouts[0].people.sort()).toEqual(["a", "b"]);
+  expect(restored.workouts[0].photos).toEqual(state.workouts[0].photos);
+});

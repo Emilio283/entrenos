@@ -33,8 +33,8 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
       {action === "leave" && <p>{t.yours}</p>}
       {handover ? <>
         <p>{choices.length ? t.handover : t.wait}</p>
-        {choices.map(p => <Button key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
-          <Avatar person={p} size={32} />{p.name}
+        {choices.map(p => <Button className={styles.candidate} key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
+          <Avatar person={p} size={40} /><span>{p.name}</span>
         </Button>)}
       </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
         {action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}

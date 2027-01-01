@@ -2,8 +2,13 @@ import type { es } from "./es";
 
 export const en: typeof es = {
   brand: "Entrenos",
-  intro: "Log your workouts. Keep up with your group.",
-  groupIntro: (name) => `Sign in to ${name} with Google.`,
+  intro: "What did you train today?",
+  preview: { group: "Group invitation", workout: "View a workout" },
+  loading: "Loading…",
+  missingPage: "Page not found",
+  backHome: "Back home",
+  noWorkouts: "No workouts yet",
+  addFirst: "Add the first one",
   login: "Sign in with Google",
   loginError: "We couldn’t sign you in. Try again.",
   logout: "Sign out",

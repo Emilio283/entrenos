@@ -28,13 +28,17 @@ export function Bubble({ group, draft, link, image, update }: Props) {
       for (const area of [input, line.current]) {
         if (!area) continue;
         area.style.height = "auto";
-        area.style.height = area.scrollHeight+"px";
+        const height = area.scrollHeight;
+        area.style.height = height+"px";
+        if (area === line.current) area.parentElement!.parentElement!.style.setProperty("--growth", Math.max(0, height - 44)+"px");
+        if (document.activeElement === area) area.scrollIntoView({ block: "nearest" });
       }
       const compact = list.current;
       if (!compact || group.list.includes("\n")) return;
-      compact.style.fontSize = "14px";
-      const ratio = compact.clientWidth / compact.scrollWidth;
-      if (ratio < 1) compact.style.fontSize = Math.max(10, 14 * ratio)+"px";
+      for (let size = 14; size >= 10; size -= 0.5) {
+        compact.style.fontSize = size+"px";
+        if (compact.scrollWidth <= compact.clientWidth) break;
+      }
     }
     fit();
     const observer = new ResizeObserver(fit);

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
 import { Suspense } from "react";
 import { LanguageProvider } from "@/components/language";
 import { preferences } from "@/lib/preferences";
@@ -8,15 +7,16 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/entry.css";
 
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
-
 export const metadata: Metadata = {
+  metadataBase: process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? new URL("https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL) : undefined,
   title: es.brand,
+  icons: { icon: "/icon.svg" },
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: es.brand, statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#ffbf50", viewportFit: "cover" };
 
 async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">) {
   const { language, theme } = await preferences();
@@ -33,7 +33,7 @@ async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html className={archivo.variable} suppressHydrationWarning>
+    <html suppressHydrationWarning>
       <body>
         <Suspense fallback={null}>
           <DocumentSettings>{children}</DocumentSettings>

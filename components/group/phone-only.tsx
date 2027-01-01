@@ -2,19 +2,19 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 
-const phone = "(max-width: 899px)";
+const desktop = "(min-width: 900px)";
 
 function subscribe(update: () => void) {
-  const media = window.matchMedia(phone);
+  const media = window.matchMedia(desktop);
   media.addEventListener("change", update);
   return () => media.removeEventListener("change", update);
 }
 
-export function PhoneOnly({ children }: { children: ReactNode }) {
+export function GroupHome({ phone, wide }: { phone: ReactNode; wide: ReactNode }) {
   const matches = useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(phone).matches,
-    () => false,
+    () => window.matchMedia(desktop).matches,
+    () => true,
   );
-  return matches ? children : null;
+  return matches ? wide : phone;
 }

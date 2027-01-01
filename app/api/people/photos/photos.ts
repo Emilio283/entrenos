@@ -63,7 +63,7 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
       return { ...state, people: state.people.map(p => p === owner ? { ...p, photo } : p) };
     });
   } catch (error) {
-    if (bytes) await deletePhoto(pathFor(key));
+    await discard(photo);
     throw error;
   }
   await discard(previous);
@@ -71,7 +71,17 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
 }
 
 async function discard(url: string | null) {
-  if (url?.startsWith(prefix)) await deletePhoto(pathFor(url.slice(prefix.length)));
+  if (!url?.startsWith(prefix)) return;
+  const path = pathFor(url.slice(prefix.length));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await deletePhoto(path);
+      return;
+    } catch (error) {
+      if (attempt === 2) console.error("Profile photo cleanup failed", error);
+      else await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+    }
+  }
 }
 
 export async function copyGooglePhoto(email: string, picture: string, confirmedId?: string) {

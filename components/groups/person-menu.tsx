@@ -32,7 +32,7 @@ export function PersonMenu({ person, select }: { person: Row; select: (action: P
     {open && <Overlay kind="menu" anchor={anchor} title={label} onClose={close}>
       <div className={styles.personMenu}>
         <div className={styles.mobile}>
-          <Avatar person={person} size={44} /><strong>{label}</strong>
+          <Avatar person={person} size={40} /><strong>{label}</strong>
           <IconButton label={labels.ui.close} icon={X} onClick={close} />
         </div>
         <div role="menu" aria-label={label} onKeyDown={event => {

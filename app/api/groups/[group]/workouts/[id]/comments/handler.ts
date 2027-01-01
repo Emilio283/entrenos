@@ -12,11 +12,10 @@ export function handler(action: string) {
       const body = action === "read" ? {} : await request.json().catch(() => null);
       if (!body || typeof body !== "object" || Array.isArray(body)) return new Response(null, { status: 400 });
       const email = state.people.find(p => p.id === me.id)!.email!.toLowerCase();
-      const newId = crypto.randomUUID();
       let result: Summary;
       function apply(current: State) {
         checkMembership(current, group, email, me.id);
-        const response = respond(current, group, id, me.id, action, body, new Date().toISOString(), newId);
+        const response = respond(current, group, id, me.id, action, body, new Date().toISOString());
         result = response.view;
         return response.state;
       }

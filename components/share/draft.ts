@@ -23,13 +23,13 @@ export async function previews(group: string, post: string, signal: AbortSignal)
   return response.json();
 }
 
-export function persist(group: string, post: string, draft: Draft, failed: () => void) {
-  const { saved, list, photo } = draft;
+export function persist(group: string, post: string, changes: Partial<MessageStyle>, failure: string) {
   pending = pending.then(async () => {
     const response = await fetch(endpoint(group, post), {
       method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ line: saved, list, photo }),
+      body: JSON.stringify(changes),
     });
     if (!response.ok) throw new Error();
-  }).catch(failed);
+  }).catch(() => window.alert(failure));
+  return pending;
 }

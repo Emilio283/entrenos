@@ -169,3 +169,17 @@ test("even a legacy profile cannot absorb another account", () => {
   expect(() => assignEmail(state, "a", "BEE@example.test")).toThrow("Email belongs to someone else");
   expect(state.workouts).toEqual([workout, second]);
 });
+
+test("a rejected merge preserves distinct authors, replies, tags and reactions", () => {
+  const note = { by: "b", at: "1", id: "n", text: "hi", replyTo: "c" };
+  const state: State = { ...base, responses: [{
+    workout: "one", group: "home",
+    reactions: [{ by: "b", at: "2", kind: "heart" }, { by: "a", at: "1", kind: "fire" }],
+    comments: [note, { ...note, id: "r", by: "c", replyTo: "b" }],
+    tags: [{ by: "c", at: "1", to: "b" }],
+    deleted: [{ note, until: "3" }],
+  }, { workout: "other", group: "away", comments: [], reactions: [] }] };
+  const before = structuredClone(state);
+  expect(() => assignEmail(state, "a", "bee@example.test")).toThrow("Email belongs to someone else");
+  expect(state).toEqual(before);
+});

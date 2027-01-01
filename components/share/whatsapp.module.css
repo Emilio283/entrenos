@@ -12,7 +12,48 @@
   cursor: pointer;
 }
 
-.trigger { width: 50px; height: 48px; order: -1; }
+.trigger { flex: 0 0 50px; height: 48px; border-radius: 50%; }
+.trigger + dialog[open] {
+  display: flex;
+  flex-direction: column;
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+  box-shadow: 0 -10px 40px #0002;
+  font-family: inherit;
+  line-height: 1.4;
+}
+.trigger + dialog::backdrop { background: #090f1980; }
+.trigger + dialog > div:first-child {
+  flex: 0 0 44px;
+  position: relative;
+}
+.trigger + dialog > div:first-child > button {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  background: transparent;
+}
+.trigger + dialog > div:first-child > div {
+  height: auto;
+  align-self: stretch;
+}
+.trigger + dialog > div:first-child > div::before {
+  display: block;
+  position: static;
+  width: 42px;
+  height: 5px;
+  border-radius: 4px;
+  margin: 13px auto;
+  translate: none;
+}
+.trigger + dialog:has(.composer[data-tight="true"]) > div:first-child { flex-basis: 38px; }
+.trigger + dialog > [role="status"] { padding: 4px 12px 10px; }
 .trigger:focus-visible, .composer button:focus-visible, .restore:focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: -2px;
@@ -21,7 +62,7 @@
 .composer {
   display: flex;
   flex-direction: column;
-  max-height: calc(92dvh - 88px);
+  min-height: 0;
   color: var(--primary-text);
 }
 
@@ -31,10 +72,11 @@
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 6px;
+  padding: 0 12px 6px;
 }
 
 .tabs button { flex: none; padding-inline: 12px; border-radius: 18px; font-size: 14px; }
+.tabs [aria-pressed="true"] { gap: 4px; font-weight: 700; }
 .tabs [aria-pressed="true"], .row button[aria-pressed="true"] {
   background: var(--primary-text);
   color: var(--paper);
@@ -47,7 +89,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   min-height: 0;
-  padding-block: 4px 10px;
+  padding: 4px 12px 10px;
 }
 
 .bubble {
@@ -57,15 +99,15 @@
   font-size: 15px;
 }
 
-.picture { position: relative; height: clamp(120px, 25dvh, 238px); }
+.picture { position: relative; height: max(96px, clamp(120px, 25dvh, 238px) - var(--growth, 0px)); }
 .picture img { object-fit: cover; border-radius: 15px; }
 .picture button {
   position: absolute;
   top: 4px;
   right: 4px;
   border-radius: 50%;
-  background: var(--paper);
-  color: var(--secondary-text);
+  background: #1119;
+  color: white;
 }
 
 .row, .ranking { display: flex; align-items: center; gap: 2px; min-height: 44px; }
@@ -90,7 +132,8 @@
   outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
-.row textarea::placeholder { color: inherit; opacity: .76; }
+.row textarea::placeholder { color: inherit; opacity: .68; }
+.row .line { overflow: hidden; overflow-wrap: anywhere; font-weight: 400; max-height: none; }
 .restore { font-size: 14px; font-weight: 600; gap: 4px; }
 .restore svg { color: var(--secondary-text); }
 .ranking { border-top: 1px solid var(--divider); align-items: flex-start; }
@@ -106,7 +149,9 @@
 .ranking [data-short="true"] { font-weight: 500; white-space: nowrap; overflow-x: auto; }
 .link {
   padding: 8px 6px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   color: var(--whatsapp-link, light-dark(#11614d, #8beacb));
 }
@@ -114,7 +159,7 @@
 .send {
   flex: none;
   height: 56px;
-  margin-top: 2px;
+  margin: 2px 12px max(10px, env(safe-area-inset-bottom));
   border-radius: 16px;
   background: var(--whatsapp-action, light-dark(#076747, #74e4af));
   color: var(--whatsapp-on-action, light-dark(white, #102820));
@@ -122,5 +167,8 @@
 .send:disabled { opacity: .6; cursor: wait; }
 .composer .send:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .composer[data-tight="true"] .tabs { display: none; }
-.composer[data-tight="true"] .send { height: 46px; }
-.row .line { overflow: hidden; font-weight: 400; max-height: none; }
+.composer[data-tight="true"] .send { height: 46px; margin-bottom: 6px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .trigger:active, .composer button:enabled:active { transform: scale(.97); }
+}

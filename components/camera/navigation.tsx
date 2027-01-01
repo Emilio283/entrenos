@@ -20,6 +20,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
       <Avatar person={person} size={30}/><b>{count.toLocaleString(locale)}</b>
     </Link>
   ));
+  const others = links.filter(link => link.key !== me.id);
   return <>
     <GroupHeader>
       <Link className={s.link} href={root + "/hoy"}>{t.today}</Link>
@@ -30,7 +31,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
     </GroupHeader>
     <nav className={s.row} aria-label={t.standings}>
       {links.find(link => link.key === me.id)}
-      <div>{links.filter(link => link.key !== me.id)}</div>
+      {others.length > 4 ? <div>{others}</div> : others}
     </nav>
   </>;
 }

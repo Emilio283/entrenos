@@ -17,9 +17,10 @@ async function bell(mark: boolean) {
     snapshot = undefined;
     const profile = current.people.find(p => p.id === person.id);
     if (profile?.email?.toLowerCase() !== email || !groupsOf(current, email).length) return current;
-    snapshot = inbox(current, email, person.id);
-    if ((profile.bellReadAt ?? "") >= at) return current;
-    return { ...current, people: current.people.map(p => p === profile ? { ...p, bellReadAt: at } : p) };
+    const bellDeferred: Record<string, string> = {};
+    snapshot = inbox(current, email, person.id, bellDeferred);
+    const bellReadAt = profile.bellReadAt && profile.bellReadAt > at ? profile.bellReadAt : at;
+    return { ...current, people: current.people.map(p => p === profile ? { ...p, bellReadAt, bellDeferred } : p) };
   });
   return snapshot ? Response.json(snapshot, { headers }) : forbidden();
 }

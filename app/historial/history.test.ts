@@ -11,7 +11,7 @@ test("past thumbnails reveal only the former author's own ordinary photos", () =
     photos: [ { id: "theirs", by: "b", once: false, seenBy: [] }, { id: "mine", by: me, once: false, seenBy: [] } ],
   };
   const state: State = { people: [], groups: [group], workouts: [workout, { ...workout, id: "other", createdBy: "b" }] };
-  expect(pastGroups(state, me)[0].rows).toEqual([{ id: "w", type: "gym", date: workout.date, photo: "mine" }]);
+  expect(pastGroups(state, me)[0].rows).toEqual(["w", "other"].map(id => ({ id, type: "gym", date: workout.date, photo: "mine" })));
   workout.photos[1].once = true;
   expect(pastGroups(state, me)[0].rows[0].photo).toBeUndefined();
   expect(pastGroups(state, "b")).toEqual([]);

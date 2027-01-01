@@ -1,3 +1,4 @@
+import Loading from "@/app/loading";
 import { after } from "next/server";
 import { Suspense } from "react";
 import { GroupProvider } from "@/components/group/context";
@@ -32,5 +33,5 @@ async function Group({ params, children }: LayoutProps<"/g/[group]">) {
 }
 
 export default function GroupLayout(props: LayoutProps<"/g/[group]">) {
-  return <Suspense fallback={null}><Group {...props} /></Suspense>;
+  return <Suspense fallback={<Loading />}><Group {...props} /></Suspense>;
 }

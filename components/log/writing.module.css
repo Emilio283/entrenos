@@ -1,0 +1,11 @@
+.row {
+  composes: write from "./log.module.css";
+  flex: none;
+}
+.row > textarea.field {
+  line-height: 1.35;
+  padding-inline: 2px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.row small { font-size: 13px; }

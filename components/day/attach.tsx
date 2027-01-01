@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Camera } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { PostingError, useFailure } from "@/components/log/photo";
+import { useFailure } from "@/components/log/photo";
 import { Writing } from "@/components/log/writing";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { shrink } from "@/lib/client/image";
 import type { Post } from "@/lib/domain/posts";
-import { joinWorkout } from "@/lib/client/workouts";
+import { RequestError } from "@/lib/client/workouts";
 import styles from "./day.module.css";
 
 export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) => void }) {
@@ -18,7 +18,8 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
   const { t } = useText();
   const router = useRouter();
   const failure = useFailure();
-  const [selection, select] = useState<{ file: File; preview: string }>();
+  const [selection, select] = useState<{ file: File; preview: string; person: string }>();
+  const [login, signIn] = useState(false);
   const [note, write] = useState("");
   const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,13 +35,27 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
     fail("");
     try {
       const photo = await shrink(selection.file);
-      const result = await joinWorkout(id, post.id, photo, once, note, me.id);
-      const added = result.photos.find(item => item.by === me.id);
-      if (added) onAdded?.(added.id);
+      const query = new URLSearchParams({ post: post.id, person: selection.person });
+      const body = new FormData();
+      body.set("data", JSON.stringify({ once, note }));
+      body.set("photo", photo);
+      const result = await fetch(`/g/${encodeURIComponent(id)}/hoy/attach?${query}`, { method: "POST", body });
+      if (!result.ok) {
+        const response = await result.json().catch(() => null);
+        throw new RequestError(response?.error ?? (result.status === 413 ? "too_large" : "failed"));
+      }
+      if (onAdded) {
+        const updated: Post = await result.json();
+        const added = updated.photos.find(photo => photo.by === selection.person);
+        if (added) onAdded(added.id);
+      }
       select(undefined);
       router.refresh();
     } catch (error) {
-      fail(failure(error));
+      if (error instanceof RequestError && error.code === "already_attached") fail(t.day.attached);
+      else if (error instanceof RequestError && error.code === "signed_out") signIn(true);
+      else if (error instanceof RequestError && error.code === "account_changed") fail(t.day.changed);
+      else fail(failure(error));
     } finally {
       setBusy(false);
     }
@@ -49,26 +64,28 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
   return (
     <>
       <label className={styles.slot}>
-        <Camera size={22} strokeWidth={1.75} aria-hidden />
-        <input type="file" accept="image/*" aria-label={t.day.add} disabled={busy}
+        <ImagePlus size={22} strokeWidth={1.75} aria-hidden />
+        <input type="file" accept="image/*" aria-label={t.post.add} disabled={busy}
           onChange={event => {
             const file = event.target.files?.[0];
-            if (file) select({ file, preview: URL.createObjectURL(file) });
+            if (file) select({ file, person: me.id, preview: URL.createObjectURL(file) });
             event.target.value = "";
             write(post.notes.find(n => n.by === me.id)?.text ?? "");
             setOnce(false);
+            signIn(false);
             fail("");
           }} />
       </label>
-      <Sheet kind="bottom" open={!!selection} title={t.day.add} onClose={() => !busy && select(undefined)}>
-        {selection && <Image data-draft={me.id} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
+      <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
+        {selection && <Image data-draft={selection.person} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <Writing value={note} change={write} disabled={busy}/>
         <label className={styles.once}>
           <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
           {t.post.once}
         </label>
-        <PostingError error={error} />
-        <Button disabled={busy} onClick={save}>{t.save}</Button>
+        {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
+        {error && <p role="alert">{error}</p>}
+        <Button disabled={busy} onClick={save}>{login ? t.retry : t.save}</Button>
       </Sheet>
     </>
   );

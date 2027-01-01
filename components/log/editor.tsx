@@ -12,11 +12,12 @@ import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
-import { editWorkout, joinWorkout, removeWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
-import { candidates, changes, missingCompanions } from "./rules";
+import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
+import { candidates, changes, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
 import { Photo, PostingError, useFailure } from "./photo";
 import { Writing } from "./writing";
+import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
@@ -28,7 +29,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
 }) {
-  const { id, members, me, today, name } = useGroup();
+  const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
@@ -40,15 +41,18 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
   const [matches, setMatches] = useState(() =>
-    initial?.photo ? candidates(posts, today, me.id).map(post => post.id) : []);
-  const [erase, setErase] = useState(false);
+    initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
+  const [shares, setShares] = useState<Record<string, boolean>>({});
+  const [erase, setErase] = useState<"workout" | "private">();
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const { save, recovery } = useSubmit(posts, onSaved, onDeleted);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const match = posts.find(post => post.id === matches[0]);
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
-  const names = (ids: string[]) => namesOf(participants(ids.filter(id => id !== me.id), members), locale);
-  const omitted = match && names(missingCompanions(match, draft, me.id));
+  const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
+  const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -57,7 +61,9 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     try {
       await action();
     } catch (err) {
-      if (err instanceof RequestError && err.code === "same_day") {
+      if (err instanceof RequestError && err.code === "private_note") {
+        setErase("private");
+      } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
         router.refresh();
       } else setError(failure(err, image));
@@ -68,18 +74,30 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
 
   function submit(next: Draft, target?: Post) {
     return run(async () => {
-      const saved = target
-        ? await joinWorkout(id, target.id, next.photo, next.once, next.note, me.id)
-        : post ? await editWorkout(id, post.id, changes(post, me.id, next), me.id)
-          : await saveWorkout(id, next, me.id);
-      onSaved(saved, next.photo);
+      if (!post) return save(next, target);
+      const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
+      if (removal === "photo" && privateNote(post, me.id, next)) {
+        setErase("private");
+        return;
+      }
+      const saved = await editWorkout(id, post.id, {
+        ...changes(post, me.id, next, removal),
+        shares: Object.keys(shares).length ? shares : undefined,
+      }, me.id);
+      if (saved) onSaved(saved, removal ? null : next.photo);
+      else onDeleted();
     });
   }
 
+  const retry = recovery(busy, run);
+  if (retry) return retry;
+
   function back() {
     setError("");
-    if (erase) setErase(false);
-    else if (match) setMatches([]);
+    if (erase) {
+      if (erase === "private") setRemovePhoto(false);
+      setErase(undefined);
+    } else if (match) setMatches([]);
     else onBack(draft);
   }
 
@@ -87,14 +105,20 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       <b>{name}</b>
-      {post?.mine && !erase && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase(true)}/>}
+      {post?.mine && !erase && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
     </div>
     {post && !post.mine ? <>
       <div className={s.preview}><Photo photo={original}/></div>
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       <Button onClick={() => run(async () => {
-        onSaved(await editWorkout(id, post.id, { note: draft.note ?? "" }, me.id), null);
+        const saved = await editWorkout(id, post.id, { note: draft.note ?? "" }, me.id);
+        if (saved) onSaved(saved, null);
+        else onDeleted();
       })}>{t.save}</Button>
+    </> : erase === "private" ? <>
+      <h2 role="alert">{c.privateNote}</h2>
+      <Button onClick={() => submit(draft)}>{c.removeBoth}</Button>
+      <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
       <Button onClick={() => run(async () => {
@@ -106,7 +130,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {preview && <div className={s.preview}><Photo photo={preview}/></div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(names(match.people), nameOf(match.type))}</p>
+      <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
       <h2>{c.same}</h2>
       <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {
@@ -118,8 +142,16 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       }}>{c.different}</Button>
     </> : <>
       <Picker draft={draft} update={update} original={post?.type}
-        photo={original} locked={!!original?.seenBy.length && !draft.photo}
-        replace={file => run(async () => update({ ...draft, photo: await shrink(file) }), true)}
+        photo={removePhoto ? undefined : original}
+        onRemove={original && !removePhoto ? () => {
+          update({ ...draft, photo: null });
+          setRemovePhoto(true);
+        } : undefined}
+        locked={!!original?.seenBy.length && !draft.photo}
+        replace={file => run(async () => {
+          update({ ...draft, photo: await shrink(file) });
+          setRemovePhoto(false);
+        }, true)}
         choose={type => {
           const next = { ...draft, type };
           update(next);
@@ -128,7 +160,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           if (options.length) setMatches(options.map(post => post.id));
           else void submit(next);
         }}/>
-      {post && <AlsoShare postId={post.id}/>}
+      {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
       {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
     </>}
     {busy && <span role="status">{c.saving}</span>}

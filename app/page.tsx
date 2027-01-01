@@ -1,7 +1,12 @@
+import { invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import Loading from "@/app/loading";
+import { linkMetadata } from "@/lib/preview";
+import { DepartureUndo } from "@/components/groups/undo";
+import { receipt } from "./g/[group]/admin/changes";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -24,9 +29,19 @@ import { HOME_GROUP } from "@/lib/state";
 import { text } from "@/lib/text";
 import { today } from "@/lib/today";
 
+export async function generateMetadata({ searchParams }: PageProps<"/">) {
+  const { group, grupo, returnTo } = await searchParams;
+  if (group || grupo) return linkMetadata("group");
+  if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
+  return {};
+}
+
 async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const account = await currentAccount();
+  const change = account && typeof params.undo === "string" ? receipt(account.state, params.undo) : null;
+  const notice = change && change.email === account?.email
+    ? <DepartureUndo token={change.token} /> : null;
   const linked = params.group ?? params.grupo;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
@@ -36,10 +51,11 @@ async function Home({ searchParams }: PageProps<"/">) {
   if (!account && user && !choose) {
     const state = user.state;
     const owner = state.people.find(p => p.email?.toLowerCase() === user.email);
-    const group = groupsOf(state, user.email)[0];
+    const group = invitation(state, user.email, path);
+    if (!group) return <Entry email={user.email} denied choose={false} error={false} path={path} />;
     if (owner && group) {
       const member = membersOf(state, group.id).find(m => m.id === owner.id)!;
-      const count = countFor(state.workouts, owner.id);
+      const count = group.count;
       const t = text[(await preferences()).language].person;
       const photo = owner.photo ?? (!owner.joined && user.picture);
       return <main className={styles.page}>
@@ -63,7 +79,7 @@ async function Home({ searchParams }: PageProps<"/">) {
   const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.deleted && !group.admins.length) : undefined;
   if (account && !choose) {
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
-      return <UndoProvider><Management id={home.id} /></UndoProvider>;
+      return <Management id={home.id} />;
     }
     const target = linked ? groups.find(group => group.id === linked)
       : params.groups ? null : soleGroup(groups, home);
@@ -74,9 +90,9 @@ async function Home({ searchParams }: PageProps<"/">) {
       title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <>{account?.person && !groups.length &&
+    return <>{notice}{account?.person && !groups.length &&
       <Link className={styles.action} href="/historial">{text[(await preferences()).language].person.past}</Link>}
-      <Entry email={account?.email} groupLink={!!linked} denied={!!linked}
+      <Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined} denied={!!linked}
       choose={choose} error={params.error === "login"} path={path} /></>;
   }
   const { language } = await preferences();
@@ -84,6 +100,7 @@ async function Home({ searchParams }: PageProps<"/">) {
   const year = (await today()).slice(0, 4);
   return (
     <main className={styles.page}>
+      {notice}
       <div className={styles.row}><h1>{t.title}</h1><SignOut /></div>
       <p>{account.email}</p>
       {account.person && <Link href="/historial">{text[language].person.past}</Link>}
@@ -105,5 +122,5 @@ async function Home({ searchParams }: PageProps<"/">) {
 }
 
 export default function Page(props: PageProps<"/">) {
-  return <Suspense fallback={null}><Home {...props} /></Suspense>;
+  return <Suspense fallback={<Loading />}><UndoProvider><Home {...props} /></UndoProvider></Suspense>;
 }

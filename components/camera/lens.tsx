@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { CameraOff, ImagePlus } from "lucide-react";
+import { CameraOff, Image } from "lucide-react";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { crop } from "./crop";
 import s from "./screen.module.css";
 
 export function Lens({ onPhoto, busy, children }: {
-  onPhoto: (file: Blob | null) => void;
+  onPhoto: (file: () => Promise<Blob | null>) => void;
   busy: boolean;
   children: ReactNode;
 }) {
@@ -20,7 +20,6 @@ export function Lens({ onPhoto, busy, children }: {
 
   useEffect(() => {
     const element = video.current!;
-    const phone = matchMedia("(width < 900px)");
     let active = true;
     let stream: MediaStream | undefined;
     let generation = 0;
@@ -31,7 +30,7 @@ export function Lens({ onPhoto, busy, children }: {
     }
     async function start() {
       stop();
-      if (!phone.matches || document.hidden) return;
+      if (document.hidden) return;
       const current = generation;
       try {
         if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
@@ -59,12 +58,10 @@ export function Lens({ onPhoto, busy, children }: {
       }
     }
     void start();
-    phone.addEventListener("change", start);
     document.addEventListener("visibilitychange", start);
     return () => {
       active = false;
       stop();
-      phone.removeEventListener("change", start);
       document.removeEventListener("visibilitychange", start);
     };
   }, [enabled]);
@@ -73,36 +70,43 @@ export function Lens({ onPhoto, busy, children }: {
     if (mode === "first") return setEnabled(true);
     const source = video.current!;
     if (mode !== "live" || !source.videoWidth) return native.current?.click();
-    const canvas = document.createElement("canvas");
-    const { width, height } = source.getBoundingClientRect();
-    const context = canvas.getContext("2d");
-    if (!width || !height || !context) return native.current?.click();
-    const frame = crop(source.videoWidth, source.videoHeight, width, height);
-    canvas.width = Math.round(frame[2]);
-    canvas.height = Math.round(frame[3]);
-    context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(blob => blob ? onPhoto(blob) : native.current?.click(), "image/jpeg", 0.95);
+    onPhoto(async () => {
+      const canvas = document.createElement("canvas");
+      const { width, height } = source.getBoundingClientRect();
+      const context = canvas.getContext("2d");
+      if (!width || !height || !context) throw new Error();
+      const frame = crop(source.videoWidth, source.videoHeight, width, height);
+      canvas.width = Math.round(frame[2]);
+      canvas.height = Math.round(frame[3]);
+      context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
+      return new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/jpeg", 0.95);
+      });
+    });
   }
 
   function select(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file) onPhoto(file);
+    if (file) onPhoto(async () => file);
   }
 
   return <>
     <div className={s.lens}>
-      <video ref={video} muted playsInline aria-hidden />
+      <div className={s.scene}><video ref={video} muted playsInline aria-hidden /></div>
       <div className={s.frame}><i/><i/><i/><i/></div>
-      {mode === "first" && <Button onClick={shoot}>{c.enable}</Button>}
+      {mode === "first" && !busy && <Button className={s.enable} kind="quiet" onClick={shoot}>{c.enable}</Button>}
       {mode === "blocked" && <p>{c.blocked}</p>}
     </div>
     <div className={s.controls}>
       {children}
       <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
       <div>
-        <IconButton label={c.upload} icon={ImagePlus} disabled={busy} onClick={() => upload.current?.click()}/>
-        <IconButton label={c.none} icon={CameraOff} disabled={busy} onClick={() => onPhoto(null)}/>
+        <IconButton label={c.upload} icon={Image} disabled={busy} onClick={() => upload.current?.click()}/>
+        <button className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
+          <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+          {c.none}
+        </button>
       </div>
       <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
       <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>

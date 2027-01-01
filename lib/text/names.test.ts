@@ -1,3 +1,4 @@
+import { camera } from "./camera";
 import { expect, it } from "vitest";
 import { namesOf } from "./names";
 
@@ -11,4 +12,13 @@ it("lists two people and counts all companions for larger groups", () => {
   expect(namesOf(people, "es-UY")).toBe("Ana y 3 más");
   expect(namesOf(people, "en-US")).toBe("Ana and 3 more");
   expect(namesOf(people.slice(1), "es-UY", "Vos")).toBe("Vos y 3 más");
+});
+
+it("agrees with the people who already logged the workout", () => {
+  const { tagged, logged } = camera.es;
+  const pair = namesOf([{ name: "Vera Gil" }, { name: "Inés Mar" }], "es-UY");
+  expect(tagged(pair, "Gym", 2)).toBe("Vera Gil e Inés Mar ya te sumaron a Gym hoy.");
+  expect(logged(pair, "Gym", 2)).toBe("Vera Gil e Inés Mar ya registraron Gym hoy.");
+  expect(tagged("Vera", "Gym", 1)).toBe("Vera ya te sumó a Gym hoy.");
+  expect(logged("Vera", "Gym", 1)).toBe("Vera ya registró Gym hoy.");
 });

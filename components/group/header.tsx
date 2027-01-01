@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { enterGroup } from "@/app/g/[group]/admin/actions";
+import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
 import { Faces } from "../ui/faces";
 import { useText } from "../language";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
 import { Editor } from "../groups/editor";
-import { Panel, type GroupMenu } from "../groups/panel";
+import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
 function GroupName() {
   const { name, id, me } = useGroup();
   const { t } = useText();
+  const invited = pending(me);
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<"menu" | "create" | null>(null);
@@ -27,6 +30,7 @@ function GroupName() {
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
+      if (invited && await enterGroup(id)) throw new Error();
       const response = await fetch("/api/groups", { signal: controller.signal });
       if (!response.ok) throw new Error();
       const data: GroupMenu = await response.json();
@@ -41,7 +45,7 @@ function GroupName() {
       controller.abort();
       window.removeEventListener("online", refresh);
     };
-  }, [attempt]);
+  }, [attempt, id, invited]);
 
   if (menu === null) {
     return <button className={styles.trigger} aria-label={name + " · " + t.retry}
@@ -50,7 +54,7 @@ function GroupName() {
     </button>;
   }
   if (!menu || (!menu.creator && menu.groups.length === 1 && !menu.groups[0].admin)) {
-    return <strong className={styles.plain}>{name}</strong>;
+    return <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>;
   }
   return <>
     <button className={styles.trigger} aria-haspopup="dialog" aria-expanded={open !== null}
@@ -67,7 +71,7 @@ export function GroupHeader({ children }: { children?: ReactNode }) {
   const { t } = useText();
   return <header className={styles.header}>
     <div><GroupName key={me.id + ":" + id} /></div>
-    <Link className={styles.members} aria-label={t.groups.people} href={"/g/" + id + "/admin?view=people"}>
+    <Link className={styles.members} aria-label={t.groups.people} href={peopleHref(id)}>
       <Faces people={members} />
     </Link>
     {children}

@@ -16,8 +16,8 @@ import type { pastGroups } from "./history";
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
 
-function picture(row: Row) {
-  return row.photo ? "/historial/foto/" + encodeURIComponent(row.photo) : typePicture(row.type, []);
+function picture(row: Row, group: string) {
+  return row.photo ? "/historial/foto/" + encodeURIComponent(row.photo) : typePicture(row.type, [], group);
 }
 
 export function Past({ groups }: { groups: Groups }) {
@@ -41,7 +41,7 @@ export function Past({ groups }: { groups: Groups }) {
       <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>
       {g.rows.map(w => <button key={w.id} className={s.row}
         onClick={() => { select({ group: g.id, id: w.id }); fail(false); }}>
-        <Image unoptimized src={picture(w)} className={s.pic} width={48} height={48} alt="" />
+        <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
         <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
       </button>)}
       {removed === g.id && <p>{t.person.deleted}</p>}
@@ -86,7 +86,7 @@ export function Past({ groups }: { groups: Groups }) {
         <button className={s.row} disabled={busy} onClick={() => { confirm(true); fail(false); }}>{t.person.remove}</button>
         {error}
       </section>
-      <section><Image unoptimized src={picture(row)} className={s.cover} width={840} height={1100} alt={t.day.mine} /></section>
+      <section><Image unoptimized src={picture(row, group.id)} className={s.cover} width={840} height={1100} alt={t.day.mine} /></section>
     </div>
   </main>;
 }

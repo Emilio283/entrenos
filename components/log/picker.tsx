@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import Image from "next/image";
-import { Check, ImagePlus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
@@ -13,12 +14,13 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, photo, locked, original }: {
+export function Picker({ draft, update, choose, replace, photo, locked, original, onRemove }: {
   draft: Draft;
   update: (draft: Draft) => void;
   choose: (type: WorkoutType) => void;
   replace: (file: File) => void;
   photo?: PostPhoto;
+  onRemove?: () => void;
   locked: boolean;
   original?: WorkoutType;
 }) {
@@ -30,10 +32,13 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
   const { people } = draft;
   return <>
-    <button className={s.preview} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
-      <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
-      {!photo && !draft.photo && <span><ImagePlus size={22} strokeWidth={1.75} aria-hidden/></span>}
-    </button>
+    <div className={s.preview}>
+      <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
+        <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
+        {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
+      </button>
+      {onRemove && <IconButton className={s.remove} label={t.camera.removePhoto} icon={X} onClick={onRemove}/>}
+    </div>
     <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
       const file = event.target.files?.[0];
@@ -42,17 +47,17 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
     }}/>
     {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
     {others.length > 0 && <div className={s.people}>
-        <b>{t.camera.people}</b>
-        {others.map(person => {
-          const selected = people.includes(person.id);
-          return <button key={person.id} aria-label={person.name} aria-pressed={selected}
-            onClick={() => update({ ...draft, people: selected
-              ? people.filter(id => id !== person.id) : [...people, person.id] })}>
-            <Avatar person={person} size={40}/>
-            {selected && <Check size={16} strokeWidth={1.75} aria-hidden/>}
-          </button>;
-        })}
-      </div>}
+      <b>{t.camera.people}</b>
+      {others.map(person => {
+        const selected = people.includes(person.id);
+        return <button key={person.id} aria-label={person.name} aria-pressed={selected}
+          onClick={() => update({ ...draft, people: selected
+            ? people.filter(id => id !== person.id) : [...people, person.id] })}>
+          <Avatar person={person} size={34}/>
+          {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
+        </button>;
+      })}
+    </div>}
     <div className={s.types} onPointerDown={event => {
       if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
     }}>
