@@ -40,7 +40,7 @@ export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => v
           <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
             <Link href={"/g/" + group.id} replace onClick={() => closeForLink(close)} className={styles.switchGroup}
               aria-current={group.id === id ? "page" : undefined}>
-              <strong>{group.name}</strong>
+              <span>{group.name}</span>
               <span className={styles.faces}><Faces people={group.members} /></span>
             </Link>
             <Link href={group.admin ? "/g/" + group.id + "/admin" : peopleHref(group.id)}

@@ -23,10 +23,10 @@ export class RequestError extends Error {
 }
 
 type Api = {
-  saveWorkout: (groupId: string, draft: Draft) => Promise<Post>;
+  saveWorkout: (groupId: string, draft: Draft & { owner: string }) => Promise<Post>;
   editWorkout: (groupId: string, postId: string, changes: Changes) => Promise<Post>;
   removeWorkout: (groupId: string, postId: string) => Promise<void>;
-  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string) => Promise<Post>;
+  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, owner?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;
   rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
   openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
@@ -43,7 +43,7 @@ async function request(url: string, method: string, body?: FormData) {
   return response;
 }
 
-function fields({ photo, ...data }: Changes) {
+function fields({ photo, ...data }: Changes & { owner?: string }) {
   const body = new FormData();
   body.set("data", JSON.stringify(data));
   if (photo !== undefined) body.set("photo", photo ?? "");
@@ -65,8 +65,8 @@ export const {
   removeWorkout: async (group, id) => {
     await request(workouts(group, id), "DELETE");
   },
-  joinWorkout: async (group, id, photo, once, note) =>
-    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note }))).json(),
+  joinWorkout: async (group, id, photo, once, note, owner) =>
+    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note, owner }))).json(),
   leaveWorkout: async (group, id) => {
     await request(workouts(group, id) + "?leave", "POST");
   },
