@@ -1,0 +1,65 @@
+"use client";
+
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { Avatar } from "@/components/avatar";
+import { useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import { standings } from "@/lib/domain/gallery";
+import type { Post } from "@/lib/domain/posts";
+import type { Member, WorkoutType } from "@/lib/domain/types";
+import s from "../gallery/gallery.module.css";
+
+type Props = { posts: Post[]; member?: Member; year?: string };
+
+export function Year({ posts, member, year }: Props) {
+  const { members, me, id, today } = useGroup();
+  const { t, locale } = useText();
+  const [type, choose] = useState<WorkoutType>();
+  const list = useRef<HTMLOListElement>(null);
+  const period = year ?? today.slice(0,4);
+  const { rows, totals } = standings(member ? [member] : members, posts, period, type);
+  const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
+  const label = (key?: WorkoutType) => key ? t.types[key] : t.gallery.all;
+
+  function reorder(next?: WorkoutType) {
+    choose(next);
+    if (!list.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const items = Array.from(list.current.children);
+    const tops = items.map(el => el.getBoundingClientRect().top);
+    requestAnimationFrame(() => items.forEach((el,i) => {
+      const delta = tops[i] - el.getBoundingClientRect().top;
+      el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], 240);
+    }));
+  }
+
+  if (member) return <section>
+    <h2>{t.byType}</h2>
+    {totals.map(({type,count}) => <div key={type} className={s.stat}>
+      <div className={s.row}>{label(type)}<b>{count.toLocaleString(locale)}</b></div>
+      <i style={{width: count * 100 / (totals[0].count || 1) + "%"}} />
+    </div>)}
+  </section>;
+
+  return <section className={s.year}>
+    <div className={s.row}><h2>{t.gallery.year}</h2><small>{period}</small></div>
+    <div className={s.race}>
+      <div className={s.options}>
+        {options.map(option => <button key={option.type ?? "all"} aria-pressed={option.type === type}
+          onClick={() => reorder(option.type)}>
+          {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
+        </button>)}
+      </div>
+      <ol ref={list} aria-label={label(type)}>
+        {rows.map(({person,count,place}) => <li key={person.id} value={place}>
+          <Link href={`/g/${id}/personas/${person.id}`} className={me.id === person.id ? s.self : undefined}>
+            <Avatar person={person} size={30} />
+            <span>{person.name}</span>
+            <div><i style={{width: count * 100 / (rows[0].count || 1) + "%"}} /></div>
+            <b>{count.toLocaleString(locale)}</b>
+          </Link>
+        </li>)}
+      </ol>
+    </div>
+  </section>;
+}
