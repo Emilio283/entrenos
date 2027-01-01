@@ -1,3 +1,4 @@
+import { ProfileQuery } from "../gallery/profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { Profile } from "./profile";
@@ -22,9 +23,11 @@ it("uses the selected year for place and count without offering photo changes fo
   };
   members.push(friend);
   try {
-    const html = render(<Profile member={friend} posts={[post]} year="2026" />);
+    const html = render(<ProfileQuery value="month=2026-10&gallery=2026-11">
+      <Profile member={friend} posts={[post]} year="2026" />
+    </ProfileQuery>);
     expect(html).toContain("Rank 1 of 2");
-    expect(html).toContain("/g/club/personas/me");
+    expect(html).toContain("/g/club/personas/me?month=2026-10&amp;gallery=2026-11");
     expect(html).not.toContain("Change profile photo");
     expect(render(<Profile member={friend} posts={[post]} year="2027" />)).not.toContain("Rank");
   } finally {

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { SignOut } from "@/components/entry/sign-out";
+import { LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useText } from "@/components/language";
 import { setPreferences } from "@/lib/client/preferences";
 import type { Theme } from "@/lib/domain/types";
@@ -48,6 +49,13 @@ export function Account({ email, theme }: { email: string; theme: Theme | null }
       </select>
     </label>
     {failed && <p role="alert">{t.saveFailed}</p>}
-    <footer><span>{email}</span><SignOut /></footer>
+    <footer>
+      <span>{email}</span>
+      <form action="/api/auth/logout" method="post">
+        <Button kind="quiet" type="submit">
+          <LogOut aria-hidden size={22} strokeWidth={1.75} />{t.logout}
+        </Button>
+      </form>
+    </footer>
   </section>;
 }
