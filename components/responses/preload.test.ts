@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { preloadThreads, type Threads } from "./use-thread";
+import { afterReadFailure, feedSummary, preloadThreads, type Threads } from "./use-thread";
 
 const post = (id: string, once = false): Post => ({
   id, people: ["a"], mine: false, type: "gym", date: "", createdAt: "", notes: [],
@@ -28,4 +28,28 @@ it("preloads only adjacent public threads, never a mixed or one-time post", asyn
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("groups simultaneous feed reads per account and group without caching across refreshes", async () => {
+  const fetcher = vi.fn(async (url: string) => Response.json(Object.fromEntries(
+    new URL(url, "https://example.test").searchParams.getAll("post").map(id => [id, { count: Number(id) }])
+  )));
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    const reads = Array.from({ length: 12 }, (_, i) => feedSummary("g", "a", String(i)));
+    expect((await Promise.all(reads)).map(item => item.count)).toEqual(Array.from({ length: 12 }, (_, i) => i));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await Promise.all([feedSummary("g", "a", "1"), feedSummary("h", "a", "1"), feedSummary("g", "b", "1")]);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("retains the thread on transient failures but clears it on loss of access", () => {
+  const thread = { count: 0, comments: [], reactions: [] };
+  expect(afterReadFailure(thread, new TypeError())).toBe(thread);
+  expect(afterReadFailure(thread, new Response(null, { status: 503 }))).toBe(thread);
+  for (const status of [401, 403, 404])
+    expect(afterReadFailure(thread, new Response(null, { status }))).toBeUndefined();
 });

@@ -93,7 +93,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--unread, var(--gold));
+  background: var(--unread, #e18a00);
 }
 
 .list small { display: block; margin-top: 4px; font-size: 13px; color: var(--secondary-text); }

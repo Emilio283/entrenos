@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { responses } from "@/lib/text/responses";
 import { when } from "./bell";
 
 it("uses elapsed time across midnight until the event is two days old", () => {
@@ -11,4 +12,9 @@ it("uses elapsed time across midnight until the event is two days old", () => {
   expect(label(1440)).toBe("ayer");
   expect(label(2879)).toBe("ayer");
   expect(label(2880)).toBe(new Date(+now - 2880 * 60000).toLocaleDateString("es-UY", { day: "numeric", month: "short" }));
+});
+
+it("uses singular English for one additional reaction", () => {
+  expect(responses.en.reacted("gym", "1")).toContain("and 1 other reacted");
+  expect(responses.en.reacted("gym", "2")).toContain("and 2 others reacted");
 });

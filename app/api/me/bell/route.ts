@@ -10,7 +10,7 @@ async function bell(mark: boolean) {
   const forbidden = () => new Response(null, { status: 403 });
   if (!person || !groupsOf(state, email).length) return forbidden();
   const headers = { "Cache-Control": "private, no-store" };
-  if (!mark) return Response.json(inbox(state, email, person.id), { headers });
+  if (!mark) return Response.json({ unread: inbox(state, email, person.id).unread }, { headers });
   const at = new Date().toISOString();
   let snapshot: ReturnType<typeof inbox> | undefined;
   await updateState(current => {
