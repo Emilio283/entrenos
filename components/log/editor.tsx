@@ -37,6 +37,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   });
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id) : []);
+  const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,9 +64,10 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     return run(async () => {
       const saved = target
         ? await joinWorkout(id, target.id, next.photo, next.once)
-        : post ? await editWorkout(id, post.id, changes(post, me.id, next))
+        : post ? await editWorkout(id, post.id, { ...changes(post, me.id, next), shares })
           : await saveWorkout(id, next);
-      onSaved(saved, next.photo);
+      if (saved) onSaved(saved, next.photo);
+      else onDeleted();
     });
   }
 
@@ -111,7 +113,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           if (options.length) setMatches(options);
           else void submit(next);
         }}/>
-      {post && <AlsoShare postId={post.id}/>}
+      {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
       {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
     </>}
     {busy && <span role="status">{c.saving}</span>}

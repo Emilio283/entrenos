@@ -71,21 +71,22 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
   function update(changes: Partial<Draft>) {
     const next = { ...draft, ...changes };
     setDrafts(drafts.map((value, index) => index === selected ? next : value));
-    if ("sentence" in changes || ("line" in changes && !next.pinned)) return;
-    const save = () => persist(group.id, post, next, () => setError(t.saveFailed));
+    if ("photo" in changes || "list" in changes) {
+      void persist(group.id, post, { photo: changes.photo, list: changes.list }, t.saveFailed);
+      return;
+    }
+    if (!("pinned" in changes) && !("line" in changes && next.pinned)) return;
     window.clearTimeout(timer.current);
-    delayed.current = null;
-    if ("line" in changes) {
-      timer.current = window.setTimeout(() => {
-        delayed.current = null;
-        save();
-      }, 400);
-      delayed.current = () => {
-        window.clearTimeout(timer.current);
-        delayed.current = null;
-        save();
-      };
-    } else save();
+    const save = () => {
+      window.clearTimeout(timer.current);
+      delayed.current = null;
+      void persist(group.id, post, { line: next.pinned ? next.line : "" }, t.saveFailed);
+    };
+    if ("pinned" in changes) save();
+    else {
+      delayed.current = save;
+      timer.current = window.setTimeout(save, 400);
+    }
   }
 
   async function confirm() {

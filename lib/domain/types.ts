@@ -49,6 +49,7 @@ export type Photo = {
   by: string;
   once: boolean;
   seenBy: string[];
+  exhaustedIn?: string[];
 };
 
 export type Note = {

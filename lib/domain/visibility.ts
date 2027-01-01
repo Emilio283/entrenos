@@ -39,14 +39,17 @@ export function workoutsIn(state: State, groupId: string): Workout[] {
     if (!share) return [];
     const people = workout.people.filter(visible);
     if (!people.length) return [];
+    const hidden = new Set(workout.photos
+      .filter(photo => photo.exhaustedIn && !photo.exhaustedIn.includes(groupId))
+      .map(photo => photo.by));
     return [{
       ...workout,
       people,
-      notes: workout.notes.filter(note => people.includes(note.by)),
+      notes: workout.notes.filter(note => people.includes(note.by) && !hidden.has(note.by)),
       createdBy: author(workout.createdBy),
       shares: [{ group: groupId, by: author(share.by) }],
       photos: workout.photos
-        .filter((photo) => visible(photo.by))
+        .filter(photo => visible(photo.by) && !hidden.has(photo.by))
         .map((photo) => ({ ...photo, seenBy: photo.seenBy.filter(visible) })),
     }];
   });

@@ -1,5 +1,6 @@
 import { canLog } from "@/lib/domain/group-types";
 import { checkMembership, memberRoute } from "@/lib/access";
+import { changeShares, ShareError } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo } from "@/lib/domain/types";
 import { workoutsIn } from "@/lib/domain/visibility";
@@ -26,6 +27,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
       const by = me.id;
       const email = state.people.find(p => p.id === by)!.email!.toLowerCase();
       if (action === "edit" && data.people !== undefined) fail("invalid");
+      if (data.shares && action !== "edit") fail("invalid");
       const date = action === "save" ? await today() : "";
       const createdAt = new Date().toISOString();
       const photo = data.bytes ? {
@@ -66,7 +68,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
         if (action === "join") {
           if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);
           workouts = joinWorkout(list, old.id, [by], photo);
-        } else if (action === "edit" && data.note !== undefined && data.type === undefined &&
+        } else if (action === "edit" && !data.shares && data.note !== undefined && data.type === undefined &&
           data.add === undefined && data.remove === undefined && data.once === undefined && data.bytes === undefined) {
           if (!old.people.includes(by)) fail("forbidden", 403);
           workouts = list;
@@ -90,7 +92,8 @@ export function mutate(request: Request, group: string, action: Action, target?:
         }
         const kept = workouts.find(w => w.id === id)?.photos ?? [];
         removed = old.photos.filter(p => !kept.some(k => k.id === p.id));
-        return workouts === list ? current : { ...current, workouts };
+        const next = workouts === list ? current : { ...current, workouts };
+        return data.shares ? changeShares(next, group, old.id, by, data.shares) : next;
       }
 
       const preview = change(state);
@@ -107,8 +110,9 @@ export function mutate(request: Request, group: string, action: Action, target?:
       if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;
       await Promise.all(removed.map(discard));
       if (action === "remove" || action === "leave") return new Response(null, { status: 204 });
-      return Response.json(postsIn(result, group, by).find(post => post.id === id));
+      return Response.json(postsIn(result, group, by).find(post => post.id === id) ?? null);
     } catch (error) {
+      if (error instanceof ShareError) return Response.json({ error: "forbidden" }, { status: 403 });
       if (error instanceof Response) return error;
       if (error instanceof SyntaxError) return Response.json({ error: "invalid" }, { status: 400 });
       if (error instanceof Error && error.message === "seen")
