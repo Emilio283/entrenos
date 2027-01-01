@@ -231,14 +231,14 @@ test("claiming with a legacy profile remaps admin rights in other groups", async
 
 test("creation and pasted invitations are atomic and case insensitive", async () => {
   vi.stubEnv("GROUP_CREATORS", email);
-  expect((await create(request({ name: "Two", emails: "new@gmail.com; bad" }))).status).toBe(400);
+  expect((await create(request({ name: "Two", emails: "sample-new@gmail.com; bad" }))).status).toBe(400);
   expect(state.groups).toHaveLength(1);
-  const emails = "Bee@gmail.com, b@example.test;\n BEE@gmail.com";
+  const emails = "Sample-Bee@gmail.com, b@example.test;\n SAMPLE-BEE@gmail.com";
   expect((await create(request({ name: "Two", emails }))).ok).toBe(true);
   expect(state.groups[1].people.map(p => p.name)).toEqual(["a", "bee", "b"]);
-  expect((await POST(request({ emails: "extra@gmail.com b@example.test" }), context)).status).toBe(400);
+  expect((await POST(request({ emails: "sample-extra@gmail.com b@example.test" }), context)).status).toBe(400);
   expect(state.people).toHaveLength(3);
-  expect((await POST(request({ emails: "extra@gmail.com another@gmail.com" }), context)).ok).toBe(true);
+  expect((await POST(request({ emails: "sample-extra@gmail.com sample-another@gmail.com" }), context)).ok).toBe(true);
   expect(state.groups[0].people).toHaveLength(4);
   expect((await rename(request({ name: "TWO" }), context)).status).toBe(400);
 });
@@ -276,7 +276,7 @@ test("leaving and rejoining restores the local name, count and gallery without t
   expect(await changeRole("g", "b", "leave")).toBeNull();
   expect(postsIn(state, "g", "a")).toEqual(posts);
   expect(ranking(historyOf(state, "g"), posts).at(-1)?.count).toBe(1);
-  expect((await POST(request({ emails: "other@gmail.com" }), context)).status).toBe(403);
+  expect((await POST(request({ emails: "sample-other@gmail.com" }), context)).status).toBe(403);
   vi.mocked(getSession).mockResolvedValue({ email });
   expect((await POST(request({ emails: "b@example.test" }), context)).ok).toBe(true);
   expect(membersOf(state, "g")[1].name).toBe("Bee");
