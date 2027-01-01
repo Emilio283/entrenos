@@ -21,7 +21,6 @@ const es = {
   remove: "Sacar de este grupo",
   locked: "Único grupo",
   required: "Alguien perdería acceso al entreno",
-  more: (first: string, n: string) => first+" y "+n+" más",
   sentence: (me: string, type: string, others: string) =>
     me+" sumó "+type+(others ? " con "+others : "")+" 💪",
 };
@@ -49,7 +48,6 @@ const en: typeof es = {
   remove: "Remove from this group",
   locked: "Only group",
   required: "Someone would lose access to the workout",
-  more: (first, n) => first+" and "+n+" more",
   sentence: (me, type, others) => me+" logged "+type+(others ? " with "+others : "")+" 💪",
 };
 

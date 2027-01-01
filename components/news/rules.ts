@@ -11,8 +11,12 @@ export function storyPosts(posts: Post[], ids: string[]) {
   return ids.flatMap(id => current.get(id) ?? []);
 }
 
-export function editable(posts: Post[], id?: string) {
-  return posts.find(post => post.mine && post.id === id);
+export function canEdit(post: Post, me: string) {
+  return post.mine || post.photos.some(photo => photo.by === me);
+}
+
+export function editable(posts: Post[], me: string, id?: string | null) {
+  return posts.find(post => post.id === id && canEdit(post, me));
 }
 
 const photoKey = (id: string) => `photo:${id}`;

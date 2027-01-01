@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
+import { ParticipantNames } from "@/components/group/participant-names";
+import { participants } from "@/components/group/people";
+import { frames } from "@/components/viewer/story";
+import { Caption } from "@/components/post/caption";
 import type { ReactNode } from "react";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
-import { useText } from "@/components/language";
 import { canAttach, freshPhoto } from "@/components/news/rules";
 import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { Attach } from "./attach";
-import { useDates } from "./date";
-import { frames } from "@/components/viewer/story";
+import { FreshDot, useDates } from "./date";
 import s from "./day.module.css";
 
 type Props = {
@@ -41,36 +42,19 @@ function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "f
 }
 
 export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
-  const { id, me, history } = useGroup();
+  const { me, history } = useGroup();
   const { nameOf } = useTypes();
-  const { t } = useText();
-  const { stamp, time } = useDates(timeZone);
-  const people = post.people.flatMap(pid => history.filter(person => person.id === pid));
-  const names = t.day.byline(people.map(person => person.name));
+  const { time } = useDates(timeZone);
+  const people = participants(post.people, history);
   const type = nameOf(post.type);
-  const faces = <Faces people={people} />;
   const tiles = frames(post);
-  const written = tiles.some(tile => tile.note?.trim() || !tile.photo);
-  const overlayTime = !written && !tiles.some(tile => tile.photo?.once);
-  const timestamp = (
-    <time dateTime={post.createdAt} className={overlayTime ? s.stamp : undefined}>
-      {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}
-    </time>
-  );
   return (
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
-        {faces}
-        <div className={s.names}>
-          {names.map((name, index) => {
-            const person = people[index];
-            if (person.left || (index === 1 && people.length > 2)) return <span key={person.id}>{name}</span>;
-            return <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>
-              {name}
-            </Link>;
-          })}
-        </div>
-        <small>{type}{written && <> · {timestamp}</>}</small>
+        <Faces people={people} />
+        <div className={s.names}><ParticipantNames people={people} /></div>
+        {fresh && <FreshDot />}
+        <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>
         <PostMenu post={post} onEdit={onEdit} />
       </div>
       <div className={s.media}>
@@ -81,12 +65,11 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
             <button key={id ?? post.id} className={s.tile} data-default={!photo}
               onClick={() => open(id)}>
               <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
-              {(note?.trim() || !photo) && <span className={s.caption}><span>{note?.trim() || type}</span></span>}
+              <Caption text={note || (!photo ? type : undefined)} large={!photo} />
             </button>
           ))}
-          {overlayTime && timestamp}
         </div>
-        {canAttach(post, me.id) && <Attach key={me.id} postId={post.id} />}
+        {canAttach(post, me.id) && <Attach key={me.id} post={post} />}
       </div>
       {children}
     </article>

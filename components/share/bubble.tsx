@@ -18,14 +18,21 @@ type Props = {
 export function Bubble({ group, draft, link, image, update }: Props) {
   const copy = useText().t.share;
   const field = useRef<HTMLTextAreaElement>(null);
+  const line = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const edited = draft.sentence !== group.sentence;
 
   useLayoutEffect(() => {
     const input = field.current!;
     function fit() {
-      input.style.height = "auto";
-      input.style.height = input.scrollHeight+"px";
+      for (const area of [input, line.current]) {
+        if (!area) continue;
+        area.style.height = "auto";
+        const height = area.scrollHeight;
+        area.style.height = height+"px";
+        if (area === line.current) area.parentElement!.parentElement!.style.setProperty("--growth", Math.max(0, height - 44)+"px");
+        if (document.activeElement === area) area.scrollIntoView({ block: "nearest" });
+      }
       const compact = list.current;
       if (!compact || group.list.includes("\n")) return;
       for (let size = window.matchMedia("(max-width: 600px)").matches ? 13 : 14; size >= 10; size -= 0.5) {
@@ -37,7 +44,7 @@ export function Bubble({ group, draft, link, image, update }: Props) {
     const observer = new ResizeObserver(fit);
     observer.observe(input.parentElement!);
     return () => observer.disconnect();
-  }, [draft.sentence, draft.list, group, edited]);
+  }, [draft.sentence, draft.line, draft.list, group, edited]);
 
   function restore(part: "photo" | "list") {
     return <button className={s.restore} type="button" onClick={() => update({ [part]: true })}>
@@ -58,12 +65,12 @@ export function Bubble({ group, draft, link, image, update }: Props) {
         field.current?.focus();
       }} />}
     </div>
-    <div className={s.row}>
-      <input aria-label={copy.line} placeholder={copy.placeholder} value={draft.line}
+    {!group.once && <div className={s.row}>
+      <textarea ref={line} rows={1} className={s.line} aria-label={copy.line} placeholder={copy.placeholder} value={draft.line}
         onChange={event => update({ line: limitLine(event.target.value) })} />
       <IconButton label={copy.pin} icon={Pin} aria-pressed={draft.pinned}
         onClick={() => update({ pinned: !draft.pinned })} />
-    </div>
+    </div>}
     {draft.list ? <div className={s.ranking}>
       <div ref={list} data-short={!group.list.includes("\n")}>{group.list}</div>
       <IconButton icon={Minus} label={copy.noList} onClick={() => update({ list: false })} />

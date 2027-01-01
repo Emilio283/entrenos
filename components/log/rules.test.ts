@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Post } from "../../lib/domain/posts";
-import { candidates, changes, committed, missingCompanions, pickerTypes, previewPhoto, privateNote } from "./rules";
+import { candidates, changes, committed, missingCompanions, pickerTypes, previewPhoto, notePreview, privateNote } from "./rules";
 
 const post: Post = {
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
@@ -54,6 +54,20 @@ test("prefer my protected cover over another photo and use type artwork only for
   expect(previewPhoto([own, regular], "other")).toBe(regular);
   expect(previewPhoto([own], "other")).toBe(own);
   expect(previewPhoto([], "me")).toBeUndefined();
+});
+
+test("note edits only send my changed text, including clearing it", () => {
+  const shared = { ...post, notes: [{ by: "friend", text: "other" }, { by: "me", text: "mine" }] };
+  expect(changes(shared, "me", { ...draft, note: "mine" })).toEqual({});
+  expect(changes(shared, "me", { ...draft, note: "" })).toEqual({ note: "" });
+});
+
+test("a clipped note has one ellipsis and keeps complete emoji", () => {
+  const fits = (value: string) => value.length <= 10;
+  expect(notePreview("Listo. ... seguimos", fits)).toBe("Listo…");
+  expect(notePreview("Listo… seguimos", value => value.length <= 8)).toBe("Listo…");
+  expect(notePreview("Listo 👩🏽‍🚀 hoy", fits)).toBe("Listo…");
+  expect(notePreview("Listo.", fits)).toBe("Listo.");
 });
 
 test("only confirmed removal clears the private text alongside the photo", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
@@ -126,10 +126,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       <div className={styles.byline}>
         <Faces people={people} />
         <div className={styles.names} key={`names:${post.id}`}>
-          {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
-            <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
-              replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
-          ))}
+          <ParticipantNames people={people} onNavigate={() => closeForLink(onClose)} />
         </div>
         <small>{nameOf(post.type)}</small>
         <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose}

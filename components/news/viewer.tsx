@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
 import { Sheet } from "@/components/ui/sheet";
@@ -20,7 +21,8 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   const { news } = useNews(posts);
   const [story, setStory] = useState<Story>();
   const [editing, setEditing] = useState<string>();
-  const current = editable(posts, editing);
+  const { me } = useGroup();
+  const current = editable(posts, me.id, editing);
   const open: OpenStory = ({ posts, start }) => setStory({ ids: posts.map(post => post.id), start });
   const onEdit = edit ?? ((post: Post) => setEditing(post.id));
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { receipt } from "@/lib/domain/share";
 import { AlsoShare } from "@/components/share/also-share";
@@ -12,7 +12,7 @@ import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
 import { Faces } from "@/components/ui/faces";
-import { previewPhoto } from "./rules";
+import { notePreview, previewPhoto } from "./rules";
 import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
@@ -32,6 +32,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const { t, locale } = useText();
   const { nameOf, pictureOf } = useTypes();
   const people = moved ? source.people : participants(post.people, members);
+  const note = post.notes.find(n => n.by === me.id)?.text;
   const companions = people.filter(person => person.id !== me.id);
   const names = namesOf(companions, locale, t.camera.you);
   const photo = previewPhoto(post.photos, me.id);
@@ -41,12 +42,13 @@ export function Done({ post, file, posts, onEdit, onClose }: {
     if (moved) router.push("/g/"+encodeURIComponent(source.id)+"?edit="+encodeURIComponent(post.id));
     else onEdit();
   }
-  const Hero = post.mine ? "button" : "div";
+  const editable = post.mine || photo?.by === me.id;
+  const Hero = editable ? "button" : "div";
   return <WhatsApp key={post.id} post={post} source={source}>
     <main className={s.done}>
-      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={post.mine ? edit : undefined}>
+      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={editable ? edit : undefined}>
         <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
-        {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
+        {editable && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
         <span className={s.top}>
           <strong className={moved ? undefined : s.group}>{source?.name ?? name}</strong>
           {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
@@ -54,6 +56,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
         <span className={s.summary}>
           <span className={s.number}><FlipNumber value={total} tiles/></span>
           <strong>{nameOf(post.type)}</strong>
+          {note && <DoneNote text={note}/>}
           <span className={s.names}><Faces people={people} size={34}/>
             {names}
           </span>
@@ -66,4 +69,25 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       </div>
     </main>
   </WhatsApp>;
+}
+
+function DoneNote({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    function fit() {
+      node.textContent = notePreview(text, value => {
+        node.textContent = value;
+        return node.scrollHeight <= node.clientHeight;
+      });
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text]);
+  return <>
+    <span className="sr-only">{text}</span>
+    <span className={s.note} ref={ref} aria-hidden />
+  </>;
 }

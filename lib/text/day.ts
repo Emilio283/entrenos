@@ -1,9 +1,5 @@
-function byline(more: (count: number) => string) {
-  return (names: string[]) => names.length > 2 ? [names[0], more(names.length - 1)] : names;
-}
-
 const es = {
-  byline: byline(n => `y ${n.toLocaleString("es-UY")} más`),
+  fresh: "Nuevo",
   previous: "Día anterior",
   next: "Día siguiente",
   gallery: "Galería",
@@ -15,7 +11,7 @@ const es = {
 };
 
 const en: typeof es = {
-  byline: byline(n => `and ${n.toLocaleString("en-US")} more`),
+  fresh: "New",
   previous: "Previous day",
   next: "Next day",
   gallery: "Gallery",

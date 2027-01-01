@@ -136,6 +136,7 @@
   border-radius: 50%;
   background: var(--gold);
   color: var(--on-gold);
+  border-radius: 50%;
 }
 .types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .types button {
@@ -210,6 +211,9 @@
   font-size: 14px;
 }
 .hero[data-photo=true] .pencil { background-color: #15191e8c; color: inherit; }
+.hero[data-photo=true] .summary:has(.note) {
+  background: linear-gradient(transparent, #0009 40%, #000c);
+}
 .summary {
   position: relative;
   display: flex;
@@ -262,4 +266,31 @@
   .editor:has(textarea:focus) :is(.bar, .once, .people) { display: none; }
   .types { gap: 4px; }
   .types button { min-height: 44px; padding: 4px; }
+}
+.write small { padding-bottom: 12px; }
+.write { border-bottom: 1px solid var(--divider); gap: 4px; display: flex; align-items: end; color: var(--secondary-text); }
+.write textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--primary-text);
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+}
+.note {
+  width: 100%;
+  max-height: 2lh;
+  flex: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.22;
 }

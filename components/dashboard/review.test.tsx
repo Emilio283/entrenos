@@ -188,3 +188,18 @@ it("keeps participants and workout type after the last one-time photo was viewed
   expect(html).toContain("Gym");
   for (const id of post.people) expect(html).toContain(`href="/g/g/personas/${id}"`);
 });
+
+it("shows the public caption and leaves a closed participant's photo and note out of Hoy", () => {
+  const mixed = {
+    ...post,
+    photos: [post.photos[0], { ...post.photos[1], once: true }],
+    notes: [{ by: "0", text: "Public caption" }, { by: "1", text: "Hidden caption" }],
+  };
+  const html = feed([mixed], [mixed]);
+  expect(html).toContain("Public caption");
+  expect(html).not.toContain("Hidden caption");
+  expect(html).not.toContain("/api/photos/second");
+  expect(html).toContain("View once");
+  expect(html).toContain('class="sr-only">New ');
+  expect(html.match(/data-fresh="true"/g)).toHaveLength(3);
+});

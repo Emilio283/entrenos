@@ -8,6 +8,11 @@ import { IconButton } from "@/components/ui/icon-button";
 import { addDays } from "@/lib/data";
 import styles from "./day.module.css";
 
+export function FreshDot() {
+  const { t } = useText();
+  return <span className={styles.dot}><span className="sr-only">{t.day.fresh} </span></span>;
+}
+
 const subscribe = () => () => {};
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 

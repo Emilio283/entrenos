@@ -1,11 +1,10 @@
 import type { Member } from "@/lib/domain/types";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
-type StoryPost = Post & { notes?: { by: string; text: string }[] };
 type Slide = { post: Post; photo?: PostPhoto; id?: string; note?: string };
 
-export function frames(post: StoryPost): Slide[] {
-  const notes = new Map(post.notes?.map(note => [note.by, note.text]));
+export function frames(post: Post): Slide[] {
+  const notes = new Map(post.notes.map(note => [note.by, note.text.trim()]));
   const slides: Slide[] = post.photos.map(photo => {
     const note = notes.get(photo.by);
     notes.delete(photo.by);
@@ -15,7 +14,7 @@ export function frames(post: StoryPost): Slide[] {
   return slides.length ? slides : [{ post }];
 }
 
-export function slidesFor(posts: StoryPost[]) {
+export function slidesFor(posts: Post[]) {
   return posts.flatMap(frames);
 }
 
