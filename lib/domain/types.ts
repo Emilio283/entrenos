@@ -34,7 +34,7 @@ export type GroupType = {
 export type Group = {
   id: string;
   name: string;
-  adminEmail: string | null;
+  admins: string[];
   people: { id: string; name: string }[];
   types: GroupType[];
 };

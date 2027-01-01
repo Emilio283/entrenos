@@ -1,3 +1,4 @@
+import { changeRole } from "@/app/g/[group]/admin/actions";
 import { soleGroup } from "@/lib/domain/groups";
 import { standardTypes } from "@/lib/domain/group-types";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -26,7 +27,7 @@ beforeEach(() => {
     people: people.map(({ id }) => ({
       id, email: id + "@example.test", photo: null, joined: true, messages: {}, theme: null, language: null,
     })),
-    groups: [{ id: "g", name: "Group", adminEmail: email, people, types: standardTypes }],
+    groups: [{ id: "g", name: "Group", admins: ["a"], people, types: standardTypes }],
     workouts: [],
   };
   vi.mocked(getSession).mockResolvedValue({ email });
@@ -51,7 +52,7 @@ test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writ
 });
 
 test("guards admin and validates addresses", async () => {
-  expect((await DELETE(request(), context)).status).toBe(403);
+  expect((await DELETE(request(), context)).status).toBe(409);
   for (const address of ["B@example.test", "x@@a.test", "x@a..test"]) {
     expect((await POST(request({ name: "X", email: address }), context)).status).toBe(400);
   }
@@ -60,7 +61,7 @@ test("guards admin and validates addresses", async () => {
 
 test("rechecks admin on retry", async () => {
   vi.mocked(readState).mockResolvedValueOnce(state);
-  state = { ...state, groups: [{ ...state.groups[0], adminEmail: "b@example.test" }] };
+  state = { ...state, groups: [{ ...state.groups[0], admins: ["b"] }] };
   expect((await rename(request({ name: "New" }), context)).status).toBe(403);
 });
 
@@ -82,12 +83,13 @@ test("bootstrap creators can assign legacy accounts without membership", async (
   vi.stubEnv("GROUP_CREATORS", "owner@example.test");
   vi.mocked(getSession).mockResolvedValue({ email: "owner@example.test" });
   state.groups[0].id = "entrenos";
-  state.groups[0].adminEmail = null;
+  state.groups[0].admins = [];
   state.people[0].email = null;
   const params = Promise.resolve({ group: "entrenos", id: "a" });
   expect((await PATCH(request({ name: "Owner", originalEmail: null, email: "Owner@example.test" }), { params })).ok).toBe(true);
   expect(state.people[0].email).toBe("owner@example.test");
-  expect((await DELETE(request(), { params })).status).toBe(403);
+  expect(state.groups[0].admins).toEqual(["a"]);
+  expect((await DELETE(request(), { params })).status).toBe(409);
 });
 
 test("removal preserves history and revokes preferences for the last group", async () => {
@@ -104,7 +106,7 @@ test("removal preserves history and revokes preferences for the last group", asy
 
 test("group menu only includes memberships, faces and per-group permissions", async () => {
   const group = state.groups[0];
-  state.groups.push({ ...group, id: "other", adminEmail: "b@example.test" },
+  state.groups.push({ ...group, id: "other", admins: ["b"] },
     { ...group, id: "hidden", people: [group.people[1]] });
   const menu = await (await GET()).json();
   expect(menu.creator).toBe(false);
@@ -120,6 +122,7 @@ test("group menu only includes memberships, faces and per-group permissions", as
 test("new groups start with the standard workout types", async () => {
   vi.stubEnv("GROUP_CREATORS", email);
   await create(request({ name: "Two" }));
+  expect(state.groups[1].admins).toEqual(["a"]);
   expect(state.groups[1].types).toEqual(standardTypes);
 });
 
@@ -137,14 +140,74 @@ test("admin can change only their display name", async () => {
   expect((await PATCH(request(fields), context)).ok).toBe(true);
   expect(state.groups[0].people[0].name).toBe("Alex");
   expect((await PATCH(request({ ...fields, email: "other@example.test" }), context)).status).toBe(403);
-  expect((await DELETE(request(), context)).status).toBe(403);
+  expect((await DELETE(request(), context)).status).toBe(409);
   expect(state.people[0].email).toBe(email);
 });
 
 test("an additional bootstrap option keeps the selector visible", () => {
   const group = state.groups[0];
-  const home = { ...group, id: "entrenos", adminEmail: null };
+  const home = { ...group, id: "entrenos", admins: [] };
   expect(soleGroup([group], home)).toBeUndefined();
   expect(soleGroup([group])).toBe(group);
   expect(soleGroup([home], home)).toBe(home);
+});
+
+test("only joined members can become admins and admin rights do not allow creation", async () => {
+  state.people[1].joined = false;
+  expect(await changeRole("g", "b", "promote")).toBe("not_joined");
+  state.people[1].joined = true;
+  expect(await changeRole("g", "b", "promote")).toBeNull();
+  expect(state.groups[0].admins).toEqual(["a", "b"]);
+  expect((await create(request({ name: "Three" }))).status).toBe(403);
+  expect(await changeRole("g", "b", "remove")).toBeNull();
+  expect(state.groups[0].admins).toEqual(["a"]);
+  expect(state.groups[0].people.map(p => p.id)).toEqual(["a"]);
+});
+
+test.each(["leave", "demote", "remove"] as const)("last admin must hand over to %s", async action => {
+  expect(await changeRole("g", "a", action)).toBe("last_admin");
+  expect(await changeRole("g", "a", action, "a")).toBe("last_admin");
+  state.people[1].joined = false;
+  expect(await changeRole("g", "a", action, "b")).toBe("not_joined");
+  state.people[1].joined = true;
+  expect(await changeRole("g", "a", action, "b")).toBeNull();
+  expect(state.groups[0].admins).toEqual(["b"]);
+  expect(state.groups[0].people.some(p => p.id === "a")).toBe(action === "demote");
+});
+
+test("concurrent admins stepping down cannot leave the group without an admin", async () => {
+  state.groups[0].admins.push("b");
+  vi.mocked(getSession).mockResolvedValueOnce({ email }).mockResolvedValueOnce({ email: "b@example.test" });
+  const results = await Promise.all([changeRole("g", "a", "demote"), changeRole("g", "b", "demote")]);
+  expect(results).toContain("last_admin");
+  expect(results).toContain(null);
+  expect(state.groups[0].admins).toHaveLength(1);
+});
+
+test("a concurrent demotion revokes rights on retry", async () => {
+  state.groups[0].admins.push("b");
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    change(state);
+    state.groups[0].admins = ["b"];
+    return change(state);
+  });
+  expect(await changeRole("g", "b", "remove")).toBe("forbidden");
+  expect(state.groups[0].people).toHaveLength(2);
+});
+
+test("members may leave but cannot change roles or nominate admins", async () => {
+  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  expect(await changeRole("g", "b", "promote")).toBe("forbidden");
+  expect(await changeRole("g", "a", "leave")).toBe("forbidden");
+  expect(await changeRole("g", "b", "leave", "a")).toBe("forbidden");
+  expect(await changeRole("g", "b", "leave")).toBeNull();
+});
+
+test("claiming with a legacy profile remaps admin rights in other groups", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  state.groups.push({ ...state.groups[0], id: "entrenos", admins: [], people: [{ id: "b", name: "Bee" }] });
+  state.people[1].email = null;
+  const params = Promise.resolve({ group: "entrenos", id: "b" });
+  expect((await PATCH(request({ name: "Bee", originalEmail: null, email }), { params })).ok).toBe(true);
+  expect(state.groups.map(group => group.admins)).toEqual([["b"], ["b"]]);
 });
