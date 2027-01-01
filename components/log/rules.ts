@@ -21,3 +21,9 @@ export function changes(post: Post, me: string, draft: Draft) {
   if (draft.photo || (original && original.once !== draft.once)) result.once = draft.once;
   return result;
 }
+
+export function pickerTypes(options: { id: string }[], original?: string) {
+  const ids = options.map(option => option.id);
+  if (original && !ids.includes(original)) ids.push(original);
+  return ids;
+}

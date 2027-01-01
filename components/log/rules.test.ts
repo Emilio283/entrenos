@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Post } from "../../lib/domain/posts";
-import { candidates, changes } from "./rules";
+import { candidates, changes, pickerTypes } from "./rules";
 
 const post: Post = {
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
@@ -25,4 +25,11 @@ test("editing sends only changed fields and never clears an untouched photo", ()
   expect(changes(post, "me", { ...draft, type: "otro" })).toEqual({ type: "otro" });
   const photo = new Blob();
   expect(changes(post, "me", { ...draft, photo })).toEqual({ photo, once: false });
+});
+
+test("respect group order and retain a disabled type only for its existing post", () => {
+  const options = [{ id: "custom" }, { id: "gym" }, { id: "otro" }];
+  expect(pickerTypes(options)).toEqual(["custom", "gym", "otro"]);
+  expect(pickerTypes(options, "gym")).toEqual(["custom", "gym", "otro"]);
+  expect(pickerTypes(options, "old")).toEqual(["custom", "gym", "otro", "old"]);
 });

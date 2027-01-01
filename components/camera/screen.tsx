@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useText } from "@/components/language";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
 import { Editor } from "@/components/log/editor";
@@ -22,6 +23,7 @@ export function Camera(props: { posts: Post[] } & Sharing) {
 }
 
 function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
+  const { options } = useTypes();
   const router = useRouter();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
@@ -39,7 +41,7 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
     try {
       setDraft({
         id: crypto.randomUUID(), photo: file ? await prepare(file) : null,
-        people: [me.id], once: false, type: posts.find(post => post.mine)?.type ?? "gym",
+        people: [me.id], once: false, type: options[0]?.id ?? "otro",
       });
       setOpen(true);
     } catch (err) {

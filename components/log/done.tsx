@@ -1,6 +1,7 @@
 import { type ComponentType } from "react";
 import { Pencil } from "lucide-react";
 import { useText } from "@/components/language";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
@@ -25,29 +26,35 @@ export function Done({ post, file, posts, onEdit, onClose, AlsoShare, WhatsApp }
 }) {
   const { me, members, name } = useGroup();
   const { t, locale } = useText();
-  const people = members.filter(member => post.people.includes(member.id));
-  const photo = post.photos.find(item => item.by === me.id);
+  const { nameOf } = useTypes();
+  const people = post.people.flatMap(id => members.filter(member => member.id === id));
+  const companions = people.filter(person => person.id !== me.id);
+  const names = companions.length > 3 ? t.camera.more(companions.length)
+    : new Intl.ListFormat(locale).format([t.camera.you, ...companions.map(person => person.name)]);
+  const photo = post.photos.find(item => item.by === me.id) ?? post.photos.find(item => !item.once);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = countFor([...others, post], me.id);
   const Hero = post.mine ? "button" : "div";
   return <main className={s.done}>
-    <strong className={s.group}>{name}</strong>
     <Hero className={s.hero} data-photo={!!photo} onClick={post.mine ? onEdit : undefined}>
       {photo && <Photo file={file} url={photoUrl(photo.id)}/>}
       {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
-      {photo?.once && <span className={s.badge}><span aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span></span>}
+      <span className={s.top}>
+        <strong className={s.group}>{name}</strong>
+        {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
+      </span>
       <span className={s.summary}>
         <span className={s.number}><FlipNumber value={total}/></span>
-        <strong>{t.types[post.type]}</strong>
+        <strong>{nameOf(post.type)}</strong>
         <span className={s.names}><Faces people={people}/>
-          {new Intl.ListFormat(locale).format(people.map(person => person.name))}
+          {names}
         </span>
       </span>
     </Hero>
     {AlsoShare && <div className={s.rows}><AlsoShare postId={post.id}/></div>}
     <div className={s.actions}>
-      <Button onClick={onClose}>{t.camera.done}</Button>
       {WhatsApp && <WhatsApp post={post}/>}
+      <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
     </div>
   </main>;
 }

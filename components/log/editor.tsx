@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
@@ -26,9 +27,9 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const c = t.camera;
   const failure = useFailure();
   const original = post?.photos.find(photo => photo.by === me.id);
-  const last = post?.type ?? posts.find(item => item.mine)?.type ?? "gym";
+  const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
-    id: post!.id, people: post!.people, type: last, photo: null, once: original?.once ?? false,
+    id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id) : []);
@@ -87,16 +88,16 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     </> : match ? <>
       {preview && <div className={s.preview}><Photo url={photoUrl(preview.id)}/></div>}
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(names, t.types[match.type])}</p>
+      <p>{(attach ? c.tagged : c.logged)(names, nameOf(match.type))}</p>
       <h2>{c.same}</h2>
-      <Button onClick={() => submit(draft, match)}>{attach ? c.attach : c.join(t.types[match.type])}</Button>
+      <Button onClick={() => submit(draft, match)}>{attach ? c.attach : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {
         setError("");
         if (!attach && matches.length === 1) void submit(draft);
         else setMatches(matches.slice(1));
       }}>{c.different}</Button>
     </> : <>
-      <Picker draft={draft} update={update} editing={!!post} last={last}
+      <Picker draft={draft} update={update} original={post?.type}
         url={original && photoUrl(original.id)} locked={!!original?.seenBy.length && !draft.photo}
         replace={file => run(async () => update({ ...draft, photo: await prepare(file) }), true)}
         choose={type => {

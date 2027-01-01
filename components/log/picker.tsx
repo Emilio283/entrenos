@@ -3,22 +3,24 @@ import { ArrowUpRight, Check, ImagePlus } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
-import { TYPES } from "@/lib/data";
+import { useTypes } from "@/components/group/types";
+import { pickerTypes } from "./rules";
 import type { Draft } from "@/lib/client/workouts";
 import type { WorkoutType } from "@/lib/domain/types";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, url, locked, editing, last }: {
+export function Picker({ draft, update, choose, replace, url, locked, original }: {
   draft: Draft;
   update: (draft: Draft) => void;
   choose: (type: WorkoutType) => void;
   replace: (file: File) => void;
   url?: string;
   locked: boolean;
-  editing: boolean;
-  last: WorkoutType;
+  original?: WorkoutType;
 }) {
+  const { options, nameOf } = useTypes();
+  const editing = original !== undefined;
   const input = useRef<HTMLInputElement>(null);
   const { t } = useText();
   const { me, members } = useGroup();
@@ -50,10 +52,10 @@ export function Picker({ draft, update, choose, replace, url, locked, editing, l
       </div>
     </>}
     <div className={s.types}>
-      {[last, ...TYPES.filter(type => type !== last)].map(type =>
+      {pickerTypes(options, original).map(type =>
         <button key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
-          {t.types[type]}
+          {nameOf(type)}
           {editing ? type === draft.type && <Check size={22} strokeWidth={1.75} aria-hidden/>
             : <ArrowUpRight size={22} strokeWidth={1.75} aria-hidden/>}
         </button>)}
