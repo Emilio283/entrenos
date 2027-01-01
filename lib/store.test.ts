@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { get, put } from "@vercel/blob";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Workout } from "./data";
@@ -62,14 +62,18 @@ test("keeps every workout logged at the same time", async () => {
 test("does not write when nothing changes", async () => {
   const store = await loadStore("development");
   await store.updateWorkouts((all) => [...all, workout]);
-  const before = statSync(file).mtimeMs;
+  utimesSync(file, 1, 1);
   await store.updateWorkouts((all) => all);
-  expect(statSync(file).mtimeMs).toBe(before);
+  expect(statSync(file).mtimeMs).toBe(1000);
 });
 
 test("ignores the local file in production", async () => {
+  const local = JSON.stringify([workout]);
+  mkdirSync(dirname(file));
+  writeFileSync(file, local);
   const store = await loadStore("production");
-  await store.updateWorkouts((all) => [...all, workout]);
+  expect(await store.listWorkouts()).toEqual([]);
+  await store.updateWorkouts((all) => [...all, { ...workout, id: "new" }]);
   expect(put).toHaveBeenCalledOnce();
-  expect(existsSync(file)).toBe(false);
+  expect(readFileSync(file, "utf8")).toBe(local);
 });
