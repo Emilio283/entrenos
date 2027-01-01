@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { canAttach, initialRead, storyPosts, latestPersonal, newsSince, visibleSlide } from "./rules";
+import { canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince, visibleSlide } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -51,8 +51,24 @@ it("counts only the active slide of a mixed post", () => {
   expect(visibleSlide([], 0)).toBe(true);
 });
 
-it("resolves a viewer selection in its original order using refreshed posts", () => {
+it("only edits a current workout owned by the viewer", () => {
+  expect(editable([tagged, own], tagged.id)).toBeUndefined();
+  expect(editable([own], own.id)).toBe(own);
+  expect(editable([], own.id)).toBeUndefined();
+});
+
+it("keeps the order but resolves new photos and drops removed posts on refresh", () => {
   const updated = { ...own, photos: tagged.photos };
-  const ids = [own.id, "deleted", tagged.id];
-  expect(storyPosts([tagged, updated], ids)).toEqual([updated, tagged]);
+  expect(storyPosts([tagged, updated], [own.id, "deleted", tagged.id])).toEqual([updated, tagged]);
+});
+
+it("skips consumed posts before the first three and starts on remaining media", () => {
+  const opened = { ...tagged.photos[0], opened: true };
+  const spent = { ...tagged, id: "spent", photos: [opened] };
+  const mixed = { ...tagged, photos: [opened, { ...opened, id: "public", once: false }] };
+  const noted = { ...spent, id: "note", notes: [{ by: "b", text: "hi" }] };
+  expect(newsSince([spent, mixed, noted, tagged], null)).toEqual([mixed, noted, tagged]);
+  expect(firstAvailable(mixed)?.id).toBe("public");
+  expect(firstAvailable(noted)?.id).toBe("note:b");
+  expect(firstAvailable(tagged)?.id).toBe("photo");
 });

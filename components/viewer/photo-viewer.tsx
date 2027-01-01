@@ -38,9 +38,9 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
-  const index = cursor ? locate(slides, cursor) : -1;
+  const target = cursor ? locate(slides, cursor) : -1;
+  const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
-  const { frame, caption } = usePicture(slides, index);
   const close = useEffectEvent(onClose);
   useOverlayBack(onClose);
 
@@ -72,7 +72,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const total = slides.length.toLocaleString(locale);
 
   function move(step: number) {
-    const next = slides[index + step];
+    const next = slides[target + step];
     if (next) go({ post: next.post.id, photo: next.id });
     else if (step > 0) go(null);
   }
@@ -109,7 +109,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.once ? photo.id : "public"} frame={frame} caption={caption} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
