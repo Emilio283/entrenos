@@ -1,25 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Link as LinkIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Link as LinkIcon, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
+import type { GroupType } from "@/lib/domain/types";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
-import { Button } from "../ui/button";
-import { PersonMenu, type Row } from "./person-menu";
+import { PersonMenu, type Row, type PersonAction } from "./person-menu";
+import { Confirm, type Decision } from "./decision";
 import { Editor } from "./editor";
+import { TypeList } from "./type-list";
 import styles from "./groups.module.css";
 
-export function Admin({ id, name, people }: { id: string; name: string; people: Row[] }) {
-  const listed = people.some(person => person.self);
+export function Admin({ id, name, people, types, names }: {
+  id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+}) {
+  const me = people.find(person => person.self);
   const { t: labels, locale } = useText();
   const t = labels.groups;
-  const [editing, setEditing] = useState<Row | null | undefined>();
+  const router = useRouter();
+  const [editing, setEditing] = useState<Row | "add" | "rename">();
+  const [decision, setDecision] = useState<Decision>();
+  const [busy, start] = useTransition();
+  const [error, setError] = useState("");
   const [link, setLink] = useState("");
   const href = "/g/" + id;
+
   async function copy() {
-    const url = location.origin + href;
+    const url = location.origin + "/?" + new URLSearchParams({ group: id, title: name });
     try {
       await navigator.clipboard.writeText(url);
       setLink(t.copied);
@@ -28,31 +39,75 @@ export function Admin({ id, name, people }: { id: string; name: string; people: 
       setLink(url);
     }
   }
+
+  function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
+    setError("");
+    start(async () => {
+      try {
+        const code = action === "destroy" ? await deleteGroup(id, name)
+          : await changeRole(id, person!.id, action, replacement);
+        if (code) {
+          setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
+          router.refresh();
+          return;
+        }
+        setDecision(undefined);
+        if (action === "leave" || action === "destroy") router.replace("/");
+        else if (person?.self) router.replace(href);
+        else router.refresh();
+      } catch {
+        setError(t.failed);
+      }
+    });
+  }
+
+  function select(person: Row, action: PersonAction) {
+    setError("");
+    if (action === "edit") setEditing(person);
+    else if (action === "remove" || person.self) setDecision({ action: action === "remove" ? action : "demote", person });
+    else run({ action, person });
+  }
+
   return (
     <main className={styles.page}>
       <div className={styles.row}>
-        <Link href={listed ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
+        <Link href={me ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
         <h1>{name}</h1>
+        {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
         <IconButton icon={LinkIcon} label={t.copy} onClick={copy} />
       </div>
       <output className={styles.feedback}>{link}</output>
-      <section>
-        <div className={styles.row}>
+      <div className={types ? styles.columns : undefined}>
+        {types && <TypeList group={id} types={types} />}
+        <section>
           <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-          <Button onClick={() => setEditing(null)}>{t.add}</Button>
-        </div>
-        {people.map(person => (
-          <div key={person.id} className={styles.person}>
-            <Avatar person={person} size={44} />
-            <span><strong>{person.name}</strong>
-              <small>{person.admin ? t.admin : person.email}</small>
-              {!person.joined && <small>{t.pending}</small>}
-            </span>
-            <PersonMenu group={id} person={person} people={people} edit={() => setEditing(person)} />
+          {people.map(person => (
+            <div key={person.id} className={styles.person}>
+              <Avatar person={person} size={44} />
+              <span><strong>{person.self ? t.you(person.name) : !person.joined && person.email || person.name}</strong>
+                <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
+              </span>
+              {types && <PersonMenu person={person} select={action => select(person, action)} />}
+            </div>
+          ))}
+          {types && <button className={styles.add} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+          {error && !decision && <p role="alert">{error}</p>}
+          <div className={styles.end}>
+            {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
+              <LogOut aria-hidden />{t.leave}
+            </button>}
+            {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
+              <Trash2 aria-hidden />{t.destroy}
+            </button>}
           </div>
-        ))}
-      </section>
-      {editing !== undefined && <Editor group={id} person={editing ?? undefined} close={() => setEditing(undefined)} />}
+        </section>
+      </div>
+      {editing && <Editor group={id} names={names} rename={editing === "rename" ? name : undefined}
+        person={typeof editing === "object" ? editing : undefined}
+        emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
+        close={() => setEditing(undefined)} />}
+      {decision && <Confirm decision={decision} name={name} people={people} busy={busy} error={error}
+        run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />}
     </main>
   );
 }

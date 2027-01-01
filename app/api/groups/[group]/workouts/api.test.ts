@@ -164,3 +164,25 @@ test("solo undo restores the contribution once and expired entries are collected
     clock.mockRestore();
   }
 });
+
+test("a former author can edit and delete their own workout without group access", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "edit" | "save" | "remove", fields = {}) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "history", type: "gym", ...fields }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "history");
+  };
+  expect((await submit("save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(group => ({ ...group,
+    people: group.people.map(person => person.id === a.id ? { ...person, left: true } : person),
+  })) }));
+  expect((await submit("save")).status).toBe(403);
+  expect((await submit("edit", { add: [b.id] })).ok).toBe(false);
+  expect((await submit("edit", { type: "cardio" })).ok).toBe(true);
+  expect((await readState()).workouts[0].type).toBe("cardio");
+  await startSession(b.id);
+  expect((await submit("edit", { add: [a.id] })).ok).toBe(false);
+  await startSession(a.id);
+  expect((await submit("remove")).ok).toBe(true);
+  expect((await readState()).workouts).toEqual([]);
+});

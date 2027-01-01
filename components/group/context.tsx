@@ -10,6 +10,7 @@ type Group = {
   name: string;
   me: Member;
   members: Member[];
+  history: Member[];
   types: TypeInGroup[];
   today: string;
 };
