@@ -180,3 +180,21 @@ test("assigning an existing address unifies references and keeps each local name
     photos: [{ ...photo, seenBy: ["a"] }],
   });
 });
+
+test("identity merges preserve threads and map authors, replies, tags and the newest reaction", () => {
+  const note = { by: "b", at: "1", id: "n", text: "hi", replyTo: "c" };
+  const state: State = { ...base, responses: [{
+    workout: "one", group: "home",
+    reactions: [{ by: "b", at: "2", kind: "heart" }, { by: "a", at: "1", kind: "fire" }],
+    comments: [note, { ...note, id: "r", by: "c", replyTo: "b" }],
+    tags: [{ by: "c", at: "1", to: "b" }],
+    deleted: [{ note, until: "3" }],
+  }, { workout: "other", group: "away", comments: [], reactions: [] }] };
+  const merged = assignEmail(state, "a", "bee@example.test");
+  expect(merged.responses).toMatchObject([{
+    reactions: [{ by: "a", kind: "heart" }],
+    comments: [{ by: "a", text: "hi" }, { by: "c", replyTo: "a" }],
+    tags: [{ by: "c", to: "a" }],
+    deleted: [{ note: { by: "a" } }],
+  }, { workout: "other" }]);
+});

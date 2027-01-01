@@ -6,8 +6,11 @@ import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
+import { markRead } from "@/components/news/use-news";
+import { visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
+import { preloadThreads, type Threads } from "@/components/responses/use-thread";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,10 +32,10 @@ export type PhotoViewerProps = {
   onEdit?: (post: Post) => void;
 };
 
-export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
+export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { members } = useGroup();
+  const { id, me, members } = useGroup();
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
@@ -41,6 +44,17 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const index = cursor ? locate(slides, cursor) : -1;
   const slide = slides[index];
   const close = useEffectEvent(onClose);
+  const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
+    ? slide?.post.id : undefined;
+  useEffect(() => {
+    if (visiblePost) markRead(id, me.id, visiblePost);
+  }, [id, me.id, visiblePost]);
+
+  const [threads] = useState<Threads>(() => new Map());
+  const active = slide ? posts.indexOf(slide.post) : -1;
+  useEffect(() => {
+    preloadThreads(threads, posts, active, id);
+  }, [threads, posts, active, id]);
 
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -70,6 +84,13 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const people = participants(post.people, members);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
+
+  function footer(current: Post) {
+    return <>
+      {extra?.(current)}
+      <Responses post={current} full threads={threads} target={current.id === start.post ? start.comment : undefined} />
+    </>;
+  }
 
   function move(step: number) {
     const next = slides[index + step];
@@ -107,10 +128,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
-        move={move} footer={current => <>
-          {footer?.(current)}
-          <Responses post={current} full target={current.id === start.post ? start.comment : undefined} />
-        </>}>
+        move={move} footer={footer}>
         <Strip post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>

@@ -1,4 +1,5 @@
 import { standardTypes } from "./group-types";
+import { syncResponses } from "./responses";
 import { assignEmail } from "./people";
 import type { Group, Person, State } from "./types";
 import { groupsOf } from "./visibility";
@@ -58,7 +59,8 @@ export function createGroup(state: State, email: string, value: unknown, id: str
 }
 
 function replaceGroup(state: State, group: Group) {
-  return { ...state, groups: state.groups.map(item => item.id === group.id ? group : item) };
+  const next = { ...state, groups: state.groups.map(item => item.id === group.id ? group : item) };
+  return state.responses?.length ? syncResponses(state, next) : next;
 }
 
 export function claimGroup(state: State, groupId: string, email: string) {

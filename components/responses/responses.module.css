@@ -4,6 +4,18 @@
   padding-bottom: 0;
 }
 
+.root[data-full="true"] {
+  display: flex;
+  flex-direction: column;
+  height: var(--responses);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.summary, .choices, .compose { flex: none; }
+.choices { margin-top: auto; }
+
 .summary, .choices, .compose, .person, .note {
   display: flex;
   align-items: center;
@@ -57,7 +69,7 @@
   border-radius: 24px;
   font: inherit;
   font-size: 16px;
-  padding: 12px 15px;
+  padding: 0 15px;
   color: var(--primary-text);
   background: var(--paper);
 }
@@ -66,7 +78,8 @@
 .compose button { border-radius: 50%; background: var(--gold); color: var(--on-gold); }
 .thread {
   position: relative;
-  max-height: min(30dvh, 240px);
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -76,13 +89,14 @@
 .note {
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 4px 0;
+  padding: 0 4px;
   font-size: 15px;
   border-top: 1px solid var(--divider);
   overflow-wrap: anywhere;
 }
 
-.note > :first-child { flex: none; }
+.note > :first-child { flex: none; margin-top: 6px; }
+.note > div { flex: 1; min-width: 0; }
 .note p { margin: 3px 0 0; white-space: pre-wrap; }
 .note[data-target=true] { background: var(--wash); border-radius: 8px; }
 .thread > p { text-align: center; color: var(--secondary-text); }
@@ -90,5 +104,5 @@
 
 @media (max-width: 899px) {
   .root:has(input:focus) :is(.summary, .choices) { display: none; }
-  .root:has(input:focus) .thread { max-height: 15dvh; }
+  .root:has(input:focus) .compose { margin-top: auto; }
 }

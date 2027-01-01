@@ -69,7 +69,7 @@ export function Bell() {
     };
   }, [open, load]);
 
-  const unread = !open && list ? list.rows.filter(row => row.at > list.read).length : 0;
+  const unread = !open && list ? list.rows.filter(row => row.unread).length : 0;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === group.me.id);
@@ -106,7 +106,7 @@ export function Bell() {
           const description = note ? copy.said(kind === "reply", note.text)
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
           return <button type="button" key={JSON.stringify([origin.id, post.id, kind, note?.id])}
-            data-new={at > list.read} onClick={() => select(row)}>
+            data-new={row.unread} onClick={() => select(row)}>
             <Avatar person={author} size={32} />
             <span><b>{author.name}</b> {description}
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>

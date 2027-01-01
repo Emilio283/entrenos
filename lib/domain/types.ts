@@ -9,6 +9,7 @@ export type Theme = "light" | "dark";
 
 export type Person = {
   bellReadAt?: string;
+  bellDeferred?: Record<string, string>;
   id: string;
   email: string | null;
   photo: string | null;
@@ -75,7 +76,16 @@ export type Workout = {
   shares: Share[];
 };
 
+export type Departure = Pick<Workout, "id" | "createdAt" | "notes" | "photos"> & {
+  group: string;
+  by: string;
+  expires: number;
+  responses?: Thread[];
+  solo?: Pick<Workout, "type" | "date" | "shares" | "createdBy">;
+};
+
 export type State = {
+  departures?: Departure[];
   responses?: Thread[];
   people: Person[];
   groups: Group[];

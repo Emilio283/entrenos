@@ -1,11 +1,11 @@
 import { canLog } from "@/lib/domain/group-types";
 import { checkMembership, memberRoute } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
-import type { Photo } from "@/lib/domain/types";
+import type { Photo, State } from "@/lib/domain/types";
 import { syncResponses } from "@/lib/domain/responses";
 import { workoutsIn } from "@/lib/domain/visibility";
 import { editWorkout, joinWorkout, leaveWorkout, logWorkout, setNote } from "@/lib/domain/workouts";
-import { departure, prune, restore, type PrivateState } from "./undo";
+import { departure, prune, restore } from "./undo";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 import { today } from "@/lib/today";
@@ -34,7 +34,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
       } : undefined;
       let removed: Photo[] = [];
 
-      function change(current: PrivateState): PrivateState {
+      function change(current: State): State {
         checkMembership(current, group, email, by);
         const activeGroup = current.groups.find(g => g.id === group)!;
         const members = new Set(activeGroup.people.map(p => p.id));
@@ -73,7 +73,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
           workouts = list;
         } else if (action === "leave") {
           if (!old.people.includes(by)) fail("invalid");
-          const departures = [...current.departures ?? [], departure(old, group, by)];
+          const departures = [...current.departures ?? [], departure(current, old, group, by)];
           return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
         } else {
           if (old.createdBy !== by) fail("forbidden", 403);

@@ -1,7 +1,7 @@
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
-import type { Member, State } from "./types";
-import { groupsOf, membersOf, workoutsIn } from "./visibility";
+import type { Member, State, Workout } from "./types";
+import { groupsOf, membersOf } from "./visibility";
 
 export const kinds = ["heart", "fire", "strong", "clap", "laugh"] as const;
 export type Kind = typeof kinds[number];
@@ -13,6 +13,7 @@ export type Thread = {
   workout: string;
   reactions: Reaction[];
   comments: Note[];
+  locks?: { photo: string; readers: string[]; comments: string[] }[];
   tags?: (Event & { to: string })[];
   deleted?: { note: Note; until: string }[];
 };
@@ -32,7 +33,8 @@ function thread(state: State, group: string, workout: string): Thread {
 
 function visible(data: Thread, post: Post, me: string, members: Member[]): Summary {
   const ids = new Set(members.map(m => m.id));
-  const comments = data.comments.filter(c => ids.has(c.by))
+  const hidden = new Set(data.locks?.filter(lock => !lock.readers.includes(me)).flatMap(lock => lock.comments));
+  const comments = data.comments.filter(c => ids.has(c.by) && !hidden.has(c.id))
     .map(c => c.replyTo && !ids.has(c.replyTo) ? { ...c, replyTo: null } : c);
   const count = comments.length;
   if (post.photos.some(p => p.once && !p.opened && p.by !== me)) return { count };
@@ -44,7 +46,7 @@ export class ResponseError extends Error {
 }
 
 export function respond(state: State, group: string, workout: string, me: string,
-  action: string, body: Record<string, unknown>, at: string, newId: string) {
+  action: string, body: Record<string, unknown>, at: string) {
   const post = postsIn(state, group, me).find(p => p.id === workout);
   if (!post) throw new ResponseError(404);
   const members = membersOf(state, group);
@@ -64,9 +66,17 @@ export function respond(state: State, group: string, workout: string, me: string
     }
     case "add": {
       if (typeof text !== "string" || !text.trim() || text.length > 280) throw new ResponseError(400);
+      if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new ResponseError(400);
+      const existing = next.comments.find(c => c.id === id);
+      if (existing) {
+        if (existing.by !== me || existing.text !== text.trim() || existing.replyTo !== replyTo)
+          throw new ResponseError(409);
+        return { state, view };
+      }
+      if (previous.deleted?.some(d => d.note.id === id)) throw new ResponseError(409);
       if (replyTo !== null && (typeof replyTo !== "string" || !view.comments.some(c => c.by === replyTo)))
         throw new ResponseError(400);
-      next.comments = [...next.comments, { by: me, at, id: newId, text: text.trim(), replyTo }];
+      next.comments = [...next.comments, { by: me, at, id, text: text.trim(), replyTo }];
       break;
     }
     case "delete": {
@@ -92,6 +102,7 @@ export function respond(state: State, group: string, workout: string, me: string
 }
 
 export type Notice = Event & {
+  unread: boolean;
   group: string;
   post: Post;
   kind: "tag" | "reaction" | "reply" | "comment";
@@ -99,57 +110,75 @@ export type Notice = Event & {
   note?: Pick<Note, "id" | "text">;
 };
 
-export function inbox(state: State, email: string, me: string) {
+export function inbox(state: State, email: string, me: string, deferred: Record<string, string> = {}) {
+  const person = state.people.find(p => p.id === me);
+  const read = person?.bellReadAt ?? "";
   const rows: Notice[] = [];
   const groups = groupsOf(state, email).map(group => {
     const { id, name } = group;
     const members = membersOf(state, id);
-    const authors = new Map(workoutsIn(state, id).map(w => [w.id, w.createdBy]));
     for (const post of postsIn(state, id, me)) {
       const data = thread(state, id, post.id);
       const base = { group: id, post };
       const view = visible(data, post, me, members);
+      const key = JSON.stringify([id, post.id]);
+      const last = person?.bellDeferred?.[key] ?? read;
+      if (!view.comments && (data.comments.length || data.reactions.length)) deferred[key] = last;
       if (post.people.includes(me)) {
-        const author = authors.get(post.id);
-        const tag = data.tags?.find(t => t.to === me) ?? (data.tags === undefined && author
-          ? { by: author, at: post.createdAt } : undefined);
+        const tag = data.tags?.find(t => t.to === me);
         if (tag && tag.by !== me && members.some(m => m.id === tag.by))
-          rows.push({ ...base, kind: "tag", by: tag.by, at: tag.at });
+          rows.push({ ...base, kind: "tag", unread: tag.at > read, by: tag.by, at: tag.at });
         const others = view.reactions?.filter(r => r.by !== me).sort((a, b) => b.at.localeCompare(a.at));
-        if (others?.length) rows.push({ ...base, ...others[0], kind: "reaction", more: others.length - 1 });
+        if (others?.length) rows.push({ ...base, ...others[0], kind: "reaction", unread: others[0].at > last, more: others.length - 1 });
       }
       for (const { by, at, replyTo, id, text } of view.comments ?? []) {
         if (by === me || (replyTo !== me && !post.people.includes(me))) continue;
-        rows.push({ ...base, by, at, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
+        rows.push({ ...base, by, at, unread: at > last, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
       }
     }
     return { id, name, members, types: typesIn(state, group) };
   });
-  const person = state.people.find(p => p.id === me);
-  return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read: person?.bellReadAt ?? "" };
+  return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read };
 }
 
-export function syncResponses(before: State, after: State, actor: string, at: string): State {
+function privatePhotos(state: State, group: string, workout?: Workout) {
+  const members = state.groups.find(g => g.id === group)?.people;
+  return workout?.photos.filter(p => p.once && members?.some(m => m.id === p.by)) ?? [];
+}
+
+export function syncResponses(before: State, after: State, actor?: string, at?: string): State {
   const clean = pruneResponses(after);
   const previous = new Map(before.workouts.map(w => [w.id, w]));
   const responses = new Set(clean.responses);
   let changed = false;
   for (const w of after.workouts) {
     const old = previous.get(w.id);
-    if (old === w) continue;
+    if (old === w && before.groups === after.groups) continue;
     for (const { group } of w.shares) {
       const existed = old?.shares.some(s => s.group === group);
       const prior = old && existed ? old.people : [];
-      if (prior.length === w.people.length && prior.every(id => w.people.includes(id))) continue;
+      const past = privatePhotos(before, group, old);
+      const current = privatePhotos(after, group, w);
+      const removed = past.filter(p => !current.some(n => n.id === p.id));
+      if (!removed.length && current.length === past.length && prior.length === w.people.length &&
+        prior.every(id => w.people.includes(id))) continue;
       const data = thread(clean, group, w.id);
-      const tags = (data.tags ?? prior.map(to => ({ to, by: w.createdBy, at: w.createdAt })))
-        .filter(t => w.people.includes(t.to));
-      for (const to of w.people) {
-        if (!prior.includes(to) && to !== actor && (!old || existed || !old.people.includes(to)))
-          tags.push({ to, by: actor, at });
+      if (!old && responses.has(data)) continue;
+      const tags = (data.tags ?? []).filter(t => w.people.includes(t.to));
+      if (actor && at && (!old || existed)) {
+        for (const to of w.people) {
+          if (!prior.includes(to) && to !== actor) tags.push({ to, by: actor, at });
+        }
+      }
+      const locks = (data.locks ?? []).filter(lock => !current.some(p => p.id === lock.photo));
+      const comments = [...data.comments.map(c => c.id), ...(data.deleted ?? []).map(d => d.note.id)];
+      if (comments.length) {
+        for (const photo of removed) {
+          locks.push({ photo: photo.id, readers: [photo.by, ...photo.seenBy], comments });
+        }
       }
       responses.delete(data);
-      responses.add({ ...data, tags });
+      responses.add({ ...data, tags, locks });
       changed = true;
     }
   }

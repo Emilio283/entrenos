@@ -146,12 +146,19 @@ test("solo undo restores the contribution once and expired entries are collected
     return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, id);
   };
   await send("save", "solo");
-  const before = (await readState()).workouts;
+  const { responses, workouts: before } = await updateState(state => ({
+    ...state, responses: [{
+      group: "entrenos", workout: "solo", tags: [], locks: [],
+      comments: [{ id: "c", by: state.people[1].id, text: "saved", replyTo: null, at: "1" }],
+      reactions: [{ by: state.people[1].id, kind: "fire", at: "2" }],
+    }],
+  }));
   const path = "photos/" + before[0].photos[0].id + ".jpg";
   await send("leave", "solo");
   expect((await readState()).workouts).toEqual([]);
   expect((await send("rejoin", "solo")).ok).toBe(true);
   expect((await readState()).workouts).toEqual(before);
+  expect((await readState()).responses).toEqual(responses);
   expect(await readPhoto(path)).not.toBeNull();
   expect((await send("rejoin", "solo")).ok).toBe(false);
   await send("leave", "solo");

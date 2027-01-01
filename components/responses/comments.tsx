@@ -9,7 +9,7 @@ import type { Note } from "@/lib/domain/responses";
 import type { useThread } from "./use-thread";
 import styles from "./responses.module.css";
 
-type Draft = { text: string; replyTo?: string; prefix?: string };
+type Draft = { id?: string; text: string; replyTo?: string; prefix?: string };
 const drafts = new Map<string, Draft>();
 
 export function Comments({ thread, notes, open, target, children, show }: {
@@ -36,8 +36,10 @@ export function Comments({ thread, notes, open, target, children, show }: {
   }, [focus, open, notes.length]);
 
   function change(next: Draft) {
-    if (next.text) drafts.set(key, next);
-    else drafts.delete(key);
+    if (next.text) {
+      next = { ...next, id: crypto.randomUUID() };
+      drafts.set(key, next);
+    } else drafts.delete(key);
     setDraft(next);
   }
   async function remove(id: string) {
@@ -47,39 +49,38 @@ export function Comments({ thread, notes, open, target, children, show }: {
   }
   return <>
     {open && <div ref={list} className={styles.thread} aria-label={t.comments}>
-      {!notes.length && <p>{t.empty}</p>}
+      {thread.data && !notes.length && <p>{t.empty}</p>}
       {notes.map(note => {
         const author = members.find(m => m.id === note.by);
         return author && <div key={note.id} id={note.id} className={styles.note} data-target={focus === note.id}>
           <Avatar person={author} size={32} />
-          <div><b>{author.name}</b><p>{note.text}</p>
-            {author.id === me.id
-              ? <IconButton label={t.remove} icon={Trash2} disabled={pending} onClick={() => remove(note.id)} />
-              : <IconButton label={t.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
-                const prefix = t.prefix(author.name);
-                change({ text: prefix, prefix, replyTo: author.id });
-                input.current?.focus();
-              }} />}
-          </div>
+          <div><b>{author.name}</b><p>{note.text}</p></div>
+          {author.id === me.id
+            ? <IconButton label={t.remove} icon={Trash2} disabled={pending} onClick={() => remove(note.id)} />
+            : <IconButton label={t.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
+              const prefix = t.prefix(author.name);
+              change({ text: prefix, prefix, replyTo: author.id });
+              input.current?.focus();
+            }} />}
         </div>;
       })}
     </div>}
     {children}
     <form className={styles.compose} onSubmit={async e => {
       e.preventDefault();
-      if (!pending && draft.text.trim() && await write("POST", { text: draft.text, replyTo: draft.replyTo })) {
+      if (thread.data && !pending && draft.text.trim() && await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
         change({ text: "" });
         setFocus(undefined);
         show();
       }
     }}>
-      <input ref={input} maxLength={280} autoComplete="off" readOnly={pending}
+      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data} readOnly={pending}
         aria-label={t.comment} placeholder={t.compose} value={draft.text}
         onChange={e => {
           const text = e.target.value;
           change(draft.prefix && text.startsWith(draft.prefix) ? { ...draft, text } : { text });
         }} />
-      <IconButton type="submit" label={t.send} icon={ArrowUp} disabled={pending || !draft.text.trim()} />
+      <IconButton type="submit" label={t.send} icon={ArrowUp} disabled={!thread.data || pending || !draft.text.trim()} />
     </form>
   </>;
 }
