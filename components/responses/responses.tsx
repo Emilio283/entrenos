@@ -45,7 +45,10 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const choice = useChoice(key);
   const reactions = optimistic(data?.reactions ?? [], me.id, unlocked ? choice : undefined);
   const mine = reactions.find(r => r.by === me.id)?.kind;
+  const primary = mine ?? (full ? reactions[0]?.kind : "heart");
+  const other = reactions.find(r => r.kind !== primary)?.kind;
   const voters = panel === "voters" && !!reactions.length;
+  if (panel === "voters" && !voters) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
@@ -58,7 +61,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   }
   const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
   return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? t.failed : t.saveFailed}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>
@@ -67,10 +70,10 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         aria-pressed={!!mine} disabled={loading} onClick={() => react(mine ?? "heart")}>
         <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
       </button>}
-      {!!reactions.length && <button ref={totalButton} type="button" data-press="" className={styles.total}
+      {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
         aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
         onClick={() => setPanel(voters ? undefined : "voters")}>
-        {[...new Set(reactions.map(r => emoji[r.kind]))].slice(0, 3).join(" ")}<b>{total}</b>
+        {full && primary && emoji[primary]}{other && emoji[other]}<b>{total}</b>
       </button>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
         aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}

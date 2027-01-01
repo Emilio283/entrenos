@@ -53,6 +53,9 @@
 }
 
 .summary .heart { width: 44px; font-size: 21px; line-height: 1; }
+.summary .total { flex: none; padding: 0; justify-content: flex-start; }
+.summary .total:disabled { visibility: hidden; }
+.root[data-full=true] .total { flex-basis: 96px; }
 .summary .talk[aria-expanded=true] { background: var(--wash); }
 .choices { justify-content: space-around; }
 .choices button { width: 44px; flex: none; font-size: 22px; }
