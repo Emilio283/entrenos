@@ -1,6 +1,7 @@
-import type { State } from "./types";
+import type { PrivateState } from "@/app/api/groups/[group]/workouts/undo";
+import type { Workout } from "./types";
 
-export function assignEmail(state: State, personId: string, address: string): State {
+export function assignEmail(state: PrivateState, personId: string, address: string): PrivateState {
   const email = address.trim().toLowerCase();
   const target = state.people.find((person) => person.id === personId);
   if (!target) throw new Error("Unknown person");
@@ -33,17 +34,24 @@ export function assignEmail(state: State, personId: string, address: string): St
         ? { id: personId, name: source.name } : { ...member, id: replace(member.id) });
     return { ...group, people: members, admins: unique(group.admins) };
   });
-  const workouts = state.workouts.map((workout) => ({
-    ...workout,
-    createdBy: replace(workout.createdBy),
-    people: unique(workout.people),
+  const attachments = (workout: Pick<Workout, "photos" | "notes">) => ({
     photos: workout.photos.map((photo) => ({
       ...photo,
       by: replace(photo.by),
       seenBy: unique(photo.seenBy),
     })),
     notes: workout.notes.map((note) => ({ ...note, by: replace(note.by) })),
-    shares: workout.shares.map((share) => ({ ...share, by: replace(share.by) })),
+  });
+  const authors = (workout: Pick<Workout, "shares" | "createdBy">) => ({
+    createdBy: replace(workout.createdBy),
+    shares: workout.shares.map(share => ({ ...share, by: replace(share.by) })),
+  });
+  const workouts = state.workouts.map(workout => ({
+    ...workout, ...authors(workout), ...attachments(workout), people: unique(workout.people),
   }));
-  return { ...state, people, groups, workouts };
+  const departures = state.departures?.map(entry => ({
+    ...entry, ...attachments(entry), by: replace(entry.by),
+    solo: entry.solo && { ...entry.solo, ...authors(entry.solo) },
+  }));
+  return { ...state, people, groups, workouts, departures };
 }

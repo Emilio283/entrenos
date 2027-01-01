@@ -5,7 +5,7 @@ import { editTypes } from "./types";
 test("custom types keep their id and picture, Other stays last", () => {
   const types = editTypes(standardTypes, { action: "save", name: "  Rock   climbing " }, "custom", "image");
   expect(types.at(-2)).toEqual({ id: "custom", name: "Rock climbing", photo: "image", shown: true });
-  const renamed = editTypes(types, { action: "save", id: "custom", name: "Boulder" });
+  const renamed = editTypes(types, { action: "save", id: "custom", name: "Boulder", originalName: "Rock climbing" });
   expect(renamed.at(-2)).toMatchObject({ name: "Boulder", id: "custom", photo: "image" });
   expect(renamed.at(-1)?.id).toBe("otro");
   expect(() => editTypes(types, { action: "save", name: "GYM" }, "x")).toThrow("duplicateType");
@@ -28,4 +28,10 @@ test("Other can receive a picture even when added by the fallback", () => {
   expect(editTypes([], { action: "save", id: "otro" }, undefined, "img")).toEqual([
     { id: "otro", name: null, photo: "img", shown: true },
   ]);
+});
+
+test("a photo save cannot overwrite a newer custom name", () => {
+  const types = editTypes(standardTypes, { action: "save", name: "New" }, "custom");
+  expect(() => editTypes(types, { action: "save", id: "custom", name: "Old", originalName: "Old" },
+    undefined, "picture")).toThrow("conflict");
 });
