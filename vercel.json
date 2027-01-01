@@ -20,7 +20,8 @@
       "text": false,
       "settings": false,
       "brand": false,
-      "invitations": false
+      "invitations": false,
+      "one-time": false
     }
   }
 }

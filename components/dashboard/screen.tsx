@@ -118,7 +118,7 @@ export function Dashboard({ posts }: Props) {
           <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
             <Year posts={posts} compact />
-            <Album dashboard posts={posts} open={open} />
+            <Album news={news} dashboard posts={posts} open={open} />
           </div>
         </div>
       )}

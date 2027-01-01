@@ -51,3 +51,20 @@ it("carries the gallery month and return filters into the profile", () => {
   </ProfileQuery>);
   expect(html).toContain("/g/club/personas/b?month=2026-11&amp;gallery=2026-11&amp;person=b");
 });
+
+it("marks only the unread participant and keeps seen states outside the picture", () => {
+  const fresh = { ...post, photos: [photo] };
+  const cover = (person: string, item = post) => render(
+    <Tile post={item} fresh={fresh} person={person} day="24" onOpen={() => {}} />
+  );
+  expect(cover("a")).toContain('data-fresh="false"');
+  expect(cover("b")).toContain('data-fresh="true"');
+  expect(cover("b")).not.toContain("/api/photos/private");
+  const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
+  expect(viewed).toContain('data-fresh="false"');
+  expect(viewed).toContain("lucide-eye-closed");
+  expect(viewed).toContain(">Already viewed</span>");
+  const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
+  expect(own).toContain(">K</text>");
+  expect(own).toContain(">Seen by Sam and Lee</span>");
+});

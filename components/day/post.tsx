@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EyeClosed } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
-import { canAttach } from "@/components/news/rules";
-import { Thumbnail } from "@/components/news/thumbnail";
+import { canAttach, freshPhoto } from "@/components/news/rules";
+import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
-import type { Post } from "@/lib/domain/posts";
+import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import { useDates } from "./date";
 import { frames } from "@/components/viewer/story";
@@ -19,13 +18,28 @@ import s from "./day.module.css";
 
 type Props = {
   post: Post;
-  fresh: boolean;
+  fresh?: Post;
   open: (photo?: string) => void;
   onEdit: () => void;
   desktop?: boolean;
   timeZone?: string;
   children?: ReactNode;
 };
+
+function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "fresh" | "open"> & {
+  photo: PostPhoto;
+  time: string;
+}) {
+  const { author, state, label } = usePhotoInfo(photo);
+  return (
+    <button className={s.privateTile} onClick={() => open(photo.id)} aria-label={`${label}, ${time}`}>
+      <span className={s.portrait}>
+        <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
+      </span>
+      <span><b>{author?.name} · {time}</b><br />{state}</span>
+    </button>
+  );
+}
 
 export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
   const { id, me, history } = useGroup();
@@ -36,29 +50,18 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const names = t.day.byline(people.map(person => person.name));
   const type = nameOf(post.type);
   const faces = <Faces people={people} />;
-  if (spent(post, me.id)) {
-    return (
-      <article className={s.post} data-desktop={desktop}>
-        <button className={s.spent} onClick={() => open()}>
-          {faces}
-          <b>{names.join(" ")}</b>
-          <small>{type}</small>
-          <EyeClosed size={22} strokeWidth={1.75} aria-label={t.post.seen} />
-        </button>
-      </article>
-    );
-  }
-
+  const collapsed = spent(post, me.id);
   const tiles = frames(post);
   const written = tiles.some(tile => tile.note?.trim() || !tile.photo);
+  const overlayTime = !written && !tiles.some(tile => tile.photo?.once);
   const timestamp = (
-    <time dateTime={post.createdAt} className={written ? undefined : s.stamp}>
-      {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}{fresh && !written && <> · {t.day.fresh}</>}
+    <time dateTime={post.createdAt} className={overlayTime ? s.stamp : undefined}>
+      {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}
     </time>
   );
   return (
     <article className={s.post} data-desktop={desktop}>
-      <div className={s.row}>
+      {!collapsed && <div className={s.row}>
         {faces}
         <div className={s.names}>
           {names.map((name, index) => {
@@ -71,22 +74,23 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
         </div>
         <small>{type}{written && <> · {timestamp}</>}</small>
         <PostMenu post={post} onEdit={onEdit} />
-      </div>
+      </div>}
       <div className={s.media}>
         <div className={s.photos}>
-          {tiles.map(({ photo, note, id }) => (
+          {tiles.map(({ photo, note, id }) => photo?.once ? (
+            <PrivateTile key={id} post={post} photo={photo} fresh={fresh} open={open} time={time(post.createdAt)} />
+          ) : (
             <button key={id ?? post.id} className={s.tile} data-default={!photo}
-              data-private={photo?.once} onClick={() => open(id)}>
-              <Thumbnail post={post} photo={photo} />
+              onClick={() => open(id)}>
+              <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
               {(note?.trim() || !photo) && <span className={s.caption}><span>{note?.trim() || type}</span></span>}
             </button>
           ))}
-          {!written && timestamp}
-          {written && fresh && <span className={s.fresh}>{t.day.fresh}</span>}
+          {overlayTime && timestamp}
         </div>
         {canAttach(post, me.id) && <Attach key={me.id} postId={post.id} />}
       </div>
-      {children}
+      {!collapsed && children}
     </article>
   );
 }

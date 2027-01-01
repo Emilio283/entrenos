@@ -2,7 +2,7 @@ import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
 import { useGroup } from "@/components/group/context";
-import { useTypes } from "@/components/group/types";
+import { firstAvailable } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import type { OpenStory } from "@/components/news/viewer";
 import type { Post } from "@/lib/domain/posts";
@@ -21,30 +21,21 @@ type Props = {
 
 function Recent({ news, open }: Pick<Props, "news" | "open">) {
   const { id, history } = useGroup();
-  const { t, locale } = useText();
-  const { nameOf } = useTypes();
   const { stamp, time } = useDates();
-  const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return <div className={s.recent}>
     {news.slice(0, 3).map(post => {
-      const person = history.find(member => member.id === post.people[0]);
-      const photo = post.photos.find(item => item.by === person?.id) ?? post.photos[0];
-      const date = (photo?.once ? short.format(new Date(post.date)) : stamp(post.date)).replace(/\.$/, "");
+      const photo = firstAvailable(post)?.photo;
+      const person = history.find(member => member.id === (photo?.by ?? post.people[0]));
+      const date = stamp(post.date).replace(/\.$/, "");
       const name = person && !person.left
         ? <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
         : person?.name;
       return <div key={post.id} className={s.cell} data-private={photo?.once}>
         <button onClick={() => open({ posts: news, start: { post: post.id, photo: photo?.id } })}>
-          {photo?.once ? <>
-            <b>{nameOf(post.type)}</b>
-            <time>{date}</time>
-            {photo.opened ? t.post.seen : t.post.once}
-          </> : <>
-            <Thumbnail post={post} photo={photo} />
-            <time>{date} · {time(post.createdAt)}</time>
-          </>}
+          <Thumbnail post={post} photo={photo} fresh />
+          {!photo?.once && <time>{date} · {time(post.createdAt)}</time>}
         </button>
-        <div>{name}</div>
+        <div>{name}{photo?.once && <time>{date}</time>}</div>
       </div>;
     })}
   </div>;
@@ -61,7 +52,7 @@ export function Feed({ list, news, day, move, open, edit }: Props) {
       {!list.length && <p>{t.day.empty}</p>}
       {list.map(post => (
         <DayPost key={post.id} post={post} desktop timeZone={timeZone}
-          fresh={unseen.some(item => item.id === post.id)}
+          fresh={news.find(item => item.id === post.id)}
           onEdit={() => edit(post)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}>
           <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />

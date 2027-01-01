@@ -39,6 +39,10 @@ export function newsSince(posts: Post[], previous: Set<string> | null, me?: stri
   return news;
 }
 
+export function freshPhoto(news: Post | undefined, photo?: PostPhoto) {
+  return !!news && (!photo || news.photos.some(item => item.id === photo.id)) && !(photo?.once && photo.opened);
+}
+
 export function canAttach(post: Post, me: string) {
   return post.people.includes(me) && !post.photos.some(photo => photo.by === me);
 }
