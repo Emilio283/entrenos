@@ -1,34 +1,65 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { trackBack } from "./track-back";
 
-it("closes only the top layer and reuses its entry when a menu opens a sheet", async () => {
-  const events = new EventTarget();
-  const history = {
+beforeEach(() => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("history", {
     state: null,
     pushState: vi.fn(function (this: History, state) { Object.assign(this, { state }); }),
     back: vi.fn(),
-  };
-  vi.stubGlobal("history", history);
-  vi.stubGlobal("window", events);
-  try {
-    const outer = vi.fn();
-    const inner = vi.fn();
-    const closeOuter = trackBack(outer);
-    const first = history.state;
-    trackBack(vi.fn())();
-    const closeInner = trackBack(inner);
-    await Promise.resolve();
-    expect(history.pushState).toHaveBeenCalledTimes(2);
-    expect(history.back).not.toHaveBeenCalled();
-    history.state = first;
-    events.dispatchEvent(new Event("popstate"));
-    expect(inner).toHaveBeenCalledOnce();
-    expect(outer).not.toHaveBeenCalled();
-    closeInner();
-    closeOuter();
-    await Promise.resolve();
-    expect(history.back).toHaveBeenCalledOnce();
-  } finally {
-    vi.unstubAllGlobals();
-  }
+    go: vi.fn(),
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+function pop(state: unknown) {
+  Object.assign(history, { state });
+  window.dispatchEvent(new Event("popstate"));
+}
+
+it("reuses a menu entry and keeps the viewer when its sheet closes", async () => {
+  const viewer = vi.fn();
+  const release = trackBack(viewer);
+  const first = history.state;
+  trackBack(vi.fn())();
+  const sheet = vi.fn(() => closeSheet());
+  const closeSheet = trackBack(sheet);
+  await Promise.resolve();
+  expect(history.pushState).toHaveBeenCalledTimes(2);
+  pop(first);
+  await Promise.resolve();
+  expect(sheet).toHaveBeenCalledOnce();
+  expect(viewer).not.toHaveBeenCalled();
+  expect(history.back).not.toHaveBeenCalled();
+  release();
+  await Promise.resolve();
+  expect(history.back).toHaveBeenCalledOnce();
+});
+
+it("restores Back while a busy sheet refuses dismissal", async () => {
+  let busy = true;
+  const dismiss = vi.fn(() => { if (!busy) release(); });
+  const release = trackBack(dismiss);
+  const entry = history.state;
+  pop(null);
+  expect(history.state).toEqual(entry);
+  busy = false;
+  pop(null);
+  await Promise.resolve();
+  expect(dismiss).toHaveBeenCalledTimes(2);
+  expect(history.back).not.toHaveBeenCalled();
+});
+
+it("ignores unrelated history entries and a programmatic return to the viewer", async () => {
+  const viewer = vi.fn();
+  const release = trackBack(viewer);
+  const first = history.state;
+  trackBack(vi.fn())();
+  await Promise.resolve();
+  pop(first);
+  pop({ overlay: -1 });
+  expect(viewer).not.toHaveBeenCalled();
+  release();
+  await Promise.resolve();
 });
