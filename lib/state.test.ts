@@ -75,6 +75,7 @@ test("legacy data stays byte-identical through conversion and first write", asyn
     people: ["nemo"],
     createdBy: "nemo",
     photos: [],
+    notes: [],
     shares: [{ group: "entrenos", by: "nemo" }],
   });
   expect(state.groups[0].people).toHaveLength(4);
