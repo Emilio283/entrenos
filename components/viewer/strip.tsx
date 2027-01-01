@@ -4,8 +4,8 @@ import { EyeOff, ImagePlus } from "lucide-react";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
-import { joinWorkout, photoUrl } from "@/lib/client/workouts";
-import { shrink } from "@/lib/client/image";
+import { photoUrl, RequestError } from "@/lib/client/workouts";
+import { attachPhoto, type Selection } from "./attachment";
 import type { Post } from "@/lib/domain/posts";
 import { viewerPeople } from "./story";
 import styles from "./viewer.module.css";
@@ -18,38 +18,43 @@ export function Strip({ post, active, choose }: Props) {
   const { t } = useText();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File>();
+  const [selection, setSelection] = useState<Selection>();
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
   const add = post.people.includes(me.id) && !post.photos.some(p => p.by === me.id);
 
   async function attach(once: boolean) {
-    if (!file || pending) return;
+    if (!selection || pending) return;
+    setError(undefined);
     setPending(true);
     try {
-      const result = await joinWorkout(id, post.id, await shrink(file), once);
+      const result = await attachPhoto(id, post.id, selection, once, me.id);
       const photo = result.photos.find(p => p.by === me.id);
       if (photo) choose(photo.id);
       router.refresh();
-      setFile(undefined);
-    } catch {
-      window.alert(t.saveFailed);
+      setSelection(undefined);
+    } catch (cause) {
+      setError(cause instanceof RequestError && cause.code === "wrong_account" ? t.post.wrongAccount : t.saveFailed);
     } finally {
       setPending(false);
     }
   }
 
-  if (!add && post.photos.length < 2) return null;
-  if (file) return (
-    <form className={styles.strip} onSubmit={event => {
-      event.preventDefault();
-      void attach(new FormData(event.currentTarget).has("once"));
-    }}>
-      <label><input type="checkbox" name="once" />{t.post.once}</label>
-      <button type="submit" disabled={pending}>{t.save}</button>
-      <button type="button" disabled={pending} onClick={() => setFile(undefined)}>{t.back}</button>
-    </form>
+  if (selection) return (
+    <>
+      {error && <span className={styles.error} role="alert">{error}</span>}
+      <form className={styles.strip} onSubmit={event => {
+        event.preventDefault();
+        void attach(new FormData(event.currentTarget).has("once"));
+      }}>
+        <label><input type="checkbox" name="once" />{t.post.once}</label>
+        <button type="submit" disabled={pending}>{t.save}</button>
+        <button type="button" disabled={pending} onClick={() => { setError(undefined); setSelection(undefined); }}>{t.back}</button>
+      </form>
+    </>
   );
 
+  if (!add && post.photos.length < 2) return null;
   return (
     <div className={styles.strip}>
       {post.photos.map(p => (
@@ -60,7 +65,10 @@ export function Strip({ post, active, choose }: Props) {
         </button>
       ))}
       {add && <>
-        <input ref={input} type="file" accept="image/*" hidden onChange={e => setFile(e.target.files?.[0])} />
+        <input ref={input} type="file" accept="image/*" hidden onChange={e => {
+          const file = e.target.files?.[0];
+          if (file) setSelection({ file, owner: me.id });
+        }} />
         <IconButton className={styles.add} label={t.post.add} icon={ImagePlus} onClick={() => input.current?.click()} />
       </>}
     </div>
