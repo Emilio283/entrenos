@@ -26,7 +26,7 @@ const people = names.slice(0, size).map((_, i) => ({
 const group = {
   id: "entrenos",
   name: "Entrenos",
-  adminEmail: people[0].email,
+  admins: [people[0].id],
   people: people.map(({ id }, index) => ({ id, name: names[index] })),
   types: standardTypes,
 };
