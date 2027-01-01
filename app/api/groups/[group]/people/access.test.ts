@@ -492,3 +492,44 @@ test.each(["member", "former with workouts", "former without workouts", "expired
       vi.restoreAllMocks();
     }
   });
+
+test.each(["member", "left", "deleted member", "deleted former", "admin", "left without workouts"])(
+  "both the admin and the person must still qualify to undo an email correction (%s)", async scenario => {
+    const fields = { name: "b", originalEmail: "spare@example.test", email: "friend@example.test" };
+    state.people[1].email = fields.originalEmail;
+    const result = await PATCH(request(fields), { params: Promise.resolve({ group: "g", id: "b" }) });
+    expect(result.status).toBe(200);
+    const undo = state.people[1].correction!.id;
+    if (scenario === "admin") {
+      state.groups[0].admins.push("b");
+    } else {
+      const other = structuredClone(state.groups[0]);
+      other.id = "other";
+      state.groups.push(other);
+      if (scenario === "left" || scenario === "deleted former") state.workouts.push({
+        id: "past", type: "gym", createdAt: "2026-01-01", date: "2026-01-01", createdBy: "b",
+        people: ["b"], notes: [{ by: "b", text: "private" }], photos: [{ id: "pic", by: "b", once: false, seenBy: [] }],
+        shares: [{ group: other.id, by: "b" }],
+      });
+      if (scenario.startsWith("left") || scenario === "deleted former") {
+        vi.mocked(getSession).mockResolvedValue({ email: fields.email });
+        expect(await changeRole(other.id, "b", "leave")).toHaveProperty("undo");
+        vi.mocked(getSession).mockResolvedValue({ email });
+      }
+      if (scenario.startsWith("deleted")) expect(await deleteGroup(other.id, other.name)).toHaveProperty("undo");
+    }
+    const before = structuredClone(state);
+    for (const actor of [email, fields.email]) {
+      vi.mocked(getSession).mockResolvedValue({ email: actor });
+      state = structuredClone(before);
+      const response = await preferences(request({ undo }));
+      if (scenario === "left without workouts") {
+        expect(response.status).toBe(200);
+        expect(state.people[1].email).toBe(fields.originalEmail);
+      } else {
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({ error: scenario === "admin" ? "isAdmin" : "anotherGroup" });
+        expect(state).toEqual(before);
+      }
+    }
+  });

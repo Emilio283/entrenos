@@ -183,6 +183,15 @@ function correctionScope(state: State & { groupChanges?: { expires: number; befo
     ? active.find(change => change.before.id === group.id)?.before ?? group : group) };
 }
 
+function checkEmailChange(state: State, group: Group, id: string, replacingInvite = false) {
+  const scope = correctionScope(state);
+  if (scope.groups.some(g => !g.deleted && g.admins.includes(id))) throw new GroupError("isAdmin", 403);
+  if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
+    throw new GroupError("anotherGroup", 403);
+  if (!replacingInvite && scope.groups.some(g => g.id !== group.id && g.people.some(m => m.id === id && m.left) &&
+    workoutsIn(scope, g.id).some(w => w.people.includes(id)))) throw new GroupError("anotherGroup", 403);
+}
+
 export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
   if (id !== undefined && (!current || !currentMembers(group).some(member => member.id === id))) {
@@ -198,17 +207,13 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   if (current && email !== address) {
     const by = memberId(state, group, actor);
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
-    const scope = correctionScope(state);
-    if (scope.groups.some(g => !g.deleted && g.admins.includes(current.id))) throw new GroupError("isAdmin", 403);
-    if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
-      throw new GroupError("anotherGroup", 403);
-    if (!hasEntered(state, group, current.id) && (current.joined || state.groups.some(g =>
-      g.id !== group.id && g.people.some(member => member.id === current.id)))) {
+    const replacingInvite = !hasEntered(state, group, current.id) && (current.joined || state.groups.some(g =>
+      g.id !== group.id && g.people.some(member => member.id === current.id)));
+    checkEmailChange(state, group, current.id, replacingInvite);
+    if (replacingInvite) {
       const roster = { ...group, people: group.people.map(m => m.id === current.id ? departed(m) : m) };
       return changeMember(replaceGroup(state, roster), roster, actor, { email, name }, newId);
     }
-    if (scope.groups.some(g => g.id !== group.id && g.people.some(m => m.id === current.id && m.left) &&
-      workoutsIn(scope, g.id).some(w => w.people.includes(current.id)))) throw new GroupError("anotherGroup", 403);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
     if (unused) {
       if (unused.joined || unused.name || unused.photo || unused.correction ||
@@ -252,9 +257,8 @@ export function undoEmail(state: State, email: string, key: string) {
     !currentMembers(group).some(m => m.id === person.id) ||
     (person.email !== email && !administers(state, group, email, false)) ||
     !canUndoEmail(change.at)) throw new GroupError("forbidden", 403);
+  checkEmailChange(state, group, person.id);
   if (state.people.some(p => p.email?.toLowerCase() === change.old)) throw new GroupError("duplicateEmail");
-  if (state.groups.some(g => !g.deleted && (g.admins.includes(person.id) ||
-    (g !== group && currentMembers(g).some(m => m.id === person.id))))) throw new GroupError("forbidden", 403);
   return assignEmail(state, person.id, change.old);
 }
 
