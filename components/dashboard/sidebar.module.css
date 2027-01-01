@@ -72,9 +72,6 @@
   transform: translateY(var(--position));
   transition: transform var(--surface) var(--arrive);
 }
-@starting-style {
-  .mark { transform: translateY(var(--start)); }
-}
 
 .content.content { display: block; min-width: 0; background: var(--paper); }
 :global(body):has(.content) { overflow-x: clip; }

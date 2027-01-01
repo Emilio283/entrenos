@@ -65,8 +65,17 @@ export function useBellOpen() {
 }
 
 export function BellGlyph({ arrival }: { arrival: number }) {
-  const [atMount] = useState(arrival);
-  return <BellIcon key={arrival} className={arrival > atMount ? styles.ring : undefined} aria-hidden size={22} strokeWidth={1.75} />;
+  const icon = useRef<SVGSVGElement>(null);
+  const seen = useRef<number>(undefined);
+  useLayoutEffect(() => () => { seen.current = undefined; }, []);
+  useLayoutEffect(() => {
+    const node = icon.current!;
+    if (seen.current !== undefined && arrival > seen.current) node.classList.add(styles.ring);
+    seen.current = arrival;
+    return () => node.classList.remove(styles.ring);
+  }, [arrival]);
+  return <BellIcon ref={icon} key={arrival} aria-hidden size={22} strokeWidth={1.75}
+    onAnimationEnd={event => event.currentTarget.classList.remove(styles.ring)} />;
 }
 
 export function Bell({ label, className = "" }: { label?: boolean; className?: string } = {}) {

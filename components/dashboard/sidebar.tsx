@@ -34,18 +34,18 @@ export function currentPlace([section, person]: string[], me: string): Place {
 // A group change replaces the dynamic layout. Carry only navigation coordinates
 // across that boundary, never the outgoing page or its contents.
 let previousPath = "";
-let traversal: { path: string; forward: boolean } | undefined;
+let previousIndex: number | undefined;
 let sequence = 0;
 
-function entryIndex() {
+function entryIndex(): number | undefined {
   const browser = window as Window & { navigation?: { currentEntry?: { index: number } } };
   return browser.navigation?.currentEntry?.index ?? history.state?.placeIndex;
 }
 let previousMark: number | undefined;
 
-export function travelDirection(from: string, to: string, returning: string, forward = false) {
+export function travelDirection(from: string, to: string, fromIndex: number | undefined, toIndex: number) {
   if (!from || from === to) return 0;
-  if (returning === to) return forward ? 1 : -1;
+  if (fromIndex !== undefined && fromIndex !== toIndex) return toIndex < fromIndex ? -1 : 1;
   return from.startsWith(to + "/") && /^\/g\/[^/]+$/.test(to) ? -1 : 1;
 }
 
@@ -54,20 +54,17 @@ function usePageMotion(route: string) {
   useLayoutEffect(() => {
     const page = content.current!;
     const path = location.pathname;
-    const direction = travelDirection(previousPath, path, traversal?.path ?? "", traversal?.forward);
-    const index = entryIndex() ?? ++sequence;
-    if (entryIndex() == null) history.replaceState({ ...history.state, placeIndex: index }, "");
+    const current = entryIndex();
+    const index = current ?? ++sequence;
+    if (current === undefined) history.replaceState({ ...history.state, placeIndex: index }, "");
+    sequence = Math.max(sequence, index);
+    const direction = travelDirection(previousPath, path, previousIndex, index);
     previousPath = path;
-    traversal = undefined;
+    previousIndex = index;
     if (direction) {
       page.style.setProperty("--step", direction * 18 + "px");
       page.dataset.arrival = page.dataset.arrival === "a" ? "b" : "a";
     }
-    function traverse() {
-      if (location.pathname !== path) traversal = { path: location.pathname, forward: entryIndex() > index };
-    }
-    window.addEventListener("popstate", traverse);
-    return () => window.removeEventListener("popstate", traverse);
   }, [route]);
   return content;
 }
@@ -121,13 +118,12 @@ export function GroupList({ menu, limit, place }: {
 
 type Edges = Pick<DOMRect, "top" | "bottom">;
 
-export function positionMark(mark: Pick<HTMLElement, "hidden" | "style">, y: number, previous: number | undefined,
+export function positionMark(mark: Pick<HTMLElement, "hidden" | "style">, y: number,
   row: Edges, bounds: Edges | null, scrolling: boolean) {
   const top = bounds ? Math.max(0, bounds.top - row.top) : 0;
   const bottom = bounds ? Math.max(0, row.bottom - bounds.bottom) : 0;
   mark.style.transition = scrolling ? "none" : "";
   mark.style.clipPath = top || bottom ? "inset(" + top + "px 0 " + bottom + "px)" : "";
-  mark.style.setProperty("--start", (previous ?? y) + "px");
   mark.style.setProperty("--position", y + "px");
   mark.hidden = false;
 }
@@ -156,9 +152,20 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
 
   const bar = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const marker = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const mark = marker.current!;
+    if (previousMark === undefined) return;
+    // Activity restores an already styled element. Commit the last visible
+    // position before enabling the transition to the newly measured row.
+    mark.style.transition = "none";
+    mark.style.setProperty("--position", previousMark + "px");
+    mark.hidden = false;
+    void mark.offsetHeight;
+  }, []);
   useLayoutEffect(() => {
     const node = bar.current!;
-    const mark = node.querySelector<HTMLElement>("." + s.mark)!;
+    const mark = marker.current!;
     const list = node.querySelector<HTMLElement>("." + s.list);
     function align(scrolling = false) {
       const row = Array.from(node.querySelectorAll<HTMLElement>(
@@ -175,7 +182,7 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
         return;
       }
       const y = rect.top - node.getBoundingClientRect().top + node.scrollTop;
-      positionMark(mark, y, previousMark, rect, bounds, scrolling);
+      positionMark(mark, y, rect, bounds, scrolling);
       previousMark = y;
     }
     align();
@@ -194,7 +201,7 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
   }, [active, menu, limit, open]);
 
   return <nav ref={bar} className={s.bar}>
-    <i aria-hidden className={s.mark} hidden />
+    <i ref={marker} aria-hidden className={s.mark} hidden />
     <Link data-press="" href={home} className={s.brand} aria-label="Entrenos"><Logo size={26} /><span>Entrenos</span></Link>
     <div className={s.full}>
       <GroupList menu={menu ?? initial ?? { creator: false, groups: [{ id, name }] }} place={active} limit={limit} />
