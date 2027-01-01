@@ -12,6 +12,20 @@ export type Person = {
   joined: boolean;
   language: Language | null;
   theme: Theme | null;
+  messages: Record<string, MessageStyle>;
+};
+
+export type MessageStyle = {
+  line: string;
+  photo: boolean;
+  list: boolean;
+};
+
+export type GroupType = {
+  id: string;
+  name: string | null;
+  photo: string | null;
+  shown: boolean;
 };
 
 export type Group = {
@@ -19,6 +33,7 @@ export type Group = {
   name: string;
   adminEmail: string | null;
   people: { id: string; name: string }[];
+  types: GroupType[];
 };
 
 export type Member = {

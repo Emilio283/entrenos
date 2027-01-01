@@ -33,6 +33,7 @@ const profiles: Person[] = ["a", "b", "c", "d", "outsider"].map((id) => ({
   joined: id === "b",
   language: id === "b" ? "en" : null,
   theme: id === "b" ? "dark" : null,
+  messages: {},
   photo: id === "b" ? "/api/people/photos/example" : null,
   email: id === "b" ? "bee@example.test" : null,
 }));
@@ -41,6 +42,7 @@ const group: Group = {
   name: "Home",
   people,
   adminEmail: null,
+  types: [],
 };
 const all = [workout];
 const base = { people: profiles, groups: [group], workouts: all };
