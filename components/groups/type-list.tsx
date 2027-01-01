@@ -6,20 +6,21 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
+import { groupTypePhoto } from "@/lib/domain/groups";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { GroupType } from "@/lib/domain/types";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
-import { useUndo } from "../ui/undo";
 import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
+import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const router = useRouter();
-  const undo = useUndo();
+  const offer = useGroupUndo();
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
@@ -39,6 +40,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     if (file && data) data.set("photo", file);
     const result = await changeType(group, change, data);
     if (result.error) throw new Error(result.error);
+    if (result.undo) offer(result.undo);
     router.refresh();
   }
 
@@ -48,14 +50,6 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
       try {
         await apply(change, file);
         edit();
-        const index = visible.findIndex(item => item.id === change.id);
-        if (change.action === "hide" || change.action === "move") {
-          undo(name(change.id), () => apply({
-            action: change.action === "move" ? "move" : "restore", id: change.id, index,
-          }));
-        } else if (change.action === "restore") {
-          undo(name(change.id), () => apply({ action: "hide", id: change.id }));
-        }
       } catch (reason) {
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||
@@ -106,7 +100,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function source(type: GroupType | null) {
-    return type?.photo ? "/api/groups/" + group + "?photo=" + encodeURIComponent(type.photo)
+    return type?.photo ? groupTypePhoto(group, type.photo)
       : !type || type.id === "otro" ? bottle.src : typePicture(type.id, types);
   }
 

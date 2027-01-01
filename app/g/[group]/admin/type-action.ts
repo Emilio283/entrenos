@@ -1,18 +1,23 @@
 "use server";
 
+import { bootstrapAdmin, discardUnused, remember, undoWindow } from "@/app/g/[group]/admin/changes";
+import { after } from "next/server";
 import sharp from "sharp";
 import { currentAccount } from "@/lib/access";
-import { administers, canCreate, claimGroup, GroupError } from "@/lib/domain/groups";
+import { administers, claimGroup, GroupError } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
-import { HOME_GROUP, updateState } from "@/lib/state";
-import { deletePhoto, writePhoto } from "@/lib/storage";
+import { updateState } from "@/lib/state";
+import { writePhoto } from "@/lib/storage";
 import { editTypes, type TypeChange } from "./types";
 
 export async function changeType(groupId: string, change: TypeChange, upload?: FormData) {
   const account = await currentAccount();
   if (!account) return { error: "signed_out" };
   const { email } = account;
-  const bootstrap = groupId === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+  const bootstrap = bootstrapAdmin(groupId, email);
+  if (!change || typeof change !== "object" || !["save", "hide", "restore", "move"].includes(change.action) ||
+    (change.id !== undefined && (typeof change.id !== "string" || !change.id)) ||
+    (upload !== undefined && !(upload instanceof FormData))) return { error: "invalid" };
   const id = change.id ?? crypto.randomUUID();
   const file = upload?.get("photo");
   const photo = file ? crypto.randomUUID() : undefined;
@@ -41,13 +46,18 @@ export async function changeType(groupId: string, change: TypeChange, upload?: F
       await writePhoto(path(photo), new Uint8Array(bytes).buffer);
       uploaded = true;
     }
-    const saved = await updateState(apply);
-    if (photo && previous && !saved.groups.some(g => g.types.some(type => type.photo === previous))) {
-      await deletePhoto(path(previous)).catch(() => {});
+    const undo = crypto.randomUUID();
+    await updateState(state => remember(state, apply(state), groupId, email, undo));
+    if (photo && previous) {
+      const replaced = previous;
+      after(async () => {
+        await new Promise(resolve => setTimeout(resolve, undoWindow));
+        await discardUnused(replaced);
+      });
     }
-    return { id };
+    return { id, undo };
   } catch (error) {
-    if (uploaded && photo && error instanceof GroupError) await deletePhoto(path(photo)).catch(() => {});
+    if (uploaded && photo) await discardUnused(photo);
     return { error: error instanceof GroupError ? error.message : "failed" };
   }
 }
