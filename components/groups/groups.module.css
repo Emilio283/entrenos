@@ -52,14 +52,13 @@
 .trigger { gap: 4px; max-width: 100%; }
 .trigger strong, .plain { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row h1, .person > span, .choice > span:nth-child(2) { flex: 1; min-width: 0; }
-.row button, .row .action { flex-shrink: 0; }
+.row button { flex-shrink: 0; }
 .action, .tile { background: var(--wash); border-radius: 16px; justify-content: center; }
 .action { padding: 0 16px; font-weight: 600; }
 .page > .action { margin-bottom: 16px; }
-.choices, .columns, .stack { display: grid; gap: 16px; align-items: start; }
-.choices, .columns { margin: 28px 0; }
-.columns { gap: 28px; }
-.columns section { min-width: 0; }
+.choices, .stack { display: grid; gap: 16px; align-items: start; }
+.choices { margin: 28px 0; }
+.feedback { display: block; min-height: 28px; text-align: end; color: var(--secondary-text); }
 .choice, .person, button.person {
   width: 100%;
   padding: 16px 0;
@@ -88,8 +87,6 @@
 
 @media (min-width: 850px) {
   .page { padding-block: 56px; }
-  .columns { grid-template-columns: minmax(0, 1.4fr) minmax(240px, .8fr); gap: 40px; }
-  .columns section:first-child { grid-column: 2; grid-row: 1; }
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
 }
 .tile { overflow: hidden; flex: none; }
