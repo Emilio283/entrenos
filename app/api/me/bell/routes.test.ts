@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { changeRole, deleteGroup, undoGroup } from "@/app/g/[group]/admin/actions";
+import { editWorkout, joinWorkout } from "@/lib/domain/workouts";
 import { historyOf, membersOf } from "@/lib/domain/visibility";
 import { changeMember, createGroup, enter, updateRole } from "@/lib/domain/groups";
 import { getSession } from "@/lib/session";
@@ -416,7 +417,7 @@ test("membership starts on entry, stays per group, and undo restores the server-
   expect(JSON.stringify([membersOf(state, "club"), historyOf(state, "club")])).not.toContain("joinedAt");
 });
 
-test("only exhaustion gives tagged members access without opening and unknown join dates hide others' text", async () => {
+test("tagged members without a join date see only their own text after exhaustion", async () => {
   const workout = state.workouts[0];
   workout.photos.push({ id: "private", by: "a", once: true, seenBy: ["b"] });
   workout.people.push("c");
@@ -425,8 +426,6 @@ test("only exhaustion gives tagged members access without opening and unknown jo
   const read = async () => (await notes.GET(req({}), context())).json();
   expect(await read()).toEqual({ count: 1 });
   workout.photos[0].exhaustedIn = ["g", "h"];
-  expect(await read()).toMatchObject({ comments: [{ text: "private" }] });
-  workout.people.pop();
   expect(await read()).toMatchObject({ comments: [] });
   await notes.POST(req({ text: "own" }), context());
   login("b");
@@ -434,4 +433,27 @@ test("only exhaustion gives tagged members access without opening and unknown jo
   login("c");
   expect(await read()).toMatchObject({ comments: [{ text: "own" }], count: 1 });
   expect(await (await GET()).json()).toEqual({ unread: 0 });
+});
+
+test.each(["join", "tag"])("a later workout %s never reveals earlier private comments", async action => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  state.groups[0].people = state.groups[0].people.filter(m => m.id !== "c");
+  state.workouts[0].shares = [{ group: "g", by: "a" }];
+  state.workouts[0].photos.push({ id: "once", by: "a", once: true, seenBy: ["b"], exhaustedIn: ["g"] });
+  await notes.POST(req({ text: "before" }), context());
+  vi.setSystemTime(Date.now() + 1000);
+  state = changeMember(state, state.groups[0], "a@example.test", { name: "C", email: "c@example.test" }, "unused");
+  state = enter(state, "g", "c@example.test");
+  await notes.POST(req({ text: "after" }), context());
+  const workouts = action === "join" ? joinWorkout(state.workouts, "p", ["c"])
+    : editWorkout(state.workouts, "p", "a", { add: ["c"] });
+  state = syncResponses(state, { ...state, workouts }, action === "join" ? "c" : "a", new Date().toISOString());
+  login("c");
+  expect(await (await notes.GET(req({}), context())).json()).toMatchObject({ count: 1, comments: [{ text: "after" }] });
+  const batch = new Request("https://example.test?post=p");
+  expect(await (await notes.GET(batch, context())).json()).toMatchObject({ p: { count: 1 } });
+  expect(await (await GET()).json()).toEqual({ unread: action === "join" ? 1 : 2 });
+  const bell = await (await POST()).text();
+  expect(bell).toContain("after");
+  expect(bell).not.toContain("before");
 });

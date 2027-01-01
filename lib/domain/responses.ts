@@ -56,7 +56,7 @@ function visible(state: State, data: Thread, post: Post, me: string, members: Me
   const hidden = new Set<string>();
   const dated = new Set<string>();
   for (const lock of protect(data, exhausted).locks ?? []) {
-    if (lock.readers.includes(me) || (lock.exhausted && post.people.includes(me))) continue;
+    if (lock.readers.includes(me)) continue;
     const restricted = lock.exhausted ? dated : hidden;
     for (const id of lock.comments) restricted.add(id);
   }
