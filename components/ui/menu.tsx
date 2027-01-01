@@ -41,7 +41,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const selected = items.find(item => item.label === step);
   const open = step != null && items.length > 0;
   const close = () => setStep(null);
-  useDisclosure(open && !selected?.confirm, panel, trigger, close);
+  useDisclosure(open && !selected?.confirm, panel, trigger, close, "pointerdown");
 
   useLayoutEffect(() => {
     if (!open) return;

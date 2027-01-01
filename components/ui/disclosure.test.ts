@@ -10,22 +10,29 @@ vi.mock("./track-back", () => ({ useOverlayBack: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("keeps the next button in place until its click has a target", async () => {
+it.each([
+  ["confirmation", undefined, "click"],
+  ["comments and names", false, null],
+  ["floating menu", "pointerdown", "pointerdown"],
+] as const)("delivers the outside press and dismisses %s at the right time", async (_, outside, expected) => {
   const page = new EventTarget();
   vi.stubGlobal("document", page);
   const close = vi.fn();
-  const panel = {} as HTMLElement;
-  useDisclosure(true, { current: panel }, undefined, close);
+  const activate = vi.fn();
+  useDisclosure(true, { current: {} as HTMLElement }, undefined, close, outside);
+  page.addEventListener("click", activate);
   try {
-    page.dispatchEvent(new Event("pointerdown"));
-    page.dispatchEvent(new Event("pointerup"));
-    expect(close).not.toHaveBeenCalled();
-    page.dispatchEvent(new Event("click"));
-    expect(close).toHaveBeenCalledOnce();
+    for (const event of ["pointerdown", "pointerup", "click"]) {
+      page.dispatchEvent(new Event(event));
+      expect(close).toHaveBeenCalledTimes(event === expected ? 1 : 0);
+      close.mockClear();
+    }
+    expect(activate).toHaveBeenCalledOnce();
   } finally {
     cleanup();
     await Promise.resolve();
   }
+  page.dispatchEvent(new Event("pointerdown"));
   page.dispatchEvent(new Event("click"));
-  expect(close).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
 });

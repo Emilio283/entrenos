@@ -29,6 +29,7 @@ export function useDisclosure(
   panel: RefObject<HTMLElement | null>,
   trigger: RefObject<HTMLElement | null> | undefined,
   onClose: Dismiss,
+  outsideEvent: "click" | "pointerdown" | false = "click",
 ) {
   const dismiss = useEffectEvent(onClose);
   useOverlayBack(onClose, open);
@@ -51,11 +52,11 @@ export function useDisclosure(
       event.stopPropagation();
       dismiss();
     }
-    document.addEventListener("click", outside, { capture: true });
+    if (outsideEvent) document.addEventListener(outsideEvent, outside, { capture: true });
     document.addEventListener("keydown", escape, { capture: true });
     return () => {
       release();
-      document.removeEventListener("click", outside, { capture: true });
+      if (outsideEvent) document.removeEventListener(outsideEvent, outside, { capture: true });
       document.removeEventListener("keydown", escape, { capture: true });
       queueMicrotask(() => {
         if (!current && (document.activeElement === document.body || node.contains(document.activeElement))) {
@@ -63,5 +64,5 @@ export function useDisclosure(
         }
       });
     };
-  }, [open, panel, trigger]);
+  }, [open, panel, trigger, outsideEvent]);
 }
