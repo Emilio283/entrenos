@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
@@ -8,7 +9,7 @@ import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
-import { trackBack } from "@/components/ui/track-back";
+import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
 import { addDays } from "@/lib/data";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
@@ -30,24 +31,23 @@ export type PhotoViewerProps = {
 export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { members, today } = useGroup();
+  const { id, members, today } = useGroup();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
   const index = cursor ? locate(slides, cursor) : -1;
   const slide = slides[index];
-  const frame = usePicture(slides, index);
+  const { frame, caption } = usePicture(slides, index);
   const close = useEffectEvent(onClose);
+  useOverlayBack(onClose);
 
   useLayoutEffect(() => {
     const node = dialog.current;
     if (!node) return;
     const previous = document.activeElement;
     node.showModal();
-    const release = trackBack(() => close());
     return () => {
-      release();
       node.close();
       if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
@@ -74,7 +74,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
 
   function move(step: number) {
     const next = slides[index + step];
-    if (next) go({ post: next.post.id, photo: next.photo?.id });
+    if (next) go({ post: next.post.id, photo: next.id });
     else if (step > 0) go(null);
   }
 
@@ -91,7 +91,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       }}>
       <div className={styles.progress} role="status" aria-label={t.post.position(position, total)}>
         {slides.length > 20 ? `${position} / ${total}` :
-          slides.map((s, i) => <i key={s.photo?.id ?? s.post.id} data-past={i <= index} />)}
+          slides.map((s, i) => <i key={s.post.id + "/" + s.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{day} · {time}</time>
@@ -99,17 +99,22 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <strong>{new Intl.ListFormat(locale).format(people.map(m => m.name))}</strong>
+        <div className={styles.names} key={post.id}>
+          {people.map(person => (
+            <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
+              replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
+          ))}
+        </div>
         <small>{nameOf(post.type)}</small>
         <PostMenu post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.once ? photo.id : "public"} frame={frame} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} caption={caption} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
-        <Strip key={photo?.id ?? post.id} post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip key={slide.id ?? post.id} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );
