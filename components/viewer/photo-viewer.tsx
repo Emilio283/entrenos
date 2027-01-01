@@ -105,7 +105,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
           ))}
         </div>
         <small>{nameOf(post.type)}</small>
-        <PostMenu post={post} onRemoved={onClose}
+        <PostMenu key={post.id} post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
@@ -113,7 +113,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
-        <Strip key={slide.id ?? post.id} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

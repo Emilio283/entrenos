@@ -3,6 +3,7 @@ import { useStories } from "@/components/news/viewer";
 import type { PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/components/language";
 import { DayNavigation } from "@/components/day/date";
 import { Year } from "@/components/year/year";
 import { Dashboard } from "./screen";
@@ -139,13 +140,24 @@ it("keeps the desktop byline on one row with scrollable names", () => {
   expect(css).toMatch(/div:has\(\+ small\)\s*\{[^}]*min-width: 0[^}]*overflow-x: auto[^}]*white-space: nowrap/);
 });
 
-it("hides only the member stack in the desktop header", () => {
+it("keeps the member link before the bell in the desktop header", () => {
   const html = renderToStaticMarkup(<Dashboard posts={[]} Bell={() => <button>Bell</button>} />);
   expect(html).toContain("Bell</button>");
-  expect(css).toContain('.page > header > a[href$="/admin?view=people"] { display: none; }');
+  expect(html).toMatch(/<header[^>]*>.*href="\/g\/g\/admin\?view=people".*Bell<\/button>/);
+  expect(css).not.toContain('a[href$="/admin?view=people"] { display: none; }');
 });
 
 it("shades recent photos across their full height and gives the name a shadow", () => {
   expect(css).toMatch(/button:has\(img\) time\s*\{[^}]*inset: 0[^}]*linear-gradient\(transparent, #0006 40%, #000e\)/);
   expect(css).toContain("text-shadow: 0 1px 3px #000");
+});
+
+it("omits the trailing period on Spanish recent dates", () => {
+  const older = { ...post, date: "2026-11-26" };
+  const privatePost = { ...older, id: "private", photos: [{ ...older.photos[0], once: true }] };
+  const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
+    <Feed list={[]} news={[older, privatePost]} day={group.today} move={vi.fn()} open={vi.fn()} edit={vi.fn()} />
+  </LanguageProvider>);
+  expect(html).toContain("26 nov ·");
+  expect(html).toContain("26 nov</time>");
 });
