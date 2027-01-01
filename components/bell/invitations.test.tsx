@@ -24,6 +24,13 @@ it("shows a single notice with history instead of repeating it on the empty page
   expect(render([{ ...guest, count: 0 }], "en")).not.toContain("workouts");
 });
 
+it("anchors the sidebar badge to the icon before the label", () => {
+  const html = renderToStaticMarkup(<BellProvider person="guest" today="2027-01-01" initial={[guest]}>
+    <Bell label />
+  </BellProvider>);
+  expect(html).toMatch(/lucide-bell.*<\/svg><span[^>]*><\/span><\/span><span data-label/);
+});
+
 it("keeps deferred invitations in the bell and exposes the shortcut", () => {
   const html = render([{ ...guest, deferred: true }]);
   expect(html).toContain("Tenés una invitación");

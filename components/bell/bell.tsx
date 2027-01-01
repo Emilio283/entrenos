@@ -68,9 +68,11 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
     <button type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
       aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
       onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
-      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      <span className={styles.symbol}>
+        <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+        {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
+      </span>
       {label && <span data-label>{t.responses.bell}</span>}
-      {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
     </button>
   </div>;
 }
