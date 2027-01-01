@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
 import { changeMember } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
@@ -13,13 +14,17 @@ import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
 import { additions, Editor } from "./editor";
 
+vi.mock("react", async importOriginal => ({
+  ...await importOriginal<typeof import("react")>(),
+  useTransition: () => [false, (work: () => void) => work()],
+}));
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
 vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
-const back = vi.hoisted(() => vi.fn());
+const { back, changeRole } = vi.hoisted(() => ({ back: vi.fn(), changeRole: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), back }) }));
-vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup, changeRole }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
 
 test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
@@ -63,6 +68,24 @@ test("only a new account gets a collapsed sharing control", () => {
   expect(html).toContain("WhatsApp");
 });
 
+test("a long pending address yields space to Share without wrapping or moving the menu", () => {
+  const email = "very.long.".repeat(6) + "name@example.test";
+  const person = { id: "a", name: "Ana", invitation: "i", email, joined: false, photo: null, self: false, admin: false };
+  const html = renderToStaticMarkup(<Admin id="g" name="Club" people={[person]} names={[]} types={[]} />);
+  expect(html).toContain(`<strong>${email}</strong>`);
+  expect(html).toMatch(/data-open="false".*inert="".*WhatsApp.*lucide-mail.*Copy link.*Share invitation.*aria-haspopup="menu"/);
+  const css = readFileSync("components/groups/groups.module.css", "utf8");
+  expect(css).toMatch(/\.person strong, \.person small,[^{]+\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
+  expect(css).toMatch(/\.identity \{[^}]*flex: 1;[^}]*min-width: 0;/);
+  expect(css).not.toMatch(/\.person[^{]*\{[^}]*flex-wrap: wrap/);
+  expect(css).not.toMatch(/\.rail\[data-open=true\][^{]*\.identity/);
+  expect(css).toMatch(/\.person \{[^}]*min-height: 61px/);
+  expect(css).toMatch(/\.rail button \{[^}]*align-items: center;[^}]*justify-content: center/);
+  expect(css).toMatch(/\.rail button > svg \{ translate: none/);
+  expect(css).toMatch(/\.rail \{[^}]*height: 44px/);
+  expect(css).toMatch(/\.rail\[data-open=true\] > div \{ width: 132px/);
+});
+
 test("legacy members get the group link only once an email is assigned", () => {
   const member = { id: "ana", name: "Ana", joined: false, photo: null, self: false, admin: false };
   const render = (email: string | null) => renderToStaticMarkup(
@@ -89,6 +112,7 @@ test("the add sheet puts existing members with no address before the new address
 });
 
 type Control = {
+  run?: () => void;
   children?: ReactNode; onClick?: () => void;
   href?: string; onNavigate?: (event: { preventDefault: () => void }) => void; value?: string;
   onChange?: (event: { target: { value: string } }) => void;
@@ -213,4 +237,19 @@ test("a new profile has a name and optional photo without a group or invitation 
   expect(html).toContain('name="name"');
   expect(html).toContain('type="file"');
   expect(html).not.toContain('name="invite"');
+});
+
+test("two presses on the Admin leave confirmation start one request", () => {
+  const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin: false };
+  let run: (() => void) | undefined;
+  function Page() {
+    const page = Admin({ id: "g", name: "Club", people: [me], names: [], leave: true });
+    run = controls(page).find(c => c.run)?.run;
+    return null;
+  }
+  renderToStaticMarkup(<Page />);
+  changeRole.mockResolvedValueOnce("conflict");
+  run!();
+  run!();
+  expect(changeRole).toHaveBeenCalledExactlyOnceWith("g", "me", "leave", undefined);
 });

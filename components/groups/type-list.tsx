@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type PointerEvent } from "react";
+import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { typeName, typePicture } from "@/lib/domain/group-types";
@@ -13,6 +13,7 @@ import { IconButton } from "../ui/icon-button";
 import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
 import { useGroupUndo } from "./undo";
+import { lift, reorder, settle } from "./sorting";
 import styles from "./groups.module.css";
 
 export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
@@ -23,8 +24,18 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
-  const list = useRef<HTMLDivElement>(null);
-  const visible = types.filter(type => type.shown || type.id === "otro");
+  const [status, announce] = useState("");
+  const help = useId();
+  const cancel = useRef<() => void>(undefined);
+  const before = useRef<Map<HTMLElement, number>>(undefined);
+  const [visible, move] = useOptimistic(types.filter(type => type.shown || type.id === "otro"), reorder<GroupType>);
+  const order = visible.map(type => type.id).join(",");
+  const saves = useRef(Promise.resolve());
+  useLayoutEffect(() => () => cancel.current?.(), [order]);
+  useLayoutEffect(() => {
+    if (before.current) settle(before.current);
+    before.current = undefined;
+  });
   const hidden = types.filter(type => !type.shown && type.id !== "otro");
   const name = (id: string) => typeName(id, types, labels.types);
   const number = (n: number) => n.toLocaleString(locale);
@@ -44,11 +55,14 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function run(change: TypeChange, file?: Blob) {
-    if (busy) return;
+    if (busy && change.action !== "move") return;
     start(async () => {
+      if (change.action === "move" && change.index !== undefined) move({ id: change.id, index: change.index });
+      const save = saves.current.then(() => apply(change, file));
+      saves.current = save.catch(() => {});
       try {
-        await apply(change, file);
-        edit();
+        await save;
+        if (change.action !== "move") edit();
       } catch (reason) {
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||
@@ -57,45 +71,20 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     });
   }
 
-  function move(from: number, to: number) {
-    if (from !== to && to >= 0 && to < visible.length - 1) run({ action: "move", id: visible[from].id, index: to });
-  }
-
-  function drag(event: PointerEvent<HTMLButtonElement>, from: number) {
-    if (busy || !event.isPrimary || event.button !== 0) return;
-    const grip = event.currentTarget;
-    const rows = Array.from(list.current!.children) as HTMLElement[];
-    const row = rows[from];
-    const others = rows.filter(item => item !== row);
-    const offset = event.clientY - row.getBoundingClientRect().top;
-    let y = event.clientY;
-    let to = from;
-    let frame = 0;
-    grip.setPointerCapture(event.pointerId);
-    row.classList.add(styles.dragging);
-    function update() {
-      if (y < 36 || y > innerHeight - 36) window.scrollBy(0, y < 36 ? -8 : 8);
-      row.style.translate = "";
-      row.style.translate = "0 " + (y - offset - row.getBoundingClientRect().top) + "px";
-      const next = others.findIndex(item => {
-        const rect = item.getBoundingClientRect();
-        return y < rect.top + rect.height / 2;
-      });
-      others[to].classList.remove(styles.target);
-      to = next < 0 ? others.length - 1 : next;
-      others[to].classList.add(styles.target);
-      frame = requestAnimationFrame(update);
-    }
-    grip.onpointermove = e => { y = e.clientY; };
-    grip.onlostpointercapture = () => {
-      cancelAnimationFrame(frame);
-      row.style.translate = "";
-      row.classList.remove(styles.dragging);
-      others[to].classList.remove(styles.target);
-      grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = null;
-    };
-    grip.onpointerup = () => move(from, to);
-    update();
+  function pick(grip: HTMLButtonElement, from: number, pointer?: PointerEvent) {
+    if (cancel.current || (pointer && (!pointer.isPrimary || pointer.button))) return;
+    pointer?.preventDefault();
+    setError("");
+    const id = visible[from].id;
+    const message = (to: number) => t.move(name(id), number(to + 1), number(visible.length - 1));
+    cancel.current = lift(grip, to => announce(message(to)), (index, positions) => {
+      cancel.current = undefined;
+      if (!grip.isConnected) return;
+      announce(message(index));
+      if (index === from) return settle(positions);
+      before.current = positions;
+      run({ action: "move", id, index });
+    }, pointer);
   }
 
   function source(type: GroupType | null) {
@@ -103,28 +92,33 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   }
 
   function picture(type: GroupType) {
-    return <Image src={source(type)} alt="" width={48} height={48} unoptimized />;
+    return <Image src={source(type)} alt="" width={42} height={42} unoptimized />;
   }
 
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
-    <div ref={list}>
+    <div className={styles.sortList}>
       {visible.map((type, i) => <div key={type.id} className={styles.type}>
-        <button onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
+        <button data-press="" onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
         {type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
           label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
-          aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event, i)}
+          aria-describedby={help} aria-pressed={false} aria-keyshortcuts="Space Enter ArrowUp ArrowDown Escape"
+          onPointerDown={event => pick(event.currentTarget, i, event.nativeEvent)}
           onKeyDown={event => {
-            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            if (event.key !== " " && event.key !== "Enter") return;
             event.preventDefault();
-            move(i, i + (event.key === "ArrowUp" ? -1 : 1));
+            if (!event.repeat) pick(event.currentTarget, i);
           }} />}
       </div>)}
     </div>
-    <button className={styles.add} onClick={() => edit(null)}><span><Plus aria-hidden /></span>{t.addType}</button>
+    <span className="sr-only" id={help}>{locale.startsWith("es")
+      ? "Espacio para levantar o soltar, flechas para mover, Escape para cancelar."
+      : "Space to pick up or drop, arrows to move, Escape to cancel."}</span>
+    <span className="sr-only" role="status">{status}</span>
+    <button data-press="" className={styles.add} onClick={() => edit(null)}><Plus aria-hidden />{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}
     {hidden.map(type => <div className={styles.type} key={type.id}>
-      <button className={styles.unused} aria-label={t.restore(name(type.id))} onClick={() => run({ action: "restore", id: type.id })}>
+      <button data-press="" className={styles.unused} aria-label={t.restore(name(type.id))} onClick={() => run({ action: "restore", id: type.id })}>
         {picture(type)}<span>{name(type.id)}</span><Plus aria-hidden />
       </button>
     </div>)}

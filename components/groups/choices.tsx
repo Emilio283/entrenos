@@ -39,7 +39,7 @@ export function Choices({ groups, year, person }: { groups: Choice[]; year: stri
   return <div className={styles.choices}>
     {choices.sort((a, b) => b.last - a.last).map(group => {
       const news = group.last && group.activity.filter(time => time > group.last).length;
-      return <Link className={styles.choice} key={group.id} href={"/g/" + group.id}>
+      return <Link data-press="" className={styles.choice} key={group.id} href={"/g/" + group.id}>
         <span className={styles.tile}>{group.photo
           ? <Image unoptimized width={56} height={56} alt="" src={photoUrl(group.photo)} />
           : <Users aria-hidden />}</span>
