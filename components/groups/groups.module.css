@@ -247,6 +247,20 @@ button.cover {
   :is(.page, .stack, .menu, .header) :is(button, a):hover { opacity: .76; }
   .page .type button:hover, .page .add:hover, .stack.typeForm [data-kind="quiet"]:hover { opacity: 1; background: var(--wash); }
 }
+@media (max-width: 767px) {
+  .header .members { display: none; }
+  .header .trigger { gap: 8px; font-weight: 700; }
+  .header .trigger strong { font-weight: inherit; }
+  .header .trigger strong, .header .plain {
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
+  main:has(.header) :global(.initials) {
+    background: var(--wash);
+    fill: var(--primary-text);
+  }
+}
 @media (min-width: 768px) {
   .page { margin-inline: auto; padding: max(24px, env(safe-area-inset-top)) 32px max(100px, env(safe-area-inset-bottom)); }
   .mobile { display: none; }

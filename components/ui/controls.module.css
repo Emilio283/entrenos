@@ -125,7 +125,6 @@
   display: inline-flex;
   justify-content: center;
   gap: .035em;
-  font-family: "Arial Narrow", Arial, sans-serif;
   font-weight: 700;
   line-height: 1.1;
 }

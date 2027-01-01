@@ -1,3 +1,4 @@
+import { day } from "@/lib/text/day";
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
 import { caption, spent } from "./media";
@@ -29,4 +30,11 @@ it("collapses only fully viewed posts with no attachment slot", () => {
   expect(spent({ ...post, photos: [viewed, photo] }, "c")).toBe(false);
   expect(spent({ ...post, photos: [cover] }, "c")).toBe(false);
   expect(spent({ ...post, photos: [] }, "c")).toBe(false);
+});
+
+it("keeps two names and summarizes larger groups in the active language", () => {
+  const names = ["Teo Sol", "Vera", "Luz"];
+  expect(day.es.byline(names.slice(0, 2))).toEqual(["Teo Sol", "Vera"]);
+  expect(day.es.byline(names)).toEqual(["Teo Sol", "y 2 más"]);
+  expect(day.en.byline(names)).toEqual(["Teo Sol", "and 2 more"]);
 });
