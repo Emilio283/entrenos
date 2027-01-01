@@ -1,6 +1,6 @@
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
-import type { Member, Person, State } from "./types";
+import type { Member, State } from "./types";
 import { groupsOf, membersOf, workoutsIn } from "./visibility";
 
 export const kinds = ["heart", "fire", "strong", "clap", "laugh"] as const;
@@ -16,18 +16,16 @@ export type Thread = {
   tags?: (Event & { to: string })[];
   deleted?: { note: Note; until: string }[];
 };
-export type SocialState = State & { responses?: Thread[] };
-export type Profile = Person & { bellReadAt?: string };
 export type Summary = { count: number; reactions?: Reaction[]; comments?: Note[] };
 
-export function pruneResponses(state: SocialState): SocialState {
+export function pruneResponses(state: State): State {
   if (!state.responses?.length) return state;
   const shares = new Map(state.workouts.map(w => [w.id, w.shares]));
   const responses = state.responses.filter(r => shares.get(r.workout)?.some(s => s.group === r.group));
   return responses.length === state.responses.length ? state : { ...state, responses };
 }
 
-function thread(state: SocialState, group: string, workout: string): Thread {
+function thread(state: State, group: string, workout: string): Thread {
   return state.responses?.find(r => r.group === group && r.workout === workout)
     ?? { group, workout, reactions: [], comments: [] };
 }
@@ -45,7 +43,7 @@ export class ResponseError extends Error {
   constructor(readonly status: number) { super(); }
 }
 
-export function respond(state: SocialState, group: string, workout: string, me: string,
+export function respond(state: State, group: string, workout: string, me: string,
   action: string, body: Record<string, unknown>, at: string, newId: string) {
   const post = postsIn(state, group, me).find(p => p.id === workout);
   if (!post) throw new ResponseError(404);
@@ -101,7 +99,7 @@ export type Notice = Event & {
   note?: Pick<Note, "id" | "text">;
 };
 
-export function inbox(state: SocialState, email: string, me: string) {
+export function inbox(state: State, email: string, me: string) {
   const rows: Notice[] = [];
   const groups = groupsOf(state, email).map(group => {
     const { id, name } = group;
@@ -127,11 +125,11 @@ export function inbox(state: SocialState, email: string, me: string) {
     }
     return { id, name, members, types: typesIn(state, group) };
   });
-  const person: Profile | undefined = state.people.find(p => p.id === me);
+  const person = state.people.find(p => p.id === me);
   return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read: person?.bellReadAt ?? "" };
 }
 
-export function syncResponses(before: State, after: SocialState, actor: string, at: string): SocialState {
+export function syncResponses(before: State, after: State, actor: string, at: string): State {
   const clean = pruneResponses(after);
   const previous = new Map(before.workouts.map(w => [w.id, w]));
   const responses = new Set(clean.responses);

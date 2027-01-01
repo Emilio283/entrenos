@@ -1,6 +1,6 @@
 import { currentAccount } from "@/lib/access";
 import { groupsOf } from "@/lib/domain/visibility";
-import { inbox, type Profile } from "@/lib/domain/responses";
+import { inbox } from "@/lib/domain/responses";
 import { updateState } from "@/lib/state";
 
 async function bell(mark: boolean) {
@@ -15,7 +15,7 @@ async function bell(mark: boolean) {
   let snapshot: ReturnType<typeof inbox> | undefined;
   await updateState(current => {
     snapshot = undefined;
-    const profile: Profile | undefined = current.people.find(p => p.id === person.id);
+    const profile = current.people.find(p => p.id === person.id);
     if (profile?.email?.toLowerCase() !== email || !groupsOf(current, email).length) return current;
     snapshot = inbox(current, email, person.id);
     if ((profile.bellReadAt ?? "") >= at) return current;

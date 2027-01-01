@@ -1,5 +1,6 @@
 import { checkMembership, memberRoute } from "@/lib/access";
 import { changeShare, destinations, postGroup, ShareError } from "@/lib/domain/share";
+import { syncResponses } from "@/lib/domain/responses";
 import { updateState } from "@/lib/state";
 
 type Context = { params: Promise<{ group: string; id: string }> };
@@ -18,7 +19,8 @@ async function handle(request: Request, context: Context) {
         if (!email) throw new ShareError();
         state = await updateState(current => {
           checkMembership(current, group, email.toLowerCase(), me.id);
-          return changeShare(current, group, id, me.id, body.target, body.on);
+          const next = changeShare(current, group, id, me.id, body.target, body.on);
+          return syncResponses(current, next, me.id, new Date().toISOString());
         });
         if (!body.on && body.target === group) {
           source = postGroup(state, email, id) ?? group;

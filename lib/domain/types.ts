@@ -1,3 +1,4 @@
+import type { Thread } from "./responses";
 import type { TYPES } from "../data";
 
 export type BuiltInType = (typeof TYPES)[number];
@@ -7,6 +8,7 @@ export type Language = "es" | "en";
 export type Theme = "light" | "dark";
 
 export type Person = {
+  bellReadAt?: string;
   id: string;
   email: string | null;
   photo: string | null;
@@ -68,6 +70,7 @@ export type Workout = {
 };
 
 export type State = {
+  responses?: Thread[];
   people: Person[];
   groups: Group[];
   workouts: Workout[];

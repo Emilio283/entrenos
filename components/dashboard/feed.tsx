@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -15,12 +15,7 @@ import type { Post } from "@/lib/domain/posts";
 import { Media } from "./media";
 import s from "./dashboard.module.css";
 
-export type Social = {
-  Bell?: ComponentType;
-  Responses?: ComponentType<{ post: Post; posts: Post[] }>;
-};
-
-type Props = Social & {
+type Props = {
   list: Post[];
   news: Post[];
   day: string;
@@ -29,7 +24,7 @@ type Props = Social & {
   edit: (post: Post) => void;
 };
 
-export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
+export function Feed({ list, news, day, move, open, edit }: Props) {
   const { today, id, members, me } = useGroup();
   const { t, locale } = useText();
   const { nameOf } = useTypes();
@@ -91,7 +86,7 @@ export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
                 {canAttach(post, me.id) && <Attach postId={post.id} />}
                 <PostMenu post={post} onEdit={() => edit(post)} />
               </div>
-              {Responses && <Responses post={post} posts={list} />}
+              <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
             </article>
           );
         })}

@@ -6,6 +6,7 @@ import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
+import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { addDays } from "@/lib/data";
@@ -18,7 +19,7 @@ import styles from "./viewer.module.css";
 
 export type PhotoViewerProps = {
   posts: Post[];
-  start: { post: string; photo?: string };
+  start: { post: string; photo?: string; comment?: string };
   onClose: () => void;
   footer?: (post: Post) => ReactNode;
   onGroups?: (post: Post) => void;
@@ -120,7 +121,10 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       </div>
       <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
-        move={move} footer={footer}>
+        move={move} footer={current => <>
+          {footer?.(current)}
+          <Responses post={current} full target={current.id === start.post ? start.comment : undefined} />
+        </>}>
         <Strip post={post} active={photo?.id} choose={id => setCursor({ post: post.id, photo: id })} />
       </Slide>
     </dialog>

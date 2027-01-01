@@ -10,6 +10,7 @@ import { canAttach } from "@/components/news/rules";
 import { Thumbnail } from "@/components/news/thumbnail";
 import { useStories } from "@/components/news/viewer";
 import { PostMenu } from "@/components/post/post-menu";
+import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { addDays } from "@/lib/data";
@@ -90,6 +91,7 @@ function DayFeed({ posts, timeZone }: { posts: Post[]; timeZone: string }) {
               </div>
               {canAttach(post, me.id) && <Attach postId={post.id} />}
             </div>
+            <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
           </article>
         );
       })}

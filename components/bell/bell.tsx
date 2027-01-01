@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider, useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { Responses } from "@/components/responses/responses";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
 import { photoUrl } from "@/lib/client/workouts";
@@ -120,8 +119,8 @@ export function Bell() {
         })}
       </div>
       {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today }}>
-        <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id }} onClose={() => select(undefined)}
-          footer={post => <Responses post={post} full target={selected.note?.id} />} />
+        <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
+          onClose={() => select(undefined)} />
       </GroupProvider>}
     </Sheet>
   </div>;

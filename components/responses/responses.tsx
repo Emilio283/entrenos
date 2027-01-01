@@ -6,7 +6,6 @@ import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Sheet } from "@/components/ui/sheet";
-import { PhotoViewer } from "@/components/viewer/photo-viewer";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
 import { Comments } from "./comments";
@@ -14,7 +13,7 @@ import { useThread } from "./use-thread";
 import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
-type Props = { post: Post; full?: boolean; target?: string; posts?: Post[] };
+type Props = { post: Post; full?: boolean; target?: string; onComments?: () => void };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -22,7 +21,7 @@ export function Responses(props: Props) {
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
 }
 
-function Controls({ post, full, target, posts }: Props) {
+function Controls({ post, full, target, onComments }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
@@ -52,7 +51,7 @@ function Controls({ post, full, target, posts }: Props) {
       </button>}
       <button type="button" className={styles.talk} disabled={full && !data.comments}
         aria-label={full && open && data.comments ? copy.photo : copy.comments + ", " + count}
-        onClick={() => setOpen(!open)}>
+        onClick={onComments ?? (() => setOpen(!open))}>
         {full && open && data.comments ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{count}</>}
       </button>
     </div>}
@@ -74,7 +73,5 @@ function Controls({ post, full, target, posts }: Props) {
         </button>)}
       </div>
     </Comments>}
-    {!full && open && <PhotoViewer posts={posts ?? [post]} start={{ post: post.id }} onClose={() => setOpen(false)}
-      footer={current => <Responses post={current} full target={current.id === post.id ? "" : undefined} />} />}
   </div>;
 }

@@ -76,3 +76,23 @@ test("retry, replace, leave and undo a shared workout", async () => {
   expect((await run("rejoin")).ok).toBe(true);
   expect((await readState()).workouts).toMatchObject([{people:[a.id,b.id]}]);
 });
+
+test("workout writes record tags, skip self-joins and clean up removed shares", async () => {
+  const { a, b } = await signIn();
+  const run = (action: Parameters<typeof mutate>[2], people: string[] = []) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "tagged", type: "gym", people }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "tagged");
+  };
+  expect((await run("save", [b.id])).ok).toBe(true);
+  expect((await readState()).responses).toMatchObject([
+    { group: "entrenos", workout: "tagged", tags: [{ by: a.id, to: b.id }] },
+  ]);
+  await startSession(b.id);
+  expect((await run("leave")).ok).toBe(true);
+  expect((await run("join")).ok).toBe(true);
+  expect((await readState()).responses?.[0].tags).toEqual([]);
+  await startSession(a.id);
+  expect((await run("remove")).ok).toBe(true);
+  expect((await readState()).responses).toEqual([]);
+});

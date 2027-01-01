@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Grid2X2 } from "lucide-react";
+import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
 import { useGroup } from "@/components/group/context";
 import { Avatar } from "@/components/avatar";
@@ -25,6 +26,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
       <Link className={s.link} href={root + "/galeria"} aria-label={t.camera.gallery}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
+      <Bell />
     </GroupHeader>
     <nav className={s.row} aria-label={t.standings}>
       {links.find(link => link.key === me.id)}

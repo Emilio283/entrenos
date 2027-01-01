@@ -5,6 +5,7 @@ import type { Photo, State, Workout } from "@/lib/domain/types";
 import { workoutsIn } from "@/lib/domain/visibility";
 import { editWorkout, joinWorkout, leaveWorkout, logWorkout } from "@/lib/domain/workouts";
 import { signedCookie } from "@/lib/signed-cookie";
+import { syncResponses } from "@/lib/domain/responses";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 import { today } from "@/lib/today";
@@ -101,7 +102,7 @@ export function mutate(request: Request, group: string, action: Action, target?:
         const next = change(current);
         if (photo && !uploaded && next !== current &&
           next.workouts.some(w => w.photos.includes(photo))) fail("retry", 409);
-        return next;
+        return syncResponses(current, next, by, createdAt);
       });
       if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;
       await Promise.all(removed.map(discard));

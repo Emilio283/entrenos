@@ -1,10 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
-import { pruneResponses } from "@/lib/domain/responses";
+import { pruneResponses, syncResponses } from "@/lib/domain/responses";
 import type { State } from "@/lib/domain/types";
 import { GET, POST } from "./route";
 import * as notes from "@/app/api/groups/[group]/workouts/[id]/comments/route";
+import { PUT as share } from "@/app/api/groups/[group]/workouts/[id]/shares/route";
 import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
 
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
@@ -17,16 +18,14 @@ const req = (body: unknown) => new Request("https://example.test", {
 });
 beforeEach(() => {
   const people = ["a", "b", "c"].map(id => ({ id, name: id }));
-  const initial = {
-    responses: [],
-    people: people.map(({ id }) => ({ id, email: id + "@example.test", joined: true, photo: null, language: null, theme: null, messages: {}, bellReadAt: "" })),
+  state = {
+    people: people.map(({ id }) => ({ id, email: id + "@example.test", joined: true, photo: null, language: null, theme: null, messages: {} })),
     groups: ["g", "h"].map(id => ({ id, name: id, adminEmail: null, people, types: [] })),
     workouts: [{
       id: "p", people: ["a"], createdBy: "a", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
       type: "gym", photos: [], shares: ["g", "h"].map(group => ({ group, by: "a" }))
     }]
   };
-  state = initial;
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
   login("b");
@@ -72,7 +71,6 @@ test("unopened photos hide text even in replies", async () => {
 });
 
 test("tags use the actor and event time, grouped reactions clear on opening", async () => {
-  const { syncResponses } = await import("@/lib/domain/responses");
   const at = "2026-02-01T00:00:00.000Z";
   state = syncResponses(state, { ...state, workouts: state.workouts.map(w => ({ ...w, people: ["a", "b"] })) }, "a", at);
   expect((await (await GET()).json()).rows[0]).toMatchObject({ kind: "tag", at, by: "a" });
@@ -111,4 +109,18 @@ test("bell includes the originating group's custom type and picture for each vie
   expect(rows[0].group).toBe("h");
   expect(groups[1].types).toEqual([{ ...type, own: true }]);
   expect(groups[0].types).toEqual([{ ...type, own: false }]);
+});
+
+test("unsharing clears only the destination thread even after sharing again", async () => {
+  await notes.POST(req({ text: "keep" }), context());
+  await notes.POST(req({ text: "remove" }), context("h"));
+  login("a");
+  for (const on of [false, true]) {
+    const request = new Request("https://example.test", {
+      method: "PUT", body: JSON.stringify({ target: "h", on }),
+    });
+    expect((await share(request, context())).ok).toBe(true);
+  }
+  expect((await (await notes.GET(req({}), context())).json()).count).toBe(1);
+  expect((await (await notes.GET(req({}), context("h"))).json()).count).toBe(0);
 });

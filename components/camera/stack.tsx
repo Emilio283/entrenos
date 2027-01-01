@@ -4,7 +4,6 @@ import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Photo } from "@/components/log/photo";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
-import { PostMenu } from "@/components/post/post-menu";
 import { photoUrl } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import s from "./screen.module.css";
@@ -27,7 +26,7 @@ export function Stack({ posts, onEdit }: { posts: Post[]; onEdit: (post: Post) =
       {fresh.length ? c.fresh(fresh.length) : c.mine}
     </button>
     {start && <PhotoViewer posts={fresh.length ? fresh : posts} start={start}
-      footer={item => <PostMenu post={item} onEdit={() => onEdit(item)}/>}
+      onEdit={onEdit}
       onClose={() => {
         setSeen([...seen, start.post]);
         setStart(undefined);
