@@ -1,8 +1,21 @@
 .root {
   flex: none;
   color: var(--primary-text);
-  padding-bottom: 0;
+  line-height: 1.4;
 }
+
+.root[data-full="true"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: safe flex-end;
+  height: var(--responses);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.summary, .choices, .compose { flex: none; }
 
 .summary, .choices, .compose, .person, .note {
   display: flex;
@@ -10,11 +23,10 @@
   gap: 6px;
 }
 
-.root button {
+.summary button, .choices button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   min-width: 44px;
   min-height: 44px;
   color: var(--secondary-text);
@@ -23,10 +35,11 @@
   padding: 0;
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.root button svg {
+.summary svg {
   width: 22px;
   height: 22px;
   stroke-width: 1.75;
@@ -39,13 +52,18 @@
 
 .root .heart {
   margin-left: -11px;
-  font-size: 22px;
+  font-size: 21px;
+  line-height: 1;
 }
 
-.talk { margin-left: auto; }
-.person { min-height: 44px; }
+.summary .total { color: var(--primary-text); letter-spacing: -2px; }
+.total b { margin-left: 7px; letter-spacing: normal; }
+.talk { margin-left: auto; gap: 4px; }
+.title { margin: -44px 44px 16px 0; position: relative; z-index: 1; pointer-events: none; font-size: 20px; line-height: 44px; }
+.person { padding-block: 8px; gap: 8px; }
 .person b { margin-right: auto; overflow-wrap: anywhere; }
-.choices button { flex: 1; font-size: 24px; border-radius: 22px; }
+.choices svg { position: absolute; right: -3px; top: -4px; }
+.choices button { position: relative; flex: 1; font-weight: normal; font-size: 24px; border-radius: 22px; }
 .choices [aria-pressed=true] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--gold); }
 
 .compose input {
@@ -57,16 +75,18 @@
   border-radius: 24px;
   font: inherit;
   font-size: 16px;
+  line-height: normal;
   padding: 12px 15px;
   color: var(--primary-text);
-  background: var(--paper);
+  background: transparent;
 }
 
 .compose input::placeholder { color: var(--secondary-text); }
-.compose button { border-radius: 50%; background: var(--gold); color: var(--on-gold); }
+.compose button { border-radius: 50%; background: var(--gold); }
 .thread {
   position: relative;
-  max-height: min(30dvh, 240px);
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -76,6 +96,7 @@
 .note {
   align-items: flex-start;
   gap: 12px;
+  position: relative;
   padding: 12px 4px 0;
   font-size: 15px;
   border-top: 1px solid var(--divider);
@@ -83,12 +104,15 @@
 }
 
 .note > :first-child { flex: none; }
+.note > div { flex: 1; min-width: 0; padding: 0 44px 12px 0; }
+.note button { position: absolute; top: 1px; right: 4px; }
 .note p { margin: 3px 0 0; white-space: pre-wrap; }
 .note[data-target=true] { background: var(--wash); border-radius: 8px; }
-.thread > p { text-align: center; color: var(--secondary-text); }
+.thread > p { margin: 0; padding: 36px 8px; text-align: center; color: var(--secondary-text); }
 .root [role=alert] { color: var(--error); }
 
-@media (max-width: 899px) {
-  .root:has(input:focus) :is(.summary, .choices) { display: none; }
-  .root:has(input:focus) .thread { max-height: 15dvh; }
+.root:has(input:focus) :is(.summary, .choices) { display: none; }
+
+@media (max-height: 690px) {
+  .root[data-full="true"] { gap: 2px; }
 }

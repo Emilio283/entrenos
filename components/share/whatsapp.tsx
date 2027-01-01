@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -68,7 +69,8 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
     if ("pinned" in changes) { next.saved = next.pinned ? next.line : ""; next.manual = true; }
     setDrafts({ ...drafts, [group.id]: next });
     if ("sentence" in changes || "line" in changes) return;
-    persist(group.id, post.id, next, () => setError(t.saveFailed));
+    const style = "pinned" in changes ? { line: next.saved } : { photo: changes.photo, list: changes.list };
+    void persist(group.id, post.id, style, t.saveFailed);
   }
 
   async function confirm() {
@@ -88,8 +90,11 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
       {groups.map(({ id, name }, index) => <button key={id} type="button"
         aria-pressed={selected === index} onClick={event => {
           select(index);
-          event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-        }}>{name}</button>)}
+          const button = event.currentTarget;
+          requestAnimationFrame(() => button.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        }}>
+          {name}{selected === index && <Check size={22} strokeWidth={1.75} aria-hidden />}
+        </button>)}
     </div>}
     <div key={group.id} className={s.scroll}>
       <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} />

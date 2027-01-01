@@ -22,13 +22,27 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.caption[data-viewer] { font-size: 18px; font-weight: 400; }
+.caption[data-viewer] {
+  max-height: 100%;
+  padding: 54px 16px 18px;
+  border-radius: 0 0 10px 10px;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.32;
+}
 .caption[data-large=true] {
   display: grid;
   align-content: center;
   inset: 0;
+  padding: 18px;
+  text-align: center;
+  background: none;
+  font-size: 23px;
+  font-weight: 700;
+}
+.caption[data-viewer][data-large=true] {
   padding: 16px;
-  background: #0009;
+  text-align: left;
   font-size: 25px;
   font-weight: 600;
 }
@@ -40,9 +54,10 @@
   touch-action: pan-y;
   align-content: safe center;
   background: #000c;
-  padding: 16px;
-  font-size: 19px;
+  padding: 24px 16px 18px;
+  overscroll-behavior: contain;
 }
+.caption[data-large=true][aria-expanded=true] { font-size: 19px; }
 .caption[aria-expanded=true] span { display: block; overflow: visible; }
 .seen {
   display: flex;
@@ -58,5 +73,5 @@
   border: 0;
   cursor: pointer;
 }
-.seen > b { flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.seen small { max-width: 35%; overflow-wrap: anywhere; }
+.seen > b { color: var(--primary-text); font-size: 15px; flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.seen small { font-size: 14px; max-width: 35%; overflow-wrap: anywhere; }

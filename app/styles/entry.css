@@ -13,7 +13,7 @@
 .entry h1 {
   font-size: 2.125rem;
   line-height: 1.08;
-  letter-spacing: -0.037em;
+  letter-spacing: -1.25px;
   text-wrap: balance;
 }
 
@@ -50,7 +50,7 @@
   display: grid;
   gap: 20px;
   margin: auto;
-  width: min(100%, 560px);
+  width: 100%;
   padding: 32px 20px 60px;
 }
 
@@ -61,6 +61,11 @@
   background: var(--wash);
   font-size: 0.9375rem;
   user-select: all;
+}
+
+.entry-email strong {
+  min-width: 0;
+  font-size: 1rem;
 }
 
 .entry-accounts button {
@@ -99,10 +104,10 @@
 .entry-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.32em;
+  gap: 8px;
   font-weight: 600;
   font-size: 1.375rem;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.8px;
 }
 
 .entry-brand > span {
@@ -197,6 +202,10 @@
 }
 
 @media (max-width: 400px) {
+  .entry-brand {
+    font-size: 1.25rem;
+  }
+
   .entry-intro {
     padding: 24px 20px;
   }
@@ -231,6 +240,7 @@
   }
 
   .entry-content {
+    max-width: 560px;
     padding: 40px 48px;
   }
 

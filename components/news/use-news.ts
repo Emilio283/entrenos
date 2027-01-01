@@ -30,20 +30,23 @@ function previous(key: string) {
   }
 }
 
+const visitKey = (group: string, me: string) => JSON.stringify(["entrenos", group, me]);
+
+export function markRead(group: string, me: string, post: string) {
+  const key = visitKey(group, me);
+  const current = visits.get(key);
+  if (current?.has(post)) return;
+  update(key, new Set([...(current ?? []), ...(previous(key) ?? []), post]));
+}
+
 export function useNews(posts: Post[]) {
   const { id, me } = useGroup();
-  const key = JSON.stringify(["entrenos", id, me.id]);
+  const key = visitKey(id, me.id);
   const seen = useSyncExternalStore(subscribe, () => visits.get(key), () => undefined);
 
   useEffect(() => {
-    if (!visits.has(key)) update(key, initialRead(posts, previous(key)));
-  }, [key, posts]);
+    if (!visits.has(key)) update(key, initialRead(posts, previous(key), me.id));
+  }, [key, posts, me.id]);
 
-  function markRead(post: Post) {
-    const current = visits.get(key);
-    if (!current || current.has(post.id)) return;
-    update(key, new Set([...current, ...(previous(key) ?? []), post.id]));
-  }
-
-  return { news: seen ? newsSince(posts, seen) : [], markRead };
+  return seen ? newsSince(posts, seen, me.id) : [];
 }

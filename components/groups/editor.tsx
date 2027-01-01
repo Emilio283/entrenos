@@ -1,86 +1,109 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
+import { closeForLink } from "../ui/track-back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
 import styles from "./groups.module.css";
 
 type Props = {
   group?: string;
-  person?: { id: string; name: string; email: string | null; admin: boolean };
+  names?: string[];
+  rename?: string;
+  person?: { id: string; name: string; email: string | null };
+  emails?: string[];
   close: () => void;
 };
 
-export function Editor({ group, person, close }: Props) {
+export function Editor({ group, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
+  const [name, setName] = useState(rename ?? "");
+  const [second, setSecond] = useState(false);
+  const [value, setValue] = useState(person?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const title = !group ? t.create : !person ? t.add : t.edit;
+  const naming = !!rename || (!group && !second);
+  const title = naming ? rename ? t.name : t.create : person ? t.email : t.add;
+  const list = addresses(value);
+  const duplicate = names.some(n => n !== rename && n.toLowerCase() === name.trim().toLowerCase());
+  const problem = list.find(address => !validEmail(address) || emails.includes(address));
+  const warning = naming ? duplicate && t.duplicateName : problem &&
+    (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
+  const message = warning || error;
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const form = event.currentTarget;
+    if (busy || warning) return;
+    if (naming && !name.trim()) return setError(t.missing);
+    if (naming && !group) return setSecond(true);
+    if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
     setBusy(true);
-    setError("");
     try {
-      const path = group ? "/" + group + "/people" + (person ? "/" + person.id : "") : "";
+      const path = group ? "/" + group + (rename ? "" : "/people" + (person ? "/" + person.id : "")) : "";
+      const body = person
+        ? { name: person.name, originalEmail: person.email, email: list[0] }
+        : { name, emails: list.join(" ") };
       const response = await fetch("/api/groups" + path, {
-        method: person ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), originalEmail: person?.email }),
+        method: rename || person ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const result = await response.json();
       if (!response.ok) {
+        if (result.error === "duplicateName") setSecond(false);
         if (response.status === 409) router.refresh();
-        setError(result.error || "failed");
-        const field = result.error?.endsWith("Email") ? "email" : "name";
-        form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
-      } else if (!group) {
-        router.push("/g/" + result.id + "/admin");
+        const code: string = result.error;
+        setError(code === "duplicateName" || code === "duplicateEmail" || code === "invalidEmail" ||
+          code === "conflict" ? t[code] : t.failed);
+        return;
+      }
+      if (group) {
         close();
-      } else {
         router.refresh();
-        close();
+      } else {
+        closeForLink(close);
+        router.replace("/g/" + result.id + "/admin");
       }
     } catch {
-      setError("failed");
+      setError(t.failed);
     } finally {
       setBusy(false);
     }
   }
 
-  function field(key: "name" | "email", label: string) {
-    const message = key === "email"
-      ? error === "invalidEmail" || error === "duplicateEmail" ? t[error] : ""
-      : error === "missing" || error === "duplicateName" ? t[error] : "";
-    return <label>{label}
-      <input name={key} type={key === "email" ? "email" : "text"} defaultValue={person?.[key] ?? ""}
-        readOnly={key === "email" && person?.admin} aria-invalid={!!message} aria-describedby={message ? key + "-error" : undefined} />
-      {message && <small id={key + "-error"} role="alert">{message}</small>}
-    </label>;
+  function back() {
+    if (!second) return close();
+    setError("");
+    setSecond(false);
   }
 
   return (
-    <Sheet open title={title} kind="bottom" onClose={close}>
+    <Sheet open title={title} kind="bottom" onClose={back}>
       <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
-        {field("name", group ? t.name : t.groupName)}
-        {group && field("email", t.email)}
-        {error && !["missing", "duplicateName", "invalidEmail", "duplicateEmail"].includes(error) &&
-          <p role="alert">{error === "conflict" ? t.conflict : t.failed}</p>}
-        <Button type="submit" disabled={busy}>{person ? t.save : title}</Button>
+        <h2>{title}</h2>
+        {naming ? <input maxLength={40} value={name} aria-label={t.groupName} placeholder={t.groupName}
+          aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
+          <textarea rows={3} value={value} aria-label={title} autoCapitalize="none" spellCheck={false}
+            aria-invalid={!!message} placeholder={group ? t.paste : t.optional}
+            onChange={event => setValue(event.target.value)} />}
+        {message && <p role="alert">{message}</p>}
+        <Button type="submit" disabled={busy || !!warning} aria-label={rename || person ? t.save : undefined}>
+          {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+        </Button>
       </form>
     </Sheet>
   );
 }
 
-export function CreateGroup() {
+export function CreateGroup({ names }: { names: string[] }) {
   const [open, setOpen] = useState(false);
   const { t } = useText();
   return <>
     <Button kind="quiet" onClick={() => setOpen(true)}>{t.groups.create}</Button>
-    {open && <Editor close={() => setOpen(false)} />}
+    {open && <Editor names={names} close={() => setOpen(false)} />}
   </>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Faces } from "../ui/faces";
 import { useText } from "../language";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
@@ -52,18 +54,22 @@ function GroupName() {
   }
   return <>
     <button className={styles.trigger} aria-haspopup="dialog" aria-expanded={open !== null}
-      onClick={() => setOpen("menu")}>
+      onClick={event => { event.currentTarget.focus(); setOpen("menu"); }}>
       <strong>{name}</strong><ChevronDown aria-hidden />
     </button>
     {open === "menu" && <Panel menu={menu} close={close} create={() => setOpen("create")} />}
-    {open === "create" && <Editor close={close} />}
+    {open === "create" && <Editor names={menu.groups.map(item => item.name)} close={close} />}
   </>;
 }
 
 export function GroupHeader({ children }: { children?: ReactNode }) {
-  const { id, me } = useGroup();
+  const { id, me, members } = useGroup();
+  const { t } = useText();
   return <header className={styles.header}>
     <div><GroupName key={me.id + ":" + id} /></div>
+    <Link className={styles.members} aria-label={t.groups.people} href={"/g/" + id + "/admin?view=people"}>
+      <Faces people={members} />
+    </Link>
     {children}
   </header>;
 }

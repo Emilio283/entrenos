@@ -158,12 +158,19 @@ test("solo undo restores the contribution once and expired entries are collected
     return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, id);
   };
   await send("save", "solo");
-  const before = (await readState()).workouts;
+  const { responses, workouts: before } = await updateState(state => ({
+    ...state, responses: [{
+      group: "entrenos", workout: "solo", tags: [], locks: [],
+      comments: [{ id: "c", by: state.people[1].id, text: "saved", replyTo: null, at: "1" }],
+      reactions: [{ by: state.people[1].id, kind: "fire", at: "2" }],
+    }],
+  }));
   const path = "photos/" + before[0].photos[0].id + ".jpg";
   await send("leave", "solo");
   expect((await readState()).workouts).toEqual([]);
   expect((await send("rejoin", "solo")).ok).toBe(true);
   expect((await readState()).workouts).toEqual(before);
+  expect((await readState()).responses).toEqual(responses);
   expect(await readPhoto(path)).not.toBeNull();
   expect((await send("rejoin", "solo")).ok).toBe(false);
   await send("leave", "solo");
@@ -195,4 +202,77 @@ test("workout writes record tags, skip self-joins and clean up removed shares", 
   await startSession(a.id);
   expect((await run("remove")).ok).toBe(true);
   expect((await readState()).responses).toEqual([]);
+});
+
+test("a former author can edit and delete their own workout without group access", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "edit" | "save" | "remove", fields = {}) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "history", type: "gym", ...fields }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "history");
+  };
+  expect((await submit("save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(group => ({ ...group,
+    people: group.people.map(person => person.id === a.id ? { ...person, left: true } : person),
+  })) }));
+  expect((await submit("save")).status).toBe(403);
+  expect((await submit("edit", { add: [b.id] })).ok).toBe(false);
+  expect((await submit("edit", { type: "cardio" })).ok).toBe(true);
+  expect((await readState()).workouts[0].type).toBe("cardio");
+  await startSession(b.id);
+  expect((await submit("edit", { add: [a.id] })).ok).toBe(false);
+  await startSession(a.id);
+  expect((await submit("remove")).ok).toBe(true);
+  expect((await readState()).workouts).toEqual([]);
+});
+
+function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob | null) {
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  if (photo !== undefined) body.set("photo", photo ?? "");
+  return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "shared");
+}
+
+test("an author who left the workout cannot change it or remove its last participant", async () => {
+  const { b } = await signIn();
+  await submit("save", { type: "gym", people: [b.id] });
+  expect((await submit("leave", {})).ok).toBe(true);
+  const before = await readState();
+  expect((await submit("edit", { remove: [b.id] })).status).toBe(403);
+  expect((await submit("edit", { type: "otro", note: "Changed" })).status).toBe(403);
+  expect((await submit("remove", {})).status).toBe(403);
+  expect(await readState()).toEqual(before);
+});
+
+test("replacing a private photo keeps its privacy when once is omitted", async () => {
+  await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", once: true }, jpeg);
+  const edit = await submit("edit", {}, jpeg);
+  expect((await edit.json()).photos[0].once).toBe(true);
+});
+
+test("a direct upload strips embedded location data on the server", async () => {
+  await signIn();
+  const tagged = await sharp(await image()).withExif({
+    IFD3: { GPSLatitudeRef: "N", GPSLatitude: "1/1 2/1 3/1" },
+  }).toBuffer();
+  expect((await sharp(tagged).metadata()).exif).toBeDefined();
+  const response = await submit("save", { type: "gym" }, new Blob([new Uint8Array(tagged)], { type: "image/jpeg" }));
+  const { photos } = await response.json();
+  const saved = await readPhoto("photos/" + photos[0].id + ".jpg");
+  const metadata = await sharp(await new Response(saved).arrayBuffer()).metadata();
+  expect(metadata.format).toBe("jpeg");
+  expect(metadata.exif).toBeUndefined();
+});
+
+test("removing a private photo requires an explicit choice for its note", async () => {
+  await signIn();
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", once: true, note: "Private" }, photo);
+  const before = await readState();
+  expect((await submit("edit", {}, null)).status).toBe(409);
+  expect(await readState()).toEqual(before);
+  expect((await submit("edit", { note: "" }, null)).ok).toBe(true);
+  expect((await readState()).workouts[0]).toMatchObject({ notes: [], photos: [] });
 });

@@ -16,7 +16,9 @@ async function handle(request: Request, context: Context) {
         });
       }
       const style = await request.json().catch(() => null);
-      if (typeof style?.line !== "string" || typeof style.photo !== "boolean" || typeof style.list !== "boolean") {
+      if (!style || typeof style !== "object" || !Object.keys(style).length ||
+        Object.entries(style).some(([key, value]) => key === "line" ? typeof value !== "string"
+          : !["photo", "list"].includes(key) || typeof value !== "boolean")) {
         return Response.json({ error: "invalid" }, { status: 400 });
       }
       const email = state.people.find(p => p.id === me.id)?.email;

@@ -9,6 +9,7 @@ type Input = {
   id?: string;
   type?: WorkoutType;
   people?: string[];
+  shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
   confirmed?: string[];
@@ -43,7 +44,10 @@ export async function input(request: Request): Promise<Input> {
     if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== "string"))) fail("invalid");
   }
   if (once !== undefined && typeof once !== "boolean") fail("invalid");
-  const fields = { id, type, people, once, add, remove, confirmed, note: parseNote(data.note) };
+  const { shares } = data;
+  if (shares !== undefined && (!shares || typeof shares !== "object" || Array.isArray(shares)
+    || Object.values(shares).some(value => typeof value !== "boolean"))) fail("invalid");
+  const fields = { id, type, shares, people, once, add, remove, confirmed, note: parseNote(data.note) };
   const file = form.get("photo");
   if (file === null || file === "") return { ...fields, bytes: file === "" ? null : undefined };
   if (typeof file === "string" || file.type !== "image/jpeg") fail("invalid_photo");
@@ -51,7 +55,9 @@ export async function input(request: Request): Promise<Input> {
   const bytes = await file.arrayBuffer();
   const view = new Uint8Array(bytes);
   if (view[0] !== 255 || view[1] !== 216) fail("invalid_photo");
-  await sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" })
-    .raw().toBuffer().catch(() => fail("invalid_photo"));
-  return { ...fields, bytes };
+  const clean = await sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" })
+    .autoOrient().resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 90 }).toBuffer().catch(() => fail("invalid_photo"));
+  if (clean.length > 4_000_000) fail("too_large", 413);
+  return { ...fields, bytes: Uint8Array.from(clean).buffer };
 }

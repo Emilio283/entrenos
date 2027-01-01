@@ -50,3 +50,14 @@ it("pairs each note with its own picture and leaves private covers blank", () =>
   expect(slides.map(s => s.note)).toEqual([undefined, "second", "solo"]);
   expect(locate(slides, { post: post.id, photo: slides[2].id })).toBe(2);
 });
+
+it("matches captions by author, hides private ones and keeps text-only entries reachable", () => {
+  const shared = {
+    ...post,
+    photos: [photo, { ...photo, id: "b", by: "b", once: false }],
+    notes: [{ by: "c", text: "Solo" }, { by: "me", text: "Private" }, { by: "b", text: "Public" }],
+  };
+  const frames = slidesFor([shared]);
+  expect(frames.map(frame => frame.note)).toEqual([undefined, "Public", "Solo"]);
+  expect(locate(frames, { post: post.id, photo: "note:c" })).toBe(2);
+});

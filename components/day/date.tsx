@@ -11,10 +11,12 @@ export function FreshDot() {
   return <span className={styles.dot}><span className="sr-only">{t.day.fresh} </span></span>;
 }
 
-export function useDates() {
+export function useDates(zone?: string) {
   const { today, timeZone } = useGroup();
   const { t, locale } = useText();
-  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
+  const clock = new Intl.DateTimeFormat(locale, {
+    timeStyle: "short", timeZone: zone ?? timeZone, hourCycle: locale.startsWith("es") ? "h23" : undefined,
+  });
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return {
     time: (at: string) => clock.format(new Date(at)),
@@ -38,7 +40,7 @@ export function DayNavigation({ date, select, compact }: Props) {
       <IconButton icon={ChevronLeft} label={t.day.previous} disabled={date <= "2026-01-01"}
         onClick={() => select(addDays(date, -1))} />
       <h2 aria-live="polite">
-        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy`}>{label}</Link> : label}
+        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>{label}</Link> : label}
       </h2>
       <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
         onClick={() => select(addDays(date, 1))} />

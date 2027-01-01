@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
 import { deletePhoto, readPhoto } from "@/lib/storage";
@@ -14,6 +15,22 @@ function find(state: State, id: string, email: string, once: boolean) {
   if (audience.includes(viewer.id)) return { viewer, workout, photo, audience };
 }
 
+type View = (state: State) => State;
+let batch: { views: View[]; done: Promise<State> } | undefined;
+
+function recordView(view: View) {
+  if (!batch) {
+    const views: View[] = [];
+    const done = delay(20).then(() => {
+      batch = undefined;
+      return updateState(state => views.reduce((value, apply) => apply(value), state));
+    });
+    batch = { views, done };
+  }
+  batch.views.push(view);
+  return batch.done;
+}
+
 export function serve(once: boolean) {
   return async (request: Request, context: { params: Promise<{ photo: string }> }) => {
     const session = await getSession();
@@ -27,11 +44,20 @@ export function serve(once: boolean) {
     const path = `photos/${id}.jpg`;
     const stream = await readPhoto(path);
     if (!stream) return denied();
+    const headers = new Headers({
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    if (!once && (initial.viewer.id === initial.photo.by || initial.photo.seenBy.includes(initial.viewer.id))) {
+      return new Response(stream, { headers });
+    }
     const bytes = await new Response(stream).arrayBuffer();
     let allowed = false;
     let exhausted = false;
     let note: string | undefined;
-    await updateState(state => {
+    const commit = once ? updateState : recordView;
+    await commit(state => {
       const current = lookup(state);
       allowed = exhausted = false;
       if (!current) return state;
@@ -50,11 +76,7 @@ export function serve(once: boolean) {
     });
     if (!allowed) return denied();
     if (exhausted) await deletePhoto(path).catch(console.error);
-    return new Response(bytes, { headers: {
-      ...(note && { "X-Workout-Note": Buffer.from(note).toString("base64url") }),
-      "Content-Type": "image/jpeg",
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    } });
+    if (note) headers.set("X-Workout-Note", Buffer.from(note).toString("base64url"));
+    return new Response(bytes, { headers });
   };
 }

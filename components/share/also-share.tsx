@@ -5,7 +5,7 @@ import { Check, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import type { destinations } from "@/lib/domain/share";
+import { receipt, type destinations } from "@/lib/domain/share";
 import styles from "./also-share.module.css";
 
 type Data = { source: string; rows: ReturnType<typeof destinations> };
@@ -17,14 +17,19 @@ async function load(group: string, post: string, init: RequestInit): Promise<Dat
   return response.json();
 }
 
-type Props = { postId: string; onChange?: (groups: string[]) => void };
+type Props = {
+  postId: string;
+  onChange?: (row: ReturnType<typeof receipt>) => void;
+  changes?: Record<string, boolean>;
+  stage?: (changes: Record<string, boolean>) => void;
+};
 
 export function AlsoShare(props: Props) {
   const { id } = useGroup();
   return <Rows key={JSON.stringify([id, props.postId])} group={id} {...props} />;
 }
 
-function Rows({ group, postId, onChange }: Props & { group: string }) {
+function Rows({ group, postId, onChange, changes, stage }: Props & { group: string }) {
   const { t, locale } = useText();
   const [data, setData] = useState<Data>();
   const [busy, setBusy] = useState(false);
@@ -44,6 +49,12 @@ function Rows({ group, postId, onChange }: Props & { group: string }) {
 
   async function toggle(target: string, on: boolean) {
     if (!data || busy) return;
+    if (stage) {
+      const next = { ...changes, [target]: on };
+      if (data.rows.find(row => row.id === target)?.shared === on) delete next[target];
+      stage(next);
+      return;
+    }
     setBusy(true);
     setFailed(false);
     try {
@@ -52,7 +63,7 @@ function Rows({ group, postId, onChange }: Props & { group: string }) {
         body: JSON.stringify({ target, on }),
       });
       setData(result);
-      onChange?.(result.rows.filter(row => row.shared).map(row => row.id));
+      onChange?.(receipt(result));
     } catch {
       setFailed(true);
     } finally {
@@ -65,12 +76,15 @@ function Rows({ group, postId, onChange }: Props & { group: string }) {
     setAttempt(value => value + 1);
   }}>{t.retry}</button> : null;
   if (data.rows.length < 2) return null;
-  const only = data.rows.filter(row => row.shared).length === 1;
+  const rows = data.rows.map(row => {
+    const shared = changes?.[row.id] ?? row.shared;
+    return { ...row, shared, count: row.count + Number(shared) - Number(row.shared) };
+  });
+  const only = rows.filter(row => row.shared).length === 1;
   const copy = t.share;
   return (
-    <section className={styles.groups} aria-busy={busy}>
-      <strong>{copy.also}</strong>
-      {data.rows.map(({ id, name, others, count, shared }) => {
+    <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
+      {rows.map(({ id, name, others, showNames, count, shared }) => {
         const locked = only && shared;
         const label = locked ? copy.locked : shared ? copy.remove : copy.add;
         const Icon = shared ? Check : Plus;
@@ -78,7 +92,7 @@ function Rows({ group, postId, onChange }: Props & { group: string }) {
           <div key={id} className={styles.row}>
             <div>
               <b>{name}</b>
-              {others.length > 0 && <small>{namesOf(others.map(name => ({ name })), locale)}</small>}
+              {showNames && <small>{namesOf(others.map(name => ({ name })), locale)}</small>}
             </div>
             <b aria-live="polite">{count.toLocaleString(locale)}</b>
             <button type="button" className={styles.action} disabled={busy || locked}

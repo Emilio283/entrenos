@@ -1,13 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
+import { Responses } from "./responses";
 import { Comments } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+const me = { id: "a", name: "Ada", photo: null, joined: true };
+const group = { id: "g", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
+
 test("comment markup is rendered as plain text", () => {
-  const me = { id: "a", name: "Ada", photo: null, joined: true };
-  const group = { id: "g", name: "Club", me, members: [me], types: [], today: "2026-01-01" };
   const thread = { key: "test", data: undefined, failed: false, pending: false, write: async () => true };
   const note = { id: "n", by: me.id, text: "<em>hello</em>", at: "", replyTo: null };
   const html = renderToStaticMarkup(
@@ -16,4 +18,27 @@ test("comment markup is rendered as plain text", () => {
     </GroupProvider>
   );
   expect(html).toContain("&lt;em&gt;hello&lt;/em&gt;");
+});
+
+test("the first frame reserves the full response slot and keeps private posts locked", () => {
+  const render = (once: boolean) => renderToStaticMarkup(
+    <GroupProvider group={group}>
+      <Responses full post={{
+        id: "p", people: ["b"], mine: false, type: "gym", date: "", createdAt: "", notes: [],
+        photos: [{ id: "f", by: "b", once, opened: false, seenBy: [] }],
+      }} />
+    </GroupProvider>
+  );
+  expect(render(false)).toContain("<input");
+  expect(render(false)).toContain('data-full="true"');
+  expect(render(true)).toContain('data-full="true"');
+  expect(render(true)).not.toContain("<input");
+});
+
+test("feed reserves a row while the thread loads", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
+  expect(html).toContain('aria-busy="true"');
+  expect(html).toContain("lucide-heart");
+  expect(html).toContain("lucide-message-circle");
 });

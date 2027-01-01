@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
 import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
+import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
 
 export type GroupMenu = {
@@ -21,17 +22,14 @@ export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => v
     <Sheet open title={menu.groups.length > 1 ? t.switch : t.group} kind="panel" onClose={close}>
       <div className={styles.menu}>
         {menu.groups.map(group => (
-          <div className={styles.line} key={group.id}>
-            <Link href={"/g/" + group.id} onClick={close} className={styles.switchGroup}
+          <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
+            <Link href={"/g/" + group.id} replace onClick={() => closeForLink(close)} className={styles.switchGroup}
               aria-current={group.id === id ? "page" : undefined}>
-              <span>
-                {group.name}
-                <span className={styles.faces}><Faces people={group.members} /></span>
-              </span>
-              {group.id === id && <Check aria-hidden />}
+              <strong>{group.name}</strong>
+              <span className={styles.faces}><Faces people={group.members} /></span>
             </Link>
             {group.admin && (
-              <Link href={"/g/" + group.id + "/admin"} onClick={close}
+              <Link href={"/g/" + group.id + "/admin"} replace onClick={() => closeForLink(close)}
                 className={styles.pencil} aria-label={t.manageName(group.name)}>
                 <Pencil aria-hidden />
               </Link>

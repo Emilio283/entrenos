@@ -13,8 +13,8 @@ vi.mock("@/lib/state", () => ({ readState: vi.fn(), updateState: vi.fn() }));
 let state: State;
 const login = (id: string) => vi.mocked(getSession).mockResolvedValue({ email: id + "@example.test" });
 const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) });
-const req = (body: unknown) => new Request("https://example.test", {
-  method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" }
+const req = (body: object) => new Request("https://example.test", {
+  method: "POST", body: JSON.stringify("text" in body ? { id: crypto.randomUUID(), ...body } : body), headers: { "Content-Type": "application/json" }
 });
 beforeEach(() => {
   const people = ["a", "b", "c"].map(id => ({ id, name: id }));
@@ -127,4 +127,63 @@ test("unsharing clears only the destination thread even after sharing again", as
   }
   expect((await (await notes.GET(req({}), context())).json()).count).toBe(1);
   expect((await (await notes.GET(req({}), context("h"))).json()).count).toBe(0);
+});
+
+test("removing a private photo cannot reveal its comments in the thread or bell", async () => {
+  const workout = state.workouts[0];
+  workout.people.push("b", "c");
+  workout.photos.push({ by: "a", id: "private", once: true, seenBy: ["b"] });
+  await notes.POST(req({ text: "secret" }), context());
+  const after = { ...workout, people: ["b", "c"], photos: [] };
+  state = syncResponses(state, { ...state, workouts: [after] }, "a", new Date().toISOString());
+  expect(await (await notes.GET(req({}), context())).text()).toContain("secret");
+  login("c");
+  expect(await (await notes.GET(req({}), context())).text()).not.toContain("secret");
+  expect(await (await GET()).text()).not.toContain("secret");
+  const result = await notes.POST(req({ text: "public" }), context());
+  expect(await result.text()).not.toContain("secret");
+});
+
+test("opening the bell twice keeps hidden comments unread until shown", async () => {
+  state.workouts[0].people.push("b");
+  state.workouts[0].photos.push({ by: "a", id: "once", once: true, seenBy: ["c"] });
+  login("c");
+  await notes.POST(req({ text: "hidden" }), context());
+  login("b");
+  for (let i = 0; i < 2; i++) expect(await (await POST()).text()).not.toContain("hidden");
+  state.workouts[0].photos[0].seenBy.push("b");
+  expect((await (await GET()).json()).rows).toMatchObject([{ unread: true, note: { text: "hidden" } }]);
+  expect((await (await POST()).json()).rows[0].unread).toBe(true);
+  expect((await (await GET()).json()).rows[0].unread).toBe(false);
+});
+
+test("legacy participants never gain tags from unrelated edits", async () => {
+  state.workouts[0].people.push("b");
+  expect((await (await GET()).json()).rows).toEqual([]);
+  const workouts = state.workouts.map(w => ({ ...w, people: [...w.people, "c"] }));
+  state = syncResponses(state, { ...state, workouts }, "a", "2");
+  expect((await (await GET()).json()).rows).toEqual([]);
+  login("c");
+  expect((await (await GET()).json()).rows[0].kind).toBe("tag");
+});
+
+test("retries with one submission id create one comment and reject conflicting reuse", async () => {
+  const id = crypto.randomUUID();
+  const send = (text: string) => notes.POST(req({ text, id }), context());
+  await Promise.all([send("hello"), send("hello")]);
+  expect((await (await send("hello")).json()).comments).toHaveLength(1);
+  expect((await send("different")).status).toBe(409);
+  login("c");
+  expect((await send("hello")).status).toBe(409);
+});
+
+test("group departure hides the same private text as workout departure", async () => {
+  const { updateRole } = await import("@/lib/domain/groups");
+  state.workouts[0].people.push("b", "c");
+  state.workouts[0].photos.push({ by: "a", id: "private", once: true, seenBy: ["b"] });
+  await notes.POST(req({ text: "secret" }), context());
+  state = updateRole(state, "g", "a@example.test", "a", "leave");
+  login("c");
+  expect(await (await notes.GET(req({}), context())).text()).not.toContain("secret");
+  expect(await (await GET()).text()).not.toContain("secret");
 });

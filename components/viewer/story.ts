@@ -1,15 +1,15 @@
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
-type Slide = { post: Post; photo?: PostPhoto; note?: string; id?: string };
+type Slide = { post: Post; photo?: PostPhoto; id?: string; note?: string };
 
 export function frames(post: Post): Slide[] {
-  const slides: Slide[] = post.photos.map(photo => ({
-    post, photo, id: photo.id,
-    note: photo.once ? undefined : post.notes.find(n => n.by === photo.by)?.text,
-  }));
-  for (const note of post.notes) {
-    if (!post.photos.some(p => p.by === note.by)) slides.push({ post, id: "note:"+note.by, note: note.text });
-  }
+  const notes = new Map(post.notes.map(note => [note.by, note.text.trim()]));
+  const slides: Slide[] = post.photos.map(photo => {
+    const note = notes.get(photo.by);
+    notes.delete(photo.by);
+    return { post, photo, id: photo.id, note: photo.once ? undefined : note };
+  });
+  for (const [by, note] of notes) slides.push({ post, note, id: `note:${by}` });
   return slides.length ? slides : [{ post }];
 }
 

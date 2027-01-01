@@ -1,5 +1,7 @@
 const es = {
   reactions: "Reacciones",
+  viewReactions: (n: string) => `Ver reacciones, ${n}`,
+  commentCount: (n: string) => `Comentarios, ${n}`,
   comments: "Comentarios",
   empty: "Todavía no hay comentarios.",
   comment: "Comentario",
@@ -12,10 +14,10 @@ const es = {
   photo: "Ver foto",
   once: "Ver una vez",
   give: "Dar corazón",
-  retract: (name: string) => `Quitar reacción, ${name}`,
+  retract: (name: string) => `Quitar reacción ${name}`,
   names: { heart: "Corazón", fire: "Fuego", strong: "Fuerza", clap: "Aplausos", laugh: "Risa" },
   bell: "Notificaciones",
-  unread: (n: string) => `Notificaciones, ${n} sin leer`,
+  unread: (n: string) => `Notificaciones, ${n} nuevas`,
   clear: "Todo al día.",
   tag: (type: string) => `te etiquetó en ${type}`,
   reacted: (type: string, more?: string) => more
@@ -25,6 +27,8 @@ const es = {
 
 const en: typeof es = {
   reactions: "Reactions",
+  viewReactions: n => `View reactions, ${n}`,
+  commentCount: n => `Comments, ${n}`,
   comments: "Comments",
   empty: "No comments yet.",
   comment: "Comment",

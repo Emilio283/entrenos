@@ -1,4 +1,4 @@
-import { EyeOff } from "lucide-react";
+import { EyeClosed } from "lucide-react";
 import { Faces } from "@/components/ui/faces";
 import { useText } from "@/components/language";
 import { namesOf } from "@/lib/text/names";
@@ -11,6 +11,6 @@ export function Seen({ people, type, open }: { people: Member[]; type: string; o
     <Faces people={people}/>
     <b>{namesOf(people, locale)}</b>
     <small>{type}</small>
-    <EyeOff aria-label={t.post.seen} size={22} strokeWidth={1.75}/>
+    <EyeClosed aria-label={t.post.seen} size={22} strokeWidth={1.75}/>
   </button>;
 }

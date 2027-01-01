@@ -1,4 +1,5 @@
 import { formatMessage } from "@/lib/domain/share";
+import { persist } from "./draft";
 import { afterEach, expect, it, vi } from "vitest";
 import { send } from "./send";
 
@@ -27,4 +28,14 @@ it("keeps 250 graphemes and line breaks through the WhatsApp URL", async () => {
   const line = "👩🏽‍🚀".repeat(248)+"\n&";
   await send(formatMessage({ sentence: "Hi", list: "" }, "link", { line }));
   expect(new URL(open.mock.calls[0][0]).searchParams.get("text")).toBe("Hi\n"+line+"\nlink");
+});
+
+it("reports a failed pinned-line flush even after the sheet closes", async () => {
+  const alert = vi.fn();
+  const fetch = vi.fn().mockResolvedValue({ ok: false });
+  vi.stubGlobal("window", { alert });
+  vi.stubGlobal("fetch", fetch);
+  await persist("g", "w", { line: "Pinned" }, "Save failed");
+  expect(alert).toHaveBeenCalledWith("Save failed");
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ line: "Pinned" });
 });

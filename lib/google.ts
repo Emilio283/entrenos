@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { signedCookie } from "./signed-cookie";
-import { verifiedEmail } from "./google-token";
+import { copyGooglePhoto } from "@/app/api/people/photos/photos";
+import { verifiedIdentity } from "./google-token";
 
 type Login = {
   state: string;
@@ -46,7 +47,7 @@ export async function beginGoogle(origin: string, path: string | null) {
     client_id,
     redirect_uri: login.redirect,
     response_type: "code",
-    scope: "openid email",
+    scope: "openid email profile",
     prompt: "select_account",
     state: login.state,
     nonce: login.nonce,
@@ -81,6 +82,7 @@ export async function finishGoogle(callback: URL) {
   });
   if (!response.ok) throw new Error("Code exchange failed");
   const token = await response.json();
-  const email = await verifiedEmail(token.id_token, client.client_id, login.nonce);
+  const { email, picture } = await verifiedIdentity(token.id_token, client.client_id, login.nonce);
+  if (picture) await copyGooglePhoto(email, picture);
   return { email, path: login.path };
 }

@@ -1,58 +1,124 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Link as LinkIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Link as LinkIcon, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
+import type { GroupType } from "@/lib/domain/types";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
+import { closeForLink } from "../ui/track-back";
+import { Sheet } from "../ui/sheet";
 import { IconButton } from "../ui/icon-button";
-import { Button } from "../ui/button";
-import { PersonMenu, type Row } from "./person-menu";
+import { PersonMenu, type Row, type PersonAction } from "./person-menu";
+import { Confirm, type Decision } from "./decision";
 import { Editor } from "./editor";
+import { TypeList } from "./type-list";
 import styles from "./groups.module.css";
 
-export function Admin({ id, name, people }: { id: string; name: string; people: Row[] }) {
-  const listed = people.some(person => person.self);
+export function Admin({ id, name, people, types, names }: {
+  id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+}) {
+  const me = people.find(person => person.self);
   const { t: labels, locale } = useText();
   const t = labels.groups;
-  const [editing, setEditing] = useState<Row | null | undefined>();
+  const router = useRouter();
+  const [editing, setEditing] = useState<Row | "add" | "rename">();
+  const [decision, setDecision] = useState<Decision>();
+  const [busy, start] = useTransition();
+  const [error, setError] = useState("");
   const [link, setLink] = useState("");
+  const timer = useRef<number>(undefined);
   const href = "/g/" + id;
+
   async function copy() {
-    const url = location.origin + href;
+    const url = location.origin + "/?" + new URLSearchParams({ group: id, title: name });
+    clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(url);
       setLink(t.copied);
-      setTimeout(() => setLink(""), 1800);
+      timer.current = window.setTimeout(() => setLink(""), 6000);
     } catch {
       setLink(url);
     }
   }
+
+  function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
+    setError("");
+    start(async () => {
+      try {
+        const code = action === "destroy" ? await deleteGroup(id, name)
+          : await changeRole(id, person!.id, action, replacement);
+        if (code) {
+          setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
+          router.refresh();
+          return;
+        }
+        if (action === "leave" || action === "destroy" || person?.self) {
+          closeForLink(() => setDecision(undefined));
+          router.replace(action === "demote" ? href : "/");
+        } else {
+          setDecision(undefined);
+          router.refresh();
+        }
+      } catch {
+        setError(t.failed);
+      }
+    });
+  }
+
+  function select(person: Row, action: PersonAction) {
+    setError("");
+    if (action === "edit") setEditing(person);
+    else if (action === "remove" || person.self) setDecision({ action: action === "remove" ? action : "demote", person });
+    else run({ action, person });
+  }
+
   return (
     <main className={styles.page}>
       <div className={styles.row}>
-        <Link href={listed ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
+        <Link href={me ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
         <h1>{name}</h1>
+        {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
         <IconButton icon={LinkIcon} label={t.copy} onClick={copy} />
       </div>
-      <output className={styles.feedback}>{link}</output>
-      <section>
-        <div className={styles.row}>
-          <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-          <Button onClick={() => setEditing(null)}>{t.add}</Button>
+      {link === t.copied && <output className={styles.feedback}>{link}</output>}
+      {link && link !== t.copied && <Sheet open kind="bottom" title={t.link} onClose={() => setLink("")}>
+        <div className={styles.stack}>
+          <h2>{t.link}</h2>
+          <input aria-label={t.link} value={link} readOnly onClick={event => event.currentTarget.select()} />
         </div>
+      </Sheet>}
+      {types && <TypeList group={id} types={types} />}
+      <section>
+        <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
         {people.map(person => (
           <div key={person.id} className={styles.person}>
-            <Avatar person={person} size={44} />
-            <span><strong>{person.name}</strong>
-              <small>{person.admin ? t.admin : person.email}</small>
-              {!person.joined && <small>{t.pending}</small>}
+            <Avatar person={person} size={40} />
+            <span><strong>{person.self ? t.you(person.name) : !person.joined && person.email ? person.email : person.name}</strong>
+              <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
             </span>
-            <PersonMenu group={id} person={person} people={people} edit={() => setEditing(person)} />
+            {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
         ))}
+        {types && <button className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+        {error && !decision && <p role="alert">{error}</p>}
+        <div className={styles.end}>
+          {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
+            <LogOut aria-hidden />{t.leave}
+          </button>}
+          {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
+            <Trash2 aria-hidden />{t.destroy}
+          </button>}
+        </div>
       </section>
-      {editing !== undefined && <Editor group={id} person={editing ?? undefined} close={() => setEditing(undefined)} />}
+      {editing && <Editor group={id} names={names} rename={editing === "rename" ? name : undefined}
+        person={typeof editing === "object" ? editing : undefined}
+        emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
+        close={() => setEditing(undefined)} />}
+      {decision && <Confirm decision={decision} name={name} people={people} busy={busy} error={error}
+        run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
@@ -20,20 +20,7 @@ import s from "./dashboard.module.css";
 
 type Props = { posts: Post[] };
 
-const desktop = "(min-width: 900px)";
-
-function subscribe(update: () => void) {
-  const media = window.matchMedia(desktop);
-  media.addEventListener("change", update);
-  return () => media.removeEventListener("change", update);
-}
-
-export function Dashboard(props: Props) {
-  const wide = useSyncExternalStore(subscribe, () => window.matchMedia(desktop).matches, () => true);
-  return wide ? <Desktop {...props} /> : null;
-}
-
-function Desktop({ posts }: Props) {
+export function Dashboard({ posts }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -47,6 +34,17 @@ function Desktop({ posts }: Props) {
   const { news, open, viewer, onEdit } = useStories(posts);
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);
+
+  const spread = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(entries => {
+      for (const { target, contentRect } of entries) {
+        if (target instanceof HTMLElement) target.style.setProperty("--height", contentRect.height + "px");
+      }
+    });
+    for (const column of spread.current!.children) observer.observe(column);
+    return () => observer.disconnect();
+  }, []);
 
   function close() {
     draft(undefined);
@@ -74,11 +72,13 @@ function Desktop({ posts }: Props) {
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      <div className={s.spread} data-stack={list.length !== 3}>
+      <div ref={spread} className={s.spread}>
         <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
-        <Year posts={posts} compact />
+        <div className={s.annual}>
+          <Year posts={posts} compact />
+          <Album dashboard posts={posts} open={open} />
+        </div>
       </div>
-      <Album posts={posts} open={open} />
       {viewer}
       {(post || initial) && (
         <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>

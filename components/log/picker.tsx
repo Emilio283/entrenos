@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import Image from "next/image";
-import { Check, ImagePlus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
@@ -32,7 +32,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   return <>
     <button className={s.preview} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
       <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
-      {!photo && !draft.photo && <span><ImagePlus size={22} strokeWidth={1.75} aria-hidden/></span>}
+      {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
     </button>
     <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
@@ -42,17 +42,17 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
     }}/>
     {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
     {others.length > 0 && <div className={s.people}>
-        <b>{t.camera.people}</b>
-        {others.map(person => {
-          const selected = people.includes(person.id);
-          return <button key={person.id} aria-label={person.name} aria-pressed={selected}
-            onClick={() => update({ ...draft, people: selected
-              ? people.filter(id => id !== person.id) : [...people, person.id] })}>
-            <Avatar person={person} size={40}/>
-            {selected && <Check size={16} strokeWidth={1.75} aria-hidden/>}
-          </button>;
-        })}
-      </div>}
+      <b>{t.camera.people}</b>
+      {others.map(person => {
+        const selected = people.includes(person.id);
+        return <button key={person.id} aria-label={person.name} aria-pressed={selected}
+          onClick={() => update({ ...draft, people: selected
+            ? people.filter(id => id !== person.id) : [...people, person.id] })}>
+          <Avatar person={person} size={34}/>
+          {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
+        </button>;
+      })}
+    </div>}
     <div className={s.types} onPointerDown={event => {
       if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
     }}>

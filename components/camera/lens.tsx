@@ -20,7 +20,6 @@ export function Lens({ onPhoto, busy, children }: {
 
   useEffect(() => {
     const element = video.current!;
-    const phone = matchMedia("(width < 900px)");
     let active = true;
     let stream: MediaStream | undefined;
     let generation = 0;
@@ -31,7 +30,7 @@ export function Lens({ onPhoto, busy, children }: {
     }
     async function start() {
       stop();
-      if (!phone.matches || document.hidden) return;
+      if (document.hidden) return;
       const current = generation;
       try {
         if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
@@ -59,12 +58,10 @@ export function Lens({ onPhoto, busy, children }: {
       }
     }
     void start();
-    phone.addEventListener("change", start);
     document.addEventListener("visibilitychange", start);
     return () => {
       active = false;
       stop();
-      phone.removeEventListener("change", start);
       document.removeEventListener("visibilitychange", start);
     };
   }, [enabled]);
@@ -92,9 +89,9 @@ export function Lens({ onPhoto, busy, children }: {
 
   return <>
     <div className={s.lens}>
-      <video ref={video} muted playsInline aria-hidden />
+      <div className={s.scene}><video ref={video} muted playsInline aria-hidden /></div>
       <div className={s.frame}><i/><i/><i/><i/></div>
-      {mode === "first" && <Button onClick={shoot}>{c.enable}</Button>}
+      {mode === "first" && <Button className={s.enable} kind="quiet" onClick={shoot}>{c.enable}</Button>}
       {mode === "blocked" && <p>{c.blocked}</p>}
     </div>
     <div className={s.controls}>
@@ -102,7 +99,10 @@ export function Lens({ onPhoto, busy, children }: {
       <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
       <div>
         <IconButton label={c.upload} icon={ImagePlus} disabled={busy} onClick={() => upload.current?.click()}/>
-        <IconButton label={c.none} icon={CameraOff} disabled={busy} onClick={() => onPhoto(null)}/>
+        <button className={s.none} disabled={busy} onClick={() => onPhoto(null)}>
+          <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+          {c.none}
+        </button>
       </div>
       <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
       <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>

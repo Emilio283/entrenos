@@ -28,7 +28,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
 }) {
-  const { id, members, me, today, name } = useGroup();
+  const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
@@ -41,6 +41,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   });
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id).map(post => post.id) : []);
+  const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -70,9 +71,10 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     return run(async () => {
       const saved = target
         ? await joinWorkout(id, target.id, next.photo, next.once, next.note)
-        : post ? await editWorkout(id, post.id, changes(post, me.id, next))
+        : post ? await editWorkout(id, post.id, { ...changes(post, me.id, next), shares: Object.keys(shares).length ? shares : undefined })
           : await saveWorkout(id, next);
-      onSaved(saved, next.photo);
+      if (saved) onSaved(saved, next.photo);
+      else onDeleted();
     });
   }
 
@@ -93,7 +95,9 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <div className={s.preview}><Photo photo={original}/></div>
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       <Button onClick={() => run(async () => {
-        onSaved(await editWorkout(id, post.id, { note: draft.note ?? "" }), null);
+        const saved = await editWorkout(id, post.id, { note: draft.note ?? "" });
+        if (saved) onSaved(saved, null);
+        else onDeleted();
       })}>{t.save}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
@@ -128,7 +132,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           if (options.length) setMatches(options.map(post => post.id));
           else void submit(next);
         }}/>
-      {post && <AlsoShare postId={post.id}/>}
+      {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
       {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
