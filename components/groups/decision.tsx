@@ -1,0 +1,45 @@
+"use client";
+
+import { useState } from "react";
+import { Avatar } from "../avatar";
+import { useText } from "../language";
+import { Button } from "../ui/button";
+import { Sheet } from "../ui/sheet";
+import type { Row } from "./person-menu";
+import styles from "./groups.module.css";
+
+export type Decision = { action: "leave" | "remove" | "demote" | "destroy"; person?: Row };
+
+export function Confirm({ decision, name, people, close, run, busy, error }: {
+  decision: Decision; name: string; people: Row[]; close: () => void;
+  run: (replacement?: string) => void; busy: boolean; error: string;
+}) {
+  const { t: { groups: t } } = useText();
+  const [typed, setTyped] = useState("");
+  const { action, person } = decision;
+  const others = people.filter(p => !p.self);
+  const handover = person?.self && person.admin && !others.some(p => p.admin);
+  const choices = others.filter(p => p.joined);
+  const title = action === "destroy" ? name : action === "remove" && person
+    ? (!person.joined && person.email ? person.email : person.name) : action === "leave" ? t.leave : t.stepDown;
+  return <Sheet open title={title} kind="bottom" onClose={close}>
+    <div className={styles.stack}>
+      <h2>{title}</h2>
+      {action === "destroy" && <>
+        <p>{t.confirm}</p>
+        <input aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
+      </>}
+      {action === "remove" && <p>{t.warning}</p>}
+      {action === "leave" && <p>{t.yours}</p>}
+      {handover ? <>
+        <p>{choices.length ? t.handover : t.wait}</p>
+        {choices.map(p => <Button key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
+          <Avatar person={p} size={32} />{p.name}
+        </Button>)}
+      </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
+        {action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
+      </Button>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  </Sheet>;
+}
