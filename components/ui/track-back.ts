@@ -7,6 +7,7 @@ type Layer = { id: number; previous?: number; close?: () => void };
 
 const layers: Layer[] = [];
 let sequence = 0;
+let leaving = false;
 
 function back() {
   const layer = layers.at(-1);
@@ -42,11 +43,20 @@ export function trackBack(close: () => void) {
         count++;
       }
       if (!layers.length) window.removeEventListener("popstate", back);
+      if (leaving) {
+        leaving = false;
+        return;
+      }
       if (history.state?.overlay !== current) return;
       if (count === 1) history.back();
       if (count > 1) history.go(-count);
     });
   };
+}
+
+export function closeForLink(close: () => void) {
+  leaving = true;
+  close();
 }
 
 export function useOverlayBack(onClose: () => void) {
