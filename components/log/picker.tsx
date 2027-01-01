@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import Image from "next/image";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
@@ -34,7 +34,8 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
     <div className={s.preview}>
       <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
         <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
-        {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
+        {editing ? <PhotoIcon size={22} strokeWidth={1.75} aria-hidden/>
+          : !photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
       </button>
       {onRemove && <IconButton className={s.remove} label={t.camera.removePhoto} icon={X} onClick={onRemove}/>}
     </div>

@@ -12,6 +12,7 @@ import type { Post } from "@/lib/domain/posts";
 import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, missingCompanions, privateNote } from "./rules";
 import { Photo, prepare, useFailure } from "./photo";
+import { saveRecovery } from "./submit";
 import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
@@ -39,6 +40,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const [erase, setErase] = useState<"workout" | "private">();
   const [removePhoto, setRemovePhoto] = useState(false);
   const { save, recovery } = useSubmit(posts, onSaved, onDeleted);
+  const [resume, setResume] = useState<() => Promise<void>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const match = posts.find(post => post.id === matches[0]);
@@ -50,12 +52,15 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   if (post && !post.mine) return null;
 
   async function run(action: () => Promise<void>, image = false) {
+    setResume(undefined);
     setBusy(true);
     setError("");
     try {
       await action();
     } catch (err) {
-      if (err instanceof RequestError && err.code === "private_note") {
+      if (saveRecovery(err) === "login") {
+        setResume(() => action);
+      } else if (err instanceof RequestError && err.code === "private_note") {
         setErase("private");
       } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
@@ -79,6 +84,12 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     });
   }
 
+  if (resume) return <fieldset className={s.editor}>
+    <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>
+    <Button onClick={() => run(resume)}>{t.retry}</Button>
+    <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
+  </fieldset>;
+
   const retry = recovery(busy, run);
   if (retry) return retry;
 
@@ -91,11 +102,14 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     else onBack(draft);
   }
 
-  return <fieldset className={s.editor} disabled={busy} aria-busy={busy}>
+  const editing = post && !erase && !match;
+  return <fieldset className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
-      <b>{name}</b>
-      {post && !erase && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
+      {editing ? <>
+        <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>
+        <Button onClick={() => submit(draft)}>{t.save}</Button>
+      </> : <b>{name}</b>}
     </div>
     {erase === "private" ? <>
       <h2 role="alert">{c.privateNote}</h2>
@@ -141,7 +155,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           if (options.length) setMatches(options.map(post => post.id));
           else void submit(next);
         }}/>
-      {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
     {error && <p role="alert">{error}</p>}
