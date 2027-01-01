@@ -2,9 +2,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { serve } from "@/app/api/photos/serve";
 import { canRead } from "@/app/api/people/photos/photos";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
-import { reverse } from "@/app/g/[group]/admin/changes";
+import { undoGroup } from "@/app/g/[group]/admin/actions";
 import { addPeople } from "@/lib/domain/groups";
-import { respond, withdraw } from "@/lib/domain/invitations";
+import { findInvitation, respond, withdraw } from "@/lib/domain/invitations";
 import { POST as answer } from "../invitations/route";
 import { identity, getSession } from "@/lib/session";
 import { readState, updateState } from "@/lib/state";
@@ -83,7 +83,7 @@ test("a creator without a profile can withdraw from the unclaimed home only", as
   }
 });
 
-test.each(["correct", "withdraw"])("undo %s restores a pending row without reviving the old link", async action => {
+test.each(["correct", "withdraw"])("undo %s restores the original link only for a withdrawal", async action => {
   const email = "a@example.test";
   state.groups[0].admins = ["a"];
   state = addPeople(state, state.groups[0], email, "guest@example.test", "guest");
@@ -92,9 +92,27 @@ test.each(["correct", "withdraw"])("undo %s restores a pending row without reviv
   const request = req({ id, action, email: "correct@example.test" });
   request.headers.set("origin", "https://example.test");
   const response = await answer(request);
-  const restored = reverse(state, email, (await response.json()).undo);
-  expect(restored.groups[0].invitations).toMatchObject([{ email: "guest@example.test" }]);
-  expect(restored.groups[0].invitations![0].id).not.toBe(id);
+  const { undo } = await response.json();
+  const guest = "guest@example.test";
+  expect(findInvitation(state, id, guest)).toBeUndefined();
+  expect(await undoGroup(undo)).toBeNull();
+  login("a");
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].invitations).toMatchObject([{ email: guest }]);
+  if (action === "correct") {
+    expect(findInvitation(state, id, guest)).toBeUndefined();
+    return;
+  }
+  const found = findInvitation(state, id, guest)!;
+  expect(found.group.id).toBe("g");
+  expect(findInvitation(state, id, email)).toBeUndefined();
+  Object.assign(found.person, { name: "Guest", joined: true });
+  vi.mocked(identity).mockResolvedValue({ state, email: guest, version: "", person: found.person });
+  const accept = req({ id, action: "accept" });
+  accept.headers.set("origin", "https://example.test");
+  expect(await (await answer(accept)).json()).toEqual({ group: "g" });
+  expect(state.groups[0].people.some(m => m.id === found.person.id)).toBe(true);
+  expect(await undoGroup(undo)).toBeNull();
 });
 
 test.each(["withdraw", "accept"])("losing request cannot overwrite %s on retry", async winner => {

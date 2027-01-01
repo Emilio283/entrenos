@@ -3,15 +3,37 @@ import { expect, test, vi } from "vitest";
 import { ConfirmProfile } from "../entry/confirm";
 import { Entry } from "../entry/entry";
 import { Invitation } from "./invitation";
+import { LanguageProvider } from "../language";
+import { useGroupUndo } from "./undo";
 import { Admin } from "./admin";
 import { emailDraft } from "./share-invitation";
 import { additions } from "./editor";
 
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/app/g/[group]/admin/actions", () => ({}));
+const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
+vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
+
+test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
+  "after undoing a correction, explain the replacement link in %s", async (language, message) => {
+    function Offer() {
+      const offer = useGroupUndo();
+      offer("receipt", { restored: "share" });
+      return null;
+    }
+    toast.mockClear();
+    renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Offer /></LanguageProvider>);
+    const undo = toast.mock.calls[0][1];
+    undoGroup.mockResolvedValueOnce(null);
+    await expect(undo()).rejects.toThrow();
+    expect(toast).toHaveBeenCalledTimes(1);
+    undoGroup.mockResolvedValueOnce("g");
+    await undo();
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining(message));
+  });
 
 test("only a new account gets a collapsed sharing control", () => {
   const people = ["owner", "fresh", "known"].map(id => ({

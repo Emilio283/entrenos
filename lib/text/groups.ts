@@ -1,5 +1,7 @@
 const es = {
   awaiting: "Invitación pendiente", shareInvite: "Compartir invitación", withdraw: "Retirar invitación",
+  resend: "Invitación restaurada. El enlace anterior ya no funciona. Volvé a enviar el enlace.",
+  restored: "Invitación restaurada en Entrenos. El enlace anterior ya no funciona.",
   withdrawn: "Invitación retirada", revoke: "Retirar", inactive: "Esta invitación ya no está activa. Pedí que te vuelvan a sumar.",
   revokeInfo: (email: string) => `${email} ya no podrá entrar con el enlace.`,
   subject: (name: string) => `Invitación a ${name}`,
@@ -45,6 +47,8 @@ const es = {
 
 const en: typeof es = {
   awaiting: "Invitation pending", shareInvite: "Share invitation", withdraw: "Withdraw invitation",
+  resend: "Invitation restored. The old link no longer works. Send the link again.",
+  restored: "Invitation restored in Entrenos. The old link no longer works.",
   withdrawn: "Invitation withdrawn", revoke: "Withdraw", inactive: "This invitation is no longer active. Ask to be added again.",
   revokeInfo: email => `${email} will no longer have access through the link.`,
   subject: name => `Invitation to ${name}`,

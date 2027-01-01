@@ -17,7 +17,7 @@ type Props = {
   names?: string[];
   rename?: string;
   added?: (id: string) => void;
-  person?: { invitation?: string; id: string; name: string; email: string | null };
+  person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
   emails?: string[];
   close: () => void;
 };
@@ -93,7 +93,7 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
       }
       if (group) {
         if (result.share) added?.(result.share);
-        if (result.undo) offer(result.undo);
+        if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
         close();
         router.refresh();
       } else {

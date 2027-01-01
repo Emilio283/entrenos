@@ -30,7 +30,7 @@ export async function POST(request: Request) {
         throw new GroupError("forbidden", 403);
       if (managing) {
         const next = withdraw(state, id, email, action === "correct" ? fields.email : undefined, bootstrap);
-        return remember(state, next, findInvitation(state, id)!.group.id, email, token);
+        return remember(state, next, findInvitation(state, id)!.group.id, email, token, action === "correct" ? id : undefined);
       }
       return respond(state, id, email, action);
     });

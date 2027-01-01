@@ -61,7 +61,7 @@ export function Admin({ leave, id, name, people, types, names }: {
           });
           if (!response.ok) throw new Error();
           const result = await response.json();
-          if (result.undo) offer(result.undo, false, t.withdrawn);
+          if (result.undo) offer(result.undo, { message: t.withdrawn });
           setDecision(undefined);
           router.refresh();
           return;
