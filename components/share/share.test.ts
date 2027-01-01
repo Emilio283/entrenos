@@ -177,6 +177,11 @@ it("updates the receipt group and yearly total after removing the original group
   }), { params: Promise.resolve({ group: "a", id: "w" }) });
   const data = await response.json();
   expect(receipt(data)).toMatchObject({ id: "b", name: "B", count: 2 });
+  expect(receipt(data)?.people.map(p => p.name)).toEqual(["Ana", "Author"]);
+  const restored = await PUT(new Request("https://example.invalid", {
+    method: "PUT", body: JSON.stringify({ target: "a", on: true, origin: "a" }),
+  }), { params: Promise.resolve({ group: "b", id: "w" }) });
+  expect(receipt(await restored.json())).toMatchObject({ id: "a", name: "A", count: 1 });
 });
 
 it("commits photo privacy and sharing together or leaves both unchanged", async () => {

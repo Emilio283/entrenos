@@ -53,11 +53,14 @@ export function destinations(state: State, source: string, id: string, me: strin
     .map(destination => {
       const { id: group, name } = destination;
       const posts = postsIn(state, group, me);
-      const viewer = membersOf(state, group).filter(member => member.id === me);
+      const members = membersOf(state, group);
+      const viewer = members.filter(member => member.id === me);
       const [row] = annualRanking(viewer, posts, post.date.slice(0, 4));
-      const others = currentMembers(destination).filter(p => p.id !== me && participants.includes(p.id));
+      const people = members.filter(p => participants.includes(p.id));
+      const others = people.filter(p => p.id !== me);
       return {
         required: required.filter(ids => ids.includes(group)),
+        people: group === source ? people : [],
         id: group, name, others: others.map(p => p.name),
         showNames: others.length > 0 && (names.size !== others.length || others.some(p => names.get(p.id) !== p.name)),
         shared: posts.some(p => p.id === id), count: row?.count ?? 0,

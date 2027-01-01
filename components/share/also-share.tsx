@@ -59,7 +59,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     try {
       const result = await load(data.source, postId, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, on }),
+        body: JSON.stringify({ target, on, origin: group }),
       });
       setData(result);
       onChange?.(receipt(result));

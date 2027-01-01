@@ -21,6 +21,7 @@ async function handle(request: Request, context: Context) {
           checkMembership(current, group, email.toLowerCase(), me.id);
           return toggleShare(current, group, id, me.id, body.target, body.on);
         });
+        if (body.on && body.target === body.origin) source = body.target;
         if (!body.on && body.target === group) {
           source = postGroup(state, email, id) ?? group;
         }
