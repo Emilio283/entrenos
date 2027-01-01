@@ -4,12 +4,15 @@ import type { Group, State, Workout } from "./types";
 
 const sailing = { id: "t1", name: "Sailing", photo: "p1", shown: true };
 const group = (id: string, types: Group["types"]): Group => ({
-  id, name: id, adminEmail: null, people: [], types,
+  id, name: id, adminEmail: null, people: [{ id: "a", name: "Ana" }], types,
 });
 const home = group("home", standardTypes);
 const boat = group("boat", [sailing, { ...standardTypes[0], shown: false }]);
-const shared = { type: "t1", shares: [{ group: "boat", by: "a" }, { group: "home", by: "a" }] };
-const state: State = { people: [], groups: [home, boat], workouts: [shared as Workout] };
+const shared: Workout = {
+  id: "w", people: ["a"], type: "t1", date: "2026-01-01", createdAt: "", createdBy: "a",
+  photos: [], notes: [], shares: [{ group: "boat", by: "a" }, { group: "home", by: "a" }],
+};
+const state: State = { people: [], groups: [home, boat], workouts: [shared] };
 const names = {
   gym: "GYM", calistenia: "Calistenia", natacion: "Natación", kickboxing: "Kickboxing",
   cardio: "Cardio", escalada: "Escalada", otro: "Otro",
@@ -25,6 +28,9 @@ test("a group logs its visible types and always Otro", () => {
 test("a shared workout brings its type along without joining the group's own list", () => {
   expect(typesIn(state, home).filter((type) => !type.own)).toEqual([{ ...sailing, own: false }]);
   expect(typesIn({ ...state, workouts: [] }, home).every((type) => type.own)).toBe(true);
+  const empty = { ...home, people: [] };
+  expect(typesIn({ ...state, groups: [empty, boat] }, empty).every((type) => type.own)).toBe(true);
+  expect(typesIn(state, boat).map((type) => type.id)).toEqual(["t1", "gym", "otro"]);
 });
 
 test("names and pictures fall back to the built-in ones", () => {
