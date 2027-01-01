@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access } from "./story";
+import type { Description } from "./use-picture";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
 
@@ -13,6 +14,7 @@ type Opened = { photo: Blob; note: string | null };
 
 type Props = {
   frame: RefObject<HTMLSpanElement | null>;
+  caption?: Description;
   pending: boolean;
   setPending: (pending: boolean) => void;
   post: Post;
@@ -25,7 +27,7 @@ type Props = {
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ frame, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
+export function Slide({ frame, caption, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
   const { me, members } = useGroup();
   const router = useRouter();
@@ -51,6 +53,7 @@ export function Slide({ frame, pending, setPending, post, photo, consumed, mark,
     }
   }
 
+  const description = opened?.note ?? caption?.text;
   const current = opened && !own
     ? { ...post, photos: post.photos.map(p => p.id === photo?.id ? { ...p, opened: true } : p) }
     : post;
@@ -68,13 +71,23 @@ export function Slide({ frame, pending, setPending, post, photo, consumed, mark,
               </div>
             ) : <span>{t.post.seen}</span>}
         </Stage>
-        <div className={styles.details}>
-          {opened?.note && <div className={styles.note}>{opened.note}</div>}
-          {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
-          {children}
-        </div>
+        {description && <Caption key={caption?.id} text={description} fallback={caption?.fallback} />}
+        {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       </div>
-      <div className={styles.footer} key={post.id}>{footer?.(current)}</div>
+      <div className={styles.footer}>
+        {children}
+        <div className={styles.responses} key={post.id}>{footer?.(current)}</div>
+      </div>
     </>
+  );
+}
+
+function Caption({ text, fallback }: { text: string; fallback?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <button type="button" className={styles.caption} data-fallback={fallback}
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <span>{text}</span>
+    </button>
   );
 }
