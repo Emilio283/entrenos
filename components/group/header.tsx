@@ -9,7 +9,7 @@ import { useText } from "../language";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
 import { Editor } from "../groups/editor";
-import { Panel, type GroupMenu } from "../groups/panel";
+import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
 function GroupName() {
@@ -54,7 +54,7 @@ function GroupName() {
     </button>;
   }
   if (!menu || (!menu.creator && menu.groups.length === 1 && !menu.groups[0].admin)) {
-    return <strong className={styles.plain}>{name}</strong>;
+    return <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>;
   }
   return <>
     <button className={styles.trigger} aria-haspopup="dialog" aria-expanded={open !== null}
@@ -71,7 +71,7 @@ export function GroupHeader({ children }: { children?: ReactNode }) {
   const { t } = useText();
   return <header className={styles.header}>
     <div><GroupName key={me.id + ":" + id} /></div>
-    <Link className={styles.members} aria-label={t.groups.people} href={"/g/" + id + "/admin?view=people"}>
+    <Link className={styles.members} aria-label={t.groups.people} href={peopleHref(id)}>
       <Faces people={members} />
     </Link>
     {children}

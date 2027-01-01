@@ -16,3 +16,11 @@ it("uses the destructive label colour for the icon too", () => {
   expect(css).toMatch(/\.item:has\([^{}]+\)\s*\{[^}]*--item-icon: currentColor/);
   expect(css).toContain("color: var(--item-icon, var(--secondary-text))");
 });
+
+it("keeps tabular digits when controls reset their font", () => {
+  expect(css).toMatch(/\.button, [^{]+\{[^}]*font: inherit;[^}]*font-variant-numeric: tabular-nums/);
+});
+
+it("aligns the icon glyph without moving the button target", () => {
+  expect(css).toMatch(/\.icon > svg\s*\{[^}]*translate: 0 2px/);
+});
