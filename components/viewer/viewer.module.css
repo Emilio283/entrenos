@@ -258,7 +258,7 @@
   }
 
   .strip button.add, .strip > label:has(input[type=file]) { background: var(--paper); }
-  .viewer:has(.strip) .caption:not([data-fallback=true]) { padding-bottom: var(--caption-bottom, 64px); }
+  .viewer:has(.strip) .media { --caption-bottom: 64px; }
 }
 
 @media (min-width: 851px) {
