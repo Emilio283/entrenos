@@ -44,3 +44,16 @@ test("feed reserves a row while the thread loads", () => {
   expect(html).toContain("lucide-heart");
   expect(html).toContain("lucide-message-circle");
 });
+
+test("comments expand in the feed and only the viewer includes the five reaction choices", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const render = (full: boolean) => renderToStaticMarkup(
+    <GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>
+  );
+  const inline = render(false);
+  expect(inline).toContain('aria-expanded="true"');
+  expect(inline).toContain("<form");
+  expect(inline).not.toContain("<dialog");
+  expect(inline).not.toContain('data-kind="choice"');
+  expect(render(true).match(/data-kind="choice"/g)).toHaveLength(5);
+});

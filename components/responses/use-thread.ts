@@ -54,6 +54,19 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
   return previous;
 }
 
+const writes = new Map<string, Promise<boolean>>();
+
+export async function writeInOrder(key: string, save: () => Promise<boolean>) {
+  const previous = writes.get(key);
+  const operation = previous ? previous.then(save, save) : save();
+  writes.set(key, operation);
+  try {
+    return await operation;
+  } finally {
+    if (writes.get(key) === operation) writes.delete(key);
+  }
+}
+
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
   const key = JSON.stringify([id, me.id, post.id]);
@@ -112,20 +125,24 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   }, [key, url, full, publicPost, threads, id, me.id, post.id, attempt]);
 
   async function write(method: string, body: object) {
-    setPending(true);
+    const reaction = method === "PUT";
+    if (!reaction) setPending(true);
     try {
-      const result = await fetch(url + (method === "PUT" ? "reaction" : "comments"), {
-        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      return await writeInOrder(key, async () => {
+        const result = await fetch(url + (reaction ? "reaction" : "comments"), {
+          method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+        if (!result.ok) throw result;
+        const summary = await result.json();
+        window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
+        return true;
       });
-      if (!result.ok) throw new Error();
-      const summary = await result.json();
-      window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
-      return true;
-    } catch {
+    } catch (error) {
+      setData(previous => afterReadFailure(previous, error));
       setFailed("write");
       return false;
     } finally {
-      setPending(false);
+      if (!reaction) setPending(false);
     }
   }
   return { data, failed, pending, write, key, retry: () => setAttempt(n => n + 1) };
