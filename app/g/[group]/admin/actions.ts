@@ -1,6 +1,7 @@
 "use server";
 
-import { bootstrapAdmin, discardUnused, receipt, remember, reverse } from "@/app/g/[group]/admin/changes";
+import { bootstrapAdmin } from "@/lib/access";
+import { discardUnused, receipt, remember, reverse } from "@/app/g/[group]/admin/changes";
 import { enter, GroupError, markDeleted, updateRole, type RoleAction } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
 import { getSession } from "@/lib/session";
@@ -31,7 +32,14 @@ export async function deleteGroup(group: string, name: string) {
 
 export async function enterGroup(group: string) {
   const session = await getSession();
-  if (session) await updateState(state => enter(state, group, session.email));
+  if (!session) return "signed_out";
+  try {
+    await updateState(state => enter(state, group, session.email));
+    return null;
+  } catch (error) {
+    if (error instanceof GroupError) return error.message;
+    throw error;
+  }
 }
 
 export async function undoGroup(token: string) {

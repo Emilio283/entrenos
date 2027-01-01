@@ -16,6 +16,7 @@ export function useFailure() {
   return (error: unknown, image = false) => {
     if (error instanceof RequestError) {
       if (error.code === "too_large") return t.camera.large;
+      if (error.code === "wrong_account") return t.camera.wrongAccount;
       if (error.code === "forbidden") return t.camera.access;
       if (error.code === "seen") return t.camera.locked;
       if (error.code === "invalid_photo") return t.camera.invalid;

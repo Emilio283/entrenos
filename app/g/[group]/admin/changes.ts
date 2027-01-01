@@ -1,12 +1,8 @@
 import { createHash } from "node:crypto";
-import { canCreate, GroupError } from "@/lib/domain/groups";
+import { GroupError } from "@/lib/domain/groups";
 import type { Group, State } from "@/lib/domain/types";
-import { HOME_GROUP, readState } from "@/lib/state";
+import { readState } from "@/lib/state";
 import { deletePhoto } from "@/lib/storage";
-
-export function bootstrapAdmin(group: string, email: string) {
-  return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
-}
 
 export const undoWindow = 6000;
 
