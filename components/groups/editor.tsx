@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import { addresses, validEmail } from "@/lib/domain/groups";
@@ -40,7 +40,7 @@ export function additions(value: string, emails: string[]) {
 }
 
 export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t, person: copy, back: backLabel } } = useText();
+  const { t: { groups: t, person: copy, camera, back: backLabel } } = useText();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -48,6 +48,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   const [value, setValue] = useState(person?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const submitting = useRef(false);
   const naming = !!rename || (!group && !second);
   const title = naming ? rename ? t.name : t.create : person?.email === null ? t.addEmail : person?.invitation ? t.edit : person ? t.email : t.add;
   const { fresh, duplicates } = additions(value, emails);
@@ -91,12 +92,13 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || warning) return;
+    if (submitting.current || busy || warning) return;
     if (naming && !name.trim()) return setError(t.missing);
     if (naming && !group) return setSecond(true);
     if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
     clearTimeout(timer.current);
+    submitting.current = true;
     setBusy(true);
     try {
       await lookup.current?.catch(() => undefined);
@@ -137,17 +139,25 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
     } catch {
       setError(t.failed);
     } finally {
+      submitting.current = !!created.current;
       if (!created.current) setBusy(false);
     }
   }
 
   function back() {
+    if (busy) return;
     if (!second) return close();
     setError("");
     setSecond(false);
   }
 
-  const form = <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+  const fields = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const field = fields.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>("input,textarea");
+    field?.focus({ preventScroll: true });
+    if (rename || person) field?.select();
+  }, [rename, person, second]);
+  const form = <form ref={fields} key={second ? "emails" : "name"} data-second={second} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
     {!page && <h2>{title}</h2>}
     {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
       <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
@@ -170,8 +180,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         onChange={event => setValue(event.target.value)} />}
     {adding && !message && <small aria-live="polite">{info}</small>}
     {message && <p role="alert">{message}</p>}
-    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
-      {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+    <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
+      {rename || person ? t.save : naming ? t.next : group ? t.submit : t.create}
     </Button>
   </form>;
   if (page) return <main className={styles.wizard} onKeyDown={event => {

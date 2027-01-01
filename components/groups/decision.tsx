@@ -1,45 +1,59 @@
 "use client";
 
-import { useState } from "react";
-import { Avatar } from "../avatar";
+import { useState, type RefObject } from "react";
 import { useText } from "../language";
-import { Button } from "../ui/button";
-import { Sheet } from "../ui/sheet";
+import { Confirmation } from "../ui/confirmation";
 import type { Row } from "./person-menu";
-import styles from "./groups.module.css";
 
 export type Decision = { action: "leave" | "remove" | "demote" | "destroy"; person?: Row };
 
-export function Confirm({ decision, name, people, close, run, busy, error }: {
+export function successors(person: Row | undefined, people: Row[]) {
+  if (!person?.self || !person.admin) return;
+  const choices = people.filter(p => !p.self && !p.invitation && p.joined && !p.left);
+  if (!choices.some(p => p.admin)) return choices;
+}
+
+export function canConfirm(choices: Row[] | undefined, value: string, name?: string) {
+  if (name !== undefined) return value === name;
+  return !choices || choices.some(p => p.id === value);
+}
+
+export function Confirm({ decision, name, people, close, run, busy, error, returnFocus }: {
   decision: Decision; name: string; people: Row[]; close: () => void;
   run: (replacement?: string) => void; busy: boolean; error: string;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t: { groups: t } } = useText();
-  const [typed, setTyped] = useState("");
+  const { t: labels, locale } = useText();
+  const es = locale.startsWith("es");
+  const t = labels.groups;
+  const [value, setValue] = useState("");
   const { action, person } = decision;
-  const others = people.filter(p => !p.self && !p.invitation);
-  const handover = person?.self && person.admin && !others.some(p => p.admin);
-  const choices = others.filter(p => p.joined);
-  const title = person?.invitation ? t.withdraw : action === "destroy" ? name : action === "remove" && person
-    ? (!person.joined && person.email ? person.email : person.name) : action === "leave" ? t.leave : t.stepDown;
-  return <Sheet open title={title} kind="bottom" onClose={close}>
-    <div className={styles.stack}>
-      <h2>{title}</h2>
-      {action === "destroy" && <>
-        <p>{t.confirm}</p>
-        <input aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
-      </>}
-      {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
-      {action === "leave" && <p>{t.yours}</p>}
-      {handover ? <>
-        <p>{choices.length ? t.handover : t.wait}</p>
-        {choices.map(p => <Button className={styles.candidate} key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
-          <Avatar person={p} size={40} /><span>{p.name}</span>
-        </Button>)}
-      </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
-        {person?.invitation ? t.revoke : action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
-      </Button>}
-      {error && <p role="alert">{error}</p>}
-    </div>
-  </Sheet>;
+  const choices = successors(person, people);
+  const destroy = action === "destroy";
+  const title = destroy ? es ? "¿Eliminar el grupo?" : "Delete group?"
+    : action === "leave" ? es ? "¿Salir del grupo?" : "Leave group?"
+    : action === "demote" ? t.stepDown : person?.invitation ? t.withdraw
+    : (es ? "¿Sacar a " : "Remove ") + (person?.name || person?.email) + "?";
+  return <Confirmation title={title} cancelLabel={labels.camera.cancel} danger={destroy || action === "remove"}
+    confirmLabel={destroy ? labels.delete : person?.invitation ? t.revoke : action === "demote" ? t.stepDown :
+      action === "leave" ? t.exit : t.remove}
+    disabled={!canConfirm(choices, value, destroy ? name : undefined)} error={error}
+    busyLabel={busy ? labels.camera.saving : undefined} returnFocus={returnFocus}
+    onCancel={close} onConfirm={() => run(choices ? value : undefined)}>
+    {destroy && <>
+      <p>{es ? "Cada persona conserva sus entrenos." : "Everyone keeps their workouts."}</p>
+      <label>{es ? "Escribí el nombre del grupo" : "Type the group name"}
+        <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
+          value={value} onChange={event => setValue(event.target.value)} />
+      </label>
+    </>}
+    {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
+    {action === "leave" && <p>{t.yours}</p>}
+    {choices && (choices.length ? <label>{es ? "Quién queda como admin" : "New admin"}
+      <select value={value} onChange={event => setValue(event.target.value)}>
+        <option value="">{es ? "Elegí una persona" : "Choose someone"}</option>
+        {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </label> : <p>{t.wait}</p>)}
+  </Confirmation>;
 }

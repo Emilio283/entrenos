@@ -1,0 +1,97 @@
+import { expect, test, vi } from "vitest";
+import { destination, displacement, edgeSpeed, lift, reorder, settle } from "./sorting";
+
+const slots = [{ y: 0, h: 58 }, { y: 58, h: 78 }, { y: 136, h: 58 }];
+
+test("the middle of the lifted row must cross a neighbour's middle in either direction", () => {
+  expect(destination(slots, 0, 67)).toBe(0);
+  expect(destination(slots, 0, 68)).toBe(1);
+  expect(destination(slots, 2, -67)).toBe(2);
+  expect(destination(slots, 2, -68)).toBe(1);
+  expect(destination(slots, 1, 1000)).toBe(2);
+  expect(destination(slots, 1, -1000)).toBe(0);
+});
+
+test("neighbours yield one row and the fixed last entry never moves", () => {
+  expect(displacement(slots, 1, 2, 2)).toBe(-78);
+  expect(displacement(slots, 1, 0, 0)).toBe(78);
+  expect(displacement(slots, 1, 2, 0)).toBe(0);
+  expect(displacement(slots, 1, 2, 1)).toBe(58);
+  const rows = ["a","b","c","otro"].map(id => ({ id }));
+  expect(reorder(rows, { id: "a", index: 2 }).map(x => x.id)).toEqual(["b","c","a","otro"]);
+  for (const [id, index] of [["otro", 0], ["a", 3], ["a", -1], ["gone", 1], ["b", 1]] as const) {
+    expect(reorder(rows, { id, index })).toBe(rows);
+  }
+});
+
+test("only viewport edges scroll and speed is capped", () => {
+  expect([0,55,56,200,744,745,800].map(y => edgeSpeed(y, 800))).toEqual([-16,-1,0,0,0,1,16]);
+});
+
+test("reduced motion and missing Web Animations both settle immediately", () => {
+  const node = { getBoundingClientRect: () => ({ top: 50 }), animate: vi.fn() };
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  try {
+    settle(new Map([[node as unknown as HTMLElement, 10]]));
+    expect(node.animate).not.toHaveBeenCalled();
+    settle(new Map([[{} as HTMLElement, 10]]));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+function dragFixture(reduce: boolean) {
+  const root = new EventTarget();
+  vi.stubGlobal("window", root);
+  vi.stubGlobal("matchMedia", () => ({ matches: reduce }));
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 42));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const children = [0,1,2,3].map(index => ({
+    style: { transform: "" }, dataset: {}, offsetTop: index * 58, offsetHeight: 58,
+    getBoundingClientRect: () => ({ top: index * 58 }),
+  }));
+  const list = { children, dataset: {}, getBoundingClientRect: () => ({ top: 0 }) };
+  const grip = Object.assign(new EventTarget(), {
+    parentElement: Object.assign(children[0], { parentElement: list }),
+    focus: vi.fn(), setAttribute: vi.fn(), scrollIntoView: vi.fn(), setPointerCapture: vi.fn(),
+    hasPointerCapture: () => true, releasePointerCapture: vi.fn(),
+  });
+  const finish = vi.fn(), announce = vi.fn();
+  const start = (pointer?: PointerEvent) => lift(grip as unknown as HTMLButtonElement, announce, finish, pointer);
+  const key = (key: string, repeat = false) => root.dispatchEvent(Object.assign(new Event("keydown"), { key, repeat }));
+  const pointer = (type: string, y = 0) => grip.dispatchEvent(Object.assign(new Event(type), { pointerId: 2, clientY: y }));
+  return { children, grip, start, key, pointer, finish, announce };
+}
+
+test.each(["Escape", "Tab", " ", "Enter"])("keyboard drag finishes once on %s", key => {
+  const f = dragFixture(false);
+  try {
+    f.start();
+    f.key("ArrowDown");
+    f.key(" ", true);
+    expect(f.finish).not.toHaveBeenCalled();
+    expect(f.announce).toHaveBeenLastCalledWith(1);
+    f.key(key);
+    f.key(key);
+    expect(f.finish).toHaveBeenCalledExactlyOnceWith(["Escape", "Tab"].includes(key) ? 0 : 1, expect.any(Map));
+    expect(f.grip.setAttribute).toHaveBeenLastCalledWith("aria-pressed", "false");
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test.each([true, false])("pointer capture, direct Y and cancellation with reduced motion %s", reduce => {
+  const f = dragFixture(reduce);
+  try {
+    f.start({ clientY: 10, pointerId: 2 } as PointerEvent);
+    expect(f.grip.setPointerCapture).toHaveBeenCalledWith(2);
+    f.pointer("pointermove", 80);
+    expect(f.children[0].style.transform).toBe(reduce ? "translateY(58px)" : "translateY(70px)");
+    expect(f.children[1].style.transform).toBe("translateY(-58px)");
+    expect(f.children[3].style.transform).toBe("");
+    f.pointer("pointercancel");
+    f.pointer("lostpointercapture");
+    f.pointer("pointerup", 130);
+    expect(f.finish).toHaveBeenCalledExactlyOnceWith(0, expect.any(Map));
+    expect(f.children.every(row => !row.style.transform)).toBe(true);
+    f.start({ clientY: 0, pointerId: 2 } as PointerEvent);
+    f.pointer("pointerup", 800);
+    expect(f.finish).toHaveBeenLastCalledWith(2, expect.any(Map));
+  } finally { vi.unstubAllGlobals(); }
+});

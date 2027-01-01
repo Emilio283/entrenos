@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
 import { changeMember } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
@@ -60,6 +61,21 @@ test("only a new account gets a collapsed sharing control", () => {
   expect(html).toContain("Invitation pending");
   expect(html).toContain("Hasn’t signed in");
   expect(html).toContain("WhatsApp");
+});
+
+test("a long pending address yields space to Share without wrapping or moving the menu", () => {
+  const email = "very.long.".repeat(6) + "name@example.test";
+  const person = { id: "a", name: "Ana", invitation: "i", email, joined: false, photo: null, self: false, admin: false };
+  const html = renderToStaticMarkup(<Admin id="g" name="Club" people={[person]} names={[]} types={[]} />);
+  expect(html).toContain(`<strong>${email}</strong>`);
+  expect(html).toMatch(/data-open="false".*inert="".*WhatsApp.*lucide-mail.*Copy link.*Share invitation.*aria-haspopup="menu"/);
+  const css = readFileSync("components/groups/groups.module.css", "utf8");
+  expect(css).toMatch(/\.person strong, \.person small,[^{]+\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
+  expect(css).toMatch(/\.identity \{[^}]*flex: 1;[^}]*min-width: 0;/);
+  expect(css).not.toMatch(/\.person[^{]*\{[^}]*flex-wrap: wrap/);
+  expect(css).not.toMatch(/\.rail\[data-open=true\][^{]*\.identity/);
+  expect(css).toMatch(/\.rail \{[^}]*height: 44px/);
+  expect(css).toMatch(/\.rail\[data-open=true\] > div \{ width: 132px/);
 });
 
 test("legacy members get the group link only once an email is assigned", () => {
