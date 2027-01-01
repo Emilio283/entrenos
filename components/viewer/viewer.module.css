@@ -1,6 +1,4 @@
-:global(html):has(.viewer[open]),
-:global(body):has(.viewer[open]) {
-  overflow: hidden;
+:global(html):has(.viewer[open]) {
   overscroll-behavior: none;
 }
 

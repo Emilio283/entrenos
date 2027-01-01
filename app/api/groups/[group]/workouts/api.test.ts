@@ -257,6 +257,29 @@ function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob
   return mutate(new Request("https://example.test", { method: "POST", body }), group, action, "shared");
 }
 
+test.each([true, false])("removing a person deletes their photo only after a confirmed successful edit (once %s)", async once => {
+  const { a, b } = await signIn();
+  await submit("save", { type: "gym", people: [b.id] });
+  await startSession(b.id);
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const joined = await (await submit("join", { once }, jpeg)).json();
+  const id = joined.photos[0].id;
+  const path = "photos/" + id + ".jpg";
+  await startSession(a.id);
+  const before = await readState();
+  const remove = [b.id];
+  expect((await submit("edit", { remove })).status).toBe(409);
+  expect((await submit("edit", { remove, removePhotos: ["stale"] })).status).toBe(409);
+  const edit = { remove, removePhotos: [id] };
+  expect((await submit("edit", { ...edit, shares: { unknown: true } })).status).toBe(403);
+  expect(await readState()).toEqual(before);
+  expect(await readPhoto(path)).not.toBeNull();
+  const saved = await submit("edit", edit);
+  expect(saved.ok).toBe(true);
+  expect((await readState()).workouts[0]).toMatchObject({ people: [a.id], photos: [] });
+  expect(await readPhoto(path)).toBeNull();
+});
+
 test("an author who left the workout cannot change it or remove its last participant", async () => {
   const { b } = await signIn();
   await submit("save", { type: "gym", people: [b.id] });

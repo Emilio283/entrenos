@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { privacy } from "@/lib/text/privacy";
 import Image from "next/image";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { localAccounts } from "@/lib/login";
@@ -87,6 +89,7 @@ export async function Entry({ children, email, invite, title, explanation, denie
         <p>{explanation || t.intro}</p>
         {error && <p role="alert">{t.loginError}</p>}
         <a className="entry-action" href={href}>{explanation ? t.groups.switchAccount : t.login}</a>
+        <Link className="entry-privacy" href="/privacidad">{privacy[language].title}</Link>
       </section>
     </main>
   );
