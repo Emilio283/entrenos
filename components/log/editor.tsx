@@ -8,6 +8,7 @@ import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
+import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
@@ -40,6 +41,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   });
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
+  const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState<"workout" | "private">();
   const [removePhoto, setRemovePhoto] = useState(false);
   const { save, recovery } = useSubmit(posts, onSaved, onDeleted);
@@ -81,8 +83,12 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
         setErase("private");
         return;
       }
-      const saved = await editWorkout(id, post.id, changes(post, me.id, next, removal));
-      onSaved(saved, removal ? null : next.photo);
+      const saved = await editWorkout(id, post.id, {
+        ...changes(post, me.id, next, removal),
+        shares: Object.keys(shares).length ? shares : undefined,
+      });
+      if (saved) onSaved(saved, removal ? null : next.photo);
+      else onDeleted();
     });
   }
 
@@ -157,6 +163,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
           if (options.length) setMatches(options.map(post => post.id));
           else void submit(next);
         }}/>
+      {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
     {error && <p role="alert">{error}</p>}

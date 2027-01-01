@@ -12,6 +12,7 @@ export type Draft = {
 };
 
 export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
+  shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
 };
@@ -24,7 +25,7 @@ export class RequestError extends Error {
 
 type Api = {
   saveWorkout: (groupId: string, draft: Draft & { owner: string }) => Promise<Post>;
-  editWorkout: (groupId: string, postId: string, changes: Changes) => Promise<Post>;
+  editWorkout: (groupId: string, postId: string, changes: Changes) => Promise<Post | null>;
   removeWorkout: (groupId: string, postId: string) => Promise<void>;
   joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, owner?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;

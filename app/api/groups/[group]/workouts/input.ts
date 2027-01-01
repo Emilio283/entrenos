@@ -10,6 +10,7 @@ type Input = {
   owner?: string;
   type?: WorkoutType;
   people?: string[];
+  shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
   confirmed?: string[];
@@ -44,7 +45,10 @@ export async function input(request: Request): Promise<Input> {
     if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== "string"))) fail("invalid");
   }
   if (once !== undefined && typeof once !== "boolean") fail("invalid");
-  const fields = { owner: data.owner, id, type, people, once, add, remove, confirmed, note: parseNote(data.note) };
+  const { shares } = data;
+  if (shares !== undefined && (!shares || typeof shares !== "object" || Array.isArray(shares)
+    || Object.values(shares).some(value => typeof value !== "boolean"))) fail("invalid");
+  const fields = { owner: data.owner, id, type, shares, people, once, add, remove, confirmed, note: parseNote(data.note) };
   const file = form.get("photo");
   if (file === null || file === "") return { ...fields, bytes: file === "" ? null : undefined };
   if (typeof file === "string" || file.type !== "image/jpeg") fail("invalid_photo");

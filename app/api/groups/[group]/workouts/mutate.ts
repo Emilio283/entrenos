@@ -1,5 +1,6 @@
 import { canLog } from "@/lib/domain/group-types";
 import { currentAccount } from "@/lib/access";
+import { changeShares, ShareError } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
 import type { Photo } from "@/lib/domain/types";
 import { currentMembers, preserveHistory, workoutsIn } from "@/lib/domain/visibility";
@@ -42,6 +43,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     const personalId = crypto.randomUUID();
     let resultId = id;
     if (action === "edit" && data.people !== undefined) fail("invalid");
+    if (data.shares && action !== "edit") fail("invalid");
     const date = action === "save" ? await today() : "";
     const createdAt = new Date().toISOString();
     const photo = data.bytes ? {
@@ -52,7 +54,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     function change(current: PrivateState): PrivateState {
       const { activeGroup, members, personal } = access(current);
       resultId = id!;
-      if (personal && action === "edit" && (!data.type || data.add || data.remove ||
+      if (personal && action === "edit" && (!data.type || data.add || data.remove || data.shares ||
         data.bytes !== undefined || data.note !== undefined || data.once !== undefined)) fail("forbidden", 403);
       for (const ids of [data.people, data.add, data.remove]) {
         if (ids?.some(person => !members.has(person))) fail("invalid");
@@ -99,7 +101,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       } else if (action === "join") {
         if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);
         workouts = joinWorkout(list, old.id, [by], photo);
-      } else if (action === "edit" && data.note !== undefined && data.type === undefined &&
+      } else if (action === "edit" && !data.shares && data.note !== undefined && data.type === undefined &&
         data.add === undefined && data.remove === undefined && data.once === undefined && data.bytes === undefined) {
         if (!old.people.includes(by)) fail("forbidden", 403);
         workouts = list;
@@ -123,10 +125,14 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (data.note !== undefined && (action === "edit" || action === "join")) {
         workouts = setNote(workouts, old.id, by, data.note);
       }
-      if (workouts === list) return current;
+      if (workouts === list && !data.shares) return current;
       const kept = workouts.flatMap(w => w.id === id || w.id === personalId ? w.photos : []);
       removed = old.photos.filter(p => !kept.some(k => k.id === p.id));
-      return { ...current, workouts };
+      if (action === "join" || action === "edit") {
+        workouts = workouts.map(w => w.id === id ? preserveHistory(current, old, w) : w);
+      }
+      const next = workouts === list ? current : { ...current, workouts };
+      return data.shares ? changeShares(next, group, old.id, by, data.shares) : next;
     }
 
     const preview = change(state);
@@ -138,13 +144,6 @@ export async function mutate(request: Request, group: string, action: Action, ta
       const next = change(current);
       if (photo && !uploaded && next !== current &&
         next.workouts.some(w => w.photos.some(p => p.id === photo.id))) fail("retry", 409);
-      const before = current.workouts.find(w => w.id === id);
-      const after = next.workouts.find(w => w.id === id);
-      if (before && after && before !== after) {
-        const local = action === "join" || action === "rejoin" ? [by] : data.add ?? [];
-        const updated = preserveHistory(current, before, after, group, local);
-        return prune({ ...next, workouts: next.workouts.map(w => w === after ? updated : w) }, removed);
-      }
       return prune(next, removed);
     });
     if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;
@@ -153,8 +152,9 @@ export async function mutate(request: Request, group: string, action: Action, ta
     const { personal, activeGroup } = access(result, resultId);
     const view = personal ? { ...result, groups: [{ ...activeGroup, deleted: undefined,
       people: activeGroup.people.filter(p => p.id === by) }] } : result;
-    return Response.json(postsIn(view, group, by).find(post => post.id === resultId));
+    return Response.json(postsIn(view, group, by).find(post => post.id === resultId) ?? null);
   } catch (error) {
+    if (error instanceof ShareError) return Response.json({ error: "forbidden" }, { status: 403 });
     if (error instanceof Response) return error;
     if (error instanceof SyntaxError) return Response.json({ error: "invalid" }, { status: 400 });
     if (error instanceof Error && error.message === "seen")

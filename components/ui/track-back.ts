@@ -25,6 +25,9 @@ function back() {
 export function trackBack(close: () => void) {
   const top = layers.at(-1);
   const reuse = top && !top.close && history.state?.overlay === top.id;
+  if (top?.close && history.state?.overlay !== top.id) {
+    history.replaceState({ ...history.state, overlay: top.id }, "");
+  }
   const layer = reuse ? top : { id: ++sequence, previous: history.state?.overlay, close };
   layer.close = close;
   if (!reuse) {

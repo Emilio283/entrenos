@@ -6,7 +6,7 @@ import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
-import { Done, type Sharing } from "@/components/log/done";
+import { Done } from "@/components/log/done";
 import { Editor } from "@/components/log/editor";
 import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
@@ -19,9 +19,9 @@ import { Feed, type Social } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[] } & Social & Sharing;
+type Props = { posts: Post[] } & Social;
 
-export function useUpload(posts: Post[], move: (date: string) => void, sharing: Sharing = {}) {
+export function useUpload(posts: Post[], move: (date: string) => void) {
   const router = useRouter();
   const [saved, setSaved] = useState<{ post: Post; file: Blob | null }>();
   const [editing, edit] = useState(false);
@@ -39,16 +39,16 @@ export function useUpload(posts: Post[], move: (date: string) => void, sharing: 
     router.refresh();
   }
 
-  const done = saved && !editing ? <Done {...saved} {...sharing} posts={posts}
+  const done = saved && !editing ? <Done {...saved} posts={posts}
     onEdit={() => edit(true)} onClose={close} /> : undefined;
   return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
 }
 
-export function Dashboard({ posts, Bell, Responses, ...sharing }: Props) {
+export function Dashboard({ posts, Bell, Responses }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
-  const upload = useUpload(posts, move, sharing);
+  const upload = useUpload(posts, move);
   const [initial, draft] = useState<Draft>();
   const { capture, busy, error } = useCapture(draft, posts.find(item => item.mine)?.type);
   const input = useRef<HTMLInputElement>(null);

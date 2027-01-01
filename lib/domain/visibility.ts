@@ -37,17 +37,28 @@ function project(group: Group, workout: Workout): Workout | undefined {
   if (!share) return;
   const members = new Set(group.people.filter(p =>
     !p.left || !p.leftAt || (share.sharedAt ?? workout.createdAt) <= p.leftAt).map(p => p.id));
-  const history = share.history;
-  const people = workout.people.filter(id => members.has(id) && (!history || history.people.includes(id)));
+  const frozen = new Map(share.frozen?.map(entry => [entry.by, entry]));
+  const history = (by: string) => {
+    const member = group.people.find(p => p.id === by);
+    if (!member?.left) return;
+    const entry = frozen.get(by);
+    if (entry) return entry.leftAt === member.leftAt ? entry : undefined;
+    const old = share.history;
+    if (old) return { present: old.people.includes(by), photos: old.photos, note: old.notes.includes(by) };
+  };
+  const people = workout.people.filter(id => members.has(id) && history(id)?.present !== false);
   if (!people.length) return;
+  const hidden = new Set(workout.photos
+    .filter(photo => photo.exhaustedIn && !photo.exhaustedIn.includes(group.id))
+    .map(photo => photo.by));
   return {
     ...workout,
     people,
-    notes: workout.notes.filter(n => people.includes(n.by) && (!history || history.notes.includes(n.by))),
+    notes: workout.notes.filter(n => people.includes(n.by) && !hidden.has(n.by) && history(n.by)?.note !== false),
     createdBy: members.has(workout.createdBy) ? workout.createdBy : "",
     shares: [{ group: group.id, by: members.has(share.by) ? share.by : "" }],
     photos: workout.photos
-      .filter(p => people.includes(p.by) && (!history || history.photos.includes(p.id)))
+      .filter(p => people.includes(p.by) && !hidden.has(p.by) && history(p.by)?.photos.includes(p.id) !== false)
       .map(p => ({ ...p, seenBy: p.seenBy.filter(id => members.has(id)) })),
   };
 }
@@ -64,27 +75,26 @@ export function workoutsIn(state: State, groupId: string): Workout[] {
   return group ? state.workouts.flatMap(w => project(group, w) ?? []) : [];
 }
 
-export function preserveHistory(state: State, before: Workout, after: Workout, origin: string,
-  localPeople: string[]): Workout {
+export function preserveHistory(state: State, before: Workout, after: Workout): Workout {
   const shares = after.shares.map(share => {
-    if (share.group === origin && !share.history) return share;
+    if (!before.shares.some(s => s.group === share.group)) return share;
     const group = state.groups.find(g => g.id === share.group);
-    if (!group || group.deleted || (!share.history && !group.people.some(p =>
-      p.left && (before.people.includes(p.id) || after.people.includes(p.id))))) return share;
+    if (!group || group.deleted) return share;
+    const former = group.people.filter(p => p.left && after.people.includes(p.id));
+    if (!former.length) return share;
     const previous = project(group, before);
-    const local = share.group === origin;
-    const privateNote = (by: string) => previous?.photos.some(p =>
-      p.by === by && p.once && !after.photos.some(next => next.id === p.id));
-    const history = {
-      people: after.people.filter(id => previous?.people.includes(id) || (local && localPeople.includes(id))),
-      photos: after.photos.filter(p => previous?.photos.some(old => old.id === p.id) ||
-        (local && !before.photos.some(old => old.id === p.id))).map(p => p.id),
-      notes: after.notes.filter(n => {
-        if (local && !before.notes.some(old => old.by === n.by && old.text === n.text)) return true;
-        return !privateNote(n.by) && previous?.notes.some(old => old.by === n.by && old.text === n.text);
-      }).map(n => n.by),
-    };
-    return { ...share, history };
+    const frozen = new Map(share.frozen?.map(entry => [entry.by, entry]));
+    for (const { id: by, leftAt } of former) {
+      const photos = previous?.photos.filter(p => p.by === by) ?? [];
+      const note = previous?.notes.find(n => n.by === by);
+      const lostPrivatePhoto = photos.some(p => p.once && !after.photos.some(next => next.id === p.id));
+      frozen.set(by, {
+        by, leftAt, present: !!previous?.people.includes(by),
+        photos: photos.map(p => p.id),
+        note: !!note && !lostPrivatePhoto && after.notes.some(n => n.by === by && n.text === note.text),
+      });
+    }
+    return { ...share, frozen: [...frozen.values()] };
   });
   return { ...after, shares };
 }
