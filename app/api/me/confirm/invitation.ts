@@ -1,6 +1,11 @@
-import type { State } from "@/lib/domain/types";
+import type { Person, State } from "@/lib/domain/types";
 import { groupsOf, workoutsIn } from "@/lib/domain/visibility";
 import { countFor } from "@/lib/domain/workouts";
+
+export function canReject(state: State, owner: Person) {
+  return !owner.name && (!owner.joined || !!owner.correction) &&
+    !state.groups.some(g => g.admins.includes(owner.id));
+}
 
 export function invitation(state: State, email: string, path: string) {
   let url = new URL(path, "https://example.invalid");

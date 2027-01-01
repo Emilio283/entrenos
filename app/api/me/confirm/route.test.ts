@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { undoEmail } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
 import { endSession } from "@/lib/session";
+import { canReject } from "./invitation";
 import { POST } from "./route";
 
 let state: State;
@@ -34,11 +35,13 @@ function submit(fields: Record<string, string | Blob>) {
   return POST(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin }, body }));
 }
 
-test("a rejected correction signs out without destroying the admin's undo", async () => {
+test.each([false, true])("rejecting a correction blocks re-entry and preserves undo (joined %s)", async joined => {
+  state.people[0].joined = joined;
   state.people[0].correction = { id: "key", group: "g", old: "old@example.test", by: "admin", at: new Date().toISOString() };
   state.people.push({ ...state.people[0], id: "admin", email: "admin@example.test", joined: true });
   state.groups[0].admins.push("admin");
   state.groups[0].people.push({ id: "admin", name: "Admin" });
+  expect(canReject(state, state.people[0])).toBe(true);
   const before = structuredClone(state);
   const result = await submit({ reject: "1" });
   expect(result.headers.get("location")).toBe(origin + "/no-soy");
@@ -47,6 +50,13 @@ test("a rejected correction signs out without destroying the admin's undo", asyn
   expect((await submit({})).status).toBe(403);
   expect(endSession).toHaveBeenCalled();
   expect(undoEmail(state, "admin@example.test", "key").people[0].email).toBe("old@example.test");
+});
+
+test("a legacy account without a correction cannot be detached by a rejection", async () => {
+  state.people[0].joined = true;
+  expect(canReject(state, state.people[0])).toBe(false);
+  expect((await submit({ reject: "1" })).status).toBe(403);
+  expect(state.people[0].email).toBe(email);
 });
 
 test("a stale invitation cannot confirm a different group", async () => {

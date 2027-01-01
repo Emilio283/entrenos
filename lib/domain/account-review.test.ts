@@ -53,6 +53,14 @@ test("duplicate profile names have group-local numbers without changing stored n
   expect(next.people[0].name).toBe("Luna Paz");
 });
 
+test("the bell keeps group numbers consistent after the first namesake leaves", () => {
+  const state = invite(sample(), address);
+  state.groups[0].people[0].left = true;
+  const [group] = inbox(state, address, "b", {}).groups;
+  expect(group.members.map(m => m.name)).toEqual(["Luna Paz · 02"]);
+  expect(group.history.map(m => m.name)).toEqual(["Luna Paz · 01", "Luna Paz · 02"]);
+});
+
 test("the bell counts corrections, sends the address only to its owner and expires the notice", () => {
   const state = invite(sample(), address);
   state.people[1].correction = { id: "k", group: "g", by: "a", old: corrected, at: new Date().toISOString() };

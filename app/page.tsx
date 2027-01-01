@@ -1,4 +1,4 @@
-import { invitation } from "./api/me/confirm/invitation";
+import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,8 @@ async function Home({ searchParams }: PageProps<"/">) {
       const count = group.count;
       const t = text[(await preferences()).language].person;
       const photo = owner.photo ?? (!owner.joined ? user.picture : null) ?? null;
-      const history = !owner.joined && count > 0;
+      const rejectable = canReject(state, owner) && (count > 0 || !!owner.correction);
+      const history = rejectable && count > 0;
       return <main className={personal.page + " " + personal.solo}>
         <header className={personal.head}>
           <form action="/api/auth/logout" method="post">
@@ -80,7 +81,7 @@ async function Home({ searchParams }: PageProps<"/">) {
             defaultValue={user.name || member.name} /></label>
           <p>{t.applies}</p>
           <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
-          {history && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
+          {rejectable && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
         </form>
       </main>;
     }

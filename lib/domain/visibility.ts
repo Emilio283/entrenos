@@ -28,7 +28,7 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
   const group = state.groups.find((group) => group.id === groupId);
   if (!group || group.deleted) return [];
   const profiles = new Map(state.people.map((person) => [person.id, person]));
-  const members = (history ? group.people : currentMembers(group)).flatMap(person => {
+  const members = group.people.flatMap(person => {
     const { id } = person;
     const profile = profiles.get(id);
     if (!profile) return [];
@@ -46,7 +46,7 @@ function profilesIn(state: State, groupId: string, history: boolean): Member[] {
     if (ids && ids.length > 1 && ids.includes(member.id))
       member.name += " · " + String(ids.indexOf(member.id) + 1).padStart(2, "0");
   }
-  return members;
+  return history ? members : members.filter(member => !member.left);
 }
 
 function project(group: Group, workout: Workout): Workout | undefined {
