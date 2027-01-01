@@ -12,7 +12,6 @@
   position: relative;
   isolation: isolate;
   --scene-position: relative;
-  --rim: light-dark(var(--paper), var(--primary-text));
 }
 :global([data-theme="dark"]) .screen { --scene-position: static; }
 @media (prefers-color-scheme: dark) {
@@ -25,7 +24,7 @@
   font-size: 16px;
 }
 .screen > header > div:first-child { margin-right: auto; }
-.link, .row a, .stack, .none, .resume > button:first-child {
+.link, .row a, .none, .resume > button:first-child {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -143,21 +142,6 @@
   cursor: pointer;
 }
 .shutter:active { background: light-dark(var(--primary-text), var(--secondary-text)); transform: scale(.93); }
-.stack { flex-direction: column; gap: 6px; }
-.stack > span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 58px;
-  background: var(--wash);
-  border: 2px solid var(--rim);
-  border-radius: 6px;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 1.1;
-}
-.stack span[data-many=true] { box-shadow: 4px -4px var(--divider), 8px -8px var(--wash); }
 .screen > p { color: var(--error); background: var(--paper); padding-inline: 16px; }
 @media (max-height: 690px) {
   .screen > header { padding: 0 12px; }

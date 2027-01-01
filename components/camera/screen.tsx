@@ -15,7 +15,7 @@ import type { Post } from "@/lib/domain/posts";
 import { captureOnce } from "./capture";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
-import { Stack } from "./stack";
+import { NewsStack } from "@/components/news/stack";
 import s from "./screen.module.css";
 
 export function Camera(props: { posts: Post[] } & Sharing) {
@@ -96,7 +96,7 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
     </div>}
     {error && <p role="alert">{error}</p>}
     <Lens onPhoto={capture} busy={busy || !!draft}>
-      <Stack posts={posts} onEdit={setEditing}/>
+      <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>
   </main>;
 }
