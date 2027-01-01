@@ -45,7 +45,7 @@
 }
 .row span { flex: 1; min-width: 0; }
 .row select { font: inherit; background: none; color: inherit; border: 0; max-width: 55%; min-height: 44px; }
-.page .field { display: block; font-weight: 600; }
+.page .field { display: flow-root; font-weight: 600; }
 .field input {
   display: block;
   box-sizing: border-box;
