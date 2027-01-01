@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { CameraOff, Image } from "lucide-react";
+import { CameraOff, Image, SwitchCamera } from "lucide-react";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
-import { crop } from "./crop";
+import { drawFrame } from "./crop";
+import { cameraSession, type Mode } from "./session";
 import s from "./screen.module.css";
 
 export function Lens({ onPhoto, busy, children }: {
@@ -15,70 +16,33 @@ export function Lens({ onPhoto, busy, children }: {
   const video = useRef<HTMLVideoElement>(null);
   const native = useRef<HTMLInputElement>(null);
   const upload = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<"first" | "starting" | "live" | "blocked">("first");
-  const [enabled, setEnabled] = useState(false);
+  const [mode, setMode] = useState<Mode>("first");
+  const session = useRef<ReturnType<typeof cameraSession> | null>(null);
 
   useEffect(() => {
-    const element = video.current!;
-    let active = true;
-    let stream: MediaStream | undefined;
-    let generation = 0;
-    function stop() {
-      generation++;
-      stream?.getTracks().forEach(track => track.stop());
-      element.srcObject = null;
+    const camera = cameraSession(video.current!, setMode);
+    session.current = camera;
+    function visibility() {
+      if (document.hidden) camera.stop();
+      else void camera.start();
     }
-    async function start() {
-      stop();
-      if (document.hidden) return;
-      const current = generation;
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
-        if (!enabled) {
-          const permission = await navigator.permissions.query({ name: "camera" });
-          if (!active || generation !== current) return;
-          if (permission.state !== "granted") {
-            setMode(permission.state === "denied" ? "blocked" : "first");
-            return;
-          }
-        }
-        setMode("starting");
-        const source = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1600 }, height: { ideal: 1600 } },
-        });
-        if (generation !== current) return source.getTracks().forEach(track => track.stop());
-        stream = source;
-        element.srcObject = source;
-        await element.play();
-        if (generation === current) setMode("live");
-      } catch {
-        if (generation !== current) return;
-        stop();
-        setMode(enabled || stream ? "blocked" : "first");
-      }
-    }
-    void start();
-    document.addEventListener("visibilitychange", start);
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
     return () => {
-      active = false;
-      stop();
-      document.removeEventListener("visibilitychange", start);
+      document.removeEventListener("visibilitychange", visibility);
+      camera.stop();
+      session.current = null;
     };
-  }, [enabled]);
+  }, []);
 
   function shoot() {
-    if (mode === "first") return setEnabled(true);
+    if (mode === "first") return void session.current?.start("enable");
+    if (mode === "blocked") return native.current?.click();
     const source = video.current!;
-    if (mode !== "live" || !source.videoWidth) return native.current?.click();
+    if (!session.current?.live() || !source.videoWidth) return;
     onPhoto(async () => {
       const canvas = document.createElement("canvas");
-      const { width, height } = source.getBoundingClientRect();
-      const context = canvas.getContext("2d");
-      if (!width || !height || !context) throw new Error();
-      const frame = crop(source.videoWidth, source.videoHeight, width, height);
-      canvas.width = Math.round(frame[2]);
-      canvas.height = Math.round(frame[3]);
-      context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
+      drawFrame(source, canvas);
       return new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/jpeg", 0.95);
       });
@@ -100,16 +64,37 @@ export function Lens({ onPhoto, busy, children }: {
     </div>
     <div className={s.controls}>
       {children}
-      <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
-      <div>
-        <IconButton label={c.upload} icon={Image} disabled={busy} onClick={() => upload.current?.click()}/>
-        <button className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
-          <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
-          {c.none}
-        </button>
-      </div>
+      <CameraControls mode={mode} busy={busy} shoot={shoot}
+        switchCamera={() => session.current?.switchCamera()} upload={() => upload.current?.click()}
+        none={() => onPhoto(async () => null)}/>
       <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
       <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>
+    </div>
+  </>;
+}
+
+export function CameraControls({ mode, busy, shoot, switchCamera, upload, none }: {
+  mode: Mode;
+  busy: boolean;
+  shoot: () => void;
+  switchCamera: () => void;
+  upload: () => void;
+  none: () => void;
+}) {
+  const { t: { camera: c } } = useText();
+  const switching = mode === "switching";
+  return <>
+    <button className={s.shutter} disabled={busy || switching || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
+    <div>
+      <span>
+        <IconButton label={c.upload} icon={Image} disabled={busy} onClick={upload}/>
+        {(mode === "multiple" || switching) && <IconButton label={c.switchCamera} icon={SwitchCamera}
+          aria-disabled={busy || switching} onClick={busy || switching ? undefined : switchCamera}/>}
+      </span>
+      <button className={s.none} disabled={busy} onClick={none}>
+        <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+        {c.none}
+      </button>
     </div>
   </>;
 }
