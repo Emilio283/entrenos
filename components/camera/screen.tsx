@@ -42,8 +42,12 @@ function Screen({ posts, welcome }: Props) {
     setOpen(true);
   });
   const lock = useRef(false);
-  const capture = (getFile: () => Promise<Blob | null>) =>
-    captureOnce(lock, !!draft, () => prepare(getFile));
+  const [origin, setOrigin] = useState<DOMRect>();
+  const capture = (getFile: () => Promise<Blob | null>, box?: DOMRect) =>
+    captureOnce(lock, !!draft, () => {
+      setOrigin(box);
+      return prepare(getFile);
+    });
 
   function finishEditing() {
     setEditing(undefined);
@@ -61,9 +65,10 @@ function Screen({ posts, welcome }: Props) {
   }
 
   if (editing || open) return <main className={s.form}>
-    <Editor posts={posts} post={editing} initial={editing ? undefined : draft}
+    <Editor origin={editing ? undefined : origin} posts={posts} post={editing} initial={editing ? undefined : draft}
       onBack={next => {
         if (!editing) setDraft(next);
+        setOrigin(undefined);
         finishEditing();
         setOpen(false);
       }}
@@ -87,7 +92,7 @@ function Screen({ posts, welcome }: Props) {
     <Navigation posts={posts}/>
     {welcome}
     {draft && <div className={s.resume}>
-      <button onClick={() => setOpen(true)}>
+      <button data-press="" onClick={() => setOpen(true)}>
         {draft.photo && <span><Photo file={draft.photo}/></span>}
         {c.resume}
       </button>

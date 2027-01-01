@@ -1,6 +1,7 @@
+import { Switch } from "@/components/ui/switch";
 import { useRef } from "react";
 import Image from "next/image";
-import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
+import { Image as PhotoIcon, Plus, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
@@ -14,7 +15,8 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ saving, draft, update, choose, replace, photo, locked, original, onRemove }: {
+  saving: boolean;
   draft: Draft;
   update: (draft: Draft) => void;
   choose: (type: WorkoutType) => void;
@@ -33,7 +35,7 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const { people } = draft;
   return <>
     <div className={s.preview}>
-      <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
+      <button data-press="" className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
         <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
         {editing ? <PhotoIcon size={22} strokeWidth={1.75} aria-hidden/>
           : !photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
@@ -51,11 +53,10 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
       <b>{t.camera.people}</b>
       {others.map(person => {
         const selected = people.includes(person.id);
-        return <button key={person.id} aria-label={person.name} aria-pressed={selected}
+        return <button data-press="" key={person.id} aria-label={person.name} aria-pressed={selected}
           onClick={() => update({ ...draft, people: selected
             ? people.filter(id => id !== person.id) : [...people, person.id] })}>
           <Avatar person={person} size={34}/>
-          {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
         </button>;
       })}
     </div>}
@@ -63,10 +64,10 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
       if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
     }}>
       {pickerTypes(options, original).map(type =>
-        <button key={type} onClick={() => choose(type)}
+        <button data-press="" aria-busy={saving && type === draft.type} key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
           <Image unoptimized src={pictureOf(type)} alt="" width={32} height={32}/>
-          {nameOf(type)}
+          <span>{saving && type === draft.type ? t.camera.saving : nameOf(type)}</span>
         </button>)}
     </div>
   </>;
@@ -77,10 +78,8 @@ export function Once({ draft, update, locked }: {
 }) {
   const { t: { camera: c } } = useText();
   return <>
-    <label className={s.once}>{c.once}
-      <input type="checkbox" role="switch" checked={draft.once} disabled={locked}
-        onChange={() => update({ ...draft, once: !draft.once })}/>
-    </label>
+    <Switch label={c.once} checked={draft.once} disabled={locked}
+      onChange={once => update({ ...draft, once })}/>
     {locked && <small>{c.locked}</small>}
   </>;
 }
