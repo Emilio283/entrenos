@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
 import { Suspense } from "react";
 import { LanguageProvider } from "@/components/language";
 import { preferences } from "@/lib/preferences";
@@ -8,7 +7,6 @@ import "./styles/tokens.css";
 import "./globals.css";
 import "./styles/entry.css";
 
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
   title: es.brand,
@@ -33,7 +31,7 @@ async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html className={archivo.variable} suppressHydrationWarning>
+    <html suppressHydrationWarning>
       <body>
         <Suspense fallback={null}>
           <DocumentSettings>{children}</DocumentSettings>
