@@ -25,6 +25,7 @@
 
 .button:where([data-kind="primary"]) {
   font-weight: 700;
+  border-radius: 6px;
   color: var(--on-gold);
   background: var(--gold);
 }
@@ -37,11 +38,11 @@
 .item {
   width: 100%;
   justify-content: flex-start;
-  padding: 8px 12px;
+  padding: 12px;
   gap: 12px;
   text-align: start;
   overflow-wrap: anywhere;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .item svg {
@@ -49,8 +50,8 @@
   color: var(--secondary-text);
 }
 
-.item:has(:global(.lucide-trash-2), :global(.lucide-trash)) {
-  color: var(--error);
+.item:has(:global(.lucide-trash-2), :global(.lucide-trash), :global(.lucide-user-minus)) {
+  color: var(--danger, var(--error));
 }
 
 :is(.button, .icon, .item, .undo):focus-visible {
@@ -60,42 +61,90 @@
 
 :is(.button, .icon, .item, .undo):disabled {
   cursor: default;
-  opacity: .5;
+  opacity: .35;
 }
 
 @media (hover: hover) {
-  :is(.icon, .item):enabled:hover {
-    background: var(--wash);
-  }
+  .icon:enabled:hover { opacity: .76; }
+  .item:enabled:hover { background: var(--wash); }
+}
+
+.item:enabled:focus-visible {
+  background: var(--wash);
+  outline-offset: -3px;
 }
 
 .faces {
   display: inline-flex;
   flex: none;
   align-items: center;
-  padding-left: 8px;
+  --face: 30px;
+  --overlap: 8px;
+  padding-left: var(--overlap);
   vertical-align: middle;
 }
 
 .faces > * {
   box-sizing: border-box;
-  margin-left: -8px;
-  border: 2px solid var(--paper);
+  width: var(--face);
+  height: var(--face);
+  margin-left: calc(-1 * var(--overlap));
+  border: 2px solid var(--face-border, var(--paper));
   border-radius: 50%;
   object-fit: cover;
   background: var(--wash);
   color: var(--primary-text);
   fill: currentColor;
   text-anchor: middle;
-  font: bold 14px system-ui;
+  font: 600 14px "Helvetica Neue", Arial, sans-serif;
 }
 
 .faces b {
   display: grid;
   place-items: center;
   font-size: 12px;
-  min-width: 32px;
-  height: 32px;
+  width: auto;
+  min-width: var(--face);
+}
+
+.faces[data-size="34"] { --face: 34px; }
+
+:is(dialog[data-kind="panel"], header) .faces, .faces[data-size="32"] {
+  --face: 32px;
+  --overlap: 7px;
+}
+
+:is(dialog[data-kind="panel"], header) .faces b, .faces[data-size="32"] b { font-size: 11px; }
+
+[aria-current="page"] .faces > * {
+  background: var(--paper);
+  border-color: var(--wash);
+}
+
+.score {
+  display: inline-flex;
+  justify-content: center;
+  gap: .035em;
+  font-family: "Arial Narrow", Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.score .number {
+  position: relative;
+  width: .78em;
+  text-align: center;
+  background: var(--gold);
+  color: var(--on-gold);
+  border-radius: .045em;
+}
+
+.score .number::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  background: rgb(0 0 0 / 73.33%);
 }
 
 .number {
@@ -104,22 +153,24 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :is(.button, .icon, .undo):enabled:active { transform: scale(.97); }
   .number { animation: flip .55s ease-out; }
 }
 
 @keyframes flip {
-  from { transform: perspective(320px) rotateX(-90deg); }
+  from { transform: perspective(320px) rotateX(-92deg); }
+  to { transform: perspective(320px) rotateX(0); }
 }
 
 .queue {
   position: fixed;
-  inset: auto 16px max(16px, env(safe-area-inset-bottom));
+  inset: auto 0 max(20px, env(safe-area-inset-bottom));
   z-index: 1000;
   display: grid;
   gap: 8px;
   max-height: 80dvh;
   overflow: auto;
-  max-width: 420px;
+  width: min(92%, 350px);
   margin: auto;
 }
 
@@ -129,16 +180,16 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 0 12px;
   border-radius: 8px;
   background: var(--primary-text);
   color: var(--paper);
-  font: 1rem/1.4 system-ui, sans-serif;
+  font: 16px/1.4 "Helvetica Neue", Arial, sans-serif;
   overflow-wrap: anywhere;
 }
 
 .undo {
-  padding: 0 12px;
+  padding: 8px;
   border: 1px solid currentColor;
   border-radius: 6px;
   font-weight: bold;
