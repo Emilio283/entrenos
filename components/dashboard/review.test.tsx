@@ -207,7 +207,10 @@ it("omits the trailing period on Spanish recent dates", () => {
     <Feed list={[]} news={[older, privatePost]} day={group.today} move={vi.fn()} open={vi.fn()} edit={vi.fn()} />
   </LanguageProvider>);
   expect(html).toContain("26 nov ·");
-  expect(html).toContain("26 nov</time>");
+  expect(html).toContain("Ver una vez");
+  expect(html.match(/<time>/g)).toHaveLength(1);
+  expect(html.match(/href="\/g\/g\/personas\/0"/g)).toHaveLength(1);
+  expect(html).not.toContain("26 nov.");
 });
 
 it("allows the activity and time to use the remaining byline width without clipping", () => {
@@ -222,4 +225,29 @@ it("fills the desktop upload sheet only on Done and removes its close bar", () =
   expect(css).toContain('dialog > div:has(+ .receipt) { display: none; }');
   expect(css).toContain('.receipt > main { height: min(844px, 96dvh); }');
   expect(css).toContain('.receipt [data-size="34"] { --face: 30px; }');
+});
+
+it("keeps participants and workout type after the last one-time photo was viewed", () => {
+  const viewed = { ...post, photos: [{ ...post.photos[0], once: true, opened: true }] };
+  const html = feed([viewed], []);
+  expect(html).toContain("Already viewed");
+  expect(html).toContain("lucide-message-circle");
+  expect(html).toContain("lucide-eye-closed");
+  expect(html).toContain("Gym");
+  for (const id of post.people) expect(html).toContain(`href="/g/g/personas/${id}"`);
+});
+
+it("shows the public caption and leaves a closed participant's photo and note out of Hoy", () => {
+  const mixed = {
+    ...post,
+    photos: [post.photos[0], { ...post.photos[1], once: true }],
+    notes: [{ by: "0", text: "Public caption" }, { by: "1", text: "Hidden caption" }],
+  };
+  const html = feed([mixed], [mixed]);
+  expect(html).toContain("Public caption");
+  expect(html).not.toContain("Hidden caption");
+  expect(html).not.toContain("/api/photos/second");
+  expect(html).toContain("View once");
+  expect(html).toContain('class="sr-only">New ');
+  expect(html.match(/data-fresh="true"/g)).toHaveLength(3);
 });

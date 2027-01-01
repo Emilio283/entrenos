@@ -41,7 +41,7 @@ export function Day({ posts }: { posts: Post[] }) {
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
       {list.map(post => (
         <DayPost key={post.id} post={post}
-          fresh={news.some(item => item.id === post.id)}
+          fresh={news.find(item => item.id === post.id)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}
           onEdit={() => onEdit(post)}>
           <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />

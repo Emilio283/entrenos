@@ -57,14 +57,18 @@
   flex: 1 0 max-content;
   max-width: 100%;
   min-height: 44px;
-  margin-left: 2px;
+  margin-left: -6px;
   gap: .25em;
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
 }
 .names a { justify-items: start; }
-.names a:first-child:not(:last-child) { justify-items: end; }
+.names > :first-child {
+  box-sizing: border-box;
+  padding-left: 10px;
+  justify-items: end;
+}
 .row small {
   max-width: 100%;
   margin-left: auto;
@@ -86,7 +90,7 @@
   gap: 3px;
   flex-wrap: wrap;
 }
-.tile {
+.tile, .privateTile {
   border: none;
   padding: 0;
   background: transparent;
@@ -106,17 +110,21 @@
   border-radius: 6px;
 }
 .tile img { object-fit: cover; }
-.tile[data-private=true] { padding: 14px; }
-.tile[data-private=true]:only-of-type { height: auto; min-height: 132px; }
-.tile[data-private=true] > span {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.privateTile {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 0;
   font-size: 13px;
-  color: var(--secondary-text);
+  text-align: left;
+  overflow-wrap: anywhere;
 }
-.tile[data-private=true] b { color: var(--primary-text); font-size: 16px; }
+.portrait {
+  position: relative;
+  height: 86px;
+}
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
 .tile[data-default=true] img { filter: brightness(.43); }
 .slot {

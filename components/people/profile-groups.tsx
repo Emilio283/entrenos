@@ -60,7 +60,7 @@ export function GroupMenu({ title, person, groups, close }: {
               close();
             } else closeForLink(close);
           }} href={"/g/" + g.id + "/personas/" + person}>
-          <Faces people={g.faces} />{g.name}<b>{g.count.toLocaleString(locale)}</b>
+          <strong>{g.name}</strong><Faces people={g.faces} size={32} /><b>{g.count.toLocaleString(locale)}</b>
         </Link>)}
       </div>
     </Overlay>;

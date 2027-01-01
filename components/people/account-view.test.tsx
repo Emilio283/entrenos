@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { FirstPhoto } from "./change-photo";
-import { ProfileGroups, ProfileSettings } from "./profile-groups";
+import { GroupMenu, ProfileGroups, ProfileSettings } from "./profile-groups";
 import { LoginOptions, Recovery, Options } from "./account-options";
 
 vi.mock("@/components/group/context", () => ({
@@ -43,4 +43,13 @@ it("distinguishes the new Google address step", () => {
   const html = render(<LoginOptions verify email="a@example.test" back={vi.fn()} />);
   expect(html).toContain("Verify new email");
   expect(html).toContain('name="new"');
+});
+
+it("puts the group name before 32px faces and a fixed right-aligned count", () => {
+  const faces = [{ id: "b", name: "Ana", photo: null, joined: true }];
+  const groups = [{ id: "g", name: "Team", faces, count: 12 }];
+  const html = render(<GroupMenu person="a" title="My groups" groups={groups} close={vi.fn()} />);
+  expect(html).toMatch(/<strong>Team<\/strong><span[^>]*data-size="32".*<\/span><b>12<\/b>/);
+  const css = readFileSync(new URL("./account.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.menu a > b\s*\{[^}]*flex: 0 0 30px; text-align: end/);
 });
