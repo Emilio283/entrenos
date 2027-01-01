@@ -1,5 +1,4 @@
-import { bootstrapAdmin } from "@/app/g/[group]/admin/changes";
-import { currentAccount } from "@/lib/access";
+import { bootstrapAdmin, currentAccount } from "@/lib/access";
 import { addPeople, administers, canCreate, createGroup } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { write } from "./[group]/people/write";

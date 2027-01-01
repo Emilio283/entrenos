@@ -1,9 +1,9 @@
 "use server";
 
-import { bootstrapAdmin, discardUnused, remember, undoWindow } from "@/app/g/[group]/admin/changes";
+import { discardUnused, remember, undoWindow } from "@/app/g/[group]/admin/changes";
 import { after } from "next/server";
 import sharp from "sharp";
-import { currentAccount } from "@/lib/access";
+import { bootstrapAdmin, currentAccount } from "@/lib/access";
 import { administers, claimGroup, GroupError } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
 import { updateState } from "@/lib/state";
