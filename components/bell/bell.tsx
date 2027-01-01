@@ -25,7 +25,7 @@ export function when(at: string, locale: string, now = new Date()) {
   if (minutes < 60) return relative.format(-minutes, "minute");
   if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), "hour");
   if (minutes < 2880) return relative.format(-1, "day");
-  return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return date.toLocaleDateString(locale, { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 
 export function Bell() {

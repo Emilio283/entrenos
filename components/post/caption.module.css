@@ -57,6 +57,9 @@
   padding: 24px 16px 18px;
   overscroll-behavior: contain;
 }
+.caption[data-viewer]:not([data-large=true]) {
+  padding-bottom: var(--caption-bottom, 18px);
+}
 .caption[data-large=true][aria-expanded=true] { font-size: 19px; }
 .caption[aria-expanded=true] span { display: block; overflow: visible; }
 .seen {

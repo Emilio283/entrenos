@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
+import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
@@ -77,7 +77,6 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>
           {emoji[kind]}
-          {mine === kind && <Check size={22} strokeWidth={1.75} aria-hidden />}
         </button>)}
       </div>
     </Comments>}

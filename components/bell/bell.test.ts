@@ -11,7 +11,7 @@ it("uses elapsed time across midnight until the event is two days old", () => {
   expect(label(1439)).toBe("hace 23 h");
   expect(label(1440)).toBe("ayer");
   expect(label(2879)).toBe("ayer");
-  expect(label(2880)).toBe(new Date(+now - 2880 * 60000).toLocaleDateString("es-UY", { day: "numeric", month: "short" }));
+  expect(label(2880)).toBe(new Date(+now - 2880 * 60000).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(/\.$/, ""));
 });
 
 it("uses singular English for one additional reaction", () => {

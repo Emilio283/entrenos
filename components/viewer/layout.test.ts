@@ -21,3 +21,12 @@ it("reserves the phone and desktop controls and shrinks only with comments open"
   expect(rules[1]).toMatch(/^ \.media\s*\{\s*flex: 0 0 140px;/);
   expect(rules[2]).toMatch(/^ \.footer\s*\{\s*flex: 1;/);
 });
+
+it("keeps collapsed and expanded photo captions above the phone strip until comments open", () => {
+  const caption = readFileSync(new URL("../post/caption.module.css", import.meta.url), "utf8");
+  const phone = css.split("@media (max-width: 850px) {")[1].split("@media")[0];
+  expect(phone).toMatch(/\.viewer:has\(\.strip\) \.media\s*\{\s*--caption-bottom: 64px;/);
+  expect(css).toMatch(/\.viewer:has\(\.responses [^{}]+\) \.media\s*\{[^}]*--caption-bottom: 18px;/);
+  expect(caption).toMatch(/\.caption\[data-viewer\]:not\(\[data-large=true\]\)\s*\{\s*padding-bottom: var\(--caption-bottom, 18px\);/);
+  expect(css).not.toContain(".caption");
+});
