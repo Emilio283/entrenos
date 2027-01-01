@@ -18,9 +18,14 @@ export function soleGroup(groups: Group[], home?: Group) {
 }
 
 export function administers(state: State, group: Group, email: string, bootstrap: boolean) {
-  return group.adminEmail
-    ? group.adminEmail.toLowerCase() === email && groupsOf(state, email).includes(group)
-    : bootstrap;
+  if (!group.admins.length) return bootstrap;
+  const actor = memberId(state, group, email);
+  return !!actor && group.admins.includes(actor);
+}
+
+function memberId(state: State, group: Group, email: string) {
+  const person = state.people.find(p => p.email?.toLowerCase() === email);
+  return group.people.find(p => p.id === person?.id)?.id;
 }
 
 export type Fields = Record<string, unknown>;
@@ -47,7 +52,7 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   }
   const profile = withProfile(state, email, personId, true);
   const group = {
-    id, name, adminEmail: email, types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0] }],
+    id, name, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0] }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
@@ -56,21 +61,62 @@ function replaceGroup(state: State, group: Group) {
   return { ...state, groups: state.groups.map(item => item.id === group.id ? group : item) };
 }
 
+export function claimGroup(state: State, groupId: string, email: string) {
+  const group = state.groups.find(item => item.id === groupId);
+  if (!group || group.admins.length) return state;
+  const id = memberId(state, group, email);
+  if (!id) return state;
+  const people = state.people.map(p => p.id === id ? { ...p, joined: true } : p);
+  return replaceGroup({ ...state, people }, { ...group, admins: [id] });
+}
+
+export type RoleAction = "promote" | "demote" | "remove" | "leave";
+
+export function updateRole(state: State, groupId: string, email: string, id: string,
+  action: RoleAction, replacement?: string, bootstrap = false) {
+  const group = state.groups.find(item => item.id === groupId);
+  if (!group || !group.people.some(p => p.id === id)) throw new GroupError("forbidden", 403);
+  const actor = memberId(state, group, email);
+  const allowed = administers(state, group, email, bootstrap);
+  if (action === "leave" ? actor !== id || (!allowed && replacement !== undefined) : !allowed) {
+    throw new GroupError("forbidden", 403);
+  }
+  const admins = new Set(group.admins);
+  if (!admins.size && bootstrap && actor) admins.add(actor);
+  const promote = (person: string) => {
+    if (!group.people.some(p => p.id === person) || !state.people.some(p => p.id === person && p.joined)) {
+      throw new GroupError("not_joined");
+    }
+    admins.add(person);
+  };
+  if (action === "promote") {
+    if (!actor) throw new GroupError("forbidden", 403);
+    promote(id);
+  } else if (action === "demote" || action === "remove" || action === "leave") {
+    const wasAdmin = admins.delete(id);
+    if (replacement !== undefined && replacement !== id && wasAdmin) promote(replacement);
+    if (wasAdmin && !admins.size) throw new GroupError("last_admin", 409);
+  } else {
+    throw new GroupError("invalid");
+  }
+  const people = action === "remove" || action === "leave" ? group.people.filter(p => p.id !== id) : group.people;
+  return replaceGroup(state, { ...group, admins: [...admins], people });
+}
+
 export function renameGroup(state: State, group: Group, fields: Fields) {
   return replaceGroup(state, { ...group, name: nameOf(fields.name) });
 }
 
-export function changeMember(state: State, group: Group, actor: string, fields: Fields | null, newId: string, id?: string) {
+export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
   if (id !== undefined && (!current || !group.people.some(member => member.id === id))) {
     throw new GroupError("forbidden", 403);
   }
-  if (current && fields && fields.originalEmail !== current.email) throw new GroupError("conflict", 409);
+  if (current && fields.originalEmail !== current.email) throw new GroupError("conflict", 409);
   const address = current?.email?.toLowerCase();
-  const admin = address && (address === actor || address === group.adminEmail?.toLowerCase());
-  const email = typeof fields?.email === "string" ? fields.email.trim().toLowerCase() : "";
-  if (admin && (!fields || email !== address)) throw new GroupError("forbidden", 403);
-  if (!fields) return replaceGroup(state, { ...group, people: group.people.filter(p => p.id !== id) });
+  const admin = current && (address === actor || group.admins.includes(current.id));
+  const email = typeof fields.email === "string" ? fields.email.trim().toLowerCase() : "";
+  if (admin && email !== address) throw new GroupError("forbidden", 403);
   const name = nameOf(fields.name);
   if (email.length > 254 || email.includes("..") ||
     !/^(?!\.)[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}(?<!\.)@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)) {

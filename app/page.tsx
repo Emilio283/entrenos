@@ -28,7 +28,7 @@ async function Home({ searchParams }: PageProps<"/">) {
   const choose = params.local === "1" && localAccounts().length > 0;
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.adminEmail) : undefined;
+  const home = creator ? account?.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length) : undefined;
   if (account && !choose) {
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
       return <Management id={home.id} />;

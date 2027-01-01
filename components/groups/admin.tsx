@@ -2,20 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Link as LinkIcon, Pencil } from "lucide-react";
+import { ArrowLeft, Link as LinkIcon } from "lucide-react";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
 import { Button } from "../ui/button";
-import type { Member } from "@/lib/domain/types";
+import { PersonMenu, type Row } from "./person-menu";
 import { Editor } from "./editor";
 import styles from "./groups.module.css";
 
-type Row = Member & { email: string | null; admin: boolean };
-
-export function Admin({ id, name, people, listed }: {
-  id: string; name: string; people: Row[]; listed: boolean;
-}) {
+export function Admin({ id, name, people }: { id: string; name: string; people: Row[] }) {
+  const listed = people.some(person => person.self);
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const [editing, setEditing] = useState<Row | null | undefined>();
@@ -45,14 +42,14 @@ export function Admin({ id, name, people, listed }: {
           <Button onClick={() => setEditing(null)}>{t.add}</Button>
         </div>
         {people.map(person => (
-          <button key={person.id} className={styles.person} onClick={() => setEditing(person)}>
+          <div key={person.id} className={styles.person}>
             <Avatar person={person} size={44} />
             <span><strong>{person.name}</strong>
-              <small>{person.email}</small>
-              {person.admin ? <small>{t.admin}</small> : !person.joined && <small>{t.pending}</small>}
+              <small>{person.admin ? t.admin : person.email}</small>
+              {!person.joined && <small>{t.pending}</small>}
             </span>
-            <Pencil aria-label={t.edit} />
-          </button>
+            <PersonMenu group={id} person={person} people={people} edit={() => setEditing(person)} />
+          </div>
         ))}
       </section>
       {editing !== undefined && <Editor group={id} person={editing ?? undefined} close={() => setEditing(undefined)} />}

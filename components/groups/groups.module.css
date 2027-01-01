@@ -39,7 +39,7 @@
 }
 
 .header > div:first-child { position: relative; min-width: 0; }
-.trigger, button.person, .create {
+.trigger, .create {
   border: 0;
   background: none;
   color: inherit;
@@ -59,7 +59,7 @@
 .choices, .stack { display: grid; gap: 16px; align-items: start; }
 .choices { margin: 28px 0; }
 .feedback { display: block; min-height: 28px; text-align: end; color: var(--secondary-text); }
-.choice, .person, button.person {
+.choice, .person {
   width: 100%;
   padding: 16px 0;
   border-bottom: 1px solid var(--divider);

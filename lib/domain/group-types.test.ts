@@ -4,7 +4,7 @@ import type { Group, State, Workout } from "./types";
 
 const sailing = { id: "t1", name: "Sailing", photo: "p1", shown: true };
 const group = (id: string, types: Group["types"]): Group => ({
-  id, name: id, adminEmail: null, people: [{ id: "a", name: "Ana" }], types,
+  id, name: id, admins: [], people: [{ id: "a", name: "Ana" }], types,
 });
 const home = group("home", standardTypes);
 const boat = group("boat", [sailing, { ...standardTypes[0], shown: false }]);
