@@ -1,7 +1,7 @@
 html:has(.page), body:has(.page) { background: var(--paper); }
 
 .page, .header, .menu, .stack, .personMenu {
-  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif;
+  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums;
   color: var(--primary-text);
   overflow-wrap: anywhere;
 }
