@@ -1,6 +1,7 @@
 import type { TYPES } from "../data";
 
-export type WorkoutType = (typeof TYPES)[number];
+export type BuiltInType = (typeof TYPES)[number];
+export type WorkoutType = string;
 
 export type Language = "es" | "en";
 export type Theme = "light" | "dark";
@@ -21,11 +22,19 @@ export type MessageStyle = {
   list: boolean;
 };
 
+export type GroupType = {
+  id: string;
+  name: string | null;
+  photo: string | null;
+  shown: boolean;
+};
+
 export type Group = {
   id: string;
   name: string;
   adminEmail: string | null;
   people: { id: string; name: string }[];
+  types: GroupType[];
 };
 
 export type Member = {
