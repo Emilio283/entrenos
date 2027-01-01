@@ -2,10 +2,11 @@ import { canLog } from "@/lib/domain/group-types";
 import { currentAccount } from "@/lib/access";
 import { changeShares, ShareError } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
-import type { Photo } from "@/lib/domain/types";
+import { syncResponses } from "@/lib/domain/responses";
+import type { Photo, State } from "@/lib/domain/types";
 import { currentMembers, preserveHistory, workoutsIn } from "@/lib/domain/visibility";
 import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNote } from "@/lib/domain/workouts";
-import { departure, prune, restore, type PrivateState } from "./undo";
+import { departure, prune, restore } from "./undo";
 import { updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 import { today } from "@/lib/today";
@@ -19,7 +20,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
   const account = await currentAccount();
   if (!account?.person) return Response.json({ error: account ? "forbidden" : "signed_out" }, { status: account ? 403 : 401 });
   const { state, person: me, email } = account;
-  function access(current: PrivateState, postId = target) {
+  function access(current: State, postId = target) {
     const activeGroup = current.groups.find(g => g.id === group);
     if (!activeGroup || activeGroup.deleted || !current.people.some(p => p.id === me.id && p.email?.toLowerCase() === email)) fail("forbidden", 403);
     const members = new Set(currentMembers(activeGroup).map(p => p.id));
@@ -51,7 +52,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     } : undefined;
     let removed: Photo[] = [];
 
-    function change(current: PrivateState): PrivateState {
+    function change(current: State): State {
       const { activeGroup, members, personal } = access(current);
       resultId = id!;
       if (personal && action === "edit" && (!data.type || data.add || data.remove || data.shares ||
@@ -107,7 +108,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
         workouts = list;
       } else if (action === "leave") {
         if (!old.people.includes(by)) fail("invalid");
-        const departures = [...current.departures ?? [], departure(old, group, by)];
+        const departures = [...current.departures ?? [], departure(current, old, group, by)];
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
         if (!ownsWorkout(old, by)) fail("forbidden", 403);
@@ -144,7 +145,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       const next = change(current);
       if (photo && !uploaded && next !== current &&
         next.workouts.some(w => w.photos.some(p => p.id === photo.id))) fail("retry", 409);
-      return prune(next, removed);
+      return syncResponses(current, prune(next, removed), by, createdAt);
     });
     if (result.workouts.some(w => w.photos.some(p => p.id === photo?.id))) uploaded = undefined;
     await Promise.all(removed.map(discard));

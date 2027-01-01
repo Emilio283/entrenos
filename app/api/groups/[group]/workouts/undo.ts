@@ -1,27 +1,19 @@
-import type { Photo, State, Workout } from "@/lib/domain/types";
+import type { Departure, Photo, State, Workout } from "@/lib/domain/types";
 import { joinWorkout, logWorkout, setNote } from "@/lib/domain/workouts";
 import { fail } from "./input";
 
-type Departure = Pick<Workout, "id" | "createdAt" | "notes" | "photos"> & {
-  group: string;
-  by: string;
-  expires: number;
-  solo?: Pick<Workout, "type" | "date" | "shares" | "createdBy">;
-};
-
-export type PrivateState = State & { departures?: Departure[] };
-
-export function departure(workout: Workout, group: string, by: string): Departure {
+export function departure(state: State, workout: Workout, group: string, by: string): Departure {
   const { id, createdAt, type, date, shares, createdBy } = workout;
   return {
     id, createdAt, group, by, expires: Date.now() + 180_000,
     notes: workout.notes.filter(n => n.by === by),
     photos: workout.photos.filter(p => p.by === by),
+    responses: workout.people.length === 1 ? state.responses?.filter(r => r.workout === id) : undefined,
     solo: workout.people.length === 1 ? { type, date, shares, createdBy } : undefined,
   };
 }
 
-export function restore(state: PrivateState, group: string, by: string, id: string) {
+export function restore(state: State, group: string, by: string, id: string) {
   const departures = state.departures ?? [];
   const entry = departures.findLast(d => d.group === group && d.by === by &&
     d.id === id && d.expires > Date.now());
@@ -38,10 +30,11 @@ export function restore(state: PrivateState, group: string, by: string, id: stri
     if (!solo) fail("expired", 403);
     workouts = logWorkout(state.workouts, { ...solo, id, createdAt, people: [by], photos, notes });
   }
-  return { ...state, workouts, departures: departures.filter(d => d !== entry) };
+  const responses = !old && entry.responses ? [...state.responses ?? [], ...entry.responses] : state.responses;
+  return { ...state, workouts, responses, departures: departures.filter(d => d !== entry) };
 }
 
-export function prune(state: PrivateState, removed: Photo[]): PrivateState {
+export function prune(state: State, removed: Photo[]): State {
   const departures = state.departures?.filter(d => {
     if (d.expires > Date.now()) return true;
     removed.push(...d.photos);

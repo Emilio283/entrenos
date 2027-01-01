@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useGroup } from "@/components/group/context";
 import type { Post } from "@/lib/domain/posts";
-import { initialRead, newsSince, readKey } from "./rules";
+import { initialRead, newsSince } from "./rules";
 
 const visits = new Map<string, Set<string>>();
 const listeners = new Set<() => void>();
@@ -30,21 +30,24 @@ function previous(key: string) {
   }
 }
 
+const visitKey = (group: string, me: string) => JSON.stringify(["entrenos", group, me]);
+
+export function markRead(group: string, me: string, post: string) {
+  const key = visitKey(group, me);
+  const current = visits.get(key);
+  const saved = previous(key);
+  if ((!current && !saved) || current?.has(post)) return;
+  update(key, new Set([...(current ?? []), ...(saved ?? []), post]));
+}
+
 export function useNews(posts: Post[]) {
   const { id, me } = useGroup();
-  const key = JSON.stringify(["entrenos", id, me.id]);
+  const key = visitKey(id, me.id);
   const seen = useSyncExternalStore(subscribe, () => visits.get(key), () => undefined);
 
   useEffect(() => {
     if (!visits.has(key)) update(key, initialRead(posts, previous(key), me.id));
   }, [key, posts, me.id]);
 
-  function markRead(post: Post, source?: string) {
-    const item = readKey(post, me.id, source);
-    const current = visits.get(key);
-    if (!item || !current || current.has(item)) return;
-    update(key, new Set([...current, ...(previous(key) ?? []), item]));
-  }
-
-  return { news: seen ? newsSince(posts, seen, me.id) : [], markRead };
+  return { news: seen ? newsSince(posts, seen, me.id) : [] };
 }

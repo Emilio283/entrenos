@@ -1,6 +1,7 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { markRead } from "./use-news";
 import type { Post } from "@/lib/domain/posts";
-import { readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
+import { visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -9,14 +10,15 @@ const tagged: Post = {
 };
 const own = { ...tagged, id: "own", mine: true, photos: [] };
 
-it("includes tags and older dates, skipping my posts and previous visits", () => {
+it("keeps tagged participants out of the news stack", () => {
   const old = { ...tagged, id: "old" };
-  expect(newsSince([own, tagged, old], new Set(["old"]))).toEqual([tagged]);
+  expect(newsSince([own, tagged, old], new Set(["old"]), "b")).toEqual([]);
+  expect(newsSince([own, tagged, old], new Set(["old"]), "c")).toEqual([tagged]);
 });
 
 it("limits the first visit to the latest three other workouts", () => {
   const posts = [own, tagged, tagged, tagged, tagged];
-  expect(newsSince(posts, null)).toEqual([tagged, tagged, tagged]);
+  expect(newsSince(posts, null, "c")).toEqual([tagged, tagged, tagged]);
 });
 
 it("offers a slot only to participants without their own photo", () => {
@@ -34,11 +36,40 @@ it("prefers the last personal photo, then a workout, then gallery", () => {
 
 it("keeps unopened news on reload without bringing back older posts", () => {
   const posts = ["1", "2", "3", "4"].map(id => ({ ...tagged, id }));
-  const read = initialRead(posts, null);
-  expect(newsSince(posts, read)).toEqual(posts.slice(0, 3));
+  const read = initialRead(posts, null, "c");
+  expect(newsSince(posts, read, "c")).toEqual(posts.slice(0, 3));
   read.add("2");
-  const restored = initialRead(posts, new Set([...read]));
-  expect(newsSince(posts, restored)).toEqual([posts[0], posts[2]]);
+  const restored = initialRead(posts, new Set([...read]), "c");
+  expect(newsSince(posts, restored, "c")).toEqual([posts[0], posts[2]]);
+});
+
+it("counts only the active slide of a mixed post", () => {
+  const [cover] = tagged.photos;
+  const ordinary = { ...cover, id: "other", once: false };
+  expect(visibleSlide(cover)).toBe(false);
+  expect(visibleSlide(ordinary)).toBe(true);
+  expect(visibleSlide({ ...cover, opened: true })).toBe(true);
+  expect(visibleSlide()).toBe(true);
+});
+
+it("keeps older workouts out of the news when a notice opens another group", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+  try {
+    const key = JSON.stringify(["entrenos", "other", "c"]);
+    const posts = Array.from({ length: 10 }, (_, i) => ({ ...tagged, id: String(i) }));
+    markRead("other", "c", posts[5].id);
+    expect(storage.has(key)).toBe(false);
+    const read = initialRead(posts, null, "c");
+    expect(newsSince(posts, read, "c")).toEqual(posts.slice(0, 3));
+
+    storage.set(key, JSON.stringify([...read]));
+    markRead("other", "c", posts[0].id);
+    const saved = new Set<string>(JSON.parse(storage.get(key)!));
+    expect(newsSince(posts, saved, "c")).toEqual(posts.slice(1, 3));
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("only edits a current workout owned by the viewer", () => {
@@ -57,7 +88,7 @@ it("skips consumed posts before the first three and starts on remaining media", 
   const spent = { ...tagged, id: "spent", photos: [opened] };
   const mixed = { ...tagged, photos: [opened, { ...opened, id: "public", once: false }] };
   const noted = { ...spent, id: "note", notes: [{ by: "b", text: "hi" }] };
-  expect(newsSince([spent, mixed, noted, tagged], null)).toEqual([mixed, noted, tagged]);
+  expect(newsSince([spent, mixed, noted, tagged], null, "c")).toEqual([mixed, noted, tagged]);
   expect(firstAvailable(mixed)?.id).toBe("public");
   expect(firstAvailable(noted)?.id).toBe("note:b");
   expect(firstAvailable(tagged)?.id).toBe("photo");
@@ -66,11 +97,11 @@ it("skips consumed posts before the first three and starts on remaining media", 
 it("keeps a revealed one-time post in the open story while the shared stack advances", () => {
   const next = { ...tagged, id: "next", date: "2026-12-30", photos: [] };
   const posts = [tagged, next];
-  const seen = initialRead(posts, null);
-  const order = newsSince(posts, seen).map(post => post.id);
+  const seen = initialRead(posts, null, "c");
+  const order = newsSince(posts, seen, "c").map(post => post.id);
   const revealed = { ...tagged, photos: [{ ...tagged.photos[0], opened: true }] };
   const refreshed = [revealed, next];
-  expect(newsSince(refreshed, seen)).toEqual([next]);
+  expect(newsSince(refreshed, seen, "c")).toEqual([next]);
   expect(storyPosts(refreshed, order)).toEqual([revealed, next]);
 });
 

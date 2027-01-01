@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
 import { useGroup } from "@/components/group/context";
@@ -10,12 +10,7 @@ import { Thumbnail } from "@/components/news/thumbnail";
 import { DayPost } from "@/components/day/post";
 import s from "./dashboard.module.css";
 
-export type Social = {
-  Bell?: ComponentType;
-  Responses?: ComponentType<{ post: Post; posts: Post[] }>;
-};
-
-type Props = Social & {
+type Props = {
   list: Post[];
   news: Post[];
   day: string;
@@ -55,7 +50,7 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
   </div>;
 }
 
-export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
+export function Feed({ list, news, day, move, open, edit }: Props) {
   const { me, timeZone } = useGroup();
   const unseen = news.filter(post => !post.people.includes(me.id));
   const { t } = useText();
@@ -69,7 +64,7 @@ export function Feed({ list, news, day, move, open, edit, Responses }: Props) {
           fresh={unseen.some(item => item.id === post.id)}
           onEdit={() => edit(post)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}>
-          {Responses && <Responses post={post} posts={list} />}
+          <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
         </DayPost>
       ))}
     </section>

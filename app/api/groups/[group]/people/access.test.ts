@@ -325,7 +325,7 @@ test("correcting an unused invitation replaces the mistyped name even in history
 
 test("merging a legacy account preserves a pending solo workout undo", () => {
   state.people[1].email = null;
-  const entry = departure({
+  const entry = departure(state, {
     id: "w", createdAt: "now", date: "2026-01-01", type: "gym", createdBy: "a", people: ["a"],
     photos: [{ id: "p", by: "a", once: true, seenBy: ["a", "b"] }],
     notes: [{ by: "a", text: "Hi" }], shares: [{ by: "a", group: "g" }],

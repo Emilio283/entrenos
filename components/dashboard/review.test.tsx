@@ -72,14 +72,14 @@ it("invites an empty group to add its first workout", () => {
 
 function feed(list: Post[], news: Post[]) {
   return renderToStaticMarkup(<Feed list={list} news={news} day={group.today}
-    move={vi.fn()} open={vi.fn()} edit={vi.fn()} Responses={() => <footer />} />);
+    move={vi.fn()} open={vi.fn()} edit={vi.fn()} />);
 }
 
 it("shows each photo between the byline and responses", () => {
   const html = feed([post], []);
   expect(html.indexOf("/api/photos/first")).toBeGreaterThan(html.indexOf("/personas/1"));
   expect(html).toContain("/api/photos/second");
-  expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("/api/photos/second"));
+  expect(html.indexOf("lucide-message-circle")).toBeGreaterThan(html.indexOf("/api/photos/second"));
 });
 
 it("puts unread workouts above navigation even on an empty day", () => {
@@ -141,9 +141,9 @@ it("keeps the desktop byline on one row with scrollable names", () => {
 });
 
 it("keeps the member link before the bell in the desktop header", () => {
-  const html = renderToStaticMarkup(<Dashboard posts={[]} Bell={() => <button>Bell</button>} />);
-  expect(html).toContain("Bell</button>");
-  expect(html).toMatch(/<header[^>]*>.*href="\/g\/g\/admin\?view=people".*Bell<\/button>/);
+  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
+  expect(html).toContain("lucide-bell");
+  expect(html).toMatch(/<header[^>]*>.*href="\/g\/g\/admin\?view=people".*lucide-bell/);
   expect(css).not.toContain('a[href$="/admin?view=people"] { display: none; }');
 });
 

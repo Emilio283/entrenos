@@ -5,8 +5,12 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
+import { markRead } from "@/components/news/use-news";
+import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
+import { preloadThreads, type Threads } from "@/components/responses/use-thread";
+import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
@@ -21,18 +25,18 @@ import styles from "./viewer.module.css";
 
 export type PhotoViewerProps = {
   posts: Post[];
-  start: { post: string; photo?: string };
+  start: { post: string; photo?: string; comment?: string };
   onClose: () => void;
   footer?: (post: Post) => ReactNode;
   onGroups?: (post: Post) => void;
   onEdit?: (post: Post) => void;
 };
 
-export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
+export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
   const group = useGroup();
-  const { id } = group;
+  const { id, me } = group;
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
@@ -42,6 +46,22 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
+  const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
+    ? slide?.post : undefined;
+  useEffect(() => {
+    if (!visiblePost) return;
+    const image = dialog.current?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
+    return markWhenViewed(image ?? null, () => {
+      const key = readKey(visiblePost, me.id, image?.getAttribute("src") ?? undefined);
+      if (key) markRead(id, me.id, key);
+    });
+  });
+
+  const [threads] = useState<Threads>(() => new Map());
+  const active = slide ? posts.indexOf(slide.post) : -1;
+  useEffect(() => {
+    preloadThreads(threads, posts, active, id);
+  }, [threads, posts, active, id]);
   useOverlayBack(onClose);
 
   useLayoutEffect(() => {
@@ -70,6 +90,13 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const people = viewerPeople(group, post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
+
+  function footer(current: Post) {
+    return <>
+      {extra?.(current)}
+      <Responses post={current} full threads={threads} target={current.id === start.post ? start.comment : undefined} />
+    </>;
+  }
 
   function move(step: number) {
     const next = slides[target + step];

@@ -161,12 +161,19 @@ test("solo undo restores the contribution once and expired entries are collected
     return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, id);
   };
   await send("save", "solo");
-  const before = (await readState()).workouts;
+  const { responses, workouts: before } = await updateState(state => ({
+    ...state, responses: [{
+      group: "entrenos", workout: "solo", tags: [], locks: [],
+      comments: [{ id: "c", by: state.people[1].id, text: "saved", replyTo: null, at: "1" }],
+      reactions: [{ by: state.people[1].id, kind: "fire", at: "2" }],
+    }],
+  }));
   const path = "photos/" + before[0].photos[0].id + ".jpg";
   await send("leave", "solo");
   expect((await readState()).workouts).toEqual([]);
   expect((await send("rejoin", "solo")).ok).toBe(true);
   expect((await readState()).workouts).toEqual(before);
+  expect((await readState()).responses).toEqual(responses);
   expect(await readPhoto(path)).not.toBeNull();
   expect((await send("rejoin", "solo")).ok).toBe(false);
   await send("leave", "solo");
@@ -178,6 +185,26 @@ test("solo undo restores the contribution once and expired entries are collected
   } finally {
     clock.mockRestore();
   }
+});
+
+test("workout writes record tags, skip self-joins and clean up removed shares", async () => {
+  const { a, b } = await signIn();
+  const run = (action: Parameters<typeof mutate>[2], people: string[] = []) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "tagged", type: "gym", people }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "tagged");
+  };
+  expect((await run("save", [b.id])).ok).toBe(true);
+  expect((await readState()).responses).toMatchObject([
+    { group: "entrenos", workout: "tagged", tags: [{ by: a.id, to: b.id }] },
+  ]);
+  await startSession(b.id);
+  expect((await run("leave")).ok).toBe(true);
+  expect((await run("join")).ok).toBe(true);
+  expect((await readState()).responses?.[0].tags).toEqual([]);
+  await startSession(a.id);
+  expect((await run("remove")).ok).toBe(true);
+  expect((await readState()).responses).toEqual([]);
 });
 
 test("a former author can edit and delete their own workout without group access", async () => {

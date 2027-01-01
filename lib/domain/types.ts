@@ -1,3 +1,4 @@
+import type { Thread } from "./responses";
 import type { TYPES } from "../data";
 
 export type BuiltInType = (typeof TYPES)[number];
@@ -7,6 +8,8 @@ export type Language = "es" | "en";
 export type Theme = "light" | "dark";
 
 export type Person = {
+  bellReadAt?: string;
+  bellDeferred?: Record<string, string>;
   id: string;
   email: string | null;
   photo: string | null;
@@ -34,7 +37,7 @@ export type Group = {
   name: string;
   deleted?: true;
   admins: string[];
-  people: { id: string; name: string; left?: true; leftAt?: string }[];
+  people: { id: string; name: string; joinedAt?: string; left?: true; leftAt?: string }[];
   types: GroupType[];
 };
 
@@ -80,7 +83,17 @@ export type Workout = {
   shares: Share[];
 };
 
+export type Departure = Pick<Workout, "id" | "createdAt" | "notes" | "photos"> & {
+  group: string;
+  by: string;
+  expires: number;
+  responses?: Thread[];
+  solo?: Pick<Workout, "type" | "date" | "shares" | "createdBy">;
+};
+
 export type State = {
+  departures?: Departure[];
+  responses?: Thread[];
   people: Person[];
   groups: Group[];
   workouts: Workout[];

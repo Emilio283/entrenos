@@ -1,5 +1,7 @@
 "use client";
 
+import { Bell } from "@/components/bell/bell";
+import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { selectedDay } from "@/lib/data";
@@ -31,7 +33,7 @@ export function Day({ posts }: { posts: Post[] }) {
         <Link className={styles.back} href={root} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
-        <GroupHeader />
+        <GroupHeader><Bell /></GroupHeader>
       </div>
       <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
@@ -39,7 +41,9 @@ export function Day({ posts }: { posts: Post[] }) {
         <DayPost key={post.id} post={post}
           fresh={news.some(item => item.id === post.id)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}
-          onEdit={() => onEdit(post)} />
+          onEdit={() => onEdit(post)}>
+          <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
+        </DayPost>
       ))}
       <Link href={root + "/galeria"} className={styles.gallery}>{t.day.gallery}</Link>
       {viewer}

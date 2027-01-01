@@ -1,0 +1,109 @@
+.anchor { position: relative; flex: none; }
+.bell, .notice {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  color: var(--secondary-text);
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bell { place-items: center; padding: 8px; }
+.bell:focus-visible, .notice:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.bell sup {
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 20px;
+  font: bold 12px/18px Arial, sans-serif;
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+.anchor > dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.anchor > dialog > :first-child, .heading { grid-area: 1 / 1; }
+.heading {
+  align-self: center;
+  margin: 0 44px 0 0;
+  z-index: 1;
+  pointer-events: none;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+[data-kind="full"] > .heading { margin-left: 16px; }
+[data-kind="panel"] > .list { margin-inline: -16px; }
+[data-kind="full"] > .list { padding-bottom: 12px; }
+
+.list > p { margin: 0; padding: 36px 8px; }
+
+.list {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: 16px;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  color: var(--secondary-text);
+  text-align: center;
+}
+
+.notice {
+  width: 100%;
+  grid-template-columns: 32px minmax(0,1fr) 48px;
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+  padding: 16px 2px 15px;
+  border-radius: 8px;
+  color: var(--primary-text);
+  overflow-wrap: anywhere;
+}
+
+.notice:hover { background: var(--wash); }
+.notice::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--divider);
+}
+
+.notice[data-new=true]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 43px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--unread, #e18a00);
+}
+
+.list small { display: block; margin-top: 4px; font-size: 13px; color: var(--secondary-text); }
+.notice > img:last-child, .mini {
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--secondary-text);
+}

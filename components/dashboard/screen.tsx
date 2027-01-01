@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
+import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
@@ -15,11 +16,11 @@ import { Sheet } from "@/components/ui/sheet";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { Album } from "@/components/gallery/album";
-import { Feed, type Social } from "./feed";
+import { Feed } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[] } & Social;
+type Props = { posts: Post[] };
 
 export function useUpload(posts: Post[], move: (date: string) => void) {
   const router = useRouter();
@@ -44,7 +45,7 @@ export function useUpload(posts: Post[], move: (date: string) => void) {
   return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
 }
 
-export function Dashboard({ posts, Bell, Responses }: Props) {
+export function Dashboard({ posts }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -103,7 +104,7 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
   return (
     <main className={s.page}>
       <GroupHeader>
-        {Bell && <Bell />}
+        <Bell />
         <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
         <input hidden ref={input} type="file" accept="image/*" onChange={event => {
           const file = event.target.files?.[0];
@@ -114,7 +115,7 @@ export function Dashboard({ posts, Bell, Responses }: Props) {
       {error && <p role="alert">{error}</p>}
       {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
-          <Feed Responses={Responses} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
+          <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
             <Year posts={posts} compact />
             <Album dashboard posts={posts} open={open} />
