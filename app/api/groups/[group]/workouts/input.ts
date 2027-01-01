@@ -13,6 +13,7 @@ type Input = {
   shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
+  removePhotos?: string[];
   confirmed?: string[];
   once?: boolean;
   note?: string;
@@ -38,17 +39,17 @@ export async function input(request: Request): Promise<Input> {
   const form = await request.formData().catch(() => fail("invalid"));
   const data = JSON.parse(String(form.get("data"))) as Input;
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("invalid");
-  const { id, type, people, once, add, remove, confirmed } = data;
+  const { id, type, people, once, add, remove, removePhotos, confirmed } = data;
   if (id !== undefined && (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id))) fail("invalid");
   if (type !== undefined && typeof type !== "string") fail("invalid");
-  for (const ids of [people, add, remove, confirmed]) {
+  for (const ids of [people, add, remove, removePhotos, confirmed]) {
     if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== "string"))) fail("invalid");
   }
   if (once !== undefined && typeof once !== "boolean") fail("invalid");
   const { shares } = data;
   if (shares !== undefined && (!shares || typeof shares !== "object" || Array.isArray(shares)
     || Object.values(shares).some(value => typeof value !== "boolean"))) fail("invalid");
-  const fields = { owner: data.owner, id, type, shares, people, once, add, remove, confirmed, note: parseNote(data.note) };
+  const fields = { owner: data.owner, id, type, shares, people, once, add, remove, removePhotos, confirmed, note: parseNote(data.note) };
   const file = form.get("photo");
   if (file === null || file === "") return { ...fields, bytes: file === "" ? null : undefined };
   if (typeof file === "string" || file.type !== "image/jpeg") fail("invalid_photo");
