@@ -4,7 +4,7 @@ import { candidates, changes, pickerTypes } from "./rules";
 
 const post: Post = {
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
-  type: "gym", photos: [], mine: false,
+  type: "gym", notes: [], photos: [], mine: false,
 };
 const other = { ...post, id: "b", people: ["friend"] };
 const draft = { id: "a", people: post.people, type: post.type, once: false, photo: null };
