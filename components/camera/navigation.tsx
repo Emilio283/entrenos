@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Grid2X2 } from "lucide-react";
+import { GalleryVertical, Grid2X2 } from "lucide-react";
 import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
 import { useGroup } from "@/components/group/context";
@@ -24,7 +24,9 @@ export function Navigation({ posts }: { posts: Post[] }) {
   return <>
     <GroupHeader>
       <Bell />
-      <Link data-press="" className={s.link} href={root + "/hoy"}>{t.day.title}</Link>
+      <Link data-press="" className={s.link} href={root + "/hoy"} aria-label={t.day.title}>
+        <GalleryVertical size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+      </Link>
       <Link data-press="" className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
