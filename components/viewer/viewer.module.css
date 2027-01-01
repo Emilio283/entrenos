@@ -130,7 +130,7 @@
   overflow-x: auto;
 }
 
-.strip button, .strip label {
+.strip > button {
   position: relative;
   display: flex;
   flex: none;
@@ -150,9 +150,6 @@
 
 .strip button[aria-current] { width: 46px; height: 46px; }
 .strip button[aria-current=true] { outline: 2px solid var(--gold); }
-.strip button.add { border: 1px dashed var(--secondary-text); background: transparent; }
-.strip button:not([aria-current], .add), .strip label { padding-inline: 8px; }
-.strip button[type=submit] { background: var(--gold); color: var(--on-gold); }
 
 .footer, .seen {
   max-height: 48%;
@@ -161,6 +158,7 @@
 }
 
 .seen { max-height: 3em; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 6em; }
 
 .viewer:has(.footer :is(input, textarea):focus) :is(.strip, .byline) { display: none; }
 

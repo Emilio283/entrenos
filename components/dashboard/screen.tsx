@@ -4,18 +4,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useGroup } from "@/components/group/context";
 import { GroupHeader } from "@/components/group/header";
-import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
-import { prepare, useFailure } from "@/components/log/photo";
+import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
-import { Album } from "./album";
+import { Album } from "@/components/gallery/album";
 import { Feed, type Social } from "./feed";
-import { Year } from "./year";
+import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
 type Props = { posts: Post[] } & Social;
@@ -34,14 +33,11 @@ export function Dashboard(props: Props) {
 }
 
 function Desktop({ posts, Bell, Responses }: Props) {
-  const { today, me } = useGroup();
+  const { today } = useGroup();
   const { t } = useText();
-  const { options } = useTypes();
   const [selected, move] = useState<string>();
   const [initial, draft] = useState<Draft>();
-  const [busy, wait] = useState(false);
-  const [error, fail] = useState("");
-  const failure = useFailure();
+  const { capture, busy, error } = useCapture(draft, posts.find(item => item.mine)?.type);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const query = useSearchParams();
@@ -50,23 +46,6 @@ function Desktop({ posts, Bell, Responses }: Props) {
   const { news, open, viewer, onEdit } = useStories(posts);
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);
-
-  async function upload(file: File) {
-    wait(true);
-    fail("");
-    try {
-      const photo = await prepare(file);
-      const last = posts.find(item => item.mine)?.type;
-      draft({
-        id: crypto.randomUUID(), photo, people: [me.id], once: false,
-        type: options.find(option => option.id === last)?.id ?? options[0]?.id ?? "otro",
-      });
-    } catch (error) {
-      fail(failure(error, true));
-    } finally {
-      wait(false);
-    }
-  }
 
   function close() {
     draft(undefined);
@@ -86,22 +65,22 @@ function Desktop({ posts, Bell, Responses }: Props) {
     <main className={s.page}>
       <GroupHeader>
         {Bell && <Bell />}
-        <Button disabled={busy} onClick={() => input.current?.click()}>{t.dashboard.upload}</Button>
+        <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
         <input hidden ref={input} type="file" accept="image/*" onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) void upload(file);
+          if (file) void capture(file);
         }} />
       </GroupHeader>
       {error && <p role="alert">{error}</p>}
-      <div className={s.spread} data-stack={list.length < 2 || list.length > (Responses ? 3 : 5) || news.length > 3}>
+      <div className={s.spread} data-stack={list.length <= 2 || list.length > (Responses ? 3 : 5) || news.length > 3}>
         <Feed Responses={Responses} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
-        <Year posts={posts} />
+        <Year posts={posts} compact />
       </div>
       <Album posts={posts} open={open} />
       {viewer}
       {(post || initial) && (
-        <Sheet open kind="bottom" title={post ? t.edit : t.dashboard.upload} onClose={close}>
+        <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>
           <Editor posts={posts} initial={initial} post={post} onBack={close}
             onDeleted={refresh} onSaved={(saved: Post) => { move(saved.date); refresh(); }} />
         </Sheet>

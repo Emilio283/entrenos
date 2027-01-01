@@ -3,15 +3,17 @@
 import { useState } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { namesOf, participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
-import { editWorkout, joinWorkout, photoUrl, removeWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
-import { candidates, changes } from "./rules";
-import { Photo, prepare, useFailure } from "./photo";
+import { editWorkout, joinWorkout, removeWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
+import { candidates, changes, missingCompanions } from "./rules";
+import { shrink } from "@/lib/client/image";
+import { Photo, useFailure } from "./photo";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
@@ -40,9 +42,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const match = matches[0];
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
-  const names = match && new Intl.ListFormat(locale).format(
-    members.filter(person => match.people.includes(person.id) && person.id !== me.id)
-      .map(person => person.name));
+  const names = (ids: string[]) => namesOf(participants(ids.filter(id => id !== me.id), members), locale);
+  const omitted = match && names(missingCompanions(match, draft, me.id));
   if (post && !post.mine) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -87,11 +88,11 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : match ? <>
-      {preview && <div className={s.preview}><Photo url={photoUrl(preview.id)}/></div>}
+      {preview && <div className={s.preview}><Photo photo={preview}/></div>}
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(names, nameOf(match.type))}</p>
+      <p>{(attach ? c.tagged : c.logged)(names(match.people), nameOf(match.type))}</p>
       <h2>{c.same}</h2>
-      <Button onClick={() => submit(draft, match)}>{attach ? c.attach : c.join(nameOf(match.type))}</Button>
+      <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? c.attach : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {
         setError("");
         if (!attach && matches.length === 1) void submit(draft);
@@ -99,8 +100,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       }}>{c.different}</Button>
     </> : <>
       <Picker draft={draft} update={update} original={post?.type}
-        url={original && photoUrl(original.id)} locked={!!original?.seenBy.length && !draft.photo}
-        replace={file => run(async () => update({ ...draft, photo: await prepare(file) }), true)}
+        photo={original} locked={!!original?.seenBy.length && !draft.photo}
+        replace={file => run(async () => update({ ...draft, photo: await shrink(file) }), true)}
         choose={type => {
           const next = { ...draft, type };
           update(next);

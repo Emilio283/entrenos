@@ -1,4 +1,4 @@
-import type { Workout, WorkoutType } from "./domain/types";
+import type { Workout } from "./domain/types";
 
 export const PEOPLE = [
   { id: "dikran", name: "Dikran" },
@@ -17,23 +17,10 @@ export const TYPES = [
   "otro",
 ] as const;
 
-export type BoardWorkout = Pick<Workout, "id" | "people" | "date" | "type" | "createdAt">;
-export type LegacyWorkout = Omit<BoardWorkout, "people"> & { person: string };
-
-export const isType = (v: unknown): v is WorkoutType => TYPES.some((type) => type === v);
+export type LegacyWorkout = Pick<Workout, "id" | "date" | "type" | "createdAt"> & { person: string };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-export function isWorkoutDate(v: unknown): v is string {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const d = new Date(`${v}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return false;
-  return v >= "2026-01-01" && d.getTime() <= Date.now() + DAY_MS;
-}
 
 export function addDays(date: string, days: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
-
-export const byRecent = (a: BoardWorkout, b: BoardWorkout) =>
-  b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);

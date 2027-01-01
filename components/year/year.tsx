@@ -1,26 +1,37 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { standings } from "@/lib/domain/gallery";
+import { Button } from "@/components/ui/button";
+import { FlipNumber } from "@/components/ui/flip-number";
+import { leaders, standings } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import type { Member, WorkoutType } from "@/lib/domain/types";
+import { YearSelection } from "./selection";
 import s from "../gallery/gallery.module.css";
 
-type Props = { posts: Post[]; member?: Member; year?: string };
+type Props = { posts: Post[]; member?: Member; year?: string; compact?: boolean };
 
-export function Year({ posts, member, year }: Props) {
-  const { members, me, id, today } = useGroup();
+export function Year(props: Props) {
+  if (props.year) return <Results {...props} period={props.year} />;
+  return <YearSelection posts={props.posts}>
+    {(period, heading) => <Results {...props} period={period} heading={heading} />}
+  </YearSelection>;
+}
+
+function Results({ posts, member, period, heading, compact }: Props & { period: string; heading?: ReactNode }) {
+  const { members, me, id } = useGroup();
   const { t, locale } = useText();
   const [type, choose] = useState<WorkoutType>();
+  const [expanded, expand] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const types = useTypes();
-  const period = year ?? today.slice(0,4);
   const { rows, totals } = standings(member ? [member] : members, posts, period, types, type);
+  const visible = compact && !expanded ? leaders(rows, me.id) : rows;
   const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
   const label = (key?: WorkoutType) => key ? types.nameOf(key) : t.gallery.all;
 
@@ -30,21 +41,23 @@ export function Year({ posts, member, year }: Props) {
     const items = Array.from(list.current.children);
     const tops = items.map(el => el.getBoundingClientRect().top);
     requestAnimationFrame(() => items.forEach((el,i) => {
+      if (!el.isConnected) return;
       const delta = tops[i] - el.getBoundingClientRect().top;
       el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], 240);
     }));
   }
 
+  if (member && !totals[0]?.count) return null;
   if (member) return <section>
     <h2>{t.byType}</h2>
-    {totals.map(({type,count}) => <div key={type} className={s.stat}>
+    {totals.filter(row => row.count > 0).map(({type,count}) => <div key={type} className={s.stat}>
       <div className={s.row}>{label(type)}<b>{count.toLocaleString(locale)}</b></div>
       <i style={{width: count * 100 / (totals[0].count || 1) + "%"}} />
     </div>)}
   </section>;
 
-  return <section className={s.year}>
-    <div className={s.row}><h2>{t.gallery.year}</h2><small>{period}</small></div>
+  return <section className={s.year} data-expanded={expanded}>
+    <div className={s.row}><h2>{t.gallery.year}</h2>{heading ?? <small>{period}</small>}</div>
     <div className={s.race}>
       <div className={s.options}>
         {options.map(option => <button key={option.type ?? ""} aria-pressed={option.type === type}
@@ -52,16 +65,23 @@ export function Year({ posts, member, year }: Props) {
           {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
         </button>)}
       </div>
-      <ol ref={list} aria-label={label(type)}>
-        {rows.map(({person,count,place}) => <li key={person.id} value={place}>
-          <Link href={`/g/${id}/personas/${person.id}`} className={me.id === person.id ? s.self : undefined}>
-            <Avatar person={person} size={30} />
-            <span>{person.name}</span>
-            <div><i style={{width: count * 100 / (rows[0].count || 1) + "%"}} /></div>
-            <b>{count.toLocaleString(locale)}</b>
-          </Link>
-        </li>)}
-      </ol>
+      <div>
+        <ol ref={list} aria-label={label(type)}>
+          {visible.map(({person,count,place}) => <li key={person.id} value={count ? place : undefined}>
+            <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`} className={me.id === person.id ? s.self : undefined}>
+              <Avatar person={person} size={30} />
+              <span>{person.name}</span>
+              <div><i style={{width: count * 100 / (rows[0].count || 1) + "%"}} /></div>
+              <FlipNumber value={count} />
+            </Link>
+          </li>)}
+        </ol>
+        {compact && rows.length > 5 && (
+          <Button kind="quiet" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? t.dashboard.collapse : t.dashboard.expand}
+          </Button>
+        )}
+      </div>
     </div>
   </section>;
 }

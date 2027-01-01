@@ -5,7 +5,7 @@ import { LanguageProvider } from "@/components/language";
 import { preferences } from "@/lib/preferences";
 import { es } from "@/lib/text/es";
 import "./styles/tokens.css";
-import "./globals.css";
+import "./styles/base.css";
 import "./styles/entry.css";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });

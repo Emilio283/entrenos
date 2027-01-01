@@ -6,8 +6,27 @@ export function album(posts: Post[], month: string, person?: string) {
   return posts.filter(p => p.date.startsWith(month) && (!person || p.people.includes(person)));
 }
 
+export function latestMonth(posts: Post[], today: string, person?: string) {
+  const history = person ? album(posts, "", person) : posts;
+  const latest = history.find(post => post.photos.length) ?? history[0];
+  return (latest?.date ?? today).slice(0,7);
+}
+
+export function workoutYears(posts: Post[], today: string) {
+  if (!posts.length) return [today.slice(0,4)];
+  return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();
+}
+
 export function page(posts: Post[], pages: number) {
   return posts.slice(0, pages * 24);
+}
+
+export function annualRanking(members: Member[], posts: Post[], year: string) {
+  return ranking(members, album(posts, year));
+}
+
+export function leaders(rows: ReturnType<typeof ranking>, me: string) {
+  return rows.filter(({ person }, index) => index < 5 || person.id === me);
 }
 
 type GroupTypes = {
@@ -18,13 +37,15 @@ type GroupTypes = {
 export function standings(
   members: Member[], posts: Post[], year: string, { filters, filterOf }: GroupTypes, type?: WorkoutType,
 ) {
-  const annual = posts.filter(p => p.date.startsWith(year))
-    .map(p => ({ people: p.people, type: filterOf(p.type) }));
+  const ids = new Set(members.map(member => member.id));
+  const counts = new Map(filters.map(({ id }) => [id, 0]));
+  const annual = album(posts, year).map(post => {
+    const key = filterOf(post.type);
+    const people = post.people.filter(id => ids.has(id));
+    counts.set(key, (counts.get(key) ?? 0) + people.length);
+    return { people, type: key };
+  });
+  const totals = Array.from(counts, ([type, count]) => ({ type, count })).sort((a,b) => b.count - a.count);
   const all = ranking(members, annual);
-  const ordered = all.map(row => row.person);
-  const totals = filters.map(({ id: type }) => ({
-    type,
-    count: ranking(members, annual, type).reduce((sum, row) => sum + row.count, 0),
-  })).sort((a,b) => b.count - a.count);
-  return { rows: type ? ranking(ordered, annual, type) : all, totals };
+  return { rows: type ? ranking(all.map(row => row.person), annual, type) : all, totals };
 }

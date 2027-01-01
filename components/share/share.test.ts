@@ -19,7 +19,7 @@ function fixture(size = 4): State {
     { id: "c", name: "C", adminEmail: null, types: [], people: members.slice(1) },
   ], workouts: [{
     id: "w", type: "escalada", createdBy: "1", people: ["0","1"], date: "2026-01-01",
-    createdAt: "", shares: [{ group: "a", by: "1" }],
+    createdAt: "", notes: [], shares: [{ group: "a", by: "1" }],
     photos: [{ id: "hidden", by: "1", once: false, seenBy: [] },
       { id: "private", by: "0", once: true, seenBy: [] }],
   }] };

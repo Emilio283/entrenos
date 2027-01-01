@@ -1,4 +1,4 @@
-import type { Post } from "@/lib/domain/posts";
+import type { Post, PostPhoto } from "@/lib/domain/posts";
 
 export function newsSince(posts: Post[], previous: Set<string> | null) {
   const others = posts.filter(post => !post.mine && !previous?.has(post.id));
@@ -12,4 +12,15 @@ export function canAttach(post: Post, me: string) {
 export function latestPersonal(posts: Post[], me: string) {
   return posts.find(post => post.photos.some(photo => photo.by === me))
     ?? posts.find(post => post.people.includes(me));
+}
+
+export function initialRead(posts: Post[], previous: Set<string> | null) {
+  if (previous) return previous;
+  const fresh = new Set(newsSince(posts, null).map(post => post.id));
+  return new Set(posts.filter(post => !fresh.has(post.id)).map(post => post.id));
+}
+
+export function visibleSlide(photos: PostPhoto[], index: number) {
+  const photo = photos[index];
+  return photo ? !photo.once || photo.opened : photos.length === 0;
 }
