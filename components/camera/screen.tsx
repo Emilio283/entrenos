@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { EmptyGroup } from "@/components/empty-group";
@@ -12,6 +12,7 @@ import { Done, type Sharing } from "@/components/log/done";
 import { Photo, useCapture } from "@/components/log/photo";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import { captureOnce } from "./capture";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
@@ -30,10 +31,13 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
   const [editing, setEditing] = useState<Post>();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
-  const { capture, busy, error } = useCapture(next => {
+  const { capture: prepare, busy, error } = useCapture(next => {
     setDraft(next);
     setOpen(true);
   });
+  const lock = useRef(false);
+  const capture = (getFile: () => Promise<Blob | null>) =>
+    captureOnce(lock, !!draft, () => prepare(getFile));
 
   function close() {
     setDone(undefined);
@@ -48,7 +52,11 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
         setEditing(undefined);
         setOpen(false);
       }}
-      onDeleted={close}
+      onDeleted={() => {
+        if (!editing) setDraft(undefined);
+        setOpen(false);
+        close();
+      }}
       onSaved={(post, file) => {
         if (!editing) setDraft(undefined);
         setOpen(false);
@@ -70,7 +78,7 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
       <IconButton icon={X} label={c.discard} onClick={() => setDraft(undefined)}/>
     </div>}
     {error && <p role="alert">{error}</p>}
-    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens onPhoto={capture} busy={busy}>
+    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
   </main>;

@@ -1,3 +1,4 @@
+import { ProfileQuery } from "./profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
@@ -42,4 +43,11 @@ it("shows former members without a broken profile link", () => {
   const former = tile({ ...post, people: ["c"], photos: [] });
   expect(former).toContain("Lee");
   expect(former).not.toContain("href=");
+});
+
+it("carries the gallery month and return filters into the profile", () => {
+  const html = render(<ProfileQuery value="month=2026-11&gallery=2026-11&person=b">
+    <Tile post={post} person="b" day="24" onOpen={() => {}} />
+  </ProfileQuery>);
+  expect(html).toContain("/g/club/personas/b?month=2026-11&amp;gallery=2026-11&amp;person=b");
 });

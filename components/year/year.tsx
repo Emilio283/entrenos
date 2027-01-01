@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { ProfileLink } from "@/components/gallery/profile-link";
 import { Avatar } from "@/components/avatar";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
@@ -22,7 +22,7 @@ export function Year(props: Props) {
 }
 
 function Results({ posts, member, period, heading, compact }: Props & { period: string; heading?: ReactNode }) {
-  const { history, me, id } = useGroup();
+  const { history, me } = useGroup();
   const { t, locale } = useText();
   const [type, choose] = useState<WorkoutType>();
   const list = useRef<HTMLOListElement>(null);
@@ -72,8 +72,8 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
           </>;
           return <li key={person.id} value={count ? place : undefined}>
             {person.left ? <div>{content}</div> :
-              <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
-                className={me.id === person.id ? s.self : undefined}>{content}</Link>}
+              <ProfileLink person={person.id}
+                className={me.id === person.id ? s.self : undefined}>{content}</ProfileLink>}
           </li>;
         })}
       </ol>

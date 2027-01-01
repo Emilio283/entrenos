@@ -6,7 +6,7 @@ import type { WorkoutType } from "@/lib/domain/types";
 import { useGroup } from "./context";
 
 export function useTypes() {
-  const { types, id: group } = useGroup();
+  const { id: group, types } = useGroup();
   const { t } = useText();
   const own = types.filter((type) => type.own);
   return {

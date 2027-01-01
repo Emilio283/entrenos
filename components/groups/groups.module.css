@@ -277,6 +277,11 @@ button.cover {
     box-shadow: 0 8px 40px color-mix(in srgb, var(--on-gold) 13%, transparent);
     animation: none;
   }
+  dialog[data-kind="panel"]:has(> .menu) {
+    left: clamp(8px, var(--group-left, var(--left)), calc(100vw - 430px));
+    max-height: min(85dvh, calc(100dvh - var(--top) - 14px));
+    overflow-y: auto;
+  }
   dialog[data-kind="menu"]:has(> .personMenu) {
     width: 258px;
     padding: 4px 14px;

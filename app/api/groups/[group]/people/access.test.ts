@@ -1,8 +1,10 @@
-import { requireMember } from "@/lib/access";
+import { requireAdmin, requireMember } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import { audienceOf, membersOf, historyOf } from "@/lib/domain/visibility";
 import { ranking } from "@/lib/domain/workouts";
-import { deleteGroup, changeRole } from "@/app/g/[group]/admin/actions";
+import { assignEmail } from "@/lib/domain/people";
+import { departure, restore } from "../workouts/undo";
+import { undoGroup, enterGroup, deleteGroup, changeRole } from "@/app/g/[group]/admin/actions";
 import { soleGroup } from "@/lib/domain/groups";
 import { standardTypes } from "@/lib/domain/group-types";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -114,7 +116,7 @@ test("removal and rejoining preserve history, totals and one-time photos", async
   await expect(requireMember("g", "route")).rejects.toMatchObject({ status: 403 });
   vi.mocked(getSession).mockResolvedValue({ email });
   expect((await POST(request({ emails: "B@example.test" }), context)).ok).toBe(true);
-  expect(state.groups[0].people).toEqual([{ id: "a", name: "a" }, { id: "b", name: "b" }]);
+  expect(state.groups[0].people).toEqual([{ id: "a", name: "a" }, { id: "b", name: "b", pending: true }]);
   expect(postsIn(state, "g", "a")).toEqual(before);
   expect(ranking(membersOf(state, "g"), before)[0].count).toBe(1);
 });
@@ -171,10 +173,10 @@ test("only joined members can become admins and admin rights do not allow creati
   state.people[1].joined = false;
   expect(await changeRole("g", "b", "promote")).toBe("not_joined");
   state.people[1].joined = true;
-  expect(await changeRole("g", "b", "promote")).toBeNull();
+  expect(await changeRole("g", "b", "promote")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a", "b"]);
   expect((await create(request({ name: "Three" }))).status).toBe(403);
-  expect(await changeRole("g", "b", "remove")).toBeNull();
+  expect(await changeRole("g", "b", "remove")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(membersOf(state, "g").map(p => p.id)).toEqual(["a"]);
 });
@@ -185,7 +187,7 @@ test.each(["demote", "leave", "remove"] as const)("last admin must hand over to 
   state.people[1].joined = false;
   expect(await changeRole("g", "a", action, "b")).toBe("not_joined");
   state.people[1].joined = true;
-  expect(await changeRole("g", "a", action, "b")).toBeNull();
+  expect(await changeRole("g", "a", action, "b")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["b"]);
   expect(membersOf(state, "g").some(p => p.id === "a")).toBe(action === "demote");
 });
@@ -195,7 +197,7 @@ test("concurrent admins stepping down cannot leave the group without an admin", 
   vi.mocked(getSession).mockResolvedValueOnce({ email }).mockResolvedValueOnce({ email: "b@example.test" });
   const results = await Promise.all([changeRole("g", "a", "demote"), changeRole("g", "b", "demote")]);
   expect(results).toContain("last_admin");
-  expect(results).toContain(null);
+  expect(results).toContainEqual({ undo: expect.any(String) });
   expect(state.groups[0].admins).toHaveLength(1);
 });
 
@@ -215,7 +217,7 @@ test("members can leave but cannot change roles", async () => {
   expect(await changeRole("g", "b", "promote")).toBe("forbidden");
   expect(await changeRole("g", "a", "leave")).toBe("forbidden");
   expect(await changeRole("g", "b", "leave", "a")).toBe("forbidden");
-  expect(await changeRole("g", "b", "leave")).toBeNull();
+  expect(await changeRole("g", "b", "leave")).toMatchObject({ undo: expect.any(String) });
   vi.mocked(getSession).mockResolvedValue({ email });
   expect(await changeRole("g", "a", "remove", "b")).toBe("not_joined");
 });
@@ -240,7 +242,7 @@ test("creation and pasted invitations are atomic and case insensitive", async ()
   expect(state.people).toHaveLength(3);
   expect((await POST(request({ emails: "sample-extra@gmail.com sample-another@gmail.com" }), context)).ok).toBe(true);
   expect(state.groups[0].people).toHaveLength(4);
-  expect((await rename(request({ name: "TWO" }), context)).status).toBe(400);
+  expect((await rename(request({ name: "TWO", originalName: "Group" }), context)).status).toBe(400);
 });
 
 test("deleting needs the current name and admin rights and only marks the group", async () => {
@@ -248,7 +250,7 @@ test("deleting needs the current name and admin rights and only marks the group"
   expect(await deleteGroup("g", "Group")).toBe("forbidden");
   vi.mocked(getSession).mockResolvedValue({ email });
   expect(await deleteGroup("g", "wrong")).toBe("conflict");
-  expect(await deleteGroup("g", "Group")).toBeNull();
+  expect(await deleteGroup("g", "Group")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].deleted).toBe(true);
   expect(state.groups[0].people).toHaveLength(2);
   await expect(requireMember("g", "route")).rejects.toMatchObject({ status: 403 });
@@ -273,7 +275,7 @@ test("leaving and rejoining restores the local name, count and gallery without t
   });
   const posts = postsIn(state, "g", "a");
   vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
-  expect(await changeRole("g", "b", "leave")).toBeNull();
+  expect(await changeRole("g", "b", "leave")).toMatchObject({ undo: expect.any(String) });
   expect(postsIn(state, "g", "a")).toEqual(posts);
   expect(ranking(historyOf(state, "g"), posts).at(-1)?.count).toBe(1);
   expect((await POST(request({ emails: "sample-other@gmail.com" }), context)).status).toBe(403);
@@ -282,11 +284,174 @@ test("leaving and rejoining restores the local name, count and gallery without t
   expect(membersOf(state, "g")[1].name).toBe("Bee");
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(postsIn(state, "g", "a")).toEqual(posts);
-  expect(await deleteGroup("g", "Group")).toBeNull();
+  expect(await deleteGroup("g", "Group")).toMatchObject({ undo: expect.any(String) });
   expect(postsIn(state, "g", "a")).toEqual([]);
   expect(state.workouts[0].photos[0].id).toBe("pic");
 });
 
 test("pasted mail accepts Gmail addresses and local test accounts", async () => {
   expect((await POST(request({ emails: "user@other.invalid" }), context)).status).toBe(400);
+});
+
+test("a login elsewhere does not qualify an invitee for handover until entry here", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  const { id } = await (await create(request({ name: "New", emails: "b@example.test" }))).json();
+  expect(await changeRole(id, "a", "leave", "b")).toBe("not_joined");
+  expect(await changeRole(id, "b", "promote")).toBe("not_joined");
+  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  await enterGroup(id);
+  vi.mocked(getSession).mockResolvedValue({ email });
+  expect(await changeRole(id, "a", "leave", "b")).toMatchObject({ undo: expect.any(String) });
+});
+
+test("a retry cannot rename over a concurrent rename", async () => {
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    change(state);
+    state.groups[0].name = "Other";
+    return change(state);
+  });
+  expect((await rename(request({ name: "New", originalName: "Group" }), context)).status).toBe(409);
+  expect(state.groups[0].name).toBe("Other");
+});
+
+test("correcting an unused invitation replaces the mistyped name even in history", async () => {
+  await POST(request({ emails: "mistyped@example.test" }), context);
+  const id = state.groups[0].people.at(-1)!.id;
+  const fields = { name: "mistyped", originalEmail: "mistyped@example.test", email: "correct@example.test" };
+  expect((await PATCH(request(fields), { params: Promise.resolve({ group: "g", id }) })).ok).toBe(true);
+  expect(JSON.stringify(historyOf(state, "g"))).not.toContain("mistyped");
+  expect(membersOf(state, "g").map(p => p.name)).toEqual(["a", "b", "correct"]);
+});
+
+test("merging a legacy account preserves a pending solo workout undo", () => {
+  state.people[1].email = null;
+  const entry = departure({
+    id: "w", createdAt: "now", date: "2026-01-01", type: "gym", createdBy: "a", people: ["a"],
+    photos: [{ id: "p", by: "a", once: true, seenBy: ["a", "b"] }],
+    notes: [{ by: "a", text: "Hi" }], shares: [{ by: "a", group: "g" }],
+  }, "g", "a");
+  const pending = { ...state, departures: [entry] };
+  expect(restore(assignEmail(pending, "b", email), "g", "b", "w").workouts[0]).toMatchObject({
+    createdBy: "b", people: ["b"], photos: [{ by: "b", seenBy: ["b"] }],
+    notes: [{ by: "b" }], shares: [{ by: "b" }],
+  });
+});
+
+test("only the departing admin can undo a handover, once", async () => {
+  const result = await changeRole("g", "a", "leave", "b");
+  if (typeof result === "string") throw new Error(result);
+  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  expect(await undoGroup(result.undo)).toBeNull();
+  vi.mocked(getSession).mockResolvedValue({ email });
+  expect(await undoGroup(result.undo)).toBe("g");
+  expect(state.groups[0].admins).toEqual(["a"]);
+  expect(membersOf(state, "g")).toHaveLength(2);
+  expect(await undoGroup(result.undo)).toBeNull();
+});
+
+test.each(["expired", "changed"])("rejects %s group undo", async reason => {
+  const result = await deleteGroup("g", "Group");
+  if (typeof result === "string") throw new Error(result);
+  if (reason === "changed") state.groups[0].name = "Other";
+  else vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+  try {
+    expect(await undoGroup(result.undo)).toBeNull();
+    expect(state.groups[0].deleted).toBe(true);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("invitation and rename receipts reverse only their own change", async () => {
+  const added = await (await POST(request({ emails: "new@example.test" }), context)).json();
+  expect(await undoGroup(added.undo)).toBe("g");
+  expect(membersOf(state, "g")).toHaveLength(2);
+  const changed = await (await rename(request({ name: "New", originalName: "Group" }), context)).json();
+  expect(await undoGroup(changed.undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Group");
+});
+
+test("names are limited to 40 characters on both add and edit", async () => {
+  const name = "a".repeat(41);
+  expect((await POST(request({ name, email: "x@example.test" }), context)).status).toBe(400);
+  expect((await PATCH(request({ name, email, originalEmail: email }), context)).status).toBe(400);
+  expect((await POST(request({ name: name.slice(1), email: "x@example.test" }), context)).ok).toBe(true);
+});
+
+test("an empty DELETE stream needs no JSON body, malformed JSON still fails", async () => {
+  const params = Promise.resolve({ group: "g", id: "b" });
+  const remove = (body: string) => DELETE(new Request("https://example.test", { method: "DELETE", body }), { params });
+  expect((await remove("{")).status).toBe(400);
+  expect((await remove("")).ok).toBe(true);
+  expect(membersOf(state, "g").map(p => p.id)).toEqual(["a"]);
+});
+
+test("correcting a pending address retains actual participation", async () => {
+  state.people[1].joined = false;
+  state.workouts.push({ id: "w", createdAt: "now", date: "2026-01-01", type: "gym", createdBy: "a",
+    people: ["a", "b"], notes: [], photos: [], shares: [{ group: "g", by: "a" }] });
+  const params = Promise.resolve({ group: "g", id: "b" });
+  const fields = { name: "b", originalEmail: "b@example.test", email: "correct@example.test" };
+  const result = await PATCH(request(fields), { params });
+  expect(result.ok).toBe(true);
+  expect(historyOf(state, "g").find(p => p.id === "b")?.left).toBe(true);
+  expect(postsIn(state, "g", "a")[0].people).toContain("b");
+  expect(await undoGroup((await result.json()).undo)).toBe("g");
+  expect(membersOf(state, "g").map(p => p.id)).toEqual(["a", "b"]);
+});
+
+test("a retry cannot hand over to someone removed and invited again", async () => {
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    change(state);
+    Object.assign(state.groups[0].people[1], { pending: true });
+    return change(state);
+  });
+  expect(await changeRole("g", "a", "leave", "b")).toBe("not_joined");
+  expect(state.groups[0].admins).toEqual(["a"]);
+});
+
+test("undoing the first edit never gives up the bootstrap claim", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  state.groups[0].id = "entrenos";
+  state.groups[0].admins = [];
+  const params = Promise.resolve({ group: "entrenos" });
+  const result = await rename(request({ name: "New", originalName: "Group" }), { params });
+  expect(await undoGroup((await result.json()).undo)).toBe("entrenos");
+  expect(state.groups[0].admins).toEqual(["a"]);
+});
+
+test("entering without membership or a session is a clean refusal", async () => {
+  const before = structuredClone(state);
+  vi.mocked(getSession).mockResolvedValue({ email: "other@example.test" });
+  expect(await enterGroup("g")).toBe("forbidden");
+  vi.mocked(getSession).mockResolvedValue(null);
+  expect(await enterGroup("g")).toBe("signed_out");
+  expect(state).toEqual(before);
+});
+
+test.each(["leave", "remove"] as const)("history records when a member departs via %s", async action => {
+  const now = new Date("2027-01-01T12:34:56.000Z");
+  vi.useFakeTimers().setSystemTime(now);
+  try {
+    if (action === "leave") vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+    const result = await changeRole("g", "b", action);
+    if (typeof result === "string") throw new Error(result);
+    expect(historyOf(state, "g").find(p => p.id === "b")).toMatchObject({ left: true, leftAt: now.toISOString() });
+    expect(await undoGroup(result.undo)).toBe("g");
+    expect(historyOf(state, "g").find(p => p.id === "b")).not.toHaveProperty("leftAt");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("bootstrap access agrees for the menu, page and writes only on the unclaimed home group", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  state.groups[0].admins = [];
+  state.groups.push({ ...state.groups[0], id: "entrenos", name: "Home" });
+  const menu = await (await GET()).json();
+  expect(menu.groups.map((g: { admin: boolean }) => g.admin)).toEqual([false, true]);
+  await expect(requireAdmin("g", "route")).rejects.toMatchObject({ status: 403 });
+  expect((await requireAdmin("entrenos", "route")).email).toBe(email);
+  expect(await changeRole("g", "b", "promote")).toBe("forbidden");
+  expect(await changeRole("entrenos", "b", "promote")).toHaveProperty("undo");
 });

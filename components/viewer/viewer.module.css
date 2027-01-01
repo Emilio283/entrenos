@@ -101,7 +101,7 @@
   font-weight: 600;
 }
 
-.names a {
+.names > * {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -226,7 +226,7 @@
   overscroll-behavior: contain;
 }
 
-.footer:has(:is(input, textarea):focus, [data-full=true] > div[aria-label]) .strip {
+.footer:has(.responses :is(input, textarea):focus, .responses [data-full=true] > div[aria-label]) .strip {
   display: none;
 }
 
@@ -278,7 +278,7 @@
 
 .caption[data-fallback=true][aria-expanded=true] { font-size: 19px; }
 
-@media (min-width: 900px) {
+@media (min-width: 851px) {
   .viewer {
     width: 420px;
     height: min(96dvh, 880px);
@@ -294,7 +294,7 @@
   .viewer[open] { gap: 2px; }
 }
 
-@media (min-width: 900px) and (max-height: 690px) {
+@media (min-width: 851px) and (max-height: 690px) {
   .viewer { padding-top: 6px; }
 }
 

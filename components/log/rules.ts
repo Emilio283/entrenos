@@ -2,22 +2,25 @@ import { canAttach } from "@/components/news/rules";
 import type { Changes, Draft } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
-export function candidates(posts: Post[], date: string, me: string, draft?: Draft) {
-  const today = posts.filter(post => post.date === date);
+export function candidates(posts: Post[], date: string, me: string, draft?: Draft, confirmed = draft?.confirmed) {
+  const today = posts.filter(post => post.date === date && !confirmed?.includes(post.id));
   if (!draft) return today.filter(post => !post.mine && canAttach(post, me));
   return today.filter(post => !post.people.includes(me)
     && post.people.some(id => draft.people.includes(id)))
     .sort((a, b) => Number(b.type === draft.type) - Number(a.type === draft.type));
 }
 
-export function changes(post: Post, me: string, draft: Draft) {
+export function changes(post: Post, me: string, draft: Draft, erase?: "photo" | "both") {
   const add = draft.people.filter(id => !post.people.includes(id));
   const remove = post.people.filter(id => !draft.people.includes(id));
   const result: Changes = {};
   if (post.type !== draft.type) result.type = draft.type;
-  if (draft.photo) result.photo = draft.photo;
+  if (erase) {
+    result.photo = null;
+    if (erase === "both") result.note = "";
+  } else if (draft.photo) result.photo = draft.photo;
   const original = post.photos.find(photo => photo.by === me);
-  if (draft.photo || (original && original.once !== draft.once)) result.once = draft.once;
+  if (!erase && (draft.photo || (original && original.once !== draft.once))) result.once = draft.once;
   return { ...result, ...(add.length && { add }), ...(remove.length && { remove }) };
 }
 
@@ -33,4 +36,15 @@ export function pickerTypes(options: { id: string }[], original?: string) {
   const ids = options.map(option => option.id);
   if (original && !ids.includes(original)) ids.push(original);
   return ids;
+}
+
+export function committed(posts: Post[], draft: Draft, me: string, target?: string) {
+  if (!target) return posts.find(post => post.mine && post.id === draft.id);
+  return posts.find(post => post.id === target && post.people.includes(me)
+    && (!draft.photo || post.photos.some(photo => photo.by === me)));
+}
+
+export function privateNote(post: Post, me: string, draft: Draft) {
+  return post.photos.some(photo => photo.by === me && photo.once)
+    && (!!draft.note || post.notes.some(note => note.by === me));
 }

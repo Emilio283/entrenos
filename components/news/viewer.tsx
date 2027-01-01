@@ -7,22 +7,21 @@ import { Editor } from "@/components/log/editor";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import type { Post } from "@/lib/domain/posts";
-import { storyPosts, visibleSlide } from "./rules";
+import { editable, markWhenViewed, storyPosts } from "./rules";
 import { useNews } from "./use-news";
 
 function Viewed({ post, read }: { post: Post; read: (post: Post) => void }) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const dialog = marker.current?.closest("dialog");
-    const index = post.photos.length < 2 ? 0 : Array.from(dialog?.querySelectorAll("button[aria-current]") ?? [])
-      .findIndex(button => button.getAttribute("aria-current") === "true");
-    if (visibleSlide(post.photos, index)) read(post);
-  }, [post, read]);
+    const image = dialog?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
+    return markWhenViewed(image ?? null, () => read(post));
+  });
   return <span hidden ref={marker} />;
 }
 
-type Story = { ids: string[]; start: PhotoViewerProps["start"] };
 export type OpenStory = (story: Pick<PhotoViewerProps, "posts" | "start">) => void;
+type Story = { ids: string[]; start: PhotoViewerProps["start"] };
 
 export function useStories(posts: Post[], edit?: (post: Post) => void) {
   const router = useRouter();
@@ -30,7 +29,7 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   const { news, markRead } = useNews(posts);
   const [story, setStory] = useState<Story>();
   const [editing, setEditing] = useState<string>();
-  const current = posts.find(post => post.mine && post.id === editing);
+  const current = editable(posts, editing);
   const open: OpenStory = ({ posts, start }) => setStory({ ids: posts.map(post => post.id), start });
   const onEdit = edit ?? ((post: Post) => setEditing(post.id));
 
@@ -42,7 +41,7 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
 
   const viewer = current ? (
     <Sheet open kind="bottom" title={t.edit} onClose={close}>
-      <Editor post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
+      <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
     </Sheet>
   ) : story && (
     <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}

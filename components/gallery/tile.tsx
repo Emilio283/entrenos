@@ -2,7 +2,7 @@
 
 import { Eye } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { ProfileLink } from "@/components/gallery/profile-link";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
@@ -20,7 +20,7 @@ type Props = {
 };
 
 export function Tile({ post, person, day, profile, autoFocus, onOpen }: Props) {
-  const { id, me, history } = useGroup();
+  const { me, history } = useGroup();
   const { t } = useText();
   const { nameOf } = useTypes();
   const who = person || post.people[0];
@@ -44,7 +44,7 @@ export function Tile({ post, person, day, profile, autoFocus, onOpen }: Props) {
       {profile && <span className={s.label}>{type} · {day}</span>}
     </button>
     {!profile && (author && !author.left
-      ? <Link className={s.caption} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(who)}`}>{caption}</Link>
+      ? <ProfileLink className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>
       : <span className={s.caption}>{caption}</span>)}
   </div>;
 }

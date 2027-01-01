@@ -1,41 +1,47 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { photoUrl } from "@/lib/client/workouts";
 import { decodeImage, imageLoader, imageWindow } from "./images";
-import type { slidesFor } from "./story";
+import { displayedIndex, type Cursor, type slidesFor, viewerPeople } from "./story";
 
-export type Description = { text: string; fallback: boolean; id: string };
+type Ready = Cursor & { image: HTMLImageElement | null };
 
-export function usePicture(slides: ReturnType<typeof slidesFor>, index: number) {
+export function usePicture(slides: ReturnType<typeof slidesFor>, target: number) {
   const { pictureOf } = useTypes();
-  const { members } = useGroup();
+  const group = useGroup();
   const { t } = useText();
-  const frame = useRef<HTMLSpanElement>(null);
   const [load] = useState(() => imageLoader(decodeImage));
-  const [previous, current, next] = imageWindow(slides.map(s => s.photo), index).map((id, i) => {
-    const slide = slides[index + i - 1];
+  const [ready, setReady] = useState<Ready>();
+  const [previous, current, next] = imageWindow(slides.map(s => s.photo), target).map((id, i) => {
+    const slide = slides[target + i - 1];
     if (id) return photoUrl(id);
     if (slide && !slide.photo) return pictureOf(slide.post.type);
   });
-  const [caption, setCaption] = useState<Description>();
-  const { photo, note, id, post } = slides[index] ?? {};
-  const key = post?.id + "/" + id;
-  const fallback = !photo;
-  const author = members.find(m => m.id === photo?.by);
-  const alt = author ? t.post.photo(author.name) : t.post.empty;
+  const post = slides[target]?.post.id;
+  const photo = slides[target]?.id;
 
   useLayoutEffect(() => {
-    const node = frame.current;
+    let active = true;
     void load([previous, current, next], image => {
-      if (!node || !node.isConnected) return;
-      if (image) image.alt = alt;
-      node.replaceChildren(image ?? t.post.failed);
-      flushSync(() => setCaption(image && note ? { text: note, fallback, id: key } : undefined));
+      if (active) setReady({ post, photo, image });
+    }).then(() => {
+      if (active && !current) setReady(undefined);
     });
-  }, [load, previous, current, next, alt, t.post.failed, note, key, fallback]);
+    return () => { active = false; };
+  }, [load, previous, current, next, post, photo]);
 
-  return { frame, caption: photo?.once ? undefined : caption };
+  const index = displayedIndex(slides, target, ready);
+  const slide = slides[index];
+  const author = slide?.photo && viewerPeople(group, [slide.photo.by])[0];
+  const alt = author ? t.post.photo(author.name) : t.post.empty;
+  const image = ready && slide?.post.id === ready.post && slide.id === ready.photo ? ready.image : undefined;
+  const frame = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) return;
+    image?.setAttribute("alt", alt);
+    node.replaceChildren(image === null ? t.post.failed : image ?? "");
+  }, [image, alt, t.post.failed]);
+
+  return { frame, index, note: image ? slide.note : undefined };
 }
