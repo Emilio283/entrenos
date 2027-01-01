@@ -1,46 +1,67 @@
 import { Suspense } from "react";
-import { Board } from "@/components/board";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Choices } from "@/components/groups/choices";
 import { Entry } from "@/components/entry/entry";
-import { currentAccount, requireMember } from "@/lib/access";
-import { boardRows } from "@/lib/board";
-import { groupsOf, membersOf } from "@/lib/domain/visibility";
+import { SignOut } from "@/components/entry/sign-out";
+import { CreateGroup } from "@/components/groups/editor";
+import { Management } from "@/components/groups/management";
+import styles from "@/components/groups/groups.module.css";
+import { currentAccount } from "@/lib/access";
+import { canCreate } from "@/lib/domain/groups";
+import { groupsOf, workoutsIn } from "@/lib/domain/visibility";
+import { countFor } from "@/lib/domain/workouts";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
+import { preferences } from "@/lib/preferences";
 import { HOME_GROUP } from "@/lib/state";
+import { text } from "@/lib/text";
 import { today } from "@/lib/today";
 
 async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const account = await currentAccount();
   const linked = params.group ?? params.grupo;
-  const groupLink = linked === HOME_GROUP;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
     : typeof linked === "string" ? "/?group=" + encodeURIComponent(linked) : "/";
-  const groups = account ? groupsOf(account.state, account.email) : [];
   const choose = params.local === "1" && localAccounts().length > 0;
-  if (
-    !account || choose || (linked && !groupLink) ||
-    !groups.some((group) => group.id === HOME_GROUP)
-  ) {
-    return (
-      <Entry
-        email={account?.email}
-        groupLink={groupLink}
-        denied={Boolean(linked) || groups.length > 0}
-        choose={choose}
-        error={params.error === "login"}
-        path={path}
-      />
-    );
+  const groups = account ? groupsOf(account.state, account.email) : [];
+  const creator = account && canCreate(account.email, process.env.GROUP_CREATORS);
+  const home = creator && account?.state.groups.find(group => group.id === HOME_GROUP && !group.adminEmail);
+  if (account && !choose) {
+    if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
+      return <Management id={home.id} />;
+    }
+    const target = linked ? groups.find(group => group.id === linked)
+      : groups.length === 1 && !params.groups ? groups[0] : null;
+    if (target) redirect("/g/" + target.id);
   }
-  const access = await requireMember(HOME_GROUP);
+  if (!account || choose || linked || (!creator && !groups.length)) {
+    return <Entry email={account?.email} groupLink={!!linked} denied={!!linked}
+      choose={choose} error={params.error === "login"} path={path} />;
+  }
+  const { language } = await preferences();
+  const t = text[language].groups;
+  const year = (await today()).slice(0, 4);
   return (
-    <Board
-      people={membersOf(access.state, HOME_GROUP)}
-      initialWorkouts={boardRows(access)}
-      initialToday={await today()}
-    />
+    <main className={styles.page}>
+      <div className={styles.row}><h1>{t.title}</h1><SignOut /></div>
+      <p>{account.email}</p>
+      {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
+        const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const viewer = account.person!.id;
+        return {
+          id: group.id, name: group.name,
+          count: countFor(workouts.filter(item => item.date.startsWith(year)), viewer),
+          photo: workouts.flatMap(item => item.photos).find(photo => !photo.once)?.id,
+          activity: workouts.filter(item => item.createdBy !== viewer).map(item => Date.parse(item.createdAt)),
+        };
+      })} />}
+      {home && !groups.includes(home) &&
+        <Link className={styles.action} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
+      {creator && <CreateGroup />}
+    </main>
   );
 }
 
