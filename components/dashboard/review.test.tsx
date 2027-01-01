@@ -56,11 +56,17 @@ const post: Post = {
   photos: ["first", "second"].map((id, i) => ({ id, by: String(i), once: false, opened: false, seenBy: [] })),
 };
 
-it.each([0, 1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
+it.each([1, 2, 12])("keeps the year and gallery together beside %i posts", count => {
   const posts = Array.from({ length: count }, (_, i) => ({ ...post, id: String(i) }));
   const html = renderToStaticMarkup(<Dashboard posts={posts} />);
   expect(html.match(/<article\b/g) ?? []).toHaveLength(count);
   expect(html).toMatch(/<\/section><div[^>]*><section[^>]*>.*<ol.*<\/section><section[^>]*>.*\/galeria/);
+});
+
+it("invites an empty group to add its first workout", () => {
+  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
+  expect(html).toContain("brand-state");
+  expect(html).not.toContain("<ol");
 });
 
 function feed(list: Post[], news: Post[]) {
