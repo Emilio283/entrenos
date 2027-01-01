@@ -1,4 +1,5 @@
-import type { WorkoutType } from "@/lib/domain/types";
+import { isBuiltIn } from "@/lib/domain/group-types";
+import type { BuiltInType, WorkoutType } from "@/lib/domain/types";
 import {
   BicepsFlexed,
   Dumbbell,
@@ -10,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-const ICONS: Record<WorkoutType, LucideIcon> = {
+const ICONS: Record<BuiltInType, LucideIcon> = {
   gym: Dumbbell,
   calistenia: BicepsFlexed,
   natacion: Waves,
@@ -21,6 +22,6 @@ const ICONS: Record<WorkoutType, LucideIcon> = {
 };
 
 export function TypeIcon({ type, size = 20 }: { type: WorkoutType; size?: number }) {
-  const Icon = ICONS[type];
+  const Icon = ICONS[isBuiltIn(type) ? type : "otro"];
   return <Icon size={size} aria-hidden />;
 }

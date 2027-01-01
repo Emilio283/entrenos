@@ -21,6 +21,7 @@ const original: State = {
     name: "Home",
     adminEmail: null,
     people: [{ id: "a", name: "Ana" }],
+    types: [],
   }],
   workouts: [],
 };

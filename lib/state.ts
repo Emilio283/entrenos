@@ -1,5 +1,6 @@
 import "server-only";
 import { PEOPLE, type LegacyWorkout } from "./data";
+import { standardTypes } from "./domain/group-types";
 import type { State, Workout } from "./domain/types";
 import { readDocument, updateDocument } from "./storage";
 
@@ -32,6 +33,7 @@ async function legacyState(): Promise<State> {
       name: "Entrenos",
       adminEmail: null,
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
+      types: standardTypes,
     }],
     workouts: legacy.value.map(toWorkout),
   };
