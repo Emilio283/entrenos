@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { dismiss, locate, slidesFor, access } from "./story";
+import { dismiss, locate, slidesFor, access, navigate } from "./story";
 
 const photo = { id: "a", by: "me", once: true, seenBy: [], opened: false };
-const post: Post = {
+const post: Post & { notes: [] } = {
   id: "first", photos: [photo, { ...photo, id: "b" }], people: ["me"],
-  type: "gym", date: "", createdAt: "", mine: true,
+  type: "gym", date: "", createdAt: "", mine: true, notes: [],
 };
 const slides = slidesFor([post, { ...post, id: "second", photos: [] }]);
 
@@ -17,6 +17,7 @@ it("keeps the caller's order including workouts without photos", () => {
 });
 
 it("never loads a private photo directly or reopens a consumed one", () => {
+  expect(access(photo, "me", true)).toBe("cover");
   expect(access(photo, "me", false)).toBe("cover");
   expect(access(photo, "other", true)).toBe("seen");
   expect(access({ ...photo, opened: true }, "other", false)).toBe("seen");
@@ -29,4 +30,15 @@ it("dismisses downward pulls and quick flicks only", () => {
   expect(dismiss(12, 60, 300)).toBe(false);
   expect(dismiss(160, 110, 60)).toBe(false);
   expect(dismiss(0, -150, 60)).toBe(false);
+});
+
+it("blocks navigation while opening and ignores uploads from a previous slide", () => {
+  const origin = { post: "first", photo: "a" };
+  const next = { post: "second" };
+  const opening = { ...origin, opening: true };
+  expect(navigate(opening, opening, next)).toBe(opening);
+  expect(navigate(opening, opening, null)).toBe(opening);
+  expect(navigate(next, origin, { post: "first", photo: "new" })).toBe(next);
+  expect(navigate(origin, origin, next)).toBe(next);
+  expect(navigate(next, next, null)).toBeNull();
 });
