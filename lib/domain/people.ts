@@ -40,6 +40,7 @@ export function assignEmail(state: State, personId: string, address: string): St
       by: replace(photo.by),
       seenBy: unique(photo.seenBy),
     })),
+    notes: workout.notes.map((note) => ({ ...note, by: replace(note.by) })),
     shares: workout.shares.map((share) => ({ ...share, by: replace(share.by) })),
   }));
   return { people, groups, workouts };
