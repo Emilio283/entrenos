@@ -1,0 +1,71 @@
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import { Button } from "@/components/ui/button";
+import { openOnce, photoUrl } from "@/lib/client/workouts";
+import type { Post, PostPhoto } from "@/lib/domain/posts";
+import { access } from "./story";
+import { Picture, Stage } from "./stage";
+import styles from "./viewer.module.css";
+
+type Props = {
+  post: Post;
+  photo?: PostPhoto;
+  consumed: boolean;
+  mark: (id: string) => void;
+  close: () => void;
+  move: (step: number) => void;
+  children: ReactNode;
+  footer?: (post: Post) => ReactNode;
+};
+
+export function Slide({ post, photo, consumed, mark, close, move, children, footer }: Props) {
+  const { t } = useText();
+  const { me, members } = useGroup();
+  const router = useRouter();
+  const [blob, setBlob] = useState<Blob>();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const mode = photo && access(photo, me.id, consumed);
+  const author = members.find(m => m.id === photo?.by);
+  const own = photo?.once && photo.by === me.id;
+  const seen = members.filter(m => photo?.seenBy.includes(m.id) && m.id !== me.id);
+
+  async function reveal() {
+    if (!photo || pending) return;
+    setPending(true);
+    try {
+      const data = await openOnce(photo.id);
+      setBlob(data);
+      mark(photo.id);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+      router.refresh();
+    }
+  }
+
+  const source = blob ?? (photo && mode === "public" ? photoUrl(photo.id) : null);
+  const current = blob && !own
+    ? { ...post, photos: post.photos.map(p => p.id === photo?.id ? { ...p, opened: true } : p) }
+    : post;
+
+  return (
+    <>
+      <Stage move={move} close={close}>
+        {source ? <Picture source={source} name={author?.name ?? ""} /> :
+          mode === "cover" ? (
+            <div className={styles.cover}>
+              {failed && <span role="alert">{t.post.failed}</span>}
+              <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
+            </div>
+          ) : <span>{photo ? t.post.seen : t.post.empty}</span>}
+      </Stage>
+      {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
+      {children}
+      {footer && <div className={styles.footer}>{footer(current)}</div>}
+    </>
+  );
+}
