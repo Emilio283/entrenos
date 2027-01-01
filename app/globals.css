@@ -80,6 +80,14 @@ ul {
   object-fit: cover;
 }
 
+.initials {
+  background: var(--soft);
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -107,7 +115,6 @@ ul {
   min-height: 100dvh;
 }
 
-/* PIN screen */
 
 .gate {
   align-content: center;
@@ -153,7 +160,6 @@ ul {
   color: var(--danger);
 }
 
-/* Header */
 
 .hero {
   padding: 16px 20px 20px;
@@ -208,7 +214,6 @@ ul {
   color: #c4d6cc;
 }
 
-/* Leaderboard */
 
 .ranking ol {
   display: grid;
@@ -296,7 +301,6 @@ ul {
   transform: scale(0.93);
 }
 
-/* Table by type */
 
 .by-type table {
   width: 100%;
@@ -375,7 +379,6 @@ ul {
   }
 }
 
-/* History */
 
 .day + .day {
   margin-top: 20px;
@@ -448,7 +451,6 @@ ul {
   font-weight: 700;
 }
 
-/* Logging sheet */
 
 .sheet {
   width: 100%;
@@ -594,7 +596,6 @@ ul {
   color: var(--danger);
 }
 
-/* Toasts */
 
 .toast-region {
   position: fixed;
@@ -638,7 +639,6 @@ ul {
   }
 }
 
-/* Large screens */
 
 @media (min-width: 900px) {
   .page {

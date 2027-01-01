@@ -1,16 +1,29 @@
 import Image from "next/image";
-import type { PersonId } from "@/lib/data";
+import type { Member } from "@/lib/domain/types";
 
-/** Decorative: the name is always written next to it. */
-export function Avatar({ person, size }: { person: PersonId; size: number }) {
+export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo">; size: number }) {
+  if (person.photo) {
+    return (
+      <Image
+        className="avatar"
+        src={person.photo}
+        alt=""
+        width={size}
+        height={size}
+        loading="eager"
+      />
+    );
+  }
+  const initials = person.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
   return (
-    <Image
-      className="avatar"
-      src={`/fotos/${person}.jpg`}
-      alt=""
-      width={size}
-      height={size}
-      loading="eager"
-    />
+    <svg aria-hidden className="avatar initials" width={size} height={size} viewBox="0 0 40 40">
+      <text x="20" y="25">{initials}</text>
+    </svg>
   );
 }

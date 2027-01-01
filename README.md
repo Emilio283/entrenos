@@ -8,13 +8,10 @@ Yearly workout counter for Dikran, Javo, Nemo and Fede. The interface is in Span
 
 ## Data
 
-Everything is stored in a single JSON file in a private Vercel Blob store
-(`entrenos-datos`). Production uses `entrenos.json`; local and preview use
-`dev/entrenos.json`, so testing never touches real data.
-
-Each workout stores `id`, `person`, `type`, `date` (day of the workout) and
-`createdAt` (when it was logged). Writes are conditional on the file's ETag, so two
-people can log at the same time without overwriting each other. See `lib/store.ts`.
+Groups and shared workouts live in private `state.json`, with JPEGs under
+`photos/`. Outside production, paths start with `dev/`. Until the first change,
+the app converts `entrenos.json` on read. The original stays untouched.
+Blob writes retry on ETag conflicts. See `lib/storage.ts` and `lib/state.ts`.
 
 ## Access
 
@@ -32,14 +29,17 @@ npm run dev
 ```
 
 Without access to the Vercel project, skip the `vercel` commands and create
-`.env.local` with a made-up PIN and a local data file:
+`.env.local` with a made-up PIN and a local data directory:
 
 ```sh
 APP_PIN=<any PIN>
-LOCAL_DATA_FILE=.data/entrenos.json
+LOCAL_DATA_DIR=.data
 ```
 
-`LOCAL_DATA_FILE` only works with `npm run dev`; builds always use Blob.
+The app only uses `LOCAL_DATA_DIR` in development. To replace local sample state
+and seed a year of workouts with illustrated photos, run `npm run sample -- 4`
+(Node 24). Use 4, 5, 8 or 12 people. The script defaults to `.data/dev/`
+and overwrites local `state.json` and sample JPEGs.
 
 Run the tests with `npm test`.
 

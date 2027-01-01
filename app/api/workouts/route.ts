@@ -1,10 +1,12 @@
 import { hasAccess, unauthorized } from "@/lib/auth";
-import { isPerson, isType, isWorkoutDate, type Workout } from "@/lib/data";
-import { listWorkouts, updateWorkouts } from "@/lib/store";
+import { isType, isWorkoutDate, type LegacyWorkout } from "@/lib/data";
+import { readBoard, updateBoard } from "@/lib/board";
+import { toWorkout } from "@/lib/state";
+import { logWorkout } from "@/lib/domain/workouts";
 
 export async function GET() {
   if (!(await hasAccess())) return unauthorized();
-  return Response.json(await listWorkouts(), { headers: { "Cache-Control": "no-store" } });
+  return Response.json((await readBoard()).workouts, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -13,20 +15,20 @@ export async function POST(request: Request) {
   if (
     typeof body?.id !== "string" ||
     !/^[0-9a-f-]{36}$/.test(body.id) ||
-    !isPerson(body.person) ||
+    typeof body.person !== "string" ||
     !isType(body.type) ||
     !isWorkoutDate(body.date)
   ) {
     return Response.json({ error: "Datos inválidos" }, { status: 400 });
   }
-  const workout: Workout = {
+  const draft: LegacyWorkout = {
     id: body.id,
     person: body.person,
     type: body.type,
     date: body.date,
     createdAt: new Date().toISOString(),
   };
-  // The client generates the id, so retrying on a bad connection never creates a duplicate.
-  await updateWorkouts((all) => (all.some((w) => w.id === workout.id) ? all : [...all, workout]));
-  return Response.json(workout, { status: 201 });
+  const workout = await updateBoard(draft.id, (all) => logWorkout(all, toWorkout(draft)));
+  return workout ? Response.json(workout, { status: 201 })
+    : Response.json({ error: "Datos inválidos" }, { status: 400 });
 }

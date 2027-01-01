@@ -1,17 +1,17 @@
 "use client";
 
+import type { Member, WorkoutType } from "@/lib/domain/types";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { addDays, personName, TYPES, type PersonId, type TypeId, type Workout } from "@/lib/data";
+import { addDays, TYPES, type BoardWorkout as Workout } from "@/lib/data";
 import { Avatar } from "./avatar";
 import { TypeIcon } from "./type-icon";
 
 type Props = {
-  person: PersonId;
+  person: Member;
   today: string;
-  /** When set, the sheet edits this workout instead of creating one. */
   editing?: Workout;
-  onSave: (type: TypeId, date: string) => void;
+  onSave: (type: WorkoutType, date: string) => void;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -44,7 +44,7 @@ export function WorkoutSheet({ person, today, editing, onSave, onDelete, onClose
         <header className="sheet-head">
           <Avatar person={person} size={48} />
           <h2 id="sheet-title" tabIndex={-1} autoFocus>
-            {editing ? `Entreno de ${personName(person)}` : `¿Qué entrenó ${personName(person)}?`}
+            {editing ? `Entreno de ${person.name}` : `¿Qué entrenó ${person.name}?`}
           </h2>
           <button className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={22} aria-hidden />

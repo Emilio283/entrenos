@@ -1,0 +1,101 @@
+import type { Member, Photo, Share, Workout, WorkoutType } from "./types";
+
+export function countFor(workouts: Workout[], id: string, type?: WorkoutType) {
+  return workouts.filter(
+    (workout) => workout.people.includes(id) && (!type || workout.type === type),
+  ).length;
+}
+
+export function ranking(members: Member[], workouts: Workout[], type?: WorkoutType) {
+  const rows = members
+    .map((person) => ({ person, count: countFor(workouts, person.id, type), place: 0 }))
+    .sort((a, b) => b.count - a.count);
+  rows.forEach((row, i) => {
+    row.place = rows[i - 1]?.count === row.count ? rows[i - 1].place : i + 1;
+  });
+  return rows;
+}
+
+export function sameDayMatch(workouts: Workout[], id: string, date: string) {
+  return workouts.find((workout) => workout.date === date && workout.people.includes(id)) ?? null;
+}
+
+export function logWorkout(workouts: Workout[], draft: Workout) {
+  if (workouts.some((workout) => workout.id === draft.id)) return workouts;
+  return [...workouts, { ...draft, people: [...new Set(draft.people)] }];
+}
+
+function modify(workouts: Workout[], id: string, change: (workout: Workout) => Workout | null) {
+  const index = workouts.findIndex((workout) => workout.id === id);
+  if (index < 0) return workouts;
+  const next = change(workouts[index]);
+  if (next === workouts[index]) return workouts;
+  const result = workouts.slice();
+  if (next) result[index] = next;
+  else result.splice(index, 1);
+  return result;
+}
+
+export function joinWorkout(
+  workouts: Workout[],
+  id: string,
+  people: string[],
+  photo?: Photo,
+  share?: Share,
+) {
+  return modify(workouts, id, (workout) => {
+    const members = [...new Set([...workout.people, ...people])];
+    const addPhoto = photo && !workout.photos.some((item) => item.id === photo.id);
+    const addShare = share && !workout.shares.some((item) => item.group === share.group);
+    if (members.length === workout.people.length && !addPhoto && !addShare) return workout;
+    return {
+      ...workout,
+      people: members,
+      photos: addPhoto ? [...workout.photos, photo] : workout.photos,
+      shares: addShare ? [...workout.shares, share] : workout.shares,
+    };
+  });
+}
+
+export function shareWorkout(workouts: Workout[], id: string, share: Share) {
+  return joinWorkout(workouts, id, [], undefined, share);
+}
+
+export function unshareWorkout(workouts: Workout[], id: string, groupId: string) {
+  return modify(workouts, id, (workout) => {
+    const shares = workout.shares.filter((share) => share.group !== groupId);
+    if (shares.length === workout.shares.length) return workout;
+    return shares.length ? { ...workout, shares } : null;
+  });
+}
+
+export function leaveWorkout(workouts: Workout[], id: string, personId: string) {
+  return modify(workouts, id, (workout) => {
+    if (!workout.people.includes(personId)) return workout;
+    const people = workout.people.filter((member) => member !== personId);
+    if (!people.length) return null;
+    const photos = workout.photos.filter((photo) => photo.by !== personId);
+    return { ...workout, people, photos };
+  });
+}
+
+export function openOnce(workouts: Workout[], photoId: string, personId: string, audience: string[]) {
+  const workout = workouts.find((workout) => workout.photos.some((photo) => photo.id === photoId));
+  const photo = workout?.photos.find((candidate) => candidate.id === photoId);
+  if (
+    !audience.includes(personId) ||
+    !workout ||
+    !photo?.once ||
+    photo.by === personId ||
+    photo.seenBy.includes(personId)
+  ) {
+    return { workouts, allowed: false, exhausted: false };
+  }
+  const seenBy = [...photo.seenBy, personId];
+  const photos = workout.photos.map((item) => item === photo ? { ...item, seenBy } : item);
+  return {
+    workouts: modify(workouts, workout.id, (workout) => ({ ...workout, photos })),
+    allowed: true,
+    exhausted: audience.every((id) => id === photo.by || seenBy.includes(id)),
+  };
+}

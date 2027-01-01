@@ -1,3 +1,4 @@
+import type { WorkoutType } from "@/lib/domain/types";
 import {
   BicepsFlexed,
   Dumbbell,
@@ -8,9 +9,8 @@ import {
   Waves,
   type LucideIcon,
 } from "lucide-react";
-import type { TypeId } from "@/lib/data";
 
-const ICONS: Record<TypeId, LucideIcon> = {
+const ICONS: Record<WorkoutType, LucideIcon> = {
   gym: Dumbbell,
   calistenia: BicepsFlexed,
   natacion: Waves,
@@ -20,7 +20,7 @@ const ICONS: Record<TypeId, LucideIcon> = {
   otro: Shapes,
 };
 
-export function TypeIcon({ type, size = 20 }: { type: TypeId; size?: number }) {
+export function TypeIcon({ type, size = 20 }: { type: WorkoutType; size?: number }) {
   const Icon = ICONS[type];
   return <Icon size={size} aria-hidden />;
 }
