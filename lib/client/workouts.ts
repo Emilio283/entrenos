@@ -27,26 +27,45 @@ type Api = {
   openOnce: (photoId: string) => Promise<Blob>;
 };
 
-const pending = async () => {
-  throw new RequestError("pending");
-};
+async function request(url: string, method: string, body?: FormData) {
+  const response = await fetch(url, { method, body }).catch(() => {
+    throw new RequestError("network");
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new RequestError(data?.error ?? (response.status === 413 ? "too_large" : "failed"));
+  }
+  return response;
+}
+
+function fields({ photo, ...data }: Changes) {
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  if (photo !== undefined) body.set("photo", photo ?? "");
+  return body;
+}
+
+const workouts = (group: string, id?: string) =>
+  `/api/groups/${encodeURIComponent(group)}/workouts` + (id ? "/" + encodeURIComponent(id) : "");
+
+export const photoUrl = (id: string) => `/api/photos/${encodeURIComponent(id)}`;
 
 export const {
-  saveWorkout,
-  editWorkout,
-  removeWorkout,
-  joinWorkout,
-  leaveWorkout,
-  rejoinWorkout,
-  openOnce,
+  saveWorkout, editWorkout, removeWorkout, joinWorkout, leaveWorkout, rejoinWorkout, openOnce,
 }: Api = {
-  saveWorkout: pending,
-  editWorkout: pending,
-  removeWorkout: pending,
-  joinWorkout: pending,
-  leaveWorkout: pending,
-  rejoinWorkout: pending,
-  openOnce: pending,
+  saveWorkout: async (group, draft) =>
+    (await request(workouts(group), "POST", fields(draft))).json(),
+  editWorkout: async (group, id, changes) =>
+    (await request(workouts(group, id), "PATCH", fields(changes))).json(),
+  removeWorkout: async (group, id) => {
+    await request(workouts(group, id), "DELETE");
+  },
+  joinWorkout: async (group, id, photo, once) =>
+    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once }))).json(),
+  leaveWorkout: async (group, id) => {
+    await request(workouts(group, id) + "?leave", "POST");
+  },
+  rejoinWorkout: async (group, id) =>
+    (await request(workouts(group, id) + "?rejoin", "POST")).json(),
+  openOnce: async id => (await request(photoUrl(id) + "/open", "POST")).blob(),
 };
-
-export const photoUrl = (photoId: string) => `/api/photos/${photoId}`;
