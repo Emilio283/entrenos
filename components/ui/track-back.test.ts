@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { trackBack } from "./track-back";
+import { closeForLink, trackBack } from "./track-back";
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
@@ -62,4 +62,13 @@ it("ignores unrelated history entries and a programmatic return to the viewer", 
   expect(viewer).not.toHaveBeenCalled();
   release();
   await Promise.resolve();
+});
+
+it("leaves the history alone when a link closes the menu", async () => {
+  closeForLink(trackBack(vi.fn()));
+  await Promise.resolve();
+  expect(history.back).not.toHaveBeenCalled();
+  trackBack(vi.fn())();
+  await Promise.resolve();
+  expect(history.back).toHaveBeenCalledOnce();
 });

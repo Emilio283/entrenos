@@ -5,6 +5,7 @@
 }
 
 .viewer {
+  --responses: clamp(176px, 26dvh, 240px);
   box-sizing: border-box;
   position: fixed;
   inset: 0;
@@ -70,19 +71,48 @@
   margin-bottom: 10px;
 }
 
-.byline strong {
-  flex: 1;
+.row, .byline { height: 44px; }
+
+.byline strong, .byline small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.stage {
+.byline strong { flex: 1; }
+.byline small { max-width: 40%; }
+
+.media {
   position: relative;
-  display: grid;
-  place-items: center;
   flex: 1 1 0;
   min-height: 44px;
+}
+
+.details {
+  position: absolute;
+  inset: auto 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+  max-height: calc(100% - 12px);
+}
+
+.details > * {
+  pointer-events: auto;
+  box-sizing: border-box;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.details .seen, .details .note { padding: 4px 8px; }
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   overflow: hidden;
   border-radius: 10px;
   touch-action: none;
@@ -154,8 +184,12 @@
 .strip button:not([aria-current], .add), .strip label { padding-inline: 8px; }
 .strip button[type=submit] { background: var(--gold); color: var(--on-gold); }
 
+.footer {
+  height: var(--responses);
+  flex: none;
+}
+
 .footer, .seen {
-  max-height: 48%;
   overflow: auto;
   overscroll-behavior: contain;
 }
