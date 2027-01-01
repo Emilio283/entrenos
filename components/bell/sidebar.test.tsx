@@ -28,6 +28,7 @@ it("keeps the mobile surface opaque and reserves the reversible grow effect for 
   const base = readFileSync(new URL("../ui/overlay.module.css", import.meta.url), "utf8");
   expect(base).toContain('--from: translateX(100%)');
   expect(css).toContain("dialog::backdrop { background: transparent;");
+  expect(css).toMatch(/\.anchor > dialog\s*\{[^}]*grid-template-rows: auto minmax\(0, 1fr\)/);
   expect(css).toMatch(/prefers-reduced-motion: no-preference\)\s*\{\s*\.anchor\[data-sidebar=true\] > dialog\[data-kind=panel\]\s*\{[^}]*--from: translateX\(-12px\) scale\(\.82, \.58\)/);
   expect(css).toContain("transform-origin: 0 calc(var(--top) - 22px)");
   expect(css).not.toMatch(/@keyframes slide|\[data-kind=full\][^{]*\{[^}]*opacity/);

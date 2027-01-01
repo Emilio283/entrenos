@@ -40,22 +40,16 @@ it.each(["settings", "profile", "create", "bell", "people"] as const)("marks the
 });
 
 it.each([
-  ["", "/g/one", "", 0],
-  ["/g/one", "/g/one/hoy", "", 1],
-  ["/g/one/hoy", "/g/one/hoy", "", 0],
-  ["/g/one/hoy", "/g/one", "", -1],
-  ["/g/one", "/g/two", "", 1],
-  ["/g/one/galeria", "/g/one/hoy", "/g/one/hoy", -1],
-  ["/g/one/ajustes", "/g/one/personas/me", "/g/one/personas/me", -1],
-] as const)("moves from %s to %s with history destination %s", (from, to, destination, expected) => {
-  expect(travelDirection(from, to, destination)).toBe(expected);
-});
-
-it("distinguishes Forward from Back even when returning to a group root", () => {
-  const root = "/g/one";
-  expect(travelDirection(root, root + "/hoy", root + "/hoy", true)).toBe(1);
-  expect(travelDirection(root + "/hoy", root, root, true)).toBe(1);
-  expect(travelDirection(root + "/hoy", root, root, false)).toBe(-1);
+  ["", "/g/one", undefined, 0, 0],
+  ["/g/one", "/g/one/hoy", 1, 2, 1],
+  ["/g/one/hoy", "/g/one/hoy", 2, 3, 0],
+  ["/g/one/hoy", "/g/one", 2, 2, -1],
+  ["/g/one", "/g/two", 2, 3, 1],
+  ["/g/one/galeria", "/g/one/hoy", 3, 2, -1],
+  ["/g/one/ajustes", "/g/one/personas/me", 4, 2, -1],
+  ["/g/one/hoy", "/g/one", 1, 2, 1],
+] as const)("moves from %s to %s at history indices %s and %s", (from, to, start, end, expected) => {
+  expect(travelDirection(from, to, start, end)).toBe(expected);
 });
 
 it("reveals a positioned marker, follows scrolling without lag and clips both list edges", () => {
@@ -63,20 +57,20 @@ it("reveals a positioned marker, follows scrolling without lag and clips both li
   const style = {
     setProperty: (key: string, value: string) => values.set(key, value),
   } as unknown as CSSStyleDeclaration;
-  const reveals: string[][] = [];
+  const reveals: string[] = [];
   const mark = { style, set hidden(value: boolean) {
-    if (!value) reveals.push([values.get("--start")!, values.get("--position")!]);
+    if (!value) reveals.push(values.get("--position")!);
   } };
   const bounds = { top: 100, bottom: 200 };
-  positionMark(mark, 100, undefined, { top: 100, bottom: 144 }, bounds, false);
-  positionMark(mark, 146, 100, { top: 146, bottom: 190 }, bounds, false);
-  expect(reveals).toEqual([["100px", "100px"], ["100px", "146px"]]);
-  positionMark(mark, 90, 146, { top: 90, bottom: 134 }, bounds, true);
+  positionMark(mark, 100, { top: 100, bottom: 144 }, bounds, false);
+  positionMark(mark, 146, { top: 146, bottom: 190 }, bounds, false);
+  expect(reveals).toEqual(["100px", "146px"]);
+  positionMark(mark, 90, { top: 90, bottom: 134 }, bounds, true);
   expect(style.transition).toBe("none");
   expect(style.clipPath).toBe("inset(10px 0 0px)");
-  positionMark(mark, 166, 90, { top: 166, bottom: 210 }, bounds, true);
+  positionMark(mark, 166, { top: 166, bottom: 210 }, bounds, true);
   expect(style.clipPath).toBe("inset(0px 0 10px)");
-  positionMark(mark, 240, 166, { top: 240, bottom: 284 }, null, false);
+  positionMark(mark, 240, { top: 240, bottom: 284 }, null, false);
   expect(style.transition).toBe("");
   expect(style.clipPath).toBe("");
 });
