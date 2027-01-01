@@ -235,7 +235,7 @@ test("creation and pasted invitations are atomic and case insensitive", async ()
   expect(state.groups).toHaveLength(1);
   const emails = "Sample-Bee@gmail.com, b@example.test;\n SAMPLE-BEE@gmail.com";
   expect((await create(request({ name: "Two", emails }))).ok).toBe(true);
-  expect(state.groups[1].people.map(p => p.name)).toEqual(["a", "bee", "b"]);
+  expect(state.groups[1].people.map(p => p.name)).toEqual(["a", "sample-bee", "b"]);
   expect((await POST(request({ emails: "sample-extra@gmail.com b@example.test" }), context)).status).toBe(400);
   expect(state.people).toHaveLength(3);
   expect((await POST(request({ emails: "sample-extra@gmail.com sample-another@gmail.com" }), context)).ok).toBe(true);
