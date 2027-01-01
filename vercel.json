@@ -1,5 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["gru1"]
+  "regions": [
+    "gru1"
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "ui-kit": false,
+      "photo-viewer": false,
+      "workouts-api": false,
+      "groups-admin": false,
+      "camera": false,
+      "hoy": false,
+      "galeria": false,
+      "dashboard": false,
+      "logo": false,
+      "share": false,
+      "reactions": false,
+      "text": false,
+      "settings": false,
+      "brand": false,
+      "invitations": false
+    }
+  }
 }
