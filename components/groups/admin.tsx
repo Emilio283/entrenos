@@ -15,6 +15,7 @@ import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
+import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 export function Admin({ id, name, people, types, names }: {
@@ -24,6 +25,7 @@ export function Admin({ id, name, people, types, names }: {
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const router = useRouter();
+  const offer = useGroupUndo();
   const [editing, setEditing] = useState<Row | "add" | "rename">();
   const [decision, setDecision] = useState<Decision>();
   const [busy, start] = useTransition();
@@ -50,15 +52,16 @@ export function Admin({ id, name, people, types, names }: {
       try {
         const code = action === "destroy" ? await deleteGroup(id, name)
           : await changeRole(id, person!.id, action, replacement);
-        if (code) {
+        if (typeof code === "string") {
           setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
           router.refresh();
           return;
         }
         if (action === "leave" || action === "destroy" || person?.self) {
           closeForLink(() => setDecision(undefined));
-          router.replace(action === "demote" ? href : "/");
+          router.replace("/?groups=1&undo=" + code.undo);
         } else {
+          offer(code.undo);
           setDecision(undefined);
           router.refresh();
         }

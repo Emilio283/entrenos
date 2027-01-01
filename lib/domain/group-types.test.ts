@@ -43,3 +43,7 @@ test("names and pictures fall back to the built-in ones", () => {
   expect(typePicture("gym", types, home.id)).toBe("/tipos/gym.jpg");
   expect(typePicture("gone", types, home.id)).toBe("/tipos/otro.jpg");
 });
+
+test("type photo URLs encode both the current group and the photo", () => {
+  expect(typePicture("t1", [{ ...sailing, photo: "p&1" }], "a/b")).toBe("/api/groups/a%2Fb?photo=p%261");
+});

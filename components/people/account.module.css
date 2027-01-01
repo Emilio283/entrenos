@@ -1,24 +1,35 @@
 .account {
   margin-top: 32px;
-  padding-top: 12px;
-  border-top: 1px solid var(--divider);
+  display: grid;
+  gap: 8px;
 }
-.account label, .account footer {
+.account label, .account footer > span {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
+  gap: 10px;
+  min-height: 48px;
+  border-top: 1px solid var(--divider);
 }
-.account select, .account footer button {
+.account select {
+  min-height: 44px;
+  max-width: 62%;
+  font-size: 15px;
   border: 0;
   background: var(--paper);
   color: var(--secondary-text);
 }
 .account footer {
-  margin-top: 12px;
+  display: grid;
+  gap: 8px;
   color: var(--secondary-text);
   overflow-wrap: anywhere;
 }
-.account footer svg { stroke-width: 1.75; }
+.account footer button {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  gap: 10px;
+  font-weight: 400;
+}
 .account p { color: var(--error); }

@@ -12,7 +12,6 @@
 
 .page > header > div:first-child { flex: 1; }
 .page > header > div:first-child strong { font-size: 26px; font-weight: 600; line-height: 1.4; letter-spacing: -1px; }
-.page > header > a[href$="/admin?view=people"] { display: none; }
 .page > header > button { white-space: nowrap; }
 .page > header > button[data-kind] { line-height: 1.4; border-radius: 6px; }
 .page a { text-decoration: none; color: inherit; }
@@ -105,6 +104,8 @@
 .cell[data-private=true] time { color: var(--secondary-text); }
 .cell b { font-weight: 600; max-height: 2.7em; overflow: hidden; }
 
+.daily > div:has(> h2) > button svg,
+.daily article > div:first-child button[aria-haspopup=menu] svg { translate: 0 2px; }
 .daily:has(.recent) { --day-photo-height: 136px; }
 .daily article > div:first-child { flex-wrap: nowrap; }
 .daily article > div:first-child > div:has(+ small) {

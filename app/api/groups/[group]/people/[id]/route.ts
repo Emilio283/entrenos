@@ -10,7 +10,7 @@ export async function PATCH(request: Request, context: PersonContext) {
 
 export async function DELETE(request: Request, context: PersonContext) {
   const { id } = await context.params;
-  return manage(request.body ? request : null, context, (state, group, fields, email) =>
+  return manage(request, context, (state, group, fields, email) =>
     updateRole(state, group.id, email, id, "remove",
       typeof fields.replacement === "string" ? fields.replacement : undefined, !group.admins.length));
 }

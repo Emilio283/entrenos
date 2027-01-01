@@ -13,7 +13,8 @@ import { Faces } from "@/components/ui/faces";
 import type { Post } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import { useDates } from "./date";
-import { caption, spent } from "./media";
+import { frames } from "@/components/viewer/story";
+import { spent } from "./media";
 import s from "./day.module.css";
 
 type Props = {
@@ -48,9 +49,8 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
     );
   }
 
-  const photos = post.photos.length ? post.photos : [undefined];
-  const tiles = photos.map(photo => ({ photo, text: caption(post, photo) }));
-  const written = tiles.some(tile => tile.text || !tile.photo);
+  const tiles = frames(post);
+  const written = tiles.some(tile => tile.note?.trim() || !tile.photo);
   const timestamp = (
     <time dateTime={post.createdAt} className={written ? undefined : s.stamp}>
       {!written && <>{stamp(post.date)} · </>}{time(post.createdAt)}{fresh && !written && <> · {t.day.fresh}</>}
@@ -74,17 +74,17 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
       </div>
       <div className={s.media}>
         <div className={s.photos}>
-          {tiles.map(({ photo, text }) => (
-            <button key={photo?.id ?? post.id} className={s.tile} data-default={!photo}
-              data-private={photo?.once} onClick={() => open(photo?.id)}>
+          {tiles.map(({ photo, note, id }) => (
+            <button key={id ?? post.id} className={s.tile} data-default={!photo}
+              data-private={photo?.once} onClick={() => open(id)}>
               <Thumbnail post={post} photo={photo} />
-              {(text || !photo) && <span className={s.caption}><span>{text ?? type}</span></span>}
+              {(note?.trim() || !photo) && <span className={s.caption}><span>{note?.trim() || type}</span></span>}
             </button>
           ))}
           {!written && timestamp}
           {written && fresh && <span className={s.fresh}>{t.day.fresh}</span>}
         </div>
-        {canAttach(post, me.id) && <Attach postId={post.id} />}
+        {canAttach(post, me.id) && <Attach key={me.id} postId={post.id} />}
       </div>
       {children}
     </article>

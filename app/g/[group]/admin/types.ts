@@ -5,7 +5,7 @@ import { es } from "@/lib/text/es";
 import { en } from "@/lib/text/en";
 
 export type TypeChange =
-  | { action: "save"; id?: string; name?: string }
+  | { action: "save"; id?: string; name?: string; originalName?: string | null }
   | { action: "move" | "restore" | "hide"; id: string; index?: number };
 
 export function editTypes(types: GroupType[], change: TypeChange, newId?: string, photo?: string) {
@@ -18,6 +18,7 @@ export function editTypes(types: GroupType[], change: TypeChange, newId?: string
   const current = ordered.find(type => type.id === id);
   if (id !== undefined && !current) throw new GroupError("conflict", 409);
   if (action === "save") {
+    if (current && !isBuiltIn(current.id) && current.name !== change.originalName) throw new GroupError("conflict", 409);
     if (id && isBuiltIn(id) && change.name !== undefined) throw new GroupError("invalid");
     const name = id && isBuiltIn(id) ? null :
       typeof change.name === "string" ? change.name.trim().replace(/\s+/g, " ") : "";

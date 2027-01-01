@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, X } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -12,7 +12,9 @@ import { YearSelection } from "@/components/year/selection";
 import { useStories } from "@/components/news/viewer";
 import { GroupHeader } from "@/components/group/header";
 import { Year } from "@/components/year/year";
-import { canGoBack } from "./back";
+import { albumMonths, latestMonth } from "@/lib/domain/gallery";
+import { ProfileQuery } from "./profile-link";
+import { albumRoute, canGoBack } from "./back";
 import { Album } from "./album";
 import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
@@ -28,26 +30,35 @@ export function Screen(props: Props) {
 }
 
 function Content({ posts, member, children, year, heading }: Props & { year?: string; heading?: ReactNode }) {
-  const { id, me } = useGroup();
+  const { id, me, today, history } = useGroup();
+  const query = useSearchParams();
+  const months = albumMonths(posts, today);
+  const route = albumRoute(id, query, months, history, member?.id, latestMonth(posts, today, member?.id));
   const { t } = useText();
   const router = useRouter();
   const { open, viewer } = useStories(posts);
   const other = member && member.id !== me.id;
-  return <main className={s.screen} data-profile={!!member}>
+  return <ProfileQuery value={route.profileQuery}><main className={s.screen} data-profile={!!member}>
     <div className={s.top}>
       <IconButton label={other ? t.close : t.back} icon={other ? X : ArrowLeft} onClick={() => {
         if (canGoBack(window)) router.back();
-        else router.replace("/g/" + encodeURIComponent(id));
+        else router.replace(route.back);
       }} />
       {member ? heading : <GroupHeader>{children}</GroupHeader>}
     </div>
     {member && year && <Profile member={member} posts={posts} year={year} />}
     <div className={s.columns}>
-      <Album posts={posts} profile={member?.id} open={open} />
+      <Album posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person}
+        onFilter={(month, person) => {
+          const next = new URLSearchParams(member ? route.profileQuery : "");
+          next.set("month", month);
+          if (!member && person) next.set("person", person);
+          window.history.replaceState(null, "", "?" + next);
+        }} />
       <Year posts={posts} member={member} year={year} />
     </div>
     {!member && <Link className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.today}</Link>}
     {member && children}
     {viewer}
-  </main>;
+  </main></ProfileQuery>;
 }

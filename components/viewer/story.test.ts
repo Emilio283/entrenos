@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { dismiss, locate, slidesFor, access, navigate } from "./story";
+import { dismiss, locate, slidesFor, access, navigate, displayedIndex, storyTime, viewerPeople } from "./story";
 
 const photo = { id: "a", by: "me", once: true, seenBy: [], opened: false };
 const post: Post = {
@@ -52,4 +52,26 @@ it("matches captions by author, hides private ones and keeps text-only entries r
   const frames = slidesFor([shared]);
   expect(frames.map(frame => frame.note)).toEqual([undefined, "Public", "Solo"]);
   expect(locate(frames, { post: post.id, photo: "note:c" })).toBe(2);
+});
+
+it("keeps the header with the decoded frame until the requested one is ready", () => {
+  const list = slidesFor([post, { ...post, id: "next", photos: [] }, { ...post, id: "last", photos: [] }]);
+  expect(displayedIndex(list, 3, { post: "next" })).toBe(2);
+  expect(displayedIndex(list, 3, { post: "last" })).toBe(3);
+  expect(displayedIndex(list, 0, { post: "next" })).toBe(0);
+  expect(displayedIndex(list, 3, { post: "removed" })).toBe(3);
+});
+
+it("uses a two-digit 24-hour Spanish clock", () => {
+  expect(storyTime("es-UY", "2026-01-01T08:20:00")).toBe("08:20");
+  expect(storyTime("es-UY", "2026-01-01T15:54:00")).toBe("15:54");
+});
+
+it("keeps former participants and viewers in workout order with their former status", () => {
+  const me = { id: "me", name: "Ari", photo: null, joined: true };
+  const former = { ...me, id: "old", name: "Paz", left: true as const };
+  const group = { members: [me], history: [me, former] };
+  expect(viewerPeople(group, ["old", "outside", "me"])).toEqual([former, me]);
+  expect(viewerPeople(group, ["old"])[0].left).toBe(true);
+  expect(viewerPeople({ members: [me] }, ["old"])).toEqual([]);
 });
