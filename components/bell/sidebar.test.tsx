@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { Bell } from "./bell";
+import styles from "./bell.module.css";
+import { Bell, BellGlyph } from "./bell";
 import { closeDialog } from "../ui/overlay";
 
 vi.mock("../group/context", () => ({ useGroup: () => ({}) }));
@@ -32,4 +33,12 @@ it("keeps the mobile surface opaque and reserves the reversible grow effect for 
   expect(css).not.toMatch(/@keyframes slide|\[data-kind=full\][^{]*\{[^}]*opacity/);
   expect(css).toContain(".list[inert] { transform: translateX(-18px)");
   expect(css).toContain("transform: translateX(18px)");
+});
+
+it("does not replay a previous arrival when the bell mounts again", () => {
+  for (const arrival of [0, 4, 4, 7]) {
+    const html = renderToStaticMarkup(<BellGlyph arrival={arrival} />);
+    expect(html).toContain("lucide-bell");
+    expect(html).not.toContain(styles.ring);
+  }
 });

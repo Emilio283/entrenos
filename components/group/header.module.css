@@ -1,5 +1,4 @@
 @media (width < 900px) {
-  .camera.camera > a { display: none; }
   .camera.camera > div:first-child { flex: 1; gap: 8px; }
   .camera.camera > div:first-child > a { flex: 1; }
   .camera.camera > div:first-child > a strong { font-size: 16px; letter-spacing: normal; }
@@ -17,7 +16,12 @@
     letter-spacing: -1px;
   }
 
-  .screen[data-profile=true] dialog[data-kind=full] { --from: translateX(18px); }
+  .screen[data-profile=true] dialog[data-kind=full]:not([open]) { transition: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      .screen[data-profile=true] dialog[data-kind=full][open] { transform: translateX(18px); }
+    }
+  }
   .screen[data-profile=true] dialog[data-kind=full]::backdrop { background: transparent; }
 
   /* ProfileGroups owns the name and settings action immediately before the album. */

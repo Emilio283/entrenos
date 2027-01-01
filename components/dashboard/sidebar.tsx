@@ -34,12 +34,19 @@ export function currentPlace([section, person]: string[], me: string): Place {
 // A group change replaces the dynamic layout. Carry only navigation coordinates
 // across that boundary, never the outgoing page or its contents.
 let previousPath = "";
-let returningTo = "";
+let traversal: { path: string; forward: boolean } | undefined;
+let sequence = 0;
+
+function entryIndex() {
+  const browser = window as Window & { navigation?: { currentEntry?: { index: number } } };
+  return browser.navigation?.currentEntry?.index ?? history.state?.placeIndex;
+}
 let previousMark: number | undefined;
 
-export function travelDirection(from: string, to: string, returning: string) {
+export function travelDirection(from: string, to: string, returning: string, forward = false) {
   if (!from || from === to) return 0;
-  return returning === to || (from.startsWith(to + "/") && /^\/g\/[^/]+$/.test(to)) ? -1 : 1;
+  if (returning === to) return forward ? 1 : -1;
+  return from.startsWith(to + "/") && /^\/g\/[^/]+$/.test(to) ? -1 : 1;
 }
 
 function usePageMotion(route: string) {
@@ -47,15 +54,17 @@ function usePageMotion(route: string) {
   useLayoutEffect(() => {
     const page = content.current!;
     const path = location.pathname;
-    const direction = travelDirection(previousPath, path, returningTo);
+    const direction = travelDirection(previousPath, path, traversal?.path ?? "", traversal?.forward);
+    const index = entryIndex() ?? ++sequence;
+    if (entryIndex() == null) history.replaceState({ ...history.state, placeIndex: index }, "");
     previousPath = path;
-    returningTo = "";
+    traversal = undefined;
     if (direction) {
       page.style.setProperty("--step", direction * 18 + "px");
       page.dataset.arrival = page.dataset.arrival === "a" ? "b" : "a";
     }
     function traverse() {
-      if (location.pathname !== path) returningTo = location.pathname;
+      if (location.pathname !== path) traversal = { path: location.pathname, forward: entryIndex() > index };
     }
     window.addEventListener("popstate", traverse);
     return () => window.removeEventListener("popstate", traverse);
@@ -110,6 +119,19 @@ export function GroupList({ menu, limit, place }: {
   </>;
 }
 
+type Edges = Pick<DOMRect, "top" | "bottom">;
+
+export function positionMark(mark: Pick<HTMLElement, "hidden" | "style">, y: number, previous: number | undefined,
+  row: Edges, bounds: Edges | null, scrolling: boolean) {
+  const top = bounds ? Math.max(0, bounds.top - row.top) : 0;
+  const bottom = bounds ? Math.max(0, row.bottom - bounds.bottom) : 0;
+  mark.style.transition = scrolling ? "none" : "";
+  mark.style.clipPath = top || bottom ? "inset(" + top + "px 0 " + bottom + "px)" : "";
+  mark.style.setProperty("--start", (previous ?? y) + "px");
+  mark.style.setProperty("--position", y + "px");
+  mark.hidden = false;
+}
+
 export function Sidebar({ place = "home", initial }: { place?: Place; initial?: Groups }) {
   const router = useRouter();
   const { id, me, name } = useGroup();
@@ -138,12 +160,14 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
     const node = bar.current!;
     const mark = node.querySelector<HTMLElement>("." + s.mark)!;
     const list = node.querySelector<HTMLElement>("." + s.list);
-    function align() {
+    function align(scrolling = false) {
       const row = Array.from(node.querySelectorAll<HTMLElement>(
         '[data-group-active], [aria-current="page"], button[aria-haspopup="dialog"][aria-expanded="true"]'
       )).find(item => item.offsetHeight && !item.closest("dialog") && (!open || item === trigger.current));
-      mark.hidden = !row;
-      if (!row) return;
+      if (!row) {
+        mark.hidden = true;
+        return;
+      }
       const rect = row.getBoundingClientRect();
       const bounds = list?.contains(row) ? list.getBoundingClientRect() : null;
       if (bounds && (rect.bottom <= bounds.top || rect.top >= bounds.bottom)) {
@@ -151,19 +175,19 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
         return;
       }
       const y = rect.top - node.getBoundingClientRect().top + node.scrollTop;
-      mark.style.setProperty("--start", (previousMark ?? y) + "px");
-      mark.style.setProperty("--position", y + "px");
+      positionMark(mark, y, previousMark, rect, bounds, scrolling);
       previousMark = y;
     }
     align();
-    const observer = new ResizeObserver(align);
+    const observer = new ResizeObserver(() => align());
     observer.observe(node);
     node.querySelectorAll("small, ." + s.list).forEach(el => observer.observe(el));
-    const changes = new MutationObserver(align);
+    const changes = new MutationObserver(() => align());
     if (list) changes.observe(list, { childList: true });
-    node.addEventListener("scroll", align, true);
+    const follow = () => align(true);
+    list?.addEventListener("scroll", follow);
     return () => {
-      node.removeEventListener("scroll", align, true);
+      list?.removeEventListener("scroll", follow);
       observer.disconnect();
       changes.disconnect();
     };

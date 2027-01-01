@@ -9,6 +9,7 @@ import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import s from "../group/header.module.css";
 import { canGoBack } from "../gallery/back";
+import { GroupTitle } from "@/components/group/header";
 import { GroupHome } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { useText } from "@/components/language";
@@ -42,7 +43,7 @@ export function Day({ posts }: { posts: Post[] }) {
         }} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
-        <GroupHome wide={<PeopleLink />} phone={<><h1>{t.today}</h1><Bell /></>} />
+        <GroupHome wide={<PeopleLink />} phone={<><GroupTitle>{t.today}</GroupTitle><Bell /></>} />
       </div>
       <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}

@@ -64,6 +64,11 @@ export function useBellOpen() {
   return !!useContext(Controls)?.open;
 }
 
+export function BellGlyph({ arrival }: { arrival: number }) {
+  const [atMount] = useState(arrival);
+  return <BellIcon key={arrival} className={arrival > atMount ? styles.ring : undefined} aria-hidden size={22} strokeWidth={1.75} />;
+}
+
 export function Bell({ label, className = "" }: { label?: boolean; className?: string } = {}) {
   const controls = useContext(Controls);
   const { t, locale } = useText();
@@ -74,7 +79,7 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
       aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
       onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
       <span className={styles.symbol}>
-        <BellIcon key={controls?.arrival} className={controls?.arrival ? styles.ring : undefined} aria-hidden size={22} strokeWidth={1.75} />
+        <BellGlyph arrival={controls?.arrival ?? 0} />
         {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
       </span>
       {label && <span data-label>{t.responses.bell}</span>}

@@ -13,17 +13,36 @@ import s from "./header.module.css";
 import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
+function useGroupVisit(person: string, group: string) {
+  useEffect(() => {
+    try {
+      localStorage.setItem("visit:" + person + ":" + group, String(Date.now()));
+    } catch {}
+  }, [person, group]);
+}
+
+// Direct links to Hoy and Galería have no group picker to record entry.
+export function GroupTitle({ children }: { children: ReactNode }) {
+  const { id, me } = useGroup();
+  useGroupVisit(me.id, id);
+  const invited = pending(me);
+  useEffect(() => {
+    if (!invited) return;
+    const enter = () => { void enterGroup(id).catch(() => {}); };
+    enter();
+    window.addEventListener("online", enter);
+    return () => window.removeEventListener("online", enter);
+  }, [id, invited]);
+  return <h1>{children}</h1>;
+}
+
 export function useGroupMenu() {
   const { id, me, name } = useGroup();
   const invited = pending(me);
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("visit:" + me.id + ":" + id, String(Date.now()));
-    } catch {}
-  }, [id, me.id]);
+  useGroupVisit(me.id, id);
 
   useEffect(() => {
     const controller = new AbortController();

@@ -1,5 +1,11 @@
 .host { display: contents; }
-.host > dialog[data-kind=full] { --from: translateX(18px); overflow-x: clip; }
+.host > dialog[data-kind=full] { overflow-x: clip; }
+.host > dialog[data-kind=full]:not([open]) { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .host > dialog[data-kind=full][open] { transform: translateX(18px); }
+  }
+}
 .host > dialog[data-kind=full]::backdrop { background: transparent; }
 .host > dialog[data-kind=full] > :first-child { display: none; }
 .host > dialog[data-kind=panel] { border-radius: 16px; }
