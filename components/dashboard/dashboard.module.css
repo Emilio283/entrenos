@@ -194,11 +194,6 @@
   height: min(90dvh, 800px);
   max-height: 96dvh;
 }
-.page > dialog > div:has(+ .receipt) {
-  position: absolute;
-  top: 10px;
-  right: 16px;
-}
-.page > dialog > div:has(+ .receipt [data-open="true"]) { display: none; }
+.page > dialog > div:has(+ .receipt) { display: none; }
 .receipt > main { height: min(844px, 96dvh); }
 .page .receipt [data-size="34"] { --face: 30px; }
