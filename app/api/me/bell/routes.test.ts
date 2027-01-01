@@ -66,8 +66,12 @@ test("unopened photos hide text even in replies", async () => {
   expect((await (await GET()).json()).rows[0].kind).toBe("reply");
   state.workouts[0].photos.push({ id: "f", once: true, by: "a", seenBy: [] });
   expect(await (await notes.GET(req({}), context())).json()).toEqual({ count: 2 });
-  expect(await (await GET()).text()).not.toContain("secret");
+  state.workouts[0].notes.push({ by: "a", text: "hidden caption" });
+  expect(await (await GET()).text()).not.toMatch(/secret|hidden caption/);
   expect((await PUT(req({ kind: "clap" }), context())).status).toBe(403);
+  state.workouts[0].photos[0].seenBy.push("b");
+  expect(await (await GET()).text()).not.toContain("hidden caption");
+  expect(await (await notes.GET(req({}), context())).text()).not.toContain("hidden caption");
 });
 
 test("tags use the actor and event time, grouped reactions clear on opening", async () => {

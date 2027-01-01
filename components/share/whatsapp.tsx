@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Sheet } from "@/components/ui/sheet";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { Post } from "@/lib/domain/posts";
 import { Bubble } from "./bubble";
-import { persist, previews, type Draft, type Preview } from "./draft";
+import { messageDraft, persist, previews, type Draft, type Preview } from "./draft";
 import { formatMessage } from "@/lib/domain/share";
 import { send } from "./send";
 import { useKeyboard } from "./use-keyboard";
@@ -23,12 +23,12 @@ export function WhatsApp({ post }: { post: Post }) {
       <WhatsAppIcon size={27} />
     </button>
     <Sheet title={t.share.preview} open={open} kind="bottom" onClose={close}>
-      {open && <Load key={post.id} post={post.id} close={close} />}
+      {open && <Load key={post.id} post={post} close={close} />}
     </Sheet>
   </>;
 }
 
-type Props = { post: string; close: () => void };
+type Props = { post: Post; close: () => void };
 
 function Load(props: Props) {
   const { id } = useGroup();
@@ -37,7 +37,7 @@ function Load(props: Props) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    previews(id, props.post, controller.signal).then(setGroups).catch(() => {
+    previews(id, props.post.id, controller.signal).then(setGroups).catch(() => {
       if (!controller.signal.aborted) setGroups([]);
     });
     return () => controller.abort();
@@ -53,39 +53,22 @@ function Load(props: Props) {
 function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
   const { t } = useText();
   const [selected, select] = useState(0);
-  const [drafts, setDrafts] = useState<Draft[]>(() => groups.map(group => ({
-    ...group.style, pinned: Boolean(group.style.line), sentence: group.sentence,
-  })));
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const group = groups[selected];
-  const draft = drafts[selected];
+  const group = groups[selected] ?? groups[0];
+  const draft = messageDraft(group, drafts[group.id]);
   const photo = usePhoto(group.photo);
   const attach = group.photo && draft.photo;
-  const link = new URL("/p/"+encodeURIComponent(post), window.location.origin).href;
+  const link = new URL("/p/"+encodeURIComponent(post.id), window.location.origin).href;
   const ref = useKeyboard();
-  const delayed = useRef<(() => void) | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => delayed.current?.(), []);
-
   function update(changes: Partial<Draft>) {
     const next = { ...draft, ...changes };
-    setDrafts(drafts.map((value, index) => index === selected ? next : value));
-    if ("sentence" in changes || ("line" in changes && !next.pinned)) return;
-    const save = () => persist(group.id, post, next, () => setError(t.saveFailed));
-    window.clearTimeout(timer.current);
-    delayed.current = null;
-    if ("line" in changes) {
-      timer.current = window.setTimeout(() => {
-        delayed.current = null;
-        save();
-      }, 400);
-      delayed.current = () => {
-        window.clearTimeout(timer.current);
-        delayed.current = null;
-        save();
-      };
-    } else save();
+    if ("line" in changes) { next.pinned = false; next.manual = true; }
+    if ("pinned" in changes) { next.saved = next.pinned ? next.line : ""; next.manual = true; }
+    setDrafts({ ...drafts, [group.id]: next });
+    if ("sentence" in changes || "line" in changes) return;
+    persist(group.id, post.id, next, () => setError(t.saveFailed));
   }
 
   async function confirm() {
@@ -104,7 +87,6 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
     {groups.length > 1 && <div className={s.tabs}>
       {groups.map(({ id, name }, index) => <button key={id} type="button"
         aria-pressed={selected === index} onClick={event => {
-          delayed.current?.();
           select(index);
           event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
         }}>{name}</button>)}

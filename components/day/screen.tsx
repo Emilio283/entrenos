@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { Caption } from "@/components/post/caption";
+import { Seen } from "@/components/post/seen";
+import { frames } from "@/components/viewer/story";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -42,7 +45,7 @@ function DayFeed({ posts }: { posts: Post[] }) {
   const date = selected ?? today;
   const root = "/g/" + encodeURIComponent(id);
   const list = posts.filter(post => post.date === date);
-  const { stamp, time } = useDates();
+  const { time } = useDates();
 
   return (
     <section className={styles.feed}>
@@ -50,7 +53,11 @@ function DayFeed({ posts }: { posts: Post[] }) {
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
       {list.map(post => {
         const people = participants(post.people, members);
-        const photos = post.photos.length ? post.photos : [undefined];
+        const photos = frames(post);
+        if (photos.every(({ photo }) => photo?.once && photo.opened) && !canAttach(post, me.id)) {
+          return <article key={post.id}><Seen people={people} type={nameOf(post.type)}
+            open={() => open({ posts: list, start: { post: post.id } })}/></article>;
+        }
         const fresh = news.some(item => item.id === post.id);
         return (
           <article key={post.id}>
@@ -63,22 +70,20 @@ function DayFeed({ posts }: { posts: Post[] }) {
                   </Link>
                 ))}
               </div>
-              <small>{nameOf(post.type)}</small>
+              <small>{nameOf(post.type)} · {time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}</small>
               <PostMenu post={post} onEdit={() => onEdit(post)} />
             </div>
             <div className={styles.media}>
               <div className={styles.photos}>
-                {photos.map(photo => (
-                  <button key={photo?.id ?? post.id} className={styles.tile}
-                    onClick={() => open({ posts: list, start: { post: post.id, photo: photo?.id } })}>
-                    <Thumbnail post={post} photo={photo} />
+                {photos.map(({ photo, note, id }) => (
+                  <button key={id ?? post.id} data-seen={photo?.once && photo.opened} className={styles.tile}
+                    onClick={() => open({ posts: list, start: { post: post.id, photo: id } })}>
+                    {photo?.once && photo.opened ? t.post.seen : <Thumbnail post={post} photo={photo} />}
+                    <Caption text={note} large={!photo} />
                   </button>
                 ))}
-                <time dateTime={post.createdAt} className={styles.stamp}>
-                  {stamp(date)} · {time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}
-                </time>
               </div>
-              {canAttach(post, me.id) && <Attach postId={post.id} />}
+              {canAttach(post, me.id) && <Attach post={post} />}
             </div>
             <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
           </article>

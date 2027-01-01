@@ -23,11 +23,12 @@ export function Camera(props: { posts: Post[] }) {
 
 function Screen({ posts }: { posts: Post[] }) {
   const router = useRouter();
+  const { me } = useGroup();
   const { t: { camera: c } } = useText();
   const [draft, setDraft] = useState<Draft>();
   const editId = useSearchParams().get("edit");
   const [selected, setEditing] = useState<Post>();
-  const editing = selected ?? posts.find(item => item.mine && item.id === editId);
+  const editing = selected ?? posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
   const { capture, busy, error } = useCapture(next => {

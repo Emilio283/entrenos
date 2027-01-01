@@ -69,7 +69,7 @@
 }
 
 .row, .ranking { display: flex; align-items: center; gap: 2px; min-height: 44px; }
-.row textarea, .row input {
+.row textarea {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
@@ -85,12 +85,12 @@
   color: inherit;
 }
 .row textarea { font-weight: 600; max-height: 108px; }
-.row :is(textarea,input):focus {
+.row textarea:focus {
   background: var(--paper);
   outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
-.row input::placeholder { color: inherit; opacity: .76; }
+.row textarea::placeholder { color: inherit; opacity: .76; }
 .restore { font-size: 14px; font-weight: 600; gap: 4px; }
 .restore svg { color: var(--secondary-text); }
 .ranking { border-top: 1px solid var(--divider); align-items: flex-start; }
@@ -123,3 +123,4 @@
 .composer .send:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .composer[data-tight="true"] .tabs { display: none; }
 .composer[data-tight="true"] .send { height: 46px; }
+.row .line { overflow: hidden; font-weight: 400; max-height: none; }

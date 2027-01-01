@@ -42,3 +42,11 @@ it("blocks navigation while opening and ignores uploads from a previous slide", 
   expect(navigate(origin, origin, next)).toBe(next);
   expect(navigate(next, next, null)).toBeNull();
 });
+
+it("pairs each note with its own picture and leaves private covers blank", () => {
+  const shared = { ...post, photos: [photo, { ...photo, by: "b", id: "b", once: false }],
+    notes: [{ by: "me", text: "private" }, { by: "b", text: "second" }, { by: "c", text: "solo" }] };
+  const slides = slidesFor([shared]);
+  expect(slides.map(s => s.note)).toEqual([undefined, "second", "solo"]);
+  expect(locate(slides, { post: post.id, photo: slides[2].id })).toBe(2);
+});

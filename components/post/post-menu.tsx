@@ -50,6 +50,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
     if (onGroups) items.push({ label: t.post.groups, icon: LayoutGrid, onSelect: onGroups });
     items.push({ label: t.delete, icon: Trash2, onSelect: remove });
   } else if (post.people.includes(me.id)) {
+    if (onEdit && post.photos.some(p => p.by === me.id)) items.push({ label: t.edit, icon: Pencil, onSelect: onEdit });
     items.push({ label: t.post.leave, icon: UserMinus, onSelect: remove });
   }
   return <Menu label={t.post.options} items={items} />;

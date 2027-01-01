@@ -72,7 +72,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
 
   function move(step: number) {
     const next = slides[index + step];
-    if (next) go({ post: next.post.id, photo: next.photo?.id });
+    if (next) go({ post: next.post.id, photo: next.id });
     else if (step > 0) go(null);
   }
 
@@ -89,7 +89,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       }}>
       <div className={styles.progress} role="status" aria-label={t.post.position(position, total)}>
         {slides.length > 20 ? `${position} / ${total}` :
-          slides.map((s, i) => <i key={s.photo?.id ?? s.post.id} data-past={i <= index} />)}
+          slides.map((s, i) => <i key={s.id ?? s.post.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
@@ -103,14 +103,14 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
+      <Slide key={slide.id ?? post.id} note={slide.note} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={current => <>
           {footer?.(current)}
           <Responses post={current} full target={current.id === start.post ? start.comment : undefined} />
         </>}>
-        <Strip post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

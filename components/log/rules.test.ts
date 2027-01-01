@@ -55,3 +55,9 @@ test("prefer my protected cover over another photo and use type artwork only for
   expect(previewPhoto([own], "other")).toBe(own);
   expect(previewPhoto([], "me")).toBeUndefined();
 });
+
+test("note edits only send my changed text, including clearing it", () => {
+  const shared = { ...post, notes: [{ by: "friend", text: "other" }, { by: "me", text: "mine" }] };
+  expect(changes(shared, "me", { ...draft, note: "mine" })).toEqual({});
+  expect(changes(shared, "me", { ...draft, note: "" })).toEqual({ note: "" });
+});

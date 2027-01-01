@@ -123,3 +123,19 @@
   background: var(--on-gold);
   font-size: 12px;
 }
+.caption {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}

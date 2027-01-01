@@ -49,7 +49,7 @@ export function message(
 ) {
   const parts = messageParts(state, group, id, me, language);
   return {
-    text: formatMessage(parts, link, options),
+    text: formatMessage(parts, link, { line: parts.line, ...options }),
     photo: options.photo === false ? undefined : parts.photo,
   };
 }
@@ -72,7 +72,10 @@ function messageParts(state: State, group: string, id: string, me: string, langu
     .map(({ person, count, place }) =>
       (long ? number.format(place)+". " : "")+person.name+" "+number.format(count))
     .join(long ? "\n" : " · ");
-  return { sentence, list, photo: post.photos.find(p => p.by === me && !p.once)?.id };
+  const photo = post.photos.find(p => p.by === me);
+  const saved = state.people.find(p => p.id === me)?.messages[group]?.line ?? "";
+  const note = photo?.once ? undefined : post.notes.find(n => n.by === me)?.text;
+  return { sentence, list, photo: photo?.once ? undefined : photo?.id, line: photo?.once ? "" : note ?? saved, once: !!photo?.once, fromNote: !!note };
 }
 
 export function messageGroups(state: State, source: string, id: string, me: string, language: Language) {
@@ -99,7 +102,7 @@ export function saveStyle(state: State, group: string, id: string, me: string, s
 }
 
 export function limitLine(line: string) {
-  return Array.from(line).slice(0, 280).join("");
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line), part => part.segment).slice(0, 280).join("");
 }
 
 export function formatMessage(

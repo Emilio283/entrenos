@@ -25,17 +25,19 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const { t, locale } = useText();
   const { nameOf, pictureOf } = useTypes();
   const people = participants(post.people, members);
+  const note = post.notes.find(n => n.by === me.id)?.text;
   const companions = people.filter(person => person.id !== me.id);
-  const names = companions.length > 3 ? t.camera.more(companions.length)
+  const names = companions.length > 1 ? t.camera.more(companions.length)
     : namesOf(companions, locale, t.camera.you);
   const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = countFor([...others, post], me.id);
-  const Hero = post.mine ? "button" : "div";
+  const editable = post.mine || photo?.by === me.id;
+  const Hero = editable ? "button" : "div";
   return <main className={s.done}>
-    <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={post.mine ? onEdit : undefined}>
+    <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={editable ? onEdit : undefined}>
       <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
-      {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
+      {editable && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
       <span className={s.top}>
         <strong className={s.group}>{name}</strong>
         {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
@@ -43,6 +45,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       <span className={s.summary}>
         <span className={s.number}><FlipNumber value={total}/></span>
         <strong>{nameOf(post.type)}</strong>
+        {note && <span className={s.note}>{note}</span>}
         <span className={s.names}><Faces people={people}/>
           {names}
         </span>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { openOnce, photoUrl } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access } from "./story";
+import { Caption } from "@/components/post/caption";
 import { Picture, Stage } from "./stage";
 import styles from "./viewer.module.css";
 
@@ -17,6 +18,7 @@ type Props = {
   setPending: (pending: boolean) => void;
   post: Post;
   photo?: PostPhoto;
+  note?: string;
   consumed: boolean;
   mark: (id: string) => void;
   close: () => void;
@@ -25,7 +27,7 @@ type Props = {
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
+export function Slide({ pending, setPending, post, photo, note, consumed, mark, close, move, children, footer }: Props) {
   const { t } = useText();
   const { pictureOf } = useTypes();
   const { me, members } = useGroup();
@@ -42,7 +44,7 @@ export function Slide({ pending, setPending, post, photo, consumed, mark, close,
     setPending(true);
     try {
       const data = await openOnce(photo.id);
-      setOpened(data instanceof Blob ? { photo: data, note: null } : data);
+      setOpened(data);
       if (!own) mark(photo.id);
     } catch {
       setFailed(true);
@@ -68,8 +70,8 @@ export function Slide({ pending, setPending, post, photo, consumed, mark, close,
               <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
             </div>
           ) : <span>{t.post.seen}</span>}
+        <Caption viewer large={!photo} text={opened?.note ?? note} />
       </Stage>
-      {opened?.note && <div className={styles.note}>{opened.note}</div>}
       {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
       {children}
       {footer && <div className={styles.footer}>{footer(current)}</div>}

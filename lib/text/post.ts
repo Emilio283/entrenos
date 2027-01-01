@@ -1,4 +1,5 @@
 const es = {
+  write: "Contá algo…", more: "más",
   groups: "Grupos",
   options: "Más opciones",
   leave: "Salir del entreno",
@@ -19,6 +20,7 @@ const es = {
 };
 
 const en: typeof es = {
+  write: "Say something…", more: "more",
   groups: "Groups",
   options: "More options",
   leave: "Leave workout",

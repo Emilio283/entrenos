@@ -34,7 +34,7 @@ export function Dashboard(props: Props) {
 }
 
 function Desktop({ posts }: Props) {
-  const { today } = useGroup();
+  const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
   const [initial, draft] = useState<Draft>();
@@ -43,7 +43,7 @@ function Desktop({ posts }: Props) {
   const router = useRouter();
   const query = useSearchParams();
   const editId = query.get("edit");
-  const post = posts.find(item => item.id === editId && item.mine);
+  const post = posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
   const { news, open, viewer, onEdit } = useStories(posts);
   const day = selected ?? today;
   const list = posts.filter(item => item.date === day);

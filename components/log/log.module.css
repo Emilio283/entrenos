@@ -19,6 +19,7 @@
   align-items: center;
   gap: 8px;
 }
+.bar b { margin-right: auto; overflow-wrap: anywhere; }
 .bar, .once { justify-content: space-between; min-height: 44px; }
 .once input { width: 22px; height: 22px; accent-color: var(--primary-text); }
 .preview, .people button, .types button, .hero {
@@ -34,10 +35,12 @@
 .preview {
   display: grid;
   place-items: center;
-  height: 148px;
+  height: clamp(96px, 100dvh - 540px - var(--growth, 0px), 300px);
+  overflow: hidden;
+  border-radius: 10px;
   background: var(--wash);
 }
-.preview > span:last-child, .pencil {
+.preview > span:has(svg), .pencil {
   position: absolute;
   right: 12px;
   top: 12px;
@@ -50,26 +53,33 @@
   height: 44px;
 }
 
-.people { overflow-x: auto; padding: 4px; }
-.people button, .types button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  gap: 8px;
-  padding: 0 8px;
-  border: 1px solid var(--divider);
-}
-.people button { white-space: nowrap; }
-.types { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.types button { border-color: var(--primary-text); overflow-wrap: anywhere; text-align: left; }
-.types button:first-child { grid-column: span 2; }
-.types button:first-child:not([aria-pressed]), .editor button[aria-pressed=true] {
+.people { overflow-x: auto; padding: 4px; gap: 10px; }
+.people b { margin-right: auto; white-space: nowrap; }
+.people button { flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.people button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--primary-text); }
+.people button > svg:last-child:not(:first-child) {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
   background: var(--gold);
   color: var(--on-gold);
+  border-radius: 50%;
 }
-.types svg, .people button > svg:last-child:not(:first-child) { color: var(--secondary-text); flex: none; }
-.editor button[aria-pressed=true] svg:last-child, .types button:first-child:not([aria-pressed]) svg { color: var(--on-gold); }
+.types { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.types button {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  gap: 8px;
+  padding: 8px;
+  background: var(--wash);
+  border-radius: 8px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.types img { flex: none; object-fit: cover; border-radius: 7px; }
+.types button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--primary-text); }
 .done {
   height: 100dvh;
   padding: 0;
@@ -93,15 +103,14 @@
   --shade: color-mix(in srgb, var(--on-gold) 80%, transparent);
   justify-content: end;
   text-align: left;
-  color-scheme: light;
-  color: var(--paper);
+  color: white;
 }
 .hero[data-photo=true]::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(var(--shade), transparent 25% 40%, var(--shade));
+  background: linear-gradient(var(--shade), #0009 74px, transparent 35%);
 }
 .top, .summary, .pencil { z-index: 2; }
 .top {
@@ -127,6 +136,9 @@
 }
 .pencil { top: max(10px, env(safe-area-inset-top)); right: 10px; background: var(--wash); }
 .hero[data-photo=true] .pencil { background: var(--shade); color: inherit; }
+.hero[data-photo=true] .summary {
+  background: linear-gradient(transparent, #0009 40%, #000c);
+}
 .summary {
   position: relative;
   display: flex;
@@ -171,7 +183,34 @@
   .names { flex-wrap: wrap; gap: 4px; }
 }
 @media (max-height: 690px) {
-  .preview { height: 96px; }
-  .types button { min-height: 44px; }
+  .preview { height: max(60px, 96px - var(--growth, 0px)); }
+  .types button { min-height: 46px; padding: 5px; }
   .editor { padding-top: 8px; }
+}
+.write small { padding-bottom: 12px; }
+.write { border-bottom: 1px solid var(--divider); gap: 4px; display: flex; align-items: end; color: var(--secondary-text); }
+.write textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--primary-text);
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+}
+.note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.22;
 }
