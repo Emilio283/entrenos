@@ -40,6 +40,10 @@ const images = await Promise.all(scenes.map(async ([type, name]) => {
   return { type, bytes: Uint8Array.from(bytes).buffer };
 }));
 
+const lines = [
+  "Por fin salió la ruta larga.", "Poca agua y mucho viento, igual valió la pena.",
+  "Volví después de dos semanas.", "El jueves repetimos.", "Costó arrancar.",
+];
 const workouts = [];
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Montevideo" });
 for (let day = 364; day >= 0; day--) {
@@ -67,6 +71,7 @@ for (let day = 364; day >= 0; day--) {
       createdAt: date + "T" + (10 + index) + ":00:00Z",
       createdBy: by,
       photos,
+      notes: workouts.length % 4 ? [] : [{ by, text: lines[workouts.length % lines.length] }],
       shares: [{ group: group.id, by }],
     });
   }
