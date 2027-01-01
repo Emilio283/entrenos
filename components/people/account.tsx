@@ -22,14 +22,14 @@ import s from "./account.module.css";
 type Props = { originalName?: string; email: string; theme: Theme | null; language: Language | null; line: string; muted: boolean };
 type Changes = Parameters<typeof setPreferences>[0];
 
-export function Account({ originalName, email, theme, language, line, muted }: Props) {
+export function Account({ originalName, email, theme, language, line, muted, page = false }: Props & { page?: boolean }) {
   const { t } = useText();
   const { id, me, name } = useGroup();
   const profileName = originalName ?? me.name;
   const [status, setStatus] = useState("");
   const router = useRouter();
   const undo = useUndo();
-  const [open, show] = useState(false);
+  const [open, show] = useState(page);
   const [menu, toggle] = useState(false);
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
@@ -102,13 +102,11 @@ export function Account({ originalName, email, theme, language, line, muted }: P
   function close() {
     setStatus("");
     if (account) switchAccount(false);
+    else if (page) router.push("/g/" + encodeURIComponent(id));
     else { show(false); warn(""); }
   }
 
-  return <>
-    <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>
-    <Sheet open={open} title={copy.settings} kind="full" onClose={close}>
-      {account ? <LoginOptions verify={status === "#verify"} email={email} back={close} /> : <div className={s.page}>
+  const content = account ? <LoginOptions verify={status === "#verify"} email={email} back={close} /> : <div className={s.page}>
         <Heading title={copy.settings} back={close}>
           <IconButton label={copy.options} icon={Ellipsis} aria-expanded={menu}
             onClick={e => { e.currentTarget.focus(); toggle(true); }} />
@@ -167,7 +165,10 @@ export function Account({ originalName, email, theme, language, line, muted }: P
               settings close={() => showList(false)} />}
           </section>
         </div>
-      </div>}
-    </Sheet>
+      </div>;
+  if (page) return <main>{content}</main>;
+  return <>
+    <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>
+    <Sheet open={open} title={copy.settings} kind="full" onClose={close}>{content}</Sheet>
   </>;
 }

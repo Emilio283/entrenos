@@ -12,14 +12,11 @@ import { Editor } from "../groups/editor";
 import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
-function GroupName() {
-  const { name, id, me } = useGroup();
-  const { t } = useText();
+export function useGroupMenu() {
+  const { id, me } = useGroup();
   const invited = pending(me);
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState<"menu" | "create" | null>(null);
-  const close = () => setOpen(null);
 
   useEffect(() => {
     try {
@@ -47,9 +44,18 @@ function GroupName() {
     };
   }, [attempt, id, invited]);
 
+  return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
+}
+
+function GroupName() {
+  const { name, id } = useGroup();
+  const { t } = useText();
+  const { menu, retry } = useGroupMenu();
+  const [open, setOpen] = useState<"menu" | "create" | null>(null);
+  const close = () => setOpen(null);
   if (menu === null) {
     return <button className={styles.trigger} aria-label={name + " · " + t.retry}
-      onClick={() => { setMenu(undefined); setAttempt(value => value + 1); }}>
+      onClick={retry}>
       <strong>{name}</strong><RotateCw aria-hidden />
     </button>;
   }

@@ -41,12 +41,13 @@ it("ranks custom types and counts visiting types under other without relabeling 
   expect(workouts[1].type).toBe("visiting");
 });
 
-it.each([4,5,8,12])("shows the top five and my row once for %i members", size => {
+it.each([4,5,8,12,30])("includes my row once within five for %i members", size => {
   const group = Array.from({length: size}, (_, i) => ({ ...members[0], id: String(i) }));
   const { rows } = standings(group, [], "2027", groupTypes);
   const me = group[size - 1].id;
   const visible = leaders(rows, me);
-  expect(visible).toHaveLength(Math.min(6, size));
+  expect(visible).toHaveLength(Math.min(5, size));
+  expect(visible.slice(0, 4)).toEqual(rows.slice(0, 4));
   expect(visible.at(-1)?.person.id).toBe(me);
   expect(leaders(rows, "0")).toEqual(rows.slice(0,5));
 });
@@ -94,10 +95,10 @@ it("adds years to all-month captions only when years differ", () => {
   expect(tileDate(posts, "en-US", false).format(new Date(posts[0].date))).toBe("3");
 });
 
-it("only offers expansion when a sixth member is hidden", () => {
+it("replaces fifth place when I am sixth", () => {
   const group = Array.from({length: 6}, (_, i) => ({ ...members[0], id: String(i) }));
   const { rows } = standings(group, [], "2027", groupTypes);
-  expect(leaders(rows, "5")).toEqual(rows);
+  expect(leaders(rows, "5")).toEqual([...rows.slice(0, 4), rows[5]]);
   expect(leaders(rows, "0")).toHaveLength(5);
 });
 

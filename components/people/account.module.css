@@ -170,6 +170,9 @@ dialog[data-kind="menu"]:has(> .menu) {
   font-weight: 600;
 }
 .profile { justify-content: space-between; padding: 12px 18px 0; max-width: 1140px; margin: auto; }
+@media (min-width: 900px) {
+  .profile:has(a[href="#settings"]) { display: none; }
+}
 .profile svg, .recovery svg { width: 22px; height: 22px; stroke-width: 1.75; color: var(--secondary-text); }
 :global(.entry):has(+ .recovery) { min-height: calc(100dvh - 68px); }
 .recovery { margin: 0 auto 24px; }

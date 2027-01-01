@@ -1,16 +1,15 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Link as LinkIcon, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
 import { EmailUndo } from "../people/email-undo";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
 import { closeForLink } from "../ui/track-back";
-import { Sheet } from "../ui/sheet";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
@@ -31,21 +30,7 @@ export function Admin({ leave, id, name, people, types, names }: {
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
-  const [link, setLink] = useState("");
-  const timer = useRef<number>(undefined);
   const href = "/g/" + id;
-
-  async function copy() {
-    const url = location.origin + "/?" + new URLSearchParams({ group: id, title: name });
-    clearTimeout(timer.current);
-    try {
-      await navigator.clipboard.writeText(url);
-      setLink(t.copied);
-      timer.current = window.setTimeout(() => setLink(""), 6000);
-    } catch {
-      setLink(url);
-    }
-  }
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     setError("");
@@ -85,15 +70,7 @@ export function Admin({ leave, id, name, people, types, names }: {
         <Link href={me ? href : "/?groups=1"} aria-label={labels.back}><ArrowLeft aria-hidden /></Link>
         <h1>{name}</h1>
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
-        <IconButton icon={LinkIcon} label={t.copy} onClick={copy} />
       </div>
-      {link === t.copied && <output className={styles.feedback}>{link}</output>}
-      {link && link !== t.copied && <Sheet open kind="bottom" title={t.link} onClose={() => setLink("")}>
-        <div className={styles.stack}>
-          <h2>{t.link}</h2>
-          <input aria-label={t.link} value={link} readOnly onClick={event => event.currentTarget.select()} />
-        </div>
-      </Sheet>}
       {types && <TypeList group={id} types={types} />}
       <section>
         <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>

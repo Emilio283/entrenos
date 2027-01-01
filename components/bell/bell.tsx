@@ -28,7 +28,9 @@ export function when(at: string, locale: string, now = new Date()) {
   return date.toLocaleDateString(locale, { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 
-export function Bell() {
+export function Bell({ label, className = "", onOpenChange }: {
+  label?: boolean; className?: string; onOpenChange?: (open: boolean) => void;
+} = {}) {
   const group = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
@@ -76,25 +78,31 @@ export function Bell() {
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === group.me.id);
 
-  return <div className={styles.anchor}>
-    <button type="button" ref={button} className={styles.bell} aria-haspopup="dialog" aria-expanded={open}
+  function close() {
+    if (selected) return select(undefined);
+    setOpen(false);
+    onOpenChange?.(false);
+    setList(undefined);
+    button.current?.focus({ preventScroll: true });
+  }
+
+  return <div className={styles.anchor} data-sidebar={label}>
+    <button type="button" ref={button} className={styles.bell + " " + className} aria-haspopup="dialog" aria-expanded={open}
       aria-label={unread ? copy.unread(number.format(unread)) : copy.bell}
-      onClick={() => {
+      onClick={event => {
+        if (open) return close();
+        event.currentTarget.focus({ preventScroll: true });
         setWide(window.matchMedia("(min-width: 900px)").matches);
         setOpen(true);
+        onOpenChange?.(true);
         load(true);
       }}>
       <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      {label && <span>{copy.bell}</span>}
       {!!unread && <sup>{number.format(unread)}</sup>}
     </button>
     <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
-      onClose={() => {
-        if (selected) select(undefined);
-        else {
-          setOpen(false);
-          setList(undefined);
-        }
-      }}>
+      onClose={close}>
       <h2 className={styles.heading}>{copy.bell}</h2>
       <div className={styles.list}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}

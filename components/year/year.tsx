@@ -6,7 +6,8 @@ import { Avatar } from "@/components/avatar";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { standings } from "@/lib/domain/gallery";
+import { leaders, standings } from "@/lib/domain/gallery";
+import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
 import type { Member, WorkoutType } from "@/lib/domain/types";
 import { YearSelection } from "./selection";
@@ -28,6 +29,8 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
   const list = useRef<HTMLOListElement>(null);
   const types = useTypes();
   const { rows, totals } = standings(member ? [member] : history, posts, period, types, type);
+  const [expanded, expand] = useState(false);
+  const visible = compact && !expanded ? leaders(rows, me.id) : rows;
   const maximum = Math.max(1, ...rows.map(row => row.count));
   const options = [{ type: undefined, count: totals.reduce((n,v) => n + v.count,0) }, ...totals];
   const label = (key?: WorkoutType) => key ? types.nameOf(key) : t.gallery.all;
@@ -64,10 +67,11 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
           {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
         </button>)}
       </div>
+      <div>
       <ol ref={list} aria-label={label(type)}>
-        {rows.map(({ person, count, place }) => {
+        {visible.map(({ person, count, place }) => {
           const content = <>
-            <Avatar person={person} size={rows.length <= 5 ? 34 : 26} />
+            <Avatar person={person} size={!compact && rows.length <= 5 ? 34 : 26} />
             <span>{person.name}</span>
             <div><i style={{ width: count * 100 / maximum + "%" }} /></div>
             <b>{count.toLocaleString(locale)}</b>
@@ -79,6 +83,11 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
           </li>;
         })}
       </ol>
+      {compact && rows.length > 5 && <Button className={s.expand} kind="quiet" aria-expanded={expanded}
+        onClick={() => expand(!expanded)}>
+        {expanded ? t.dashboard.collapse : t.dashboard.all(rows.length)}
+      </Button>}
+      </div>
     </div>
   </section>;
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { IconButton } from "../ui/icon-button";
+import { ArrowLeft, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
@@ -12,6 +13,7 @@ import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
+  page?: boolean;
   group?: string;
   names?: string[];
   rename?: string;
@@ -20,8 +22,13 @@ type Props = {
   close: () => void;
 };
 
-export function Editor({ group, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t, person: copy } } = useText();
+export function NewGroup({ names, home }: { names: string[]; home: string }) {
+  const router = useRouter();
+  return <Editor page names={names} close={() => router.replace(home)} />;
+}
+
+export function Editor({ page, group, names = [], rename, person, emails = [], close }: Props) {
+  const { t: { groups: t, person: copy, back: backLabel } } = useText();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -69,7 +76,7 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
         close();
         router.refresh();
       } else {
-        closeForLink(close);
+        if (!page) closeForLink(close);
         router.replace("/g/" + result.id + "/admin");
       }
     } catch {
@@ -85,23 +92,29 @@ export function Editor({ group, names = [], rename, person, emails = [], close }
     setSecond(false);
   }
 
-  return (
-    <Sheet open title={title} kind="bottom" onClose={back}>
-      <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
-        <h2>{title}</h2>
-        {person && <strong>{person.name}</strong>}
-        {naming ? <input maxLength={40} value={name} aria-label={t.groupName} placeholder={t.groupName}
-          aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
-          <textarea rows={3} value={value} aria-label={title} autoCapitalize="none" spellCheck={false}
-            aria-invalid={!!message} placeholder={group ? t.paste : t.optional}
-            onChange={event => setValue(event.target.value)} />}
-        {message && <p role="alert">{message}</p>}
-        <Button type="submit" disabled={busy || !!warning} aria-label={rename || person ? t.save : undefined}>
-          {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
-        </Button>
-      </form>
-    </Sheet>
-  );
+  const form = <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+    {!page && <h2>{title}</h2>}
+    {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
+      <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
+    {person && <strong>{person.name}</strong>}
+    {naming ? <input id={page ? "group-name" : undefined} autoFocus={page} maxLength={40} value={name} aria-label={t.groupName} placeholder={page ? undefined : t.groupName}
+      aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
+      <textarea id={page ? "group-emails" : undefined} autoFocus={page} rows={page ? 4 : 3} value={value}
+        aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
+        aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
+        onChange={event => setValue(event.target.value)} />}
+    {message && <p role="alert">{message}</p>}
+    <Button type="submit" disabled={busy || !!warning} aria-label={rename || person ? t.save : undefined}>
+      {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+    </Button>
+  </form>;
+  if (page) return <main className={styles.wizard} onKeyDown={event => {
+    if (event.key === "Escape" && !busy && !event.nativeEvent.isComposing) back();
+  }}>
+    <header><IconButton icon={ArrowLeft} label={backLabel} disabled={busy} onClick={back} /><h1>{title}</h1></header>
+    {form}
+  </main>;
+  return <Sheet open title={title} kind="bottom" onClose={back}>{form}</Sheet>;
 }
 
 export function CreateGroup({ names }: { names: string[] }) {
