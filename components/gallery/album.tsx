@@ -12,6 +12,7 @@ import s from "./gallery.module.css";
 
 type Props = {
   posts: Post[];
+  news?: Post[];
   profile?: string;
   open: OpenStory;
   dashboard?: boolean;
@@ -21,7 +22,7 @@ type Props = {
   onFilter?: (month: string, person: string) => void;
 };
 
-export function Album({ posts, profile, open, dashboard, onFilter, ...filters }: Props) {
+export function Album({ posts, news = [], profile, open, dashboard, onFilter, ...filters }: Props) {
   const { id, history, members, today } = useGroup();
   const { t, locale } = useText();
   const [local, setLocal] = useState<{ month: string; person: string }>();
@@ -48,6 +49,6 @@ export function Album({ posts, profile, open, dashboard, onFilter, ...filters }:
         </option>)}
       </select>
     </div>
-    <Grid dashboard={dashboard} openStory={open} showMonth={!month} key={month + person} posts={album(posts,month,person)} person={person} profile={!!profile} />
+    <Grid news={news} dashboard={dashboard} openStory={open} showMonth={!month} key={month + person} posts={album(posts,month,person)} person={person} profile={!!profile} />
   </section>;
 }

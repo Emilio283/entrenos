@@ -36,7 +36,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
   const route = albumRoute(id, query, months, history, member?.id, latestMonth(posts, today, member?.id));
   const { t } = useText();
   const router = useRouter();
-  const { open, viewer } = useStories(posts);
+  const { news, open, viewer } = useStories(posts);
   const other = member && member.id !== me.id;
   return <ProfileQuery value={route.profileQuery}><main className={s.screen} data-profile={!!member}>
     <div className={s.top}>
@@ -48,7 +48,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
     </div>
     {member && year && <Profile member={member} posts={posts} year={year}>{children}</Profile>}
     <div className={s.columns}>
-      <Album posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person}
+      <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person}
         onFilter={(month, person) => {
           const next = new URLSearchParams(member ? route.profileQuery : "");
           next.set("month", month);

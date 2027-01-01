@@ -179,3 +179,20 @@ button.shortcut { font-weight: 600; width: 100%; min-height: 64px; justify-conte
 .notice:has(> svg:last-child) { grid-template-columns: 32px minmax(0,1fr) 22px; min-height: 82px; }
 .notice:has(> svg:last-child)::before { top: 34px; }
 .notice > svg:last-child { color: var(--secondary-text); }
+
+.correction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 62px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--divider);
+  color: var(--primary-text);
+  font: 500 16px/1.35 "Helvetica Neue", Arial, sans-serif;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.correction small { display: block; color: var(--secondary-text); font-size: 14px; font-weight: 400; }
+.correction button { min-height: 44px; min-width: 44px; font-weight: 600; }
+.correction [role="alert"] { grid-column: 1 / -1; color: var(--error); }

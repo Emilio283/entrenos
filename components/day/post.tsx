@@ -5,28 +5,41 @@ import { participants } from "@/components/group/people";
 import { frames } from "@/components/viewer/story";
 import { Caption } from "@/components/post/caption";
 import type { ReactNode } from "react";
-import { Seen } from "@/components/post/seen";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
-import { canAttach } from "@/components/news/rules";
-import { Thumbnail } from "@/components/news/thumbnail";
+import { canAttach, freshPhoto } from "@/components/news/rules";
+import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
-import type { Post } from "@/lib/domain/posts";
+import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import { FreshDot, useDates } from "./date";
-import { spent } from "./media";
 import s from "./day.module.css";
 
 type Props = {
   post: Post;
-  fresh: boolean;
+  fresh?: Post;
   open: (photo?: string) => void;
   onEdit: () => void;
   desktop?: boolean;
   timeZone?: string;
   children?: ReactNode;
 };
+
+function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "fresh" | "open"> & {
+  photo: PostPhoto;
+  time: string;
+}) {
+  const { author, state, label } = usePhotoInfo(photo);
+  return (
+    <button className={s.privateTile} onClick={() => open(photo.id)} aria-label={`${label}, ${time}`}>
+      <span className={s.portrait}>
+        <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
+      </span>
+      <span><b>{author?.name} · {time}</b><br />{state}</span>
+    </button>
+  );
+}
 
 export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
   const { me, history } = useGroup();
@@ -35,11 +48,6 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const people = participants(post.people, history);
   const type = nameOf(post.type);
   const tiles = frames(post);
-  if (spent(post, me.id) && tiles.every(tile => tile.photo)) {
-    return <article className={s.post} data-desktop={desktop}>
-      <Seen people={people} type={type} open={() => open()} />
-    </article>;
-  }
   return (
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
@@ -51,11 +59,13 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
       </div>
       <div className={s.media}>
         <div className={s.photos}>
-          {tiles.map(({ photo, note, id }) => (
+          {tiles.map(({ photo, note, id }) => photo?.once ? (
+            <PrivateTile key={id} post={post} photo={photo} fresh={fresh} open={open} time={time(post.createdAt)} />
+          ) : (
             <button key={id ?? post.id} className={s.tile} data-default={!photo}
-              data-private={photo?.once} onClick={() => open(id)}>
-              <Thumbnail post={post} photo={photo} />
-              <Caption text={note?.trim() || (!photo ? type : undefined)} large={!photo} />
+              onClick={() => open(id)}>
+              <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} />
+              <Caption text={note || (!photo ? type : undefined)} large={!photo} />
             </button>
           ))}
         </div>

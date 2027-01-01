@@ -262,8 +262,11 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
             </span>{arrow}
           </button>;
         })}
-        {list?.corrections.map(c => <div key={c.id}>
-          <span>{c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}</span>
+        {list?.corrections.map(c => <div className={styles.correction} key={c.id}>
+          <span>
+            {c.email ? t.person.changedMine(c.by, c.email) : t.person.changed(c.by, c.who)}
+            {c.undo && <small>{t.person.undoWindow}</small>}
+          </span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
         {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}

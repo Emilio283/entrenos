@@ -10,6 +10,7 @@ import s from "./gallery.module.css";
 
 type Props = {
   posts: Post[];
+  news: Post[];
   person?: string;
   profile?: boolean;
   openStory: OpenStory;
@@ -17,11 +18,12 @@ type Props = {
   dashboard?: boolean;
 };
 
-export function Grid({ posts, person, profile, openStory, showMonth, dashboard }: Props) {
+export function Grid({ posts, news, person, profile, openStory, showMonth, dashboard }: Props) {
   const { t, locale } = useText();
   const [{ pages, focus }, extend] = useState({ pages: 1, focus: -1 });
   const [columns, resize] = useState<number | undefined>(dashboard ? 9 : undefined);
   const more = useRef<HTMLButtonElement>(null);
+  const unread = new Map(news.map(post => [post.id, post]));
   const visible = page(posts, pages, columns);
   const format = tileDate(posts, locale, !!showMonth);
   const grid = useRef<HTMLDivElement>(null);
@@ -50,7 +52,7 @@ export function Grid({ posts, person, profile, openStory, showMonth, dashboard }
 
   if (!posts.length) return <p>{t.gallery.empty}</p>;
   return <div ref={grid} className={s.grid}>
-    {visible.map((post, index) => <Tile key={post.id} autoFocus={index === focus} post={post} person={person} profile={profile}
+    {visible.map((post, index) => <Tile fresh={unread.get(post.id)} key={post.id} autoFocus={index === focus} post={post} person={person} profile={profile}
       day={format.format(new Date(post.date))}
       onOpen={photo => openStory({ posts, start: { post: post.id, photo } })} />)}
     {visible.length < posts.length && <button ref={more} className={s.more} onClick={() => {

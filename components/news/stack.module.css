@@ -12,9 +12,8 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
-  line-height: 1.4;
-  gap: 6px;
+  position: relative;
+  height: 101.6px;
 }
 .cards {
   position: relative;
@@ -24,24 +23,18 @@
 .card {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 1.1;
-  background: var(--wash);
-  color: var(--primary-text);
-  border: 2px solid light-dark(var(--paper), white);
-  border-radius: 6px;
-  outline: 1px solid light-dark(color-mix(in srgb, var(--primary-text) 33%, transparent), transparent);
 }
-.card b {
-  display: inline-block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 46px;
-}
-.card img { object-fit: cover; }
-.card:has(img):nth-last-child(2) { transform: translate(6px,-6px) rotate(9deg); }
+.card:nth-last-child(2) { transform: translate(6px,-6px) rotate(9deg); }
 .card:nth-last-child(3) { transform: translate(10px,-11px) rotate(16deg); }
+.stack sup {
+  position: absolute;
+  top: calc(50% - 38px);
+  right: -1px;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 20px;
+  font: bold 12px/18px Arial, sans-serif;
+  color: black;
+  background: var(--gold);
+  box-shadow: 0 0 0 1.5px #111;
+}

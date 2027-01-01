@@ -4,7 +4,7 @@ import { Bell, BellOff, ChevronRight, Ellipsis } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
 import { settingsGroups } from "./settings-groups";
@@ -34,6 +34,14 @@ export function Account({ originalName, email, theme, language, line, muted }: P
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const copy = t.person;
+  const languageUndo = useRef<{ target: Language | null; revert: () => void } | null>(null);
+
+  useEffect(() => {
+    const pending = languageUndo.current;
+    if (!pending || pending.target !== language) return;
+    languageUndo.current = null;
+    undo(copy.saved, pending.revert);
+  }, [language, copy.saved, undo]);
 
   function finish(event: React.KeyboardEvent<HTMLInputElement>) {
     finishField(event, () => warn(""));
@@ -44,7 +52,12 @@ export function Account({ originalName, email, theme, language, line, muted }: P
     start(async () => {
       try {
         await setPreferences({ group: id, ...changes });
-        if (previous) undo(copy.saved, () => save(previous));
+        if (previous) {
+          const revert = () => save(previous);
+          if (changes.language !== undefined && changes.language !== language) {
+            languageUndo.current = { target: changes.language, revert };
+          } else undo(copy.saved, revert);
+        }
         router.refresh();
       } catch {
         fail(true);
