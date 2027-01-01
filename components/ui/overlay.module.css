@@ -1,7 +1,3 @@
-:global(html):has(.dialog[open]) {
-  overflow: hidden;
-}
-
 .dialog {
   position: fixed;
   box-sizing: border-box;
