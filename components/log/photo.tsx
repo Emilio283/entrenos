@@ -14,10 +14,11 @@ export function useCapture(ready: (draft: Draft) => void, last?: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function capture(file: Blob | null) {
+  async function capture(source: Blob | null | (() => Promise<Blob | null>)) {
     setBusy(true);
     setError("");
     try {
+      const file = typeof source === "function" ? await source() : source;
       ready({
         id: crypto.randomUUID(), photo: file ? await shrink(file) : null,
         people: [me.id], once: false,

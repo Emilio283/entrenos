@@ -40,3 +40,9 @@ it("keeps the full ranking and historical counts without linking former members"
     history.splice(1);
   }
 });
+
+it("omits zero-count types and hides an empty profile breakdown", () => {
+  const html = render(<Year member={me} posts={[post]} year="2026" />);
+  expect(html.match(/<i /g)).toHaveLength(1);
+  expect(render(<Year member={me} posts={[post]} year="2027" />)).toBe("");
+});

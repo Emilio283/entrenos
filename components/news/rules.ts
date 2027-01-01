@@ -1,5 +1,5 @@
 import { frames } from "@/components/viewer/story";
-import type { Post, PostPhoto } from "@/lib/domain/posts";
+import type { Post } from "@/lib/domain/posts";
 
 export function firstAvailable(post: Post) {
   return frames(post).find(({ photo }) => !photo?.once || !photo.opened);
@@ -34,7 +34,13 @@ export function initialRead(posts: Post[], previous: Set<string> | null) {
   return new Set(posts.filter(post => !fresh.has(post.id)).map(post => post.id));
 }
 
-export function visibleSlide(photos: PostPhoto[], index: number) {
-  const photo = photos[index];
-  return photo ? !photo.once || photo.opened : photos.length === 0;
+type DisplayImage = EventTarget & Pick<HTMLImageElement, "complete" | "naturalWidth">;
+
+export function markWhenViewed(image: DisplayImage | null, read: () => void) {
+  function loaded() {
+    if (image?.naturalWidth) read();
+  }
+  if (image?.complete) loaded();
+  else image?.addEventListener("load", loaded, { once: true });
+  return () => image?.removeEventListener("load", loaded);
 }

@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import Link from "next/link";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
-import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
@@ -15,7 +14,7 @@ import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, navigate, slidesFor, type Cursor } from "./story";
+import { locate, navigate, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
@@ -32,7 +31,8 @@ export type PhotoViewerProps = {
 export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const { id, members } = useGroup();
+  const group = useGroup();
+  const { id } = group;
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
@@ -67,7 +67,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   if (!slide || !cursor) return null;
   const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
-  const people = participants(post.people, members);
+  const people = viewerPeople(group, post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
@@ -99,7 +99,7 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
       <div className={styles.byline}>
         <Faces people={people} />
         <div className={styles.names} key={post.id}>
-          {people.map(person => (
+          {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
             <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
               replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
           ))}

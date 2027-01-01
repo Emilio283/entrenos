@@ -101,7 +101,7 @@
   font-weight: 600;
 }
 
-.names a {
+.names > * {
   display: flex;
   align-items: center;
   min-height: 44px;

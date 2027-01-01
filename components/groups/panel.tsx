@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
@@ -18,9 +19,19 @@ export type GroupMenu = {
 export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => void; create: () => void }) {
   const { t: { groups: t } } = useText();
   const { id } = useGroup();
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const dialog = panel.current?.closest("dialog");
+    const button = dialog?.previousElementSibling;
+    if (!dialog || !button) return;
+    const align = () => dialog.style.setProperty("--group-left", button.getBoundingClientRect().left + "px");
+    align();
+    window.addEventListener("resize", align);
+    return () => window.removeEventListener("resize", align);
+  }, []);
   return (
     <Sheet open title={menu.groups.length > 1 ? t.switch : t.group} kind="panel" onClose={close}>
-      <div className={styles.menu}>
+      <div ref={panel} className={styles.menu}>
         {menu.groups.map(group => (
           <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
             <Link href={"/g/" + group.id} replace onClick={() => closeForLink(close)} className={styles.switchGroup}
