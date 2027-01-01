@@ -28,7 +28,7 @@ export function Stage({ children, move, close }: Props) {
       e.preventDefault();
       return;
     }
-    if (!insideEdges(e.clientX, window.innerWidth) || e.button !== 0 || (e.target as Element).closest("[data-reveal]")) return;
+    if (!insideEdges(e.clientX, window.innerWidth) || e.button !== 0) return;
     start.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId };
   }
 
@@ -50,8 +50,10 @@ export function Stage({ children, move, close }: Props) {
     const origin = start.current;
     if (!origin || origin.id !== e.pointerId) return;
     start.current = null;
-    const action = e.type === "pointerup"
-      ? gesture(e.clientX - origin.x, e.clientY - origin.y, e.timeStamp - origin.time) : 0;
+    const dx = e.clientX - origin.x;
+    const dy = e.clientY - origin.y;
+    if (dragOffset(dx, dy)) skip.current = true;
+    const action = e.type === "pointerup" ? gesture(dx, dy, e.timeStamp - origin.time) : 0;
     if (action === "close") return close();
     const node = e.currentTarget;
     const transform = node.style.transform;

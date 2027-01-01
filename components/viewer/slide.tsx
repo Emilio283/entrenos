@@ -67,7 +67,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
           {!photo || mode === "public" ? <span ref={frame} role="status" /> :
             opened ? <Picture source={opened.photo} onReady={() => setPending(false)} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
             mode === "cover" ? (
-              <div className={styles.cover} data-reveal>
+              <div className={styles.cover}>
                 {failed && <span role="alert">{t.post.failed}</span>}
                 <Button busyLabel={pending ? t.loading : undefined} onClick={reveal}>{t.post.once}</Button>
               </div>
