@@ -1,44 +1,85 @@
 "use client";
 
+import Image from "next/image";
+import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useText } from "@/components/language";
+import { Heading } from "@/components/people/account-options";
+import { Button } from "@/components/ui/button";
 import { editWorkout, removeWorkout } from "@/lib/client/workouts";
-import { typeName } from "@/lib/domain/group-types";
-import type { GroupType, Workout } from "@/lib/domain/types";
-import styles from "@/components/groups/groups.module.css";
+import { typeName, typePicture } from "@/lib/domain/group-types";
+import s from "@/components/people/account.module.css";
+import type { pastGroups } from "./history";
 
-export function Past({ group, rows, types }: {
-  group: string; rows: Pick<Workout, "id" | "date" | "type">[]; types: GroupType[];
-}) {
+type Groups = ReturnType<typeof pastGroups>;
+type Row = Groups[number]["rows"][number];
+
+function picture(row: Row) {
+  return row.photo ? "/historial/foto/" + encodeURIComponent(row.photo) : typePicture(row.type, []);
+}
+
+export function Past({ groups }: { groups: Groups }) {
   const { t, locale } = useText();
   const router = useRouter();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
-  function change(id: string, type?: string) {
-    start(async () => {
-      fail(false);
-      try {
-        if (type) await editWorkout(group, id, { type });
-        else await removeWorkout(group, id);
-        router.refresh();
-      } catch {
-        fail(true);
+  const [selection, select] = useState<{ group: string; id: string }>();
+  const [removed, mark] = useState("");
+  const [deleting, confirm] = useState(false);
+  const group = groups.find(g => g.id === selection?.group);
+  const row = group?.rows.find(w => w.id === selection?.id);
+  const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
+  const solo = s.page + " " + s.solo;
+  const error = failed && <p role="alert">{t.saveFailed}</p>;
+  if (!group || !row) return <main className={solo}>
+    <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
+    <p>{t.person.retained}</p>
+    {groups.map(g => <section key={g.id}>
+      <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>
+      {g.rows.map(w => <button key={w.id} className={s.row}
+        onClick={() => { select({ group: g.id, id: w.id }); fail(false); }}>
+        <Image unoptimized src={picture(w)} className={s.pic} width={48} height={48} alt="" />
+        <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
+      </button>)}
+      {removed === g.id && <p>{t.person.deleted}</p>}
+    </section>)}
+  </main>;
+
+  const change = (type?: string) => start(async () => {
+    fail(false);
+    try {
+      if (type) await editWorkout(group.id, row.id, { type });
+      else {
+        await removeWorkout(group.id, row.id);
+        mark(group.id);
+        confirm(false);
+        select(undefined);
       }
-    });
-  }
-  return <>
-    {failed && <p role="alert">{t.saveFailed}</p>}
-    {rows.map(({ id, date, type }) => <div key={id} className={styles.person}>
-      <label>{new Date(date + "T12:00").toLocaleDateString(locale)}
-        <select disabled={busy} value={type} onChange={e => change(id, e.target.value)}>
-          {[...new Set([type, ...types.filter(o => o.shown).map(o => o.id), "otro"])].map(value =>
-            <option key={value} value={value}>{typeName(value, types, t.types)}</option>)}
-        </select>
-      </label>
-      <button disabled={busy} className={styles.danger} onClick={() => {
-        if (window.confirm(t.person.remove + "?")) change(id);
-      }}>{t.person.remove}</button>
-    </div>)}
-  </>;
+      router.refresh();
+    } catch { fail(true); }
+  });
+
+  if (deleting) return <main className={solo}>
+    <Heading title={t.person.remove} back={() => { confirm(false); fail(false); }} />
+    <p>{t.person.confirm}</p>
+    {error}
+    <Button disabled={busy} className={s.primary} onClick={() => change()}>{t.person.remove}</Button>
+  </main>;
+  const options = new Set([...group.types.filter(o => o.shown).map(o => o.id), "otro", row.type]);
+  return <main className={s.page}>
+    <div className={s.split}>
+      <section>
+        <Heading title={group.name} back={() => select(undefined)} />
+        <p>{date(row.date)}</p>
+        {[...options].map(value => <button key={value} className={s.row} disabled={busy}
+          aria-pressed={value === row.type} onClick={() => change(value)}>
+          {typeName(value, group.types, t.types)}{value === row.type && <Check aria-hidden />}
+        </button>)}
+        <button className={s.row} disabled={busy} onClick={() => { confirm(true); fail(false); }}>{t.person.remove}</button>
+        {error}
+      </section>
+      <section><Image unoptimized src={picture(row)} className={s.cover} width={840} height={1100} alt={t.day.mine} /></section>
+    </div>
+  </main>;
 }
