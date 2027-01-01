@@ -52,22 +52,23 @@
   --photo-height: var(--day-photo-height, 150px);
   padding: 4px 0;
 }
-.row { min-height: 44px; gap: 6px; }
+.row { min-height: 44px; gap: 0 6px; flex-wrap: wrap; }
 .names {
-  flex: 1;
+  flex: 1 0 auto;
+  max-width: 100%;
   min-height: 44px;
-  min-width: 0;
   margin-left: 2px;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  white-space: nowrap;
+  gap: 0 4px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
 }
 .row small, .spent small {
-  max-width: 36%;
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow-x: auto;
   color: var(--secondary-text);
   font-size: 14px;
   font-weight: 400;
@@ -113,7 +114,7 @@
   color: var(--secondary-text);
 }
 .tile[data-private=true] b { color: var(--primary-text); font-size: 16px; }
-.stamp {
+.stamp, .fresh {
   position: absolute;
   bottom: 10px;
   left: 4px;
@@ -124,6 +125,7 @@
   font-size: 13px;
   pointer-events: none;
 }
+.fresh { top: 4px; bottom: auto; }
 .caption {
   position: absolute;
   inset: auto 0 0;
@@ -162,11 +164,9 @@
 .spent b {
   font-size: 15px;
   color: var(--primary-text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
-.spent small { margin-left: auto; }
+
 .spent > svg { flex: none; }
 .slot {
   display: grid;
