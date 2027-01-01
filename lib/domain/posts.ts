@@ -1,4 +1,4 @@
-import type { State, WorkoutType } from "./types";
+import type { Note, State, WorkoutType } from "./types";
 import { workoutsIn } from "./visibility";
 
 export type PostPhoto = {
@@ -17,17 +17,20 @@ export type Post = {
   createdAt: string;
   mine: boolean;
   photos: PostPhoto[];
+  notes: Note[];
 };
 
 export function postsIn(state: State, groupId: string, viewerId: string): Post[] {
   return workoutsIn(state, groupId)
-    .map(({ id, people, type, date, createdAt, createdBy, photos }) => ({
+    .map(({ id, people, type, date, createdAt, createdBy, photos, notes }) => ({
       id,
       people,
       type,
       date,
       createdAt,
       mine: createdBy === viewerId,
+      notes: notes.filter(note => note.by === viewerId ||
+        !photos.some(photo => photo.by === note.by && photo.once)),
       photos: photos.map((photo) => ({
         id: photo.id,
         by: photo.by,

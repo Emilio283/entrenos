@@ -7,6 +7,7 @@ export type Draft = {
   people: string[];
   once: boolean;
   photo: Blob | null;
+  note?: string;
 };
 
 export type Changes = Partial<Omit<Draft, "id">>;
@@ -21,7 +22,7 @@ type Api = {
   saveWorkout: (groupId: string, draft: Draft) => Promise<Post>;
   editWorkout: (groupId: string, postId: string, changes: Changes) => Promise<Post>;
   removeWorkout: (groupId: string, postId: string) => Promise<void>;
-  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean) => Promise<Post>;
+  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;
   rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
   openOnce: (photoId: string) => Promise<Blob>;
@@ -60,8 +61,8 @@ export const {
   removeWorkout: async (group, id) => {
     await request(workouts(group, id), "DELETE");
   },
-  joinWorkout: async (group, id, photo, once) =>
-    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once }))).json(),
+  joinWorkout: async (group, id, photo, once, note) =>
+    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note }))).json(),
   leaveWorkout: async (group, id) => {
     await request(workouts(group, id) + "?leave", "POST");
   },
