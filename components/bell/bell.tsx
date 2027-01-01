@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailUndo } from "@/components/people/email-undo";
 import Image from "next/image";
 import { Bell as BellIcon, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -69,7 +70,7 @@ export function Bell() {
     };
   }, [open, load]);
 
-  const unread = !open && list ? list.rows.filter(row => row.at > list.read).length : 0;
+  const unread = !open && list ? [...list.rows, ...list.corrections].filter(row => row.at > list.read).length : 0;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
   const me = source?.members.find(m => m.id === group.me.id);
@@ -95,7 +96,11 @@ export function Bell() {
       }}>
       <div className={styles.list}>
         {failed && <button type="button" onClick={() => load(true)}>{t.retry}</button>}
-        {list && !list.rows.length && <p>{copy.clear}</p>}
+        {list?.corrections.map(c => <div key={c.id}>
+          <span>{t.person.changed(c.by, c.who)}</span>
+          {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
+        </div>)}
+        {list && !list.corrections.length && !list.rows.length && <p>{copy.clear}</p>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);
@@ -118,7 +123,7 @@ export function Bell() {
           </button>;
         })}
       </div>
-      {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today }}>
+      {source && selected && me && <GroupProvider group={{ ...source, history: source.members, me, today: group.today }}>
         <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id, comment: selected.note?.id }}
           onClose={() => select(undefined)} />
       </GroupProvider>}

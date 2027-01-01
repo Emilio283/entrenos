@@ -1,7 +1,7 @@
 import type { Language, Theme } from "@/lib/domain/types";
 import { RequestError } from "./workouts";
 
-export async function setPreferences(changes: { language?: Language; theme?: Theme | null }): Promise<void> {
+export async function setPreferences(changes: { name?: string; group?: string; muted?: boolean; line?: string; undo?: string; language?: Language | null; theme?: Theme | null }): Promise<void> {
   const response = await fetch("/api/me/preferences", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

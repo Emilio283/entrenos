@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { endSession, getSession, startSession } from "./session";
 import { POST as local } from "@/app/api/auth/local/route";
+vi.mock("./state", () => ({ readState: async () => ({ people: [], groups: [] }) }));
+
 
 beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", randomBytes(32).toString("hex"));

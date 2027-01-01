@@ -1,5 +1,5 @@
 import { currentAccount } from "@/lib/access";
-import { administers, canCreate, createGroup } from "@/lib/domain/groups";
+import { addPeople, administers, canCreate, createGroup } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { HOME_GROUP } from "@/lib/state";
 import { write } from "./[group]/people/write";
@@ -23,5 +23,8 @@ export async function GET() {
 export function POST(request: Request) {
   const create = crypto.randomUUID();
   const person = crypto.randomUUID();
-  return write(request, (state, email, fields) => createGroup(state, email, fields.name, create, person), { create });
+  return write(request, (state, email, fields) => {
+    const next = createGroup(state, email, fields.name, create, person);
+    return fields.emails ? addPeople(next, next.groups.at(-1)!, email, fields.emails, person) : next;
+  }, { create });
 }

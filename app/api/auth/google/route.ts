@@ -1,5 +1,6 @@
 import { beginGoogle } from "@/lib/google";
-import { loginError } from "@/lib/login";
+import { currentAccount } from "@/lib/access";
+import { formOrigin, loginError } from "@/lib/login";
 
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
@@ -8,4 +9,13 @@ export async function GET(request: Request) {
   } catch (error) {
     return loginError(origin, error);
   }
+}
+
+export async function POST(request: Request) {
+  const origin = formOrigin(request);
+  const account = await currentAccount();
+  if (!origin || !account?.person) return new Response(null, { status: 403 });
+  return Response.redirect(await beginGoogle(origin, "/", {
+    id: account.person.id, email: account.email, step: "current",
+  }), 303);
 }

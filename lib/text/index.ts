@@ -1,3 +1,4 @@
+import { person } from "./person";
 import { camera } from "./camera";
 import { dashboard } from "./dashboard";
 import { day } from "./day";
@@ -11,7 +12,7 @@ import { share } from "./share";
 import { ui } from "./ui";
 
 export const text = {
-  es: {
+  es: { person: person.es,
     ...es,
     ui: ui.es,
     post: post.es,
@@ -23,7 +24,7 @@ export const text = {
     share: share.es,
     responses: responses.es,
   },
-  en: {
+  en: { person: person.en,
     ...en,
     ui: ui.en,
     post: post.en,

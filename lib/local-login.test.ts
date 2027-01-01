@@ -1,9 +1,11 @@
 import "./testing/cookies";
+import { assignEmail } from "./domain/people";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/local/route";
+import { POST as confirm } from "@/app/api/me/confirm/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { requireMember } from "./access";
 import { getSession } from "./session";
@@ -42,7 +44,12 @@ test("local login marks first entry and the same cookie loses access after remov
   }));
   const response = await login(request(address));
   expect(response.headers.get("location")).toBe(origin + "/");
-  expect((await readState()).people[0].joined).toBe(true);
+  const pending = (await readState()).people[0];
+  expect(pending.joined).toBe(false);
+  expect(await getSession()).toBeNull();
+  await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
+    body: new URLSearchParams({ id: pending.id, name: "Alex", returnTo: "/" }) }));
+  expect((await readState()).people[0]).toMatchObject({ name: "Alex", joined: true });
   await expect(requireMember(HOME_GROUP, "route")).resolves.toMatchObject({ me: { joined: true } });
   await updateState((state) => ({
     ...state,
@@ -58,4 +65,32 @@ test("local login refuses other addresses and origins", async () => {
   expect((await login(request("unlisted@example.test"))).status).toBe(403);
   expect((await login(request(address, "https://outside.test"))).status).toBe(403);
   expect(await getSession()).toBeNull();
+});
+
+test("declining an unconfirmed history frees the address and preserves the author", async () => {
+  const state = await updateState(s => ({ ...s,
+    people: s.people.map((p,i) => i ? p : { ...p, email: address }),
+  }));
+  await login(request(address));
+  await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
+    body: new URLSearchParams({ id: state.people[0].id, reject: "1" }) }));
+  const after = await readState();
+  expect(after.people[0]).toMatchObject({ id: state.people[0].id, joined: false, email: null });
+  expect(after.groups).toEqual(state.groups);
+  expect(await getSession()).toBeNull();
+});
+
+test("correcting and then restoring an address still requires a fresh sign-in", async () => {
+  const state = await updateState(s => ({ ...s,
+    people: s.people.map((p,i) => i ? p : { ...p, name: "Ana", joined: true, email: address }),
+  }));
+  const id = state.people[0].id;
+  await login(request(address));
+  expect(await getSession()).toEqual({ email: address });
+  await updateState(s => assignEmail(s, id, "sample-1@example.test"));
+  expect(await getSession()).toBeNull();
+  await updateState(s => assignEmail(s, id, address));
+  expect(await getSession()).toBeNull();
+  await login(request(address));
+  expect(await getSession()).toEqual({ email: address });
 });

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { useFailure } from "@/components/log/photo";
+import { PostingError, useFailure } from "@/components/log/photo";
 import { Writing } from "@/components/log/writing";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -34,7 +34,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
     fail("");
     try {
       const photo = await shrink(selection.file);
-      const result = await joinWorkout(id, post.id, photo, once, note);
+      const result = await joinWorkout(id, post.id, photo, once, note, me.id);
       const added = result.photos.find(item => item.by === me.id);
       if (added) onAdded?.(added.id);
       select(undefined);
@@ -61,13 +61,13 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
           }} />
       </label>
       <Sheet kind="bottom" open={!!selection} title={t.day.add} onClose={() => !busy && select(undefined)}>
-        {selection && <Image unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
+        {selection && <Image data-draft={me.id} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <Writing value={note} change={write} disabled={busy}/>
         <label className={styles.once}>
           <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
           {t.post.once}
         </label>
-        {error && <p role="alert">{error}</p>}
+        <PostingError error={error} />
         <Button disabled={busy} onClick={save}>{t.save}</Button>
       </Sheet>
     </>

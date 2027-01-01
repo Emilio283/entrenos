@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import type { State } from "@/lib/domain/types";
-import { groupsOf } from "@/lib/domain/visibility";
+import { currentMembers, groupsOf } from "@/lib/domain/visibility";
 import { readState, updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 
@@ -11,8 +11,8 @@ const limit = 1024 * 1024;
 
 export function canRead(state: State, viewer: string, url: string) {
   const owner = state.people.find(p => p.photo === url);
-  return !!owner && state.groups.some(({people}) =>
-    people.some(p => p.id === viewer) && people.some(p => p.id === owner.id));
+  return !!owner && state.groups.some(group =>
+    currentMembers(group).some(p => p.id === viewer) && currentMembers(group).some(p => p.id === owner.id));
 }
 
 export async function readBytes(source: Request | Response) {
@@ -48,7 +48,7 @@ export async function jpeg(input: Buffer, google = false) {
 
 export class Forbidden extends Error {}
 
-export async function changePhoto(email: string, id: string, bytes: ArrayBuffer | null, group: string | null) {
+export async function changePhoto(email: string, id: string, bytes: ArrayBuffer | null, group: string | null, confirmed = false) {
   const key = crypto.randomUUID();
   const photo = bytes ? prefix + key : null;
   let previous: string | null = null;
@@ -58,7 +58,7 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
       const owner = state.people.find(p => p.id === id);
       const groups = groupsOf(state,email);
       if (!owner || owner.email?.toLowerCase() !== email || !groups.length ||
-        (group === null ? owner.joined || owner.photo : !groups.some(g => g.id === group))) throw new Forbidden();
+        (group === null ? (!confirmed && owner.joined) || owner.photo : !groups.some(g => g.id === group))) throw new Forbidden();
       previous = owner.photo;
       return { ...state, people: state.people.map(p => p === owner ? { ...p, photo } : p) };
     });
@@ -74,18 +74,19 @@ async function discard(url: string | null) {
   if (url?.startsWith(prefix)) await deletePhoto(pathFor(url.slice(prefix.length)));
 }
 
-export async function copyGooglePhoto(email: string, picture: string) {
+export async function copyGooglePhoto(email: string, picture: string, confirmedId?: string) {
   try {
     const url = new URL(picture);
     if (url.origin !== "https://lh3.googleusercontent.com" || url.username || url.password) return;
     const state = await readState();
     const owner = state.people.find(p => p.email?.toLowerCase() === email);
-    if (!owner || owner.joined || owner.photo || !groupsOf(state,email).length) return;
+    const confirmed = confirmedId !== undefined && owner?.id === confirmedId;
+    if (!owner || (!confirmed && owner.joined) || owner.photo || !groupsOf(state,email).length) return;
     const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(3000) });
     if (!response.ok) return;
     const input = await readBytes(response);
     const bytes = input && await jpeg(input,true);
-    if (bytes) await changePhoto(email,owner.id,bytes,null);
+    if (bytes) await changePhoto(email,owner.id,bytes,null,confirmed);
   } catch {
     return;
   }

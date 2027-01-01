@@ -27,7 +27,7 @@ function image() {
 
 async function signIn() {
   const { people: [a,b] } = await updateState(s => ({
-    ...s, people: s.people.map(p => ({ ...p, email: p.id })),
+    ...s, people: s.people.map(p => ({ ...p, email: p.id, name: p.id })),
   }));
   await startSession(a.id);
   return { a, b };
@@ -195,4 +195,46 @@ test("workout writes record tags, skip self-joins and clean up removed shares", 
   await startSession(a.id);
   expect((await run("remove")).ok).toBe(true);
   expect((await readState()).responses).toEqual([]);
+});
+test("a former author can edit and delete their own workout without group access", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "edit" | "save" | "remove", fields = {}) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "history", type: "gym", ...fields }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "history");
+  };
+  expect((await submit("save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(group => ({ ...group,
+    people: group.people.map(person => person.id === a.id ? { ...person, left: true } : person),
+  })) }));
+  expect((await submit("save")).status).toBe(403);
+  expect((await submit("edit", { add: [b.id] })).ok).toBe(false);
+  expect((await submit("edit", { type: "cardio" })).ok).toBe(true);
+  expect((await readState()).workouts[0].type).toBe("cardio");
+  await startSession(b.id);
+  expect((await submit("edit", { add: [a.id] })).ok).toBe(false);
+  await startSession(a.id);
+  expect((await submit("remove")).ok).toBe(true);
+  expect((await readState()).workouts).toEqual([]);
+});
+
+test("a former author removing participation keeps their partner's workout", async () => {
+  const { a, b } = await signIn();
+  const body = new FormData();
+  body.set("data", JSON.stringify({ id: "shared", type: "gym", people: [b.id], note: "mine" }));
+  const request = new Request("https://example.test", { method: "POST", body });
+  expect((await mutate(request, "entrenos", "save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g,
+    people: g.people.map(p => p.id === a.id ? { ...p, left: true } : p),
+  })) }));
+  expect((await mutate(request, "entrenos", "remove", "shared")).ok).toBe(true);
+  expect((await readState()).workouts).toMatchObject([{ people: [b.id], notes: [] }]);
+});
+
+test("resuming a draft under another account cannot post it", async () => {
+  const { a, b } = await signIn();
+  await startSession(b.id);
+  const request = new Request("https://example.test", { method: "POST", headers: { "X-Author": a.id } });
+  expect((await mutate(request, "entrenos", "save")).status).toBe(401);
+  expect((await readState()).workouts).toHaveLength(0);
 });

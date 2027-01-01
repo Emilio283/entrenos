@@ -1,7 +1,8 @@
+import { canUndoEmail } from "@/lib/domain/people";
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
 import type { Member, State } from "./types";
-import { groupsOf, membersOf, workoutsIn } from "./visibility";
+import { groupsOf, historyOf, membersOf, workoutsIn } from "./visibility";
 
 export const kinds = ["heart", "fire", "strong", "clap", "laugh"] as const;
 export type Kind = typeof kinds[number];
@@ -126,7 +127,20 @@ export function inbox(state: State, email: string, me: string) {
     return { id, name, members, types: typesIn(state, group) };
   });
   const person = state.people.find(p => p.id === me);
-  return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read: person?.bellReadAt ?? "" };
+  const corrections = state.people.flatMap(p => {
+    const c = p.correction;
+    if (!c) return [];
+    const group = state.groups.find(g => g.id === c.group);
+    const members = groups.find(g => g.id === c.group)?.members;
+    const target = members?.find(m => m.id === p.id);
+    if (!group || !target || (p.id !== me && !group.admins.includes(me))) return [];
+    const actor = historyOf(state, group.id).find(m => m.id === c.by);
+    if (!actor) return [];
+    const by = actor.name;
+    return [{ id: c.id, at: c.at, by, who: target.name, mine: me === p.id,
+      undo: canUndoEmail(c.at) }];
+  });
+  return { corrections, rows: rows.filter(row => !person?.muted?.includes(row.group)).sort((a, b) => b.at.localeCompare(a.at)), groups, read: person?.bellReadAt ?? "" };
 }
 
 export function syncResponses(before: State, after: State, actor: string, at: string): State {

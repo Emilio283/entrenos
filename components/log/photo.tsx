@@ -48,6 +48,12 @@ export function useFailure() {
   };
 }
 
+export function PostingError({ error }: { error: string }) {
+  const { t } = useText();
+  return error && <p role="alert">{error === t.login
+    ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</p>;
+}
+
 export function Photo({ file, photo, url: fallback }: {
   file?: Blob | null; photo?: PostPhoto; url?: string;
 }) {

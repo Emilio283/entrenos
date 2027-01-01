@@ -5,7 +5,7 @@ function decode(part: string) {
   return JSON.parse(Buffer.from(part, "base64url").toString());
 }
 
-export async function verifiedEmail(token: string, clientId: string, nonce: string): Promise<string> {
+export async function verifiedIdentity(token: string, clientId: string, nonce: string) {
   const [header, payload, signature, extra] = token.split(".");
   if (!signature || extra !== undefined) throw new Error("Invalid token");
   const { alg, kid } = decode(header);
@@ -37,5 +37,10 @@ export async function verifiedEmail(token: string, clientId: string, nonce: stri
     claims.email_verified !== true ||
     typeof claims.email !== "string" || !/^[^\s@]+@[^\s@]+$/.test(claims.email)
   ) throw new Error("Invalid identity");
-  return claims.email.toLowerCase();
+  return {
+    email: String(claims.email).toLowerCase(),
+    name: typeof claims.name === "string" ? claims.name.slice(0, 40) : undefined,
+    picture: typeof claims.picture === "string" && claims.picture.startsWith("https://lh3.googleusercontent.com/")
+      ? claims.picture.slice(0, 512) : undefined,
+  };
 }

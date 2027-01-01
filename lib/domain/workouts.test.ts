@@ -149,7 +149,7 @@ test("a group projection hides outsiders even in metadata", () => {
   expect(workoutsIn({ people: profiles, groups, workouts: [elsewhere] }, "home")).toEqual([]);
 });
 
-test("assigning an existing address unifies references and keeps each local name", () => {
+test("even a legacy profile cannot absorb another account", () => {
   const second = {
     ...workout,
     id: "two",
@@ -166,17 +166,6 @@ test("assigning an existing address unifies references and keeps each local name
     ],
     workouts: [workout, second],
   };
-  const merged = assignEmail(state, "a", "BEE@example.test");
-  expect(merged.people).toHaveLength(profiles.length - 1);
-  expect(merged.people.some((person) => person.id === "b")).toBe(false);
-  expect(merged.people[0]).toEqual({ ...profiles[1], id: "a" });
-  expect(merged.groups[1].people).toEqual([{ id: "a", name: "B" }]);
-  const memberships = groupsOf(merged, "Bee@example.test");
-  expect(memberships.map((group) => group.people[0].name)).toEqual(["A", "B"]);
-  expect(merged.workouts.map((workout) => workout.people)).toEqual([["a"], ["a"]]);
-  expect(merged.workouts[1]).toMatchObject({
-    createdBy: "a",
-    shares: [{ ...other, by: "a" }],
-    photos: [{ ...photo, seenBy: ["a"] }],
-  });
+  expect(() => assignEmail(state, "a", "BEE@example.test")).toThrow("Email belongs to someone else");
+  expect(state.workouts).toEqual([workout, second]);
 });

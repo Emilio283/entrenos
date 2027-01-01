@@ -30,7 +30,7 @@ async function Content({ params }: Props) {
   const members = membersOf(state, id);
   const posts = postsIn(state, id, me.id).filter(item => item.id === post);
   return (
-    <GroupProvider group={{ id, name: group.name, me, members, types: typesIn(state, group), today: await today() }}>
+    <GroupProvider group={{ id, name: group.name, me, members, history: members, types: typesIn(state, group), today: await today() }}>
       <LinkedPost post={posts[0]} />
     </GroupProvider>
   );

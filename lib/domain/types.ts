@@ -8,6 +8,10 @@ export type Language = "es" | "en";
 export type Theme = "light" | "dark";
 
 export type Person = {
+  version?: string;
+  name?: string;
+  muted?: string[];
+  correction?: { id: string; group: string; by: string; old: string; at: string };
   bellReadAt?: string;
   id: string;
   email: string | null;
@@ -34,12 +38,14 @@ export type GroupType = {
 export type Group = {
   id: string;
   name: string;
+  deleted?: true;
   admins: string[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; left?: true }[];
   types: GroupType[];
 };
 
 export type Member = {
+  left?: true;
   id: string;
   name: string;
   photo: string | null;

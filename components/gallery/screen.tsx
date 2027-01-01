@@ -36,8 +36,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
       }} />
       {member ? heading : <Link href={`/g/${id}/hoy`}>{t.today}</Link>}
     </div>
-    {member && year && <Profile member={member} posts={posts} year={year} />}
-    {children}
+    {member && year && <Profile member={member} posts={posts} year={year}>{children}</Profile>}
     <Year posts={posts} member={member} year={year} />
     <Album posts={posts} profile={member?.id} />
   </main>;

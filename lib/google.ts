@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { signedCookie } from "./signed-cookie";
-import { verifiedEmail } from "./google-token";
+import { verifiedIdentity } from "./google-token";
 
+type Change = { id: string; email: string; step: "current" | "new" };
 type Login = {
+  change?: Change;
   state: string;
   nonce: string;
   verifier: string;
@@ -31,10 +33,10 @@ function credentials() {
 
 const random = () => randomBytes(32).toString("base64url");
 
-export async function beginGoogle(origin: string, path: string | null) {
+export async function beginGoogle(origin: string, path: string | null, change?: Change) {
   const { client_id } = credentials();
   const login = {
-    state: random(),
+    change, state: random(),
     nonce: random(),
     verifier: random(),
     redirect: origin + "/api/auth/callback",
@@ -46,7 +48,7 @@ export async function beginGoogle(origin: string, path: string | null) {
     client_id,
     redirect_uri: login.redirect,
     response_type: "code",
-    scope: "openid email",
+    scope: "openid email profile",
     prompt: "select_account",
     state: login.state,
     nonce: login.nonce,
@@ -81,6 +83,6 @@ export async function finishGoogle(callback: URL) {
   });
   if (!response.ok) throw new Error("Code exchange failed");
   const token = await response.json();
-  const email = await verifiedEmail(token.id_token, client.client_id, login.nonce);
-  return { email, path: login.path };
+  const profile = await verifiedIdentity(token.id_token, client.client_id, login.nonce);
+  return { ...profile, path: login.path, change: login.change };
 }

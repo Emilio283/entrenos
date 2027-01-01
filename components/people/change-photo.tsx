@@ -83,6 +83,7 @@ function Editor({ busy, saving, close }: Props) {
     const next = input.files?.[0];
     if (!next) return;
     input.value = "";
+    if (next.size > 10 * 1024 * 1024) return report(t.camera.large);
     load(undefined);
     pick(next);
     report("");

@@ -15,7 +15,7 @@ import type { Post } from "@/lib/domain/posts";
 import { editWorkout, joinWorkout, removeWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, missingCompanions } from "./rules";
 import { shrink } from "@/lib/client/image";
-import { Photo, useFailure } from "./photo";
+import { Photo, PostingError, useFailure } from "./photo";
 import { Writing } from "./writing";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
@@ -69,9 +69,9 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   function submit(next: Draft, target?: Post) {
     return run(async () => {
       const saved = target
-        ? await joinWorkout(id, target.id, next.photo, next.once, next.note)
-        : post ? await editWorkout(id, post.id, changes(post, me.id, next))
-          : await saveWorkout(id, next);
+        ? await joinWorkout(id, target.id, next.photo, next.once, next.note, me.id)
+        : post ? await editWorkout(id, post.id, changes(post, me.id, next), me.id)
+          : await saveWorkout(id, next, me.id);
       onSaved(saved, next.photo);
     });
   }
@@ -83,7 +83,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     else onBack(draft);
   }
 
-  return <fieldset className={s.editor} disabled={busy} aria-busy={busy}>
+  return <fieldset data-draft={me.id} className={s.editor} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       <b>{name}</b>
@@ -93,12 +93,12 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <div className={s.preview}><Photo photo={original}/></div>
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       <Button onClick={() => run(async () => {
-        onSaved(await editWorkout(id, post.id, { note: draft.note ?? "" }), null);
+        onSaved(await editWorkout(id, post.id, { note: draft.note ?? "" }, me.id), null);
       })}>{t.save}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
       <Button onClick={() => run(async () => {
-        await removeWorkout(id, post.id);
+        await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
@@ -132,6 +132,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <Button onClick={() => submit(draft)}>{t.save}</Button>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    {error && <p role="alert">{error}</p>}
+    <PostingError error={error} />
   </fieldset>;
 }

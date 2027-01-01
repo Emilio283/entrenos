@@ -1,0 +1,28 @@
+export const person = {
+  es: {
+    settings: "Ajustes", name: "Tu nombre", enter: "Entrar", saved: "Guardado", alerts: "Avisos",
+    line: "Tu frase de WhatsApp", change: "Cambiar correo", past: "Mis entrenos anteriores",
+    verify: "Verificá primero tu cuenta actual de Google y después la nueva.",
+    anotherGroup: "Está en otro grupo. Tiene que cambiarlo desde su cuenta.",
+    isAdmin: "Es admin. Tiene que cambiarlo desde su cuenta.",
+    taken: "Ese correo ya es de otra persona.", remove: "Borrar mi participación",
+    welcome: (group: string) => "Estás en " + group,
+    history: (n: number) => n === 1 ? "Este entreno es tuyo" : "Estos " + n.toLocaleString("es") + " entrenos son tuyos",
+    wrong: (name: string) => "No soy " + name,
+    changed: (by: string, who: string) => by + " cambió el correo de " + who,
+    resume: "Volvé a entrar con la misma cuenta y regresá acá para publicar.",
+  },
+  en: {
+    settings: "Settings", name: "Your name", enter: "Continue", saved: "Saved", alerts: "Notifications",
+    line: "Your WhatsApp line", change: "Change email", past: "My past workouts",
+    verify: "Verify your current Google account first, then the new one.",
+    anotherGroup: "They’re in another group. They need to change it in their account.",
+    isAdmin: "Admins need to change their own email.",
+    taken: "That email belongs to someone else.", remove: "Remove my participation",
+    welcome: (group: string) => "You’re in " + group,
+    history: (n: number) => n === 1 ? "This workout is yours" : "These " + n.toLocaleString("en") + " workouts are yours",
+    wrong: (name: string) => "I’m not " + name,
+    changed: (by: string, who: string) => by + " changed the email for " + who,
+    resume: "Sign in with the same account and come back here to post.",
+  },
+};

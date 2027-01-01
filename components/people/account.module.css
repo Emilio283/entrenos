@@ -1,9 +1,4 @@
-.account {
-  margin-top: 32px;
-  padding-top: 12px;
-  border-top: 1px solid var(--divider);
-}
-.account label, .account footer {
+.account header, .account label, .account footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -22,3 +17,30 @@
 }
 .account footer svg { stroke-width: 1.75; }
 .account p { color: var(--error); }
+.account {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin: auto;
+  color: var(--primary-text);
+  font-family: var(--font-archivo), sans-serif;
+}
+.account label { min-height: 60px; border-bottom: 1px solid var(--divider); }
+.account input, .account select {
+  min-width: 0;
+  max-width: 58%;
+  font: inherit;
+  text-align: end;
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+.account a, .account form button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: inherit;
+}
+.account h2 { margin: 16px 0 0; font-size: 18px; }
+.account small { color: var(--secondary-text); }
