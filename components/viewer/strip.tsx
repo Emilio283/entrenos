@@ -7,12 +7,14 @@ import { IconButton } from "@/components/ui/icon-button";
 import { joinWorkout, photoUrl } from "@/lib/client/workouts";
 import { shrink } from "@/lib/client/image";
 import type { Post } from "@/lib/domain/posts";
+import { viewerPeople } from "./story";
 import styles from "./viewer.module.css";
 
 type Props = { post: Post; active?: string; choose: (photo: string) => void };
 
 export function Strip({ post, active, choose }: Props) {
-  const { me, members, id } = useGroup();
+  const group = useGroup();
+  const { me, id } = group;
   const { t } = useText();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ export function Strip({ post, active, choose }: Props) {
     <div className={styles.strip}>
       {post.photos.map(p => (
         <button key={p.id} type="button" aria-current={active === p.id} onClick={() => choose(p.id)}
-          aria-label={t.post.photo(members.find(m => m.id === p.by)?.name ?? "")}>
+          aria-label={t.post.photo(viewerPeople(group, [p.by])[0]?.name ?? "")}>
           {p.once ? <EyeOff size={22} strokeWidth={1.75} aria-hidden /> :
             <picture><img alt="" src={photoUrl(p.id)} /></picture>}
         </button>

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import Image from "next/image";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
@@ -12,12 +13,13 @@ import type { WorkoutType } from "@/lib/domain/types";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, choose, replace, photo, locked, original }: {
+export function Picker({ draft, update, choose, replace, photo, locked, original, onRemove }: {
   draft: Draft;
   update: (draft: Draft) => void;
   choose: (type: WorkoutType) => void;
   replace: (file: File) => void;
   photo?: PostPhoto;
+  onRemove?: () => void;
   locked: boolean;
   original?: WorkoutType;
 }) {
@@ -29,10 +31,13 @@ export function Picker({ draft, update, choose, replace, photo, locked, original
   const others = members.filter(person => person.id !== me.id);
   const { people } = draft;
   return <>
-    <button className={s.preview} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
-      <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
-      {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
-    </button>
+    <div className={s.preview}>
+      <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
+        <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
+        {!photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
+      </button>
+      {onRemove && <IconButton className={s.remove} label={t.camera.removePhoto} icon={X} onClick={onRemove}/>}
+    </div>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = "";
