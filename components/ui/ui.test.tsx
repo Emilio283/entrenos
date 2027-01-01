@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Faces } from "./faces";
 import { Menu, menuIndex } from "./menu";
 import { Button } from "./button";
-import { FlipNumber } from "./flip-number";
+import { changedDigits, FlipNumber } from "./flip-number";
 
 describe("shared controls", () => {
   it("hides empty menus and face stacks", () => {
@@ -40,4 +40,13 @@ describe("shared controls", () => {
     expect(render(<Button type="submit" />)).toContain('type="submit"');
     expect(render(<FlipNumber value={12345} />)).toContain("12,345");
   });
+});
+
+it("flips only changed places on an increment, including a carry", () => {
+  expect(changedDigits(122, 122)).toEqual([]);
+  expect(changedDigits(122, 123)).toEqual([0]);
+  expect(changedDigits(199, 200)).toEqual([0, 1, 2]);
+  expect(changedDigits(9, 10)).toEqual([0, 1]);
+  expect(changedDigits(10, 9)).toEqual([]);
+  expect(render(<FlipNumber value={122} tiles />)).not.toContain("data-flip");
 });
