@@ -42,7 +42,7 @@ const group: Group = {
   id: "home",
   name: "Home",
   people,
-  adminEmail: null,
+  admins: [],
   types: [],
 };
 const all = [workout];
