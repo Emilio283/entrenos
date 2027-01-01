@@ -15,7 +15,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   const root = "/g/" + encodeURIComponent(id);
   const rows = annualRanking(members, posts, today.slice(0, 4));
   const links = rows.map(({ person, count }) => (
-    <Link key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}
+    <Link data-press="" key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}
       aria-label={[person.name, count.toLocaleString(locale)].join(", ")}>
       <Avatar person={person} size={30}/><b>{count.toLocaleString(locale)}</b>
     </Link>
@@ -23,11 +23,11 @@ export function Navigation({ posts }: { posts: Post[] }) {
   const others = links.filter(link => link.key !== me.id);
   return <>
     <GroupHeader>
-      <Link className={s.link} href={root + "/hoy"}>{t.today}</Link>
-      <Link className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
+      <Bell />
+      <Link data-press="" className={s.link} href={root + "/hoy"}>{t.today}</Link>
+      <Link data-press="" className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
-      <Bell />
     </GroupHeader>
     <nav className={s.row} aria-label={t.standings}>
       {links.find(link => link.key === me.id)}
