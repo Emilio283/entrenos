@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 function signature(name: string, payload: string) {
@@ -35,6 +36,7 @@ export function signedCookie<T>(purpose: string, maxAge: number) {
       const received = Buffer.from(mac);
       if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
       const { value, expires } = JSON.parse(Buffer.from(payload, "base64url").toString());
+      await io();
       return expires > Date.now() ? value : null;
     },
     async clear() {
