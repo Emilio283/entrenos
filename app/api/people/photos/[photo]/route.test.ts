@@ -10,7 +10,8 @@ vi.mock("@/lib/session", () => ({
   identity: async () => viewer ? { state, email: viewer + "@example.test" } : null,
 }));
 vi.mock("@/lib/access", () => ({
-  currentAccount: async () => viewer && viewer !== "invited"
+  bootstrapAdmin: (group: string, email: string) => group === "one" && email === "creator@example.test",
+  currentAccount: async () => viewer && state.people.find(p => p.id === viewer)?.joined !== false
     ? { state, email: viewer + "@example.test", person: state.people.find(p => p.id === viewer) } : null,
 }));
 
@@ -61,4 +62,36 @@ test("missing, anonymous, outside and invitation-only requests all get the same 
 test("replacing a bundled portrait revokes its URL", async () => {
   state.people[0].photo = "/api/people/photos/new";
   expect((await get(PEOPLE[0].id)).status).toBe(404);
+});
+
+test("a linked person who has not entered yet sees only their own original", async () => {
+  viewer = PEOPLE[0].id;
+  state.people[0].joined = false;
+  const own = await get(PEOPLE[0].id);
+  expect(own.status).toBe(200);
+  await own.body?.cancel();
+  expect((await get(PEOPLE[1].id)).status).toBe(404);
+});
+
+test("the creator sees the originals while setting up the group, and no longer once it has another admin", async () => {
+  viewer = "creator";
+  for (const { id } of PEOPLE) {
+    const result = await get(id);
+    expect(result.status).toBe(200);
+    await result.body?.cancel();
+  }
+  viewer = "stranger";
+  expect((await get(PEOPLE[0].id)).status).toBe(404);
+  viewer = "creator";
+  state.groups[0].admins = ["member"];
+  expect((await get(PEOPLE[0].id)).status).toBe(404);
+});
+
+test("who left stays visible to the group, but no longer sees the others", async () => {
+  state.groups[0].people[0].left = true;
+  const result = await get(PEOPLE[0].id);
+  expect(result.status).toBe(200);
+  await result.body?.cancel();
+  viewer = PEOPLE[0].id;
+  expect((await get(PEOPLE[1].id)).status).toBe(404);
 });
