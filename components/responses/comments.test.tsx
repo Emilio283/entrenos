@@ -106,36 +106,37 @@ test("a failed delete leaves the error to its confirmation unless the thread nee
   }
 });
 
-test("feed and viewer reserve the first count and show at most three ranked kinds with an accessible total", () => {
+test("feed and viewer show at most three ranked kinds with an accessible total, and only the feed has a heart button", () => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
-  const cases: [Kind | null, Kind[], string][] = [
+  const cases: [Kind | null, Kind[], string, string?][] = [
     [null, [], ""],
     ["heart", [], "❤️1"],
-    [null, ["heart"], "1"],
+    [null, ["heart"], "1", "❤️1"],
     [null, ["fire"], "🔥1"],
     ["heart", ["heart", "heart"], "❤️3"],
     ["heart", ["clap", "fire", "fire"], "❤️1🔥2👏1"],
     ["fire", ["heart", "fire", "heart", "heart"], "🔥2❤️3"],
-    [null, ["laugh", "clap", "fire", "clap", "fire", "fire"], "🔥3👏2"],
+    [null, ["laugh", "clap", "fire", "clap", "fire", "fire"], "🔥3👏2", "🔥3👏2😂1"],
     ["laugh", ["heart", "clap", "fire", "clap", "fire", "fire", "strong"], "😂1🔥3👏2"],
     ["heart", [...Array(11).fill("heart"), ...Array(14).fill("fire"), ...Array(10).fill("clap")], "❤️12🔥14👏10"],
   ];
   const read = vi.spyOn(threads, "useThread");
   try {
-    for (const [mine, others, expected] of cases) {
+    for (const [mine, others, expected, viewer = expected] of cases) {
       const reactions = others.map((kind, i) => ({ kind, by: String(i), at: "" }));
       if (mine) reactions.push({ kind: mine, by: me.id, at: "" });
       read.mockReturnValue({ key: "p", data: { count: 12, comments: [], reactions },
         failed: undefined, pending: false, retry: vi.fn(), write: async () => true });
       for (const full of [false, true]) {
         const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} /></GroupProvider>);
-        const [heart, names] = html.match(/<button[^>]*>.*?<\/button>/g)!;
-        expect(heart.includes("lucide-heart")).toBe(!mine);
-        expect((heart + names).replace(/<[^>]*>/g, "")).toBe(expected);
+        const buttons = html.match(/<button[^>]*>.*?<\/button>/g)!;
+        const names = buttons[full ? 0 : 1];
+        expect(html.includes("lucide-heart")).toBe(!full && !mine);
+        expect((full ? names : buttons[0] + names).replace(/<[^>]*>/g, "")).toBe(full ? viewer : expected);
         expect(names).toContain("aria-controls=");
         expect(names).toMatch(new RegExp('(Ver reacciones|View reactions), ' + reactions.length + '"'));
         expect(names.includes("disabled")).toBe(!reactions.length);
-        expect(names).toMatch(/<b class="[^"]+">\d*<\/b>/);
+        if (!full) expect(names).toMatch(/<b class="[^"]+">\d*<\/b>/);
       }
     }
   } finally {

@@ -45,11 +45,11 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const choice = useChoice(key);
   const reactions = optimistic(data?.reactions ?? [], me.id, unlocked ? choice : undefined);
   const mine = reactions.find(r => r.by === me.id)?.kind;
-  const primary = unlocked ? mine ?? "heart" : undefined;
+  const primary = !full && unlocked ? mine ?? "heart" : undefined;
   const counts = new Map<Kind, number>();
   for (const { kind } of reactions) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const others = [...counts].filter(([kind]) => kind !== primary)
-    .sort((a, b) => b[1] - a[1]).slice(0, primary ? 2 : 3);
+    .sort((a, b) => Number(b[0] === mine) - Number(a[0] === mine) || b[1] - a[1]).slice(0, primary ? 2 : 3);
   const voters = panel === "voters" && !!reactions.length;
   if (panel === "voters" && !voters) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
@@ -68,7 +68,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>
-      {unlocked && <button type="button" data-press="" className={styles.heart}
+      {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
         aria-pressed={!!mine} disabled={loading} onClick={() => react(mine ?? "heart")}>
         <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
