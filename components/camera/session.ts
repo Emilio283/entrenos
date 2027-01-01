@@ -11,6 +11,34 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
   let generation = 0;
   let mode: Mode = "first";
   let enabled = false;
+  let frozen: HTMLCanvasElement | undefined;
+
+  function clearFrame() {
+    if (!frozen) return;
+    frozen.remove();
+    frozen.width = 0;
+    frozen = undefined;
+  }
+
+  function freeze() {
+    if (!video.videoWidth || typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    try {
+      context.drawImage(video, 0, 0);
+    } catch {
+      return;
+    }
+    canvas.style.transform = video.style.transform;
+    canvas.onanimationend = canvas.onanimationcancel = () => {
+      if (frozen === canvas) clearFrame();
+    };
+    frozen = canvas;
+    video.after(canvas);
+  }
 
   function show(next: Mode) {
     mode = next;
@@ -24,18 +52,23 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
     video.srcObject = null;
   }
 
-  function stop() {
+  function stop(switching = false) {
     generation++;
+    clearFrame();
+    if (switching) freeze();
     detach();
   }
 
   async function start(action: "resume" | "enable" | "switch" = "resume") {
     const switching = action === "switch";
     enabled ||= action === "enable";
-    stop();
+    stop(switching);
     const current = generation;
     const devices = navigator.mediaDevices;
-    if (!devices?.getUserMedia) return show("blocked");
+    if (!devices?.getUserMedia) {
+      clearFrame();
+      return show("blocked");
+    }
     if (!enabled) {
       const permission = await navigator.permissions?.query({ name: "camera" }).catch(() => undefined);
       if (current !== generation) return;
@@ -59,7 +92,10 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
         video.style.transform = facing === "user" ? "scaleX(-1)" : "";
         video.hidden = false;
         enabled = true;
-        if (switching) return show("multiple");
+        if (switching) {
+          if (frozen) frozen.dataset.fading = "";
+          return show("multiple");
+        }
         show("live");
       } catch {
         if (current !== generation) return;
@@ -72,6 +108,7 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
       } catch {}
       return;
     }
+    clearFrame();
     show("blocked");
   }
 

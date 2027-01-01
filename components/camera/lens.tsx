@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { CameraOff, Image, SwitchCamera } from "lucide-react";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
@@ -61,40 +61,41 @@ export function Lens({ onPhoto, busy, children }: {
       <div className={s.frame}><i/><i/><i/><i/></div>
       {mode === "first" && !busy && <Button className={s.enable} kind="quiet" onClick={shoot}>{c.enable}</Button>}
       {mode === "blocked" && <p>{c.blocked}</p>}
+      <div className={s.corners}>
+        {children}
+        <button className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
+          <CameraOff size={18} strokeWidth={1.75} aria-hidden/>
+          {c.none}
+        </button>
+      </div>
     </div>
     <div className={s.controls}>
-      {children}
       <CameraControls mode={mode} busy={busy} shoot={shoot}
-        switchCamera={() => session.current?.switchCamera()} upload={() => upload.current?.click()}
-        none={() => onPhoto(async () => null)}/>
+        switchCamera={() => session.current?.switchCamera()} upload={() => upload.current?.click()}/>
       <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
       <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>
     </div>
   </>;
 }
 
-export function CameraControls({ mode, busy, shoot, switchCamera, upload, none }: {
+export function CameraControls({ mode, busy, shoot, switchCamera, upload }: {
   mode: Mode;
   busy: boolean;
   shoot: () => void;
   switchCamera: () => void;
   upload: () => void;
-  none: () => void;
 }) {
   const { t: { camera: c } } = useText();
   const switching = mode === "switching";
+  const [turns, turn] = useState(0);
   return <>
+    <IconButton className={s.round} label={c.choose} icon={Image} disabled={busy} onClick={upload}/>
     <button className={s.shutter} disabled={busy || switching || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
-    <div>
-      <span>
-        <IconButton label={c.upload} icon={Image} disabled={busy} onClick={upload}/>
-        {(mode === "multiple" || switching) && <IconButton label={c.switchCamera} icon={SwitchCamera}
-          aria-disabled={busy || switching} onClick={busy || switching ? undefined : switchCamera}/>}
-      </span>
-      <button className={s.none} disabled={busy} onClick={none}>
-        <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
-        {c.none}
-      </button>
-    </div>
+    {(mode === "multiple" || switching) && <IconButton className={s.round} label={c.switchCamera} icon={SwitchCamera}
+      style={{ "--rotation": turns * 180 + "deg" } as CSSProperties}
+      aria-disabled={busy || switching} onClick={busy || switching ? undefined : () => {
+        turn(value => value + 1);
+        switchCamera();
+      }}/>}
   </>;
 }
