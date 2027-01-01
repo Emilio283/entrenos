@@ -13,7 +13,6 @@ import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import { useDates } from "./date";
 import { frames } from "@/components/viewer/story";
-import { spent } from "./media";
 import s from "./day.module.css";
 
 type Props = {
@@ -50,7 +49,6 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const names = t.day.byline(people.map(person => person.name));
   const type = nameOf(post.type);
   const faces = <Faces people={people} />;
-  const collapsed = spent(post, me.id);
   const tiles = frames(post);
   const written = tiles.some(tile => tile.note?.trim() || !tile.photo);
   const overlayTime = !written && !tiles.some(tile => tile.photo?.once);
@@ -61,7 +59,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   );
   return (
     <article className={s.post} data-desktop={desktop}>
-      {!collapsed && <div className={s.row}>
+      <div className={s.row}>
         {faces}
         <div className={s.names}>
           {names.map((name, index) => {
@@ -74,7 +72,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
         </div>
         <small>{type}{written && <> · {timestamp}</>}</small>
         <PostMenu post={post} onEdit={onEdit} />
-      </div>}
+      </div>
       <div className={s.media}>
         <div className={s.photos}>
           {tiles.map(({ photo, note, id }) => photo?.once ? (
@@ -90,7 +88,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
         </div>
         {canAttach(post, me.id) && <Attach key={me.id} postId={post.id} />}
       </div>
-      {!collapsed && children}
+      {children}
     </article>
   );
 }

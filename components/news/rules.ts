@@ -16,11 +16,13 @@ export function editable(posts: Post[], id?: string) {
 }
 
 const photoKey = (id: string) => `photo:${id}`;
+const notesKey = (id: string) => `notes:${id}`;
 
 export function readKey(post: Post, me: string, source?: string) {
-  if (!post.mine) return post.id;
   const photo = post.photos.find(p => p.by !== me && !p.once && photoUrl(p.id) === source);
-  return photo && photoKey(photo.id);
+  if (photo) return photoKey(photo.id);
+  if (post.mine || source?.startsWith("blob:")) return;
+  return post.photos.length ? notesKey(post.id) : post.id;
 }
 
 export function newsSince(posts: Post[], previous: Set<string> | null, me?: string) {
@@ -31,8 +33,16 @@ export function newsSince(posts: Post[], previous: Set<string> | null, me?: stri
       const photos = post.photos.filter(photo => photo.by !== me && !(photo.once && photo.opened)
         && !previous?.has(photoKey(photo.id)));
       if (photos.length) news.push({ ...post, photos, notes: [] });
-    } else if ((!me || !post.people.includes(me)) && !previous?.has(post.id) && firstAvailable(post)) {
-      news.push(post);
+    } else if ((!me || !post.people.includes(me)) && !previous?.has(post.id)) {
+      const photos = post.photos.filter(photo => !previous?.has(photoKey(photo.id)));
+      const notes = post.notes.filter(note =>
+        post.photos.some(photo => photo.by === note.by)
+          ? photos.some(photo => photo.by === note.by)
+          : !previous?.has(notesKey(post.id))
+      );
+      if (!photos.length && !notes.length && post.photos.length) continue;
+      const unread = { ...post, photos, notes };
+      if (firstAvailable(unread)) news.push(unread);
     }
     if (!previous && news.length === 3) break;
   }
@@ -40,7 +50,9 @@ export function newsSince(posts: Post[], previous: Set<string> | null, me?: stri
 }
 
 export function freshPhoto(news: Post | undefined, photo?: PostPhoto) {
-  return !!news && (!photo || news.photos.some(item => item.id === photo.id)) && !(photo?.once && photo.opened);
+  if (!news) return false;
+  if (!photo) return !news.mine && frames(news).some(frame => !frame.photo);
+  return !(photo.once && photo.opened) && news.photos.some(item => item.id === photo.id);
 }
 
 export function canAttach(post: Post, me: string) {

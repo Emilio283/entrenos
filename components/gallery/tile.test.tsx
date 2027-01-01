@@ -1,3 +1,4 @@
+import { LanguageProvider } from "@/components/language";
 import { ProfileQuery } from "./profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
@@ -67,5 +68,21 @@ it("marks only the unread participant and keeps seen states outside the picture"
   expect(cover("a")).not.toContain("lucide-eye");
   const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
   expect(own).toContain(">K</text>");
-  expect(own).toContain(">Seen by Sam and Lee</span>");
+  expect(own).toContain(">Seen by 2</span>");
+  expect(own).toMatch(/aria-label="[^"]*Seen by Sam and Lee"/);
+});
+
+it.each([
+  ["es", "La vio Sam", "La vieron 2", "La vieron Sam y Lee"],
+  ["en", "Seen by Sam", "Seen by 2", "Seen by Sam and Lee"],
+] as const)("keeps the gallery status short and names all viewers in %s", (language, one, many, full) => {
+  const renderOwn = (seenBy: string[]) => render(
+    <LanguageProvider language={language} theme={null}>
+      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} profile day="24" onOpen={() => {}} />
+    </LanguageProvider>
+  );
+  expect(renderOwn(["b"])).toContain(`>${one}</span>`);
+  const shared = renderOwn(["b", "c"]);
+  expect(shared).toContain(`>${many}</span>`);
+  expect(shared).toContain(`${full}"`);
 });

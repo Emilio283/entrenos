@@ -2,7 +2,6 @@ import { day } from "@/lib/text/day";
 import { expect, it } from "vitest";
 import type { Post } from "@/lib/domain/posts";
 import { frames } from "@/components/viewer/story";
-import { spent } from "./media";
 
 const photo = { id: "p", by: "a", once: false, opened: false, seenBy: [] };
 const cover = { ...photo, id: "q", by: "b", once: true };
@@ -23,16 +22,6 @@ it("uses the note on a workout without photos", () => {
   expect(frames({ ...post, photos: [], notes: [] })[0].note).toBeUndefined();
 });
 
-it("collapses only fully viewed posts with no attachment slot", () => {
-  const viewed = { ...cover, opened: true };
-  const single = { ...post, notes: [], photos: [viewed] };
-  expect(spent(single, "c")).toBe(true);
-  expect(spent(single, "a")).toBe(false);
-  expect(spent({ ...post, photos: [viewed, photo] }, "c")).toBe(false);
-  expect(spent({ ...post, photos: [cover] }, "c")).toBe(false);
-  expect(spent({ ...post, photos: [] }, "c")).toBe(false);
-});
-
 it("keeps two names and summarizes larger groups in the active language", () => {
   const names = ["Teo Sol", "Vera", "Luz"];
   expect(day.es.byline(names.slice(0, 2))).toEqual(["Teo Sol", "Vera"]);
@@ -42,5 +31,5 @@ it("keeps two names and summarizes larger groups in the active language", () => 
 
 it("keeps a standalone note beside an opened one-time photo", () => {
   const mixed = { ...post, photos: [{ ...cover, opened: true }] };
-  expect(spent(mixed, "c")).toBe(false);
+  expect(frames(mixed)[1].note).toBe(" public ");
 });

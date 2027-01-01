@@ -178,3 +178,13 @@ it("fills the desktop upload sheet only on Done and removes its close bar", () =
   expect(css).toContain('.receipt > main { height: min(844px, 96dvh); }');
   expect(css).toContain('.receipt [data-size="34"] { --face: 30px; }');
 });
+
+it("keeps participants and workout type after the last one-time photo was viewed", () => {
+  const viewed = { ...post, photos: [{ ...post.photos[0], once: true, opened: true }] };
+  const html = feed([viewed], []);
+  expect(html).toContain("Already viewed");
+  expect(html).toContain("lucide-message-circle");
+  expect(html).toContain("lucide-eye-closed");
+  expect(html).toContain("Gym");
+  for (const id of post.people) expect(html).toContain(`href="/g/g/personas/${id}"`);
+});

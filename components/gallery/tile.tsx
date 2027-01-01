@@ -29,7 +29,9 @@ export function Tile({ post, fresh, person, day, profile, autoFocus, onOpen }: P
   const type = nameOf(post.type);
   const names = history.filter(member => post.people.includes(member.id)).map(member => member.name);
   const { state, label } = usePhotoInfo(photo);
-  const status = state && <span className={s.state} title={state}>{state}</span>;
+  const status = state && <span className={s.state}>
+    {photo.seenBy.length > 1 ? t.gallery.seenByCount(photo.seenBy.length) : state}
+  </span>;
   const caption = <>
     <span>{author?.name}</span>
     <time dateTime={post.date}>{day}</time>

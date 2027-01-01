@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { markRead } from "./use-news";
 import type { Post } from "@/lib/domain/posts";
-import { visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
+import { freshPhoto, visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -137,4 +137,38 @@ it("shows new photos from friends on my workouts without replaying my own photo"
   const added = { ...shared, photos: [...shared.photos, { ...friend, by: "c", id: "new", once: true }] };
   expect(firstAvailable(newsSince([added], read, "b")[0])?.id).toBe("new");
   expect(newsSince([{ ...shared, photos: [mine, { ...friend, once: true, opened: true }] }], null, "b")).toEqual([]);
+});
+
+it("only highlights the added photo beside my own text", () => {
+  const post = { ...own, notes: [{ by: "b", text: "My workout" }], photos: tagged.photos };
+  const [news] = newsSince([post], new Set(), "b");
+  expect(freshPhoto(news)).toBe(false);
+  expect(freshPhoto(news, post.photos[0])).toBe(true);
+});
+
+it("keeps a closed photo in news after viewing another participant's photo", () => {
+  const [closed] = tagged.photos;
+  const normal = { ...closed, id: "normal", by: "b", once: false };
+  const mixed = { ...tagged, photos: [normal, closed], notes: [{ by: "b", text: "caption" }] };
+  const read = initialRead([mixed], null, "c");
+  const key = readKey(mixed, "c", "/api/photos/normal");
+  expect(key).toBeDefined();
+  if (key) read.add(key);
+  const [news] = newsSince([mixed], read, "c");
+  expect(news?.photos).toEqual([closed]);
+  expect(news.notes).toEqual([]);
+  expect(freshPhoto(news, normal)).toBe(false);
+  expect(freshPhoto(news, closed)).toBe(true);
+  expect(newsSince([{ ...mixed, photos: [normal, { ...closed, opened: true }] }], read, "c")).toEqual([]);
+  expect(newsSince([mixed], new Set([mixed.id]), "c")).toEqual([]);
+});
+
+it("reading a standalone note leaves a closed photo new and its caption attached", () => {
+  const post = { ...tagged, notes: [{ by: "b", text: "standalone" }, { by: "a", text: "caption" }] };
+  const key = readKey(post, "c", "/gym.jpg");
+  const [news] = newsSince([post], new Set(key ? [key] : []), "c");
+  expect(freshPhoto(post)).toBe(true);
+  expect(freshPhoto(news)).toBe(false);
+  expect(freshPhoto(news, post.photos[0])).toBe(true);
+  expect(news.notes).toEqual([post.notes[1]]);
 });
