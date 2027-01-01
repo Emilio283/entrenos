@@ -77,7 +77,8 @@ export function leaveWorkout(workouts: Workout[], id: string, personId: string) 
     const people = workout.people.filter((member) => member !== personId);
     if (!people.length) return null;
     const photos = workout.photos.filter((photo) => photo.by !== personId);
-    return { ...workout, people, photos };
+    const notes = workout.notes.filter((note) => note.by !== personId);
+    return { ...workout, people, photos, notes };
   });
 }
 
