@@ -9,8 +9,7 @@ import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
-import { shrink } from "@/lib/client/image";
-import { crop } from "./crop";
+import { crop, drawCrop } from "./crop";
 import s from "./photo.module.css";
 
 export function ChangePhoto() {
@@ -47,19 +46,14 @@ function Editor({ busy, saving, close }: Props) {
 
   useEffect(() => {
     let active = true;
-    let url: string | undefined;
-    async function prepare() {
-      const src = file ? (url = URL.createObjectURL(await shrink(file))) : me.photo;
-      if (!src || !active) {
-        if (url) URL.revokeObjectURL(url);
-        return;
-      }
-      const photo = new Image();
-      photo.src = src;
-      await photo.decode();
+    const url = file ? URL.createObjectURL(file) : undefined;
+    const src = url ?? me.photo;
+    if (!src) return;
+    const photo = new Image();
+    photo.src = src;
+    photo.decode().then(() => {
       if (active) load(photo);
-    }
-    prepare().catch(() => active && report(t.gallery.invalid));
+    }).catch(() => active && report(t.gallery.invalid));
     return () => {
       active = false;
       if (url) URL.revokeObjectURL(url);
@@ -68,9 +62,8 @@ function Editor({ busy, saving, close }: Props) {
 
   const frame = image && crop(image.width,image.height,zoom,offset.x,offset.y);
   useEffect(() => {
-    if (!image || !frame) return;
-    const { left, top, size } = frame;
-    canvas.current?.getContext("2d")?.drawImage(image,left,top,size,size,0,0,512,512);
+    const context = canvas.current?.getContext("2d");
+    if (image && frame && context) drawCrop(context, image, frame);
   }, [image, frame]);
 
   function pan(x: number, y: number) {

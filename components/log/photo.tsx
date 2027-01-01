@@ -14,10 +14,11 @@ export function useCapture(ready: (draft: Draft) => void, last?: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function capture(file: Blob | null) {
+  async function capture(source: Blob | null | (() => Promise<Blob | null>)) {
     setBusy(true);
     setError("");
     try {
+      const file = typeof source === "function" ? await source() : source;
       ready({
         id: crypto.randomUUID(), photo: file ? await shrink(file) : null,
         people: [me.id], once: false,
@@ -40,6 +41,7 @@ export function useFailure() {
       if (error.code === "already_attached") return t.day.attached;
       if (error.code === "signed_out") return t.login;
       if (error.code === "too_large") return t.camera.large;
+      if (error.code === "wrong_account") return t.camera.wrongAccount;
       if (error.code === "forbidden") return t.camera.access;
       if (error.code === "seen") return t.camera.locked;
       if (error.code === "invalid_photo") return t.camera.invalid;

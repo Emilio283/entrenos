@@ -5,12 +5,12 @@ import { Grid2X2 } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
-import { latestPersonal } from "./rules";
+import { firstAvailable, latestPersonal } from "./rules";
 import { Thumbnail } from "./thumbnail";
 import { useStories } from "./viewer";
 import styles from "./stack.module.css";
 
-export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit: (post: Post) => void }) {
+export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit?: (post: Post) => void }) {
   const { id, me } = useGroup();
   const { t } = useText();
   const { news, open, viewer } = useStories(posts, onEdit);
@@ -26,11 +26,11 @@ export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit: (post: Pos
   return (
     <>
       {!first ? fallback : <button className={styles.stack} aria-label={count ?? t.day.mine}
-        onClick={() => open({ posts: items, start: { post: first.id, photo: mine?.id } })}>
+        onClick={() => open({ posts: items, start: { post: first.id, photo: news.length ? firstAvailable(first)?.id : mine?.id } })}>
         <span className={styles.cards}>
           {items.slice(0, 3).reverse().map(post => (
             <span key={post.id} className={styles.card}>
-              <Thumbnail compact post={post} photo={news.length ? post.photos[0] : mine} />
+              <Thumbnail compact post={post} photo={news.length ? firstAvailable(post)?.photo : mine} />
             </span>
           ))}
         </span>

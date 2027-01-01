@@ -37,12 +37,13 @@ export type Group = {
   name: string;
   deleted?: true;
   admins: string[];
-  people: { id: string; name: string; left?: true }[];
+  people: { id: string; name: string; left?: true; leftAt?: string }[];
   types: GroupType[];
 };
 
 export type Member = {
   left?: true;
+  leftAt?: string;
   id: string;
   name: string;
   photo: string | null;
@@ -63,6 +64,9 @@ export type Note = {
 };
 
 export type Share = {
+  sharedAt?: string;
+  history?: { people: string[]; photos: string[]; notes: string[] };
+  frozen?: { by: string; leftAt?: string; present: boolean; photos: string[]; note: boolean }[];
   group: string;
   by: string;
 };

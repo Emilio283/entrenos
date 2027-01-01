@@ -3,16 +3,15 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { localAccounts } from "@/lib/login";
 import { preferences } from "@/lib/preferences";
 import { text } from "@/lib/text";
-import weights from "@/scripts/sample-photos/kettlebell.jpg";
-import pool from "@/scripts/sample-photos/pool.jpg";
-import climbing from "@/scripts/sample-photos/climbing-holds.jpg";
+import { Logo } from "@/components/logo";
+import { readState } from "@/lib/state";
 import { Email } from "./email";
 import { SignOut } from "./sign-out";
 
 function Brand({ name }: { name: string }) {
   return (
     <span className="entry-brand">
-      <span aria-hidden><i /><i /><i /></span>
+      <Logo size={36} />
       {name}
     </span>
   );
@@ -20,7 +19,7 @@ function Brand({ name }: { name: string }) {
 
 type Props = {
   email?: string;
-  groupLink: boolean;
+  groupLink?: string;
   denied: boolean;
   choose: boolean;
   error: boolean;
@@ -72,18 +71,16 @@ export async function Entry({ email, groupLink, denied, choose, error, path }: P
     );
   }
 
+  const name = groupLink && (await readState()).groups.find(group => group.id === groupLink)?.name;
   return (
     <main className="entry landing">
-      <div className="entry-art" aria-hidden>
-        {[weights, pool, climbing].map((image) => (
-          <div key={image.src}>
-            <Image src={image} alt="" fill unoptimized loading="eager" />
-          </div>
-        ))}
+      <div className="entry-art">
+        <Image src="/tipos/natacion.jpg" alt="" fill unoptimized loading="eager" />
       </div>
       <section className="entry-intro">
         <h1><Brand name={t.brand} /></h1>
-        <p>{groupLink ? t.groupIntro(t.brand) : t.intro}</p>
+        {name && <strong>{name}</strong>}
+        <p>{t.intro}</p>
         {error && <p role="alert">{t.loginError}</p>}
         <a className="entry-action" href={href}>{t.login}</a>
       </section>

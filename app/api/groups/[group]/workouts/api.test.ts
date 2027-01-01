@@ -6,6 +6,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { startSession } from "@/lib/session";
 import { updateState, readState } from "@/lib/state";
 import { readPhoto } from "@/lib/storage";
+import { GET } from "@/app/api/photos/[photo]/route";
+import { shareWorkout } from "@/lib/domain/workouts";
+import { workoutsIn } from "@/lib/domain/visibility";
 import { mutate } from "./mutate";
 
 vi.mock("@/lib/today", () => ({ today: async () => "2026-01-01" }));
@@ -226,11 +229,11 @@ test("a former author can edit and delete their own workout without group access
   expect((await readState()).workouts).toEqual([]);
 });
 
-function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob | null) {
+function submit(action: Parameters<typeof mutate>[2], data: object, photo?: Blob | null, group = "entrenos") {
   const body = new FormData();
   body.set("data", JSON.stringify(data));
   if (photo !== undefined) body.set("photo", photo ?? "");
-  return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "shared");
+  return mutate(new Request("https://example.test", { method: "POST", body }), group, action, "shared");
 }
 
 test("an author who left the workout cannot change it or remove its last participant", async () => {
@@ -275,4 +278,212 @@ test("removing a private photo requires an explicit choice for its note", async 
   expect(await readState()).toEqual(before);
   expect((await submit("edit", { note: "" }, null)).ok).toBe(true);
   expect((await readState()).workouts[0]).toMatchObject({ notes: [], photos: [] });
+});
+
+test("draft saves and joins reject another session before writing", async () => {
+  const { a, b } = await signIn();
+  await submit("save", { type: "gym", owner: a.id });
+  const before = await readState();
+  await startSession(b.id);
+  for (const action of ["save", "join"] as const) {
+    const result = await submit(action, { type: "gym", owner: a.id });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "wrong_account" });
+  }
+  expect(await readState()).toEqual(before);
+});
+
+async function depart(group: string, by: string) {
+  return updateState(s => ({ ...s, groups: s.groups.map(g => g.id !== group ? g : {
+    ...g, people: g.people.map(p => p.id === by ? { ...p, left: true, leftAt: new Date().toISOString() } : p),
+  }) }));
+}
+
+test.each([true, false])("former participant removes only their own contribution (author %s)", async author => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", note: "First" }, jpeg);
+  await startSession(b.id);
+  await submit("join", { note: "Second" }, jpeg);
+  const [me, other] = author ? [a, b] : [b, a];
+  await startSession(me.id);
+  const before = await depart("entrenos", me.id);
+  const photos = before.workouts[0].photos;
+  for (const data of [{ note: "late" }, { remove: [other.id] }, { once: true }]) {
+    expect((await submit("edit", data)).status).toBe(403);
+  }
+  expect((await submit("edit", {}, jpeg)).status).toBe(403);
+  expect((await submit("join", {}, jpeg)).status).toBe(403);
+  expect((await submit("remove", {})).status).toBe(204);
+  const kept = (await readState()).workouts[0];
+  expect(kept.people).toEqual([other.id]);
+  expect(kept.notes.map(n => n.by)).toEqual([other.id]);
+  expect(kept.photos).toEqual(photos.filter(p => p.by === other.id));
+  for (const p of photos) expect(!!await readPhoto("photos/" + p.id + ".jpg")).toBe(p.by === other.id);
+  await depart("entrenos", other.id);
+  await startSession(other.id);
+  expect((await submit("remove", {})).status).toBe(204);
+  expect((await readState()).workouts).toEqual([]);
+});
+
+test("deleted groups refuse edits, uploads and photo reads", async () => {
+  await signIn();
+  const jpg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const saved = await (await submit("save", { type: "gym" }, jpg)).json();
+  const before = await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g, deleted: true })) }));
+  expect((await submit("edit", { type: "otro" })).status).toBe(403);
+  expect((await submit("join", {}, jpg)).status).toBe(403);
+  expect((await getPhoto(saved.photos[0].id)).status).toBe(403);
+  expect(await readState()).toEqual(before);
+});
+
+function getPhoto(photo: string) {
+  return GET(new Request("https://example.test"), { params: Promise.resolve({ photo }) });
+}
+
+test.each(["entrenos", "other"])("history freezes before later activity in the other group, leaving %s first", async first => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const saved = await (await submit("save", { type: "gym" }, jpeg)).json();
+  const second = first === "entrenos" ? "other" : "entrenos";
+  const { people: [, , c] } = await updateState(s => ({
+    ...s, groups: [...s.groups, { ...s.groups[0], id: "other" }],
+    workouts: s.workouts.map(w => ({ ...w, shares: [...w.shares, { group: "other", by: a.id }] })),
+  }));
+  await depart(first, a.id);
+  await depart(first, c.id);
+  await startSession(c.id);
+  const joined = await (await submit("join", { note: "Later" }, jpeg, second)).json();
+  const later = joined.photos[1].id;
+  await depart(second, a.id);
+  await depart(second, b.id);
+  await startSession(b.id);
+  const state = await readState();
+  expect(workoutsIn(state, first)[0]).toMatchObject({ people: [a.id], photos: [{ id: saved.photos[0].id }], notes: [] });
+  expect(workoutsIn(state, second)[0].people).toEqual([a.id, c.id]);
+  expect((await getPhoto(saved.photos[0].id)).ok).toBe(true);
+  expect((await getPhoto(later)).status).toBe(403);
+});
+
+test("changing a former participant's type keeps their teammate's count, type and attachments", async () => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", note: "A" }, jpeg);
+  await startSession(b.id);
+  await submit("join", { note: "B" }, jpeg);
+  await depart("entrenos", b.id);
+  const response = await submit("edit", { type: "otro" });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ type: "otro", people: [b.id], photos: [{ by: b.id }] });
+  const { workouts } = await readState();
+  expect(workouts.filter(w => w.people.includes(a.id))).toMatchObject([{ type: "gym", photos: [{ by: a.id }] }]);
+  expect(workouts.filter(w => w.people.includes(b.id))).toHaveLength(1);
+});
+
+test("a later share of an older workout does not expose someone who already left", async () => {
+  const { a, b } = await signIn();
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const saved = await (await submit("save", { type: "gym", people: [b.id] }, photo)).json();
+  const state = await updateState(s => ({
+    ...s,
+    groups: [...s.groups, { ...s.groups[0], id: "other", people: s.groups[0].people.map(p =>
+      p.id === a.id ? { ...p, left: true as const, leftAt: "2026-06-01T00:00:00.000Z" } : p) }],
+    workouts: shareWorkout(s.workouts.map(w => ({ ...w, createdAt: "2026-01-01T00:00:00.000Z" })),
+      saved.id, { group: "other", by: b.id }),
+  }));
+  expect(workoutsIn(state, "other")[0]).toMatchObject({ people: [b.id], photos: [], createdBy: "" });
+});
+
+test("later attachments and notes stay in the active group, including direct reads", async () => {
+  const { a, b } = await signIn();
+  const jpg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym" });
+  const { people: [, , c] } = await updateState(s => ({
+    ...s, groups: [...s.groups, { ...s.groups[0], id: "other", people: s.groups[0].people.filter(p => p.id !== b.id) }],
+    workouts: s.workouts.map(w => ({ ...w, shares: [...w.shares, { group: "other", by: a.id }] })),
+  }));
+  await depart("entrenos", a.id);
+  await depart("entrenos", c.id);
+  const changed = await (await submit("edit", { note: "Later", add: [c.id] }, jpg, "other")).json();
+  const photo = changed.photos[0].id;
+  expect((await getPhoto(photo)).status).toBe(200);
+  await startSession(b.id);
+  expect((await getPhoto(photo)).status).toBe(403);
+  expect(workoutsIn(await readState(), "entrenos")[0]).toMatchObject({ people: [a.id], photos: [], notes: [] });
+  const joined = await (await submit("join", { note: "Local" }, jpg)).json();
+  expect(joined).toMatchObject({ people: [a.id, b.id], photos: [{ by: b.id }], notes: [{ by: b.id, text: "Local" }] });
+});
+
+test("a replacement in another group does not uncover the note of a one-time photo", async () => {
+  const { a } = await signIn();
+  const jpg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", once: true, note: "Private" }, jpg);
+  await updateState(s => ({
+    ...s, groups: [...s.groups, { ...s.groups[0], id: "other" }],
+    workouts: s.workouts.map(w => ({ ...w, shares: [...w.shares, { group: "other", by: a.id }] })),
+  }));
+  await depart("entrenos", a.id);
+  expect((await submit("edit", {}, jpg, "other")).ok).toBe(true);
+  expect(workoutsIn(await readState(), "entrenos")[0]).toMatchObject({ photos: [], notes: [] });
+});
+
+async function sharedHistory() {
+  const { a, b } = await signIn();
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym", note: "First" }, photo);
+  await startSession(b.id);
+  await submit("join", { note: "Second" }, photo);
+  const { people: [, , c, viewer] } = await updateState(s => ({
+    ...s,
+    groups: [...s.groups, { ...s.groups[0], id: "other", people: s.groups[0].people.slice(0, 3) }],
+    workouts: s.workouts.map(w => ({ ...w, shares: [...w.shares, { group: "other", by: a.id }] })),
+  }));
+  await depart("entrenos", a.id);
+  return { a, b, c, viewer, photo };
+}
+
+test.each(["a", "b"] as const)("undo by %s in the other group restores the same history", async key => {
+  const setup = await sharedHistory();
+  const by = setup[key].id;
+  const before = (await readState()).workouts[0];
+  const photo = before.photos.find(p => p.by === by)!;
+  await startSession(by);
+  expect((await submit("leave", {}, undefined, "other")).status).toBe(204);
+  expect((await submit("rejoin", {}, undefined, "other")).ok).toBe(true);
+  await startSession(setup.viewer.id);
+  const state = await readState();
+  expect(state.workouts[0].shares).toEqual(before.shares);
+  const post = workoutsIn(state, "entrenos")[0];
+  expect(post.people).toContain(by);
+  expect(post.notes).toContainEqual(before.notes.find(n => n.by === by));
+  expect((await getPhoto(photo.id)).status).toBe(200);
+});
+
+test("current members' new contributions stay visible alongside a former member's history", async () => {
+  const { a, c, viewer, photo } = await sharedHistory();
+  await startSession(a.id);
+  await submit("edit", { note: "Hidden" }, photo, "other");
+  await startSession(c.id);
+  const joined = await (await submit("join", { note: "Visible" }, photo, "other")).json();
+  await startSession(viewer.id);
+  const post = workoutsIn(await readState(), "entrenos")[0];
+  expect(post.people).toContain(c.id);
+  expect(post.notes).toContainEqual({ by: c.id, text: "Visible" });
+  expect(post.notes.some(n => n.by === a.id)).toBe(false);
+  for (const p of joined.photos) expect((await getPhoto(p.id)).status).toBe(p.by === a.id ? 403 : 200);
+});
+
+test("undo cannot reveal a private contribution when another former member edits meanwhile", async () => {
+  const { a, b, viewer, photo } = await sharedHistory();
+  await depart("entrenos", b.id);
+  await startSession(a.id);
+  const edited = await (await submit("edit", { note: "Hidden" }, photo, "other")).json();
+  await submit("leave", {}, undefined, "other");
+  await startSession(b.id);
+  await submit("edit", { note: "Changed" }, undefined, "other");
+  await startSession(a.id);
+  expect((await submit("rejoin", {}, undefined, "other")).ok).toBe(true);
+  await startSession(viewer.id);
+  expect((await getPhoto(edited.photos.find((p: { by: string }) => p.by === a.id).id)).status).toBe(403);
+  expect(workoutsIn(await readState(), "entrenos")[0].notes).toEqual([]);
 });
