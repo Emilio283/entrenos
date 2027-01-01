@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Camera } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
@@ -45,8 +45,8 @@ export function Attach({ postId }: { postId: string }) {
   return (
     <>
       <label className={styles.slot}>
-        <Camera size={22} strokeWidth={1.75} aria-hidden />
-        <input type="file" accept="image/*" aria-label={t.day.add} disabled={busy}
+        <ImagePlus size={22} strokeWidth={1.75} aria-hidden />
+        <input type="file" accept="image/*" aria-label={t.post.add} disabled={busy}
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) select({ file, preview: URL.createObjectURL(file) });
@@ -55,11 +55,11 @@ export function Attach({ postId }: { postId: string }) {
             fail("");
           }} />
       </label>
-      <Sheet kind="bottom" open={!!selection} title={t.day.add} onClose={() => !busy && select(undefined)}>
+      <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
         {selection && <Image unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <label className={styles.once}>
           <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
-          {t.day.once}
+          {t.post.once}
         </label>
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy} onClick={save}>{t.save}</Button>
