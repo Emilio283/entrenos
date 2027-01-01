@@ -44,6 +44,7 @@
   align-self: stretch;
 }
 .trigger + dialog > div:first-child > div::before {
+  display: block;
   position: static;
   width: 42px;
   height: 5px;
@@ -150,7 +151,9 @@
 .ranking [data-short="true"] { font-weight: 500; white-space: nowrap; overflow-x: auto; }
 .link {
   padding: 8px 6px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   color: var(--whatsapp-link, light-dark(#11614d, #8beacb));
 }
