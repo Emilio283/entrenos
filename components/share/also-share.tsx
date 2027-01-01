@@ -5,7 +5,7 @@ import { Check, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { receipt, type destinations } from "@/lib/domain/share";
+import { keepsAccess, receipt, type destinations } from "@/lib/domain/share";
 import styles from "./also-share.module.css";
 
 type Data = { source: string; rows: ReturnType<typeof destinations> };
@@ -60,7 +60,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     try {
       const result = await load(data.source, postId, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, on }),
+        body: JSON.stringify({ target, on, origin: group }),
       });
       setData(result);
       onChange?.(receipt(result));
@@ -80,13 +80,13 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     const shared = changes?.[row.id] ?? row.shared;
     return { ...row, shared, count: row.count + Number(shared) - Number(row.shared) };
   });
-  const only = rows.filter(row => row.shared).length === 1;
+  const active = rows.filter(row => row.shared).map(row => row.id);
   const copy = t.share;
   return (
     <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
-      {rows.map(({ id, name, others, showNames, count, shared }) => {
-        const locked = only && shared;
-        const label = locked ? copy.locked : shared ? copy.remove : copy.add;
+      {rows.map(({ id, name, others, showNames, count, shared, required }) => {
+        const locked = shared && !keepsAccess(required, new Set(active.filter(group => group !== id)));
+        const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
         const Icon = shared ? Check : Plus;
         return (
           <div key={id} className={styles.row}>

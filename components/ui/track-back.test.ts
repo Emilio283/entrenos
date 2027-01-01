@@ -72,3 +72,19 @@ it("leaves the history alone when a link closes the menu", async () => {
   await Promise.resolve();
   expect(history.back).toHaveBeenCalledOnce();
 });
+
+it("keeps the sheet below open when a page refresh replaced its history entry", async () => {
+  const below = vi.fn();
+  const release = trackBack(below);
+  Object.assign(history, { state: null });
+  const closeTop = trackBack(vi.fn());
+  closeTop();
+  await Promise.resolve();
+  expect(history.back).toHaveBeenCalledOnce();
+  pop(null);
+  expect(below).not.toHaveBeenCalled();
+  pop(null);
+  expect(below).toHaveBeenCalledOnce();
+  release();
+  await Promise.resolve();
+});

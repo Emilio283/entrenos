@@ -84,8 +84,8 @@
   padding: 0 12px 6px;
 }
 
-.tabs button { flex: none; padding-inline: 12px; border-radius: 18px; font-size: 14px; }
-.tabs [aria-pressed="true"] { gap: 4px; font-weight: 700; }
+.tabs button { flex: none; background: var(--wash); padding-inline: 12px; border-radius: 18px; font-size: 14px; }
+.tabs [aria-pressed="true"] { font-weight: 700; }
 .tabs [aria-pressed="true"], .row button[aria-pressed="true"] {
   background: var(--primary-text);
   color: var(--paper);
@@ -164,6 +164,7 @@
   font-size: 14px;
   color: var(--whatsapp-link, light-dark(#11614d, #8beacb));
 }
+.composer > small[role="status"] { padding-inline: 12px; }
 .composer [role="alert"] { color: var(--error); font-size: 14px; }
 .send {
   flex: none;
