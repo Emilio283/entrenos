@@ -1,13 +1,35 @@
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
-import { RequestError } from "@/lib/client/workouts";
+import { useGroup } from "@/components/group/context";
+import { useTypes } from "@/components/group/types";
+import { RequestError, type Draft } from "@/lib/client/workouts";
 import { useText } from "@/components/language";
 
-export async function prepare(file: Blob) {
-  const photo = await shrink(file);
-  if (photo.size > 4 * 1024 * 1024) throw new RequestError("too_large");
-  return photo;
+export function useCapture(ready: (draft: Draft) => void, last?: string) {
+  const { me } = useGroup();
+  const { options } = useTypes();
+  const failure = useFailure();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function capture(file: Blob | null) {
+    setBusy(true);
+    setError("");
+    try {
+      ready({
+        id: crypto.randomUUID(), photo: file ? await shrink(file) : null,
+        people: [me.id], once: false,
+        type: options.find(option => option.id === last)?.id ?? options[0]?.id ?? "otro",
+      });
+    } catch (err) {
+      setError(failure(err, true));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { capture, busy, error };
 }
 
 export function useFailure() {

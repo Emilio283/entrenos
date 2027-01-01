@@ -1,3 +1,4 @@
+import styles from "./avatar.module.css";
 import Image from "next/image";
 import type { Member } from "@/lib/domain/types";
 
@@ -5,7 +6,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
   if (person.photo) {
     return (
       <Image
-        className="avatar"
+        className={styles.avatar}
         src={person.photo}
         alt=""
         width={size}
@@ -22,7 +23,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
     .join("")
     .toUpperCase();
   return (
-    <svg aria-hidden className="avatar initials" width={size} height={size} viewBox="0 0 40 40">
+    <svg aria-hidden className={styles.avatar} width={size} height={size} viewBox="0 0 40 40">
       <text x="20" y="25">{initials}</text>
     </svg>
   );

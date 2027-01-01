@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { GET, POST } from "@/app/api/workouts/route";
-import { DELETE, PATCH } from "@/app/api/workouts/[id]/route";
+import { POST } from "@/app/api/groups/[group]/workouts/route";
+import { DELETE, PATCH } from "@/app/api/groups/[group]/workouts/[id]/route";
 import type { State } from "./domain/types";
 import { requireAdmin, requireMember, markJoined } from "./access";
 import { getSession } from "./session";
@@ -23,11 +23,14 @@ const original: State = {
     people: [{ id: "a", name: "Ana" }],
     types: [],
   }],
-  workouts: [],
+  workouts: [{
+    id: "one", type: "gym", date: "2026-01-01", createdAt: "2026-01-01T00:00:00Z",
+    createdBy: "a", people: ["a"], photos: [], shares: [{ group, by: "a" }],
+  }],
 };
 const removed = { ...original, groups: [{ ...original.groups[0], people: [] }] };
-const context = { params: Promise.resolve({ id: "one" }) };
-const request = new Request("https://example.test/api/workouts/one", { method: "DELETE" });
+const context = { params: Promise.resolve({ group, id: "one" }) };
+const request = new Request("https://example.test/api/groups/entrenos/workouts/one", { method: "DELETE" });
 
 beforeEach(() => {
   vi.mocked(getSession).mockResolvedValue({ email });
@@ -40,11 +43,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-test.each([401, 403])("all board handlers refuse access with %i", async (status) => {
+test.each([401, 403])("group workout handlers refuse access with %i", async (status) => {
   if (status === 401) vi.mocked(getSession).mockResolvedValue(null);
   else vi.mocked(readState).mockResolvedValue(removed);
   for (const response of await Promise.all([
-    GET(), POST(request), PATCH(request, context), DELETE(request, context),
+    POST(request, context), PATCH(request, context), DELETE(request, context),
   ])) expect(response.status).toBe(status);
   expect(updateState).not.toHaveBeenCalled();
 });

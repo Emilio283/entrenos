@@ -6,7 +6,7 @@ import { currentAccount, markJoined, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
 import { membersOf } from "@/lib/domain/visibility";
 import { updateState } from "@/lib/state";
-import { today } from "@/lib/today";
+import { requestTimeZone, today } from "@/lib/today";
 
 async function Group({ params, children }: LayoutProps<"/g/[group]">) {
   const { state, group, me } = await requireMember((await params).group);
@@ -22,6 +22,7 @@ async function Group({ params, children }: LayoutProps<"/g/[group]">) {
         members,
         types: typesIn(state, group),
         today: await today(),
+        timeZone: await requestTimeZone(),
       }}
     >
       <UndoProvider>{children}</UndoProvider>

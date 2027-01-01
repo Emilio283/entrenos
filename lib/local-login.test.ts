@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/local/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
-import { GET as board } from "@/app/api/workouts/route";
+import { requireMember } from "./access";
 import { getSession } from "./session";
-import { readState, updateState } from "./state";
+import { HOME_GROUP, readState, updateState } from "./state";
 
 vi.mock("@vercel/blob", () => ({}));
 
@@ -43,15 +43,15 @@ test("local login marks first entry and the same cookie loses access after remov
   const response = await login(request(address));
   expect(response.headers.get("location")).toBe(origin + "/");
   expect((await readState()).people[0].joined).toBe(true);
-  expect((await board()).status).toBe(200);
+  await expect(requireMember(HOME_GROUP, "route")).resolves.toMatchObject({ me: { joined: true } });
   await updateState((state) => ({
     ...state,
     groups: state.groups.map((group) => ({ ...group, people: [] })),
   }));
-  expect((await board()).status).toBe(403);
+  await expect(requireMember(HOME_GROUP, "route")).rejects.toMatchObject({ status: 403 });
   expect(await getSession()).toEqual({ email: address });
   await logout(new Request(origin + "/api/auth/logout", { method: "POST", headers: { origin } }));
-  expect((await board()).status).toBe(401);
+  await expect(requireMember(HOME_GROUP, "route")).rejects.toMatchObject({ status: 401 });
 });
 
 test("local login refuses other addresses and origins", async () => {

@@ -1,0 +1,14 @@
+.avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+svg.avatar {
+  background: var(--wash);
+  fill: var(--primary-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+}

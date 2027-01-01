@@ -4,7 +4,7 @@ import { GroupHeader } from "@/components/group/header";
 import { useGroup } from "@/components/group/context";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
-import { ranking } from "@/lib/domain/workouts";
+import { annualRanking } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import s from "./screen.module.css";
 
@@ -12,7 +12,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   const { id, me, members, today } = useGroup();
   const { t, locale } = useText();
   const root = "/g/" + encodeURIComponent(id);
-  const rows = ranking(members, posts.filter(post => post.date.startsWith(today.slice(0, 4))));
+  const rows = annualRanking(members, posts, today.slice(0, 4));
   const links = rows.map(({ person, count }) => (
     <Link key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}
       aria-label={[person.name, count.toLocaleString(locale)].join(", ")}>
@@ -22,7 +22,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   return <>
     <GroupHeader>
       <Link className={s.link} href={root + "/hoy"}>{t.today}</Link>
-      <Link className={s.link} href={root + "/galeria"} aria-label={t.camera.gallery}>
+      <Link className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
     </GroupHeader>

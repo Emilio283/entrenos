@@ -4,17 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useText } from "@/components/language";
-import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
 import { Editor } from "@/components/log/editor";
 import { Done, type Sharing } from "@/components/log/done";
-import { Photo, prepare, useFailure } from "@/components/log/photo";
+import { Photo, useCapture } from "@/components/log/photo";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
-import { Stack } from "./stack";
+import { NewsStack } from "@/components/news/stack";
 import s from "./screen.module.css";
 
 export function Camera(props: { posts: Post[] } & Sharing) {
@@ -23,33 +22,16 @@ export function Camera(props: { posts: Post[] } & Sharing) {
 }
 
 function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
-  const { options } = useTypes();
   const router = useRouter();
-  const { me } = useGroup();
   const { t: { camera: c } } = useText();
-  const failure = useFailure();
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState<Post>();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function capture(file: Blob | null) {
-    setError("");
-    setBusy(true);
-    try {
-      setDraft({
-        id: crypto.randomUUID(), photo: file ? await prepare(file) : null,
-        people: [me.id], once: false, type: options[0]?.id ?? "otro",
-      });
-      setOpen(true);
-    } catch (err) {
-      setError(failure(err, true));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { capture, busy, error } = useCapture(next => {
+    setDraft(next);
+    setOpen(true);
+  });
 
   function close() {
     setDone(undefined);
@@ -87,7 +69,7 @@ function Screen({ posts, ...sharing }: { posts: Post[] } & Sharing) {
     </div>}
     {error && <p role="alert">{error}</p>}
     <Lens onPhoto={capture} busy={busy}>
-      <Stack posts={posts} onEdit={setEditing}/>
+      <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>
   </main>;
 }

@@ -2,6 +2,7 @@ import { type ComponentType } from "react";
 import { Pencil } from "lucide-react";
 import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
+import { namesOf, participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
@@ -27,10 +28,10 @@ export function Done({ post, file, posts, onEdit, onClose, AlsoShare, WhatsApp }
   const { me, members, name } = useGroup();
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const people = post.people.flatMap(id => members.filter(member => member.id === id));
+  const people = participants(post.people, members);
   const companions = people.filter(person => person.id !== me.id);
   const names = companions.length > 3 ? t.camera.more(companions.length)
-    : new Intl.ListFormat(locale).format([t.camera.you, ...companions.map(person => person.name)]);
+    : namesOf(companions, locale, t.camera.you);
   const photo = post.photos.find(item => item.by === me.id) ?? post.photos.find(item => !item.once);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = countFor([...others, post], me.id);

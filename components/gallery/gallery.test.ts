@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, page, standings } from "@/lib/domain/gallery";
+import { album, page, standings, leaders } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -39,4 +39,19 @@ it("ranks custom types and counts visiting types under other without relabeling 
   expect(totals.slice(0,2)).toEqual([{type:"rowing",count:2},{type:"otro",count:1}]);
   expect(rows.map(row => row.count)).toEqual([1,0,0]);
   expect(workouts[1].type).toBe("visiting");
+});
+
+it.each([4,5,8,12])("shows the top five and my row once for %i members", size => {
+  const group = Array.from({length: size}, (_, i) => ({ ...members[0], id: String(i) }));
+  const { rows } = standings(group, [], "2027", groupTypes);
+  const me = group[size - 1].id;
+  const visible = leaders(rows, me);
+  expect(visible).toHaveLength(Math.min(6, size));
+  expect(visible.at(-1)?.person.id).toBe(me);
+  expect(leaders(rows, "0")).toEqual(rows.slice(0,5));
+});
+
+it("keeps locked photos and default pictures in the all-months album", () => {
+  const locked = { ...posts[0], photos: [{ id: "p", by: "a", once: true, opened: true, seenBy: [] }] };
+  expect(album([locked, ...posts], "", "a")).toEqual([locked, ...posts.slice(0,2)]);
 });

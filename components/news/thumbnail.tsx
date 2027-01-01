@@ -10,16 +10,16 @@ export function Thumbnail({ post, photo, compact }: { post: Post; photo?: PostPh
   const { t } = useText();
   const { nameOf, pictureOf } = useTypes();
   if (!photo) {
-    return <Image unoptimized fill src={pictureOf(post.type)} alt={`${nameOf(post.type)} · ${t.day.none}`} />;
+    return <Image unoptimized fill src={pictureOf(post.type)} alt={`${nameOf(post.type)} · ${t.post.empty}`} />;
   }
   const name = members.find(member => member.id === photo.by)?.name ?? "";
   if (!photo.once) {
-    return <Image unoptimized fill src={photoUrl(photo.id)} alt={t.day.photo(name)} />;
+    return <Image unoptimized fill src={photoUrl(photo.id)} alt={t.post.photo(name)} />;
   }
   return (
     <span>
       <b>{name}{!compact && <> · {nameOf(post.type)}</>}</b><br />
-      {photo.opened ? t.day.seen : t.day.once}
+      {photo.opened ? t.post.seen : t.post.once}
     </span>
   );
 }

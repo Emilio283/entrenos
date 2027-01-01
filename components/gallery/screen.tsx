@@ -31,10 +31,8 @@ export function Screen({ posts, member, children }: Props) {
       {member ? year : <Link href={`/g/${id}/hoy`}>{t.today}</Link>}
     </div>
     {member && <Profile member={member} posts={posts} year={year} />}
-    <div className={s.columns}>
-      <Album posts={posts} profile={member?.id} period={month} onMonth={select} />
-      <Year posts={posts} member={member} year={year} />
-    </div>
     {children}
+    <Year posts={posts} member={member} year={year} />
+    <Album posts={posts} profile={member?.id} period={month} onMonth={select} />
   </main>;
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { namesOf, participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/domain/posts";
 import { editWorkout, joinWorkout, photoUrl, removeWorkout, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { candidates, changes } from "./rules";
-import { Photo, prepare, useFailure } from "./photo";
+import { shrink } from "@/lib/client/image";
+import { Photo, useFailure } from "./photo";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
@@ -39,9 +41,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const match = matches[0];
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
-  const names = match && new Intl.ListFormat(locale).format(
-    members.filter(person => match.people.includes(person.id) && person.id !== me.id)
-      .map(person => person.name));
+  const names = match && namesOf(participants(match.people, members).filter(person => person.id !== me.id), locale);
   if (post && !post.mine) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -99,7 +99,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     </> : <>
       <Picker draft={draft} update={update} original={post?.type}
         url={original && photoUrl(original.id)} locked={!!original?.seenBy.length && !draft.photo}
-        replace={file => run(async () => update({ ...draft, photo: await prepare(file) }), true)}
+        replace={file => run(async () => update({ ...draft, photo: await shrink(file) }), true)}
         choose={type => {
           const next = { ...draft, type };
           update(next);

@@ -10,7 +10,6 @@ const es = {
   next: "Foto siguiente",
   position: (i: string, total: string) => `Foto ${i} de ${total}`,
   empty: "Sin foto",
-  add: "Agregar mi foto",
   once: "Ver una vez",
   seen: "Ya la viste",
   seenBy: (names: string[]) => names.length
@@ -31,7 +30,6 @@ const en: typeof es = {
   next: "Next photo",
   position: (i, total) => `Photo ${i} of ${total}`,
   empty: "No photo",
-  add: "Add my photo",
   once: "View once",
   seen: "Already viewed",
   seenBy: names => names.length ? `Seen by ${new Intl.ListFormat("en").format(names)}` : "Unopened",

@@ -14,16 +14,17 @@ function Viewed({ post, read }: { post: Post; read: (post: Post) => void }) {
   return null;
 }
 
-export function useStories(posts: Post[]) {
+export function useStories(posts: Post[], edit?: (post: Post) => void) {
   const router = useRouter();
   const { id } = useGroup();
   function onEdit(post: Post) {
+    if (edit) return edit(post);
     router.push(`/g/${encodeURIComponent(id)}?edit=${encodeURIComponent(post.id)}`);
   }
   const { news, markRead } = useNews(posts);
   const [story, open] = useState<Pick<PhotoViewerProps, "posts" | "start">>();
   const viewer = story && (
-    <PhotoViewer {...story} {...{ onEdit }} footer={post => <Viewed post={post} read={markRead} />}
+    <PhotoViewer {...story} onEdit={onEdit} footer={post => <Viewed post={post} read={markRead} />}
       onClose={() => {
         open(undefined);
         router.refresh();

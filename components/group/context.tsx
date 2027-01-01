@@ -11,6 +11,7 @@ type Group = {
   members: Member[];
   types: TypeInGroup[];
   today: string;
+  timeZone?: string;
 };
 
 const Context = createContext<Group | null>(null);

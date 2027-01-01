@@ -15,10 +15,13 @@ export const shrink: Shrink = async (file, longest = 1600) => {
     const context = canvas.getContext("2d");
     if (!context) throw new Error();
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve, reject) => {
+    const photo = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/jpeg", 0.86);
     });
-  } catch {
+    if (photo.size > 4 * 1024 * 1024) throw new RequestError("too_large");
+    return photo;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
     throw new RequestError("invalid_photo");
   } finally {
     URL.revokeObjectURL(url);

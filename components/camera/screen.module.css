@@ -8,7 +8,7 @@
   background: var(--paper);
   color: var(--primary-text);
 }
-.link, .row a, .stack, .resume > button:first-child {
+.link, .row a, .resume > button:first-child {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,16 +71,4 @@
   cursor: pointer;
 }
 .shutter:active { background: var(--primary-text); }
-.stack { flex-direction: column; }
-.stack span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 58px;
-  background: var(--wash);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.stack span[data-many=true] { box-shadow: 4px -4px var(--divider), 8px -8px var(--wash); }
 .screen > p { color: var(--error); padding-inline: 16px; }

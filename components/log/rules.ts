@@ -1,10 +1,10 @@
+import { canAttach } from "@/components/news/rules";
 import type { Changes, Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 
 export function candidates(posts: Post[], date: string, me: string, draft?: Draft) {
   const today = posts.filter(post => post.date === date);
-  if (!draft) return today.filter(post => !post.mine && post.people.includes(me)
-    && !post.photos.some(photo => photo.by === me));
+  if (!draft) return today.filter(post => !post.mine && canAttach(post, me));
   return today.filter(post => !post.people.includes(me)
     && post.people.some(id => draft.people.includes(id)))
     .sort((a, b) => Number(b.type === draft.type) - Number(a.type === draft.type));

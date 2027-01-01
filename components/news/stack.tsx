@@ -10,13 +10,13 @@ import { Thumbnail } from "./thumbnail";
 import { useStories } from "./viewer";
 import styles from "./stack.module.css";
 
-export function NewsStack({ posts }: { posts: Post[] }) {
+export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit: (post: Post) => void }) {
   const { id, me } = useGroup();
   const { t } = useText();
-  const { news, open, viewer } = useStories(posts);
+  const { news, open, viewer } = useStories(posts, onEdit);
   const first = news[0] ?? latestPersonal(posts, me.id);
   if (!first) return (
-    <Link href={`/g/${encodeURIComponent(id)}/galeria`} className={styles.grid} aria-label={t.day.gallery}>
+    <Link href={`/g/${encodeURIComponent(id)}/galeria`} className={styles.grid} aria-label={t.gallery.title}>
       <Grid2X2 size={22} strokeWidth={1.75} />
     </Link>
   );

@@ -4,14 +4,16 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
+import { useFailure } from "@/components/log/photo";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { shrink } from "@/lib/client/image";
 import { joinWorkout } from "@/lib/client/workouts";
 import styles from "./day.module.css";
 
-export function Attach({ postId }: { postId: string }) {
-  const { id } = useGroup();
+export function Attach({ postId, onAdded }: { postId: string; onAdded?: (id: string) => void }) {
+  const { id, me } = useGroup();
+  const failure = useFailure();
   const { t } = useText();
   const router = useRouter();
   const [selection, select] = useState<{ file: File; preview: string }>();
@@ -30,11 +32,13 @@ export function Attach({ postId }: { postId: string }) {
     let photo: Blob | undefined;
     try {
       photo = await shrink(selection.file);
-      await joinWorkout(id, postId, photo, once);
+      const result = await joinWorkout(id, postId, photo, once);
+      const added = result.photos.find(item => item.by === me.id);
+      if (added) onAdded?.(added.id);
       select(undefined);
       router.refresh();
-    } catch {
-      fail(photo ? t.saveFailed : t.day.imageError);
+    } catch (error) {
+      fail(failure(error, !photo));
     } finally {
       setBusy(false);
     }
@@ -57,7 +61,7 @@ export function Attach({ postId }: { postId: string }) {
         {selection && <Image unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <label className={styles.once}>
           <input type="checkbox" checked={once} disabled={busy} onChange={event => setOnce(event.target.checked)} />
-          {t.day.once}
+          {t.post.once}
         </label>
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy} onClick={save}>{t.save}</Button>
