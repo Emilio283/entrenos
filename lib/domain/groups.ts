@@ -96,6 +96,10 @@ export function enter(state: State, groupId: string, email: string) {
     { ...group, people });
 }
 
+function departed(member: Group["people"][number]) {
+  return { ...member, left: true as const, leftAt: new Date().toISOString() };
+}
+
 export type RoleAction = "promote" | "demote" | "remove" | "leave";
 
 export function updateRole(state: State, groupId: string, email: string, id: string,
@@ -126,7 +130,7 @@ export function updateRole(state: State, groupId: string, email: string, id: str
     throw new GroupError("invalid");
   }
   const people = action === "remove" || action === "leave"
-    ? group.people.map(p => p.id === id ? { ...p, left: true as const } : p) : group.people;
+    ? group.people.map(p => p.id === id ? departed(p) : p) : group.people;
   return replaceGroup(state, { ...group, admins: [...admins], people });
 }
 
@@ -195,7 +199,7 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   const history = id !== undefined && correcting && state.workouts.some(w => w.shares.some(s => s.group === group.id) &&
     (w.createdBy === id || w.people.includes(id) || w.photos.some(p => p.by === id)));
   const people = roster.people.filter(p => p.id !== memberId && (p.id !== id || history))
-    .map(p => p.id === id ? { ...p, left: true as const } : p);
+    .map(p => p.id === id ? departed(p) : p);
   people.splice(index < 0 ? people.length : index, 0, member);
   return replaceGroup(next, { ...roster, people });
 }

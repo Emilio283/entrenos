@@ -1,7 +1,6 @@
 import { after } from "next/server";
 import { updateState } from "@/lib/state";
-import { bootstrapAdmin } from "@/app/g/[group]/admin/changes";
-import { currentAccount, requireAdmin, requireMember } from "@/lib/access";
+import { bootstrapAdmin, currentAccount, requireAdmin, requireMember } from "@/lib/access";
 import { administers, enter, hasEntered, pending } from "@/lib/domain/groups";
 import { groupsOf, membersOf } from "@/lib/domain/visibility";
 import { typesIn } from "@/lib/domain/group-types";

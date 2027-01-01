@@ -1,4 +1,4 @@
-import { requireMember } from "@/lib/access";
+import { requireAdmin, requireMember } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import { audienceOf, membersOf, historyOf } from "@/lib/domain/visibility";
 import { ranking } from "@/lib/domain/workouts";
@@ -418,4 +418,40 @@ test("undoing the first edit never gives up the bootstrap claim", async () => {
   const result = await rename(request({ name: "New", originalName: "Group" }), { params });
   expect(await undoGroup((await result.json()).undo)).toBe("entrenos");
   expect(state.groups[0].admins).toEqual(["a"]);
+});
+
+test("entering without membership or a session is a clean refusal", async () => {
+  const before = structuredClone(state);
+  vi.mocked(getSession).mockResolvedValue({ email: "other@example.test" });
+  expect(await enterGroup("g")).toBe("forbidden");
+  vi.mocked(getSession).mockResolvedValue(null);
+  expect(await enterGroup("g")).toBe("signed_out");
+  expect(state).toEqual(before);
+});
+
+test.each(["leave", "remove"] as const)("history records when a member departs via %s", async action => {
+  const now = new Date("2027-01-01T12:34:56.000Z");
+  vi.useFakeTimers().setSystemTime(now);
+  try {
+    if (action === "leave") vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+    const result = await changeRole("g", "b", action);
+    if (typeof result === "string") throw new Error(result);
+    expect(historyOf(state, "g").find(p => p.id === "b")).toMatchObject({ left: true, leftAt: now.toISOString() });
+    expect(await undoGroup(result.undo)).toBe("g");
+    expect(historyOf(state, "g").find(p => p.id === "b")).not.toHaveProperty("leftAt");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("bootstrap access agrees for the menu, page and writes only on the unclaimed home group", async () => {
+  vi.stubEnv("GROUP_CREATORS", email);
+  state.groups[0].admins = [];
+  state.groups.push({ ...state.groups[0], id: "entrenos", name: "Home" });
+  const menu = await (await GET()).json();
+  expect(menu.groups.map((g: { admin: boolean }) => g.admin)).toEqual([false, true]);
+  await expect(requireAdmin("g", "route")).rejects.toMatchObject({ status: 403 });
+  expect((await requireAdmin("entrenos", "route")).email).toBe(email);
+  expect(await changeRole("g", "b", "promote")).toBe("forbidden");
+  expect(await changeRole("entrenos", "b", "promote")).toHaveProperty("undo");
 });
