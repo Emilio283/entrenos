@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
-import { Sheet } from "@/components/ui/sheet";
+import { Sheet, SheetSlot } from "@/components/ui/sheet";
 import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import type { Post } from "@/lib/domain/posts";
 import { editable, storyPosts } from "./rules";
@@ -32,15 +32,15 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
     router.refresh();
   }
 
-  const viewer = current ? (
-    <div className={styles.editor}>
+  const viewer = story && !current ? (
+    <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}
+      onEdit={onEdit} onClose={close} />
+  ) : !edit && (
+    <SheetSlot>{current && <div className={styles.editor}>
       <Sheet open kind="bottom" title={t.edit} onClose={close}>
         <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
       </Sheet>
-    </div>
-  ) : story && (
-    <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}
-      onEdit={onEdit} onClose={close} />
+    </div>}</SheetSlot>
   );
   return { news, open, viewer, onEdit };
 }

@@ -48,6 +48,11 @@ export function finishExit(node: HTMLDialogElement, clear: () => void) {
   return cancel;
 }
 
+function block(event: React.SyntheticEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -71,6 +76,8 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
 
   return (
     <dialog ref={dialog} inert={!active} aria-label={title} data-kind={kind} className={styles.dialog}
+      onSubmitCapture={active ? undefined : block}
+      onClickCapture={active ? undefined : block}
       onCancel={event => {
         event.stopPropagation();
         event.preventDefault();

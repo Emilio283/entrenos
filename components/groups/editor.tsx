@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import type { Row } from "./person-menu";
 import { useText } from "../language";
 import { closeForLink, useOverlayBack } from "../ui/track-back";
 import { canGoBack } from "../gallery/back";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSlot, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
@@ -41,6 +41,7 @@ export function additions(value: string, emails: string[]) {
 
 export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, person: copy, camera, back: backLabel } } = useText();
+  const closing = useSheetClosing();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -58,8 +59,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   const timer = useRef<number>(undefined);
   const lookup = useRef<Promise<unknown>>(undefined);
   const [details, describe] = useState<{ key: string; text: string }>();
-  const key = adding && fresh.every(validEmail) ? fresh.join(" ") : "";
-  useEffect(() => {
+  const key = !closing && adding && fresh.every(validEmail) ? fresh.join(" ") : "";
+  useLayoutEffect(() => {
     if (!key || !group || busy) return;
     let active = true;
     timer.current = window.setTimeout(async () => {
@@ -92,7 +93,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (submitting.current || busy || warning) return;
+    if (closing || submitting.current || busy || warning) return;
     if (naming && !name.trim()) return setError(t.missing);
     if (naming && !group) return setSecond(true);
     if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
@@ -198,6 +199,6 @@ export function CreateGroup({ names }: { names: string[] }) {
   const { t } = useText();
   return <>
     <Button kind="quiet" onClick={() => setOpen(true)}>{t.groups.create}</Button>
-    {open && <Editor names={names} close={() => setOpen(false)} />}
+    <SheetSlot>{open && <Editor names={names} close={() => setOpen(false)} />}</SheetSlot>
   </>;
 }

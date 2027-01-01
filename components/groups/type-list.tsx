@@ -10,6 +10,7 @@ import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { GroupType } from "@/lib/domain/types";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
+import { SheetSlot } from "../ui/sheet";
 import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
 import { useGroupUndo } from "./undo";
@@ -122,7 +123,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
         {picture(type)}<span>{name(type.id)}</span><Plus aria-hidden />
       </button>
     </div>)}
-    {editing !== undefined ? <TypeEditor picture={source(editing)} type={editing} title={editing ? name(editing.id) : t.addType}
-      close={() => edit()} busy={busy} error={error} run={run} /> : error && <p role="alert">{error}</p>}
+    <SheetSlot>{editing !== undefined && <TypeEditor picture={source(editing)} type={editing} title={editing ? name(editing.id) : t.addType}
+      close={() => edit()} busy={busy} error={error} run={run} />}</SheetSlot>
+    {editing === undefined && error && <p role="alert">{error}</p>}
   </section>;
 }
