@@ -1,4 +1,5 @@
 import { TYPES } from "../data.ts";
+import { workoutsIn } from "./visibility";
 import type { BuiltInType, Group, GroupType, State, WorkoutType } from "./types";
 
 export type TypeInGroup = GroupType & { own: boolean };
@@ -16,12 +17,12 @@ export const canLog = (group: Group, id: WorkoutType) =>
   id === "otro" || group.types.some((type) => type.id === id && type.shown);
 
 export function typesIn(state: State, group: Group): TypeInGroup[] {
-  const own = new Set(group.types.map((type) => type.id));
-  const used = new Set(
-    state.workouts
-      .filter((workout) => workout.shares.some((share) => share.group === group.id))
-      .map((workout) => workout.type),
+  const other = standardTypes.filter(
+    ({ id }) => id === "otro" && !group.types.some((type) => type.id === id),
   );
+  const listed = [...group.types, ...other];
+  const own = new Set(listed.map((type) => type.id));
+  const used = new Set(workoutsIn(state, group.id).map((workout) => workout.type));
   const visiting = new Map(
     state.groups
       .flatMap((item) => item.types)
@@ -29,7 +30,7 @@ export function typesIn(state: State, group: Group): TypeInGroup[] {
       .map((type) => [type.id, type]),
   );
   return [
-    ...group.types.map((type) => ({ ...type, own: true })),
+    ...listed.map((type) => ({ ...type, own: true })),
     ...[...visiting.values()].map((type) => ({ ...type, own: false })),
   ];
 }

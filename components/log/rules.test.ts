@@ -1,11 +1,10 @@
 import { expect, test } from "vitest";
 import type { Post } from "../../lib/domain/posts";
-import { candidates, changes, pickerTypes } from "./rules";
+import { candidates, changes, missingCompanions, pickerTypes, previewPhoto } from "./rules";
 
 const post: Post = {
-  notes: [],
   id: "a", date: "2026-01-01", createdAt: "", people: ["friend", "me"],
-  type: "gym", photos: [], mine: false,
+  type: "gym", notes: [], photos: [], mine: false,
 };
 const other = { ...post, id: "b", people: ["friend"] };
 const draft = { id: "a", people: post.people, type: post.type, once: false, photo: null };
@@ -33,4 +32,26 @@ test("respect group order and retain a disabled type only for its existing post"
   expect(pickerTypes(options)).toEqual(["custom", "gym", "otro"]);
   expect(pickerTypes(options, "gym")).toEqual(["custom", "gym", "otro"]);
   expect(pickerTypes(options, "old")).toEqual(["custom", "gym", "otro", "old"]);
+});
+
+test("only explicitly added and removed participants go into edits", () => {
+  expect(changes(post, "me", { ...draft, people: ["me", "new"] }))
+    .toEqual({ add: ["new"], remove: ["friend"] });
+  expect(changes(post, "me", { ...draft, people: ["me", "friend"] })).toEqual({});
+});
+
+test("identify companions not included by joining or attaching", () => {
+  const group = { ...draft, people: ["me", "friend", "extra"] };
+  expect(missingCompanions(other, group, "me")).toEqual(["extra"]);
+  expect(missingCompanions(post, group, "me")).toEqual(["extra"]);
+  expect(missingCompanions(other, draft, "me")).toEqual([]);
+});
+
+test("prefer my protected cover over another photo and use type artwork only for empty posts", () => {
+  const own = { id: "p", by: "me", once: true, opened: false, seenBy: [] };
+  const regular = { ...own, id: "r", by: "friend", once: false };
+  expect(previewPhoto([regular, own], "me")).toBe(own);
+  expect(previewPhoto([own, regular], "other")).toBe(regular);
+  expect(previewPhoto([own], "other")).toBe(own);
+  expect(previewPhoto([], "me")).toBeUndefined();
 });

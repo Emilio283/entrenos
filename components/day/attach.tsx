@@ -13,9 +13,9 @@ import styles from "./day.module.css";
 
 export function Attach({ postId, onAdded }: { postId: string; onAdded?: (id: string) => void }) {
   const { id, me } = useGroup();
-  const failure = useFailure();
   const { t } = useText();
   const router = useRouter();
+  const failure = useFailure();
   const [selection, select] = useState<{ file: File; preview: string }>();
   const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,16 +29,15 @@ export function Attach({ postId, onAdded }: { postId: string; onAdded?: (id: str
     if (!selection || busy) return;
     setBusy(true);
     fail("");
-    let photo: Blob | undefined;
     try {
-      photo = await shrink(selection.file);
+      const photo = await shrink(selection.file);
       const result = await joinWorkout(id, postId, photo, once);
       const added = result.photos.find(item => item.by === me.id);
       if (added) onAdded?.(added.id);
       select(undefined);
       router.refresh();
     } catch (error) {
-      fail(failure(error, !photo));
+      fail(failure(error));
     } finally {
       setBusy(false);
     }

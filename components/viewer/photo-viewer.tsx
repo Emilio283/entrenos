@@ -9,11 +9,12 @@ import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
+import { trackBack } from "@/components/ui/track-back";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, slidesFor } from "./story";
+import { locate, navigate, slidesFor, type Cursor } from "./story";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
 
@@ -32,10 +33,10 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
   const { members } = useGroup();
   const { stamp, time } = useDates();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [cursor, setCursor] = useState(start);
+  const [cursor, setCursor] = useState<Cursor | null>(start);
   const [seen, setSeen] = useState<string[]>([]);
   const slides = slidesFor(posts);
-  const index = locate(slides, cursor);
+  const index = cursor ? locate(slides, cursor) : -1;
   const slide = slides[index];
   const close = useEffectEvent(onClose);
 
@@ -44,7 +45,9 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
     if (!node) return;
     const previous = document.activeElement;
     node.showModal();
+    const release = trackBack(() => close());
     return () => {
+      release();
       node.close();
       if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
@@ -59,26 +62,8 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
     if (index < 0) close();
   }, [index]);
 
-  useEffect(() => {
-    const key = performance.now();
-    let active = true;
-    function back() {
-      if (history.state?.viewer === key) return;
-      close();
-    }
-    queueMicrotask(() => {
-      if (!active) return;
-      history.pushState({ viewer: key }, "", location.href);
-      window.addEventListener("popstate", back);
-    });
-    return () => {
-      active = false;
-      window.removeEventListener("popstate", back);
-      if (history.state?.viewer === key) history.back();
-    };
-  }, []);
-
-  if (!slide) return null;
+  if (!slide || !cursor) return null;
+  const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
   const people = participants(post.people, members);
   const position = (index + 1).toLocaleString(locale);
@@ -86,8 +71,8 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
 
   function move(step: number) {
     const next = slides[index + step];
-    if (next) setCursor({ post: next.post.id, photo: next.photo?.id });
-    else if (step > 0) onClose();
+    if (next) go({ post: next.post.id, photo: next.photo?.id });
+    else if (step > 0) go(null);
   }
 
   return (
@@ -118,9 +103,10 @@ export function PhotoViewer({ posts, start, onClose, footer, onEdit, onGroups }:
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
       <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
+        pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
-        <Strip post={post} active={photo?.id} choose={id => setCursor({ post: post.id, photo: id })} />
+        <Strip post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

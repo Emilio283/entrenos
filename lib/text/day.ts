@@ -6,6 +6,7 @@ const es = {
   mine: "Mi foto",
   fresh: "Nuevo",
   count: (n: number) => `${n.toLocaleString("es-UY")} ${n === 1 ? "nueva" : "nuevas"}`,
+  attached: "Ya agregaste una foto a este entreno.",
 };
 
 const en: typeof es = {
@@ -16,6 +17,7 @@ const en: typeof es = {
   mine: "My photo",
   fresh: "New",
   count: n => `${n.toLocaleString("en-US")} new`,
+  attached: "You already added a photo to this workout.",
 };
 
 export const day = { es, en };
