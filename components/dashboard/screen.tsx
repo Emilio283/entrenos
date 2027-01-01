@@ -8,6 +8,7 @@ import { GroupHeader } from "@/components/group/header";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { Done } from "@/components/log/done";
+import { editable } from "@/components/news/rules";
 import { Editor } from "@/components/log/editor";
 import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
@@ -55,7 +56,7 @@ export function Dashboard({ posts }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const query = useSearchParams();
   const editId = query.get("edit");
-  const post = upload.editing ?? posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
+  const post = upload.editing ?? editable(posts, me.id, editId);
   const others: Post[] = [];
   const personal: Post[] = [];
   for (const item of posts) (item.people.includes(me.id) ? personal : others).push(item);

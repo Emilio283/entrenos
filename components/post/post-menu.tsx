@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
+import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { useUndo } from "@/components/ui/undo";
@@ -43,12 +44,11 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   }
 
   const items: MenuItem[] = [];
+  if (onEdit && canEdit(post, me.id)) items.push({ label: t.edit, icon: Pencil, onSelect: onEdit });
   if (post.mine) {
-    if (onEdit) items.push({ label: t.edit, icon: Pencil, onSelect: onEdit });
     if (onGroups) items.push({ label: t.post.groups, icon: LayoutGrid, onSelect: onGroups });
     items.push({ label: t.delete, icon: Trash2, onSelect: () => setStatus("confirm") });
   } else if (post.people.includes(me.id)) {
-    if (onEdit && post.photos.some(p => p.by === me.id)) items.push({ label: t.edit, icon: Pencil, onSelect: onEdit });
     items.push({ label: t.post.leave, icon: UserMinus, onSelect: remove });
   }
   const menu = <Menu label={t.post.options} items={items} />;

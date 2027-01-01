@@ -58,11 +58,13 @@
   max-width: 100%;
   min-height: 44px;
   margin-left: 2px;
-  gap: 0 4px;
+  gap: .25em;
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
 }
+.names a { justify-items: start; }
+.names a:first-child:not(:last-child) { justify-items: end; }
 .row small {
   max-width: 100%;
   margin-left: auto;

@@ -7,6 +7,7 @@ import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
+import { editable } from "@/components/news/rules";
 import { Editor } from "@/components/log/editor";
 import { Done } from "@/components/log/done";
 import { Photo, useCapture } from "@/components/log/photo";
@@ -31,7 +32,7 @@ function Screen({ posts }: { posts: Post[] }) {
   const [draft, setDraft] = useState<Draft>();
   const editId = useSearchParams().get("edit");
   const [selected, setEditing] = useState<Post>();
-  const editing = selected ?? posts.find(item => item.id === editId && (item.mine || item.photos.some(p => p.by === me.id)));
+  const editing = selected ?? editable(posts, me.id, editId);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
   const { capture: prepare, busy, error } = useCapture(next => {
