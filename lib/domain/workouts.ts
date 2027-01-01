@@ -11,9 +11,9 @@ export function countFor(workouts: Counted[], id: string, type?: WorkoutType) {
 export function ranking(members: Member[], workouts: Counted[], type?: WorkoutType) {
   const rows = members
     .map((person) => ({ person, count: countFor(workouts, person.id, type), place: 0 }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => Number(!!a.person.left) - Number(!!b.person.left) || b.count - a.count);
   rows.forEach((row, i) => {
-    row.place = rows[i - 1]?.count === row.count ? rows[i - 1].place : i + 1;
+    row.place = rows[i - 1]?.count === row.count && rows[i - 1].person.left === row.person.left ? rows[i - 1].place : i + 1;
   });
   return rows;
 }
@@ -82,13 +82,19 @@ export function leaveWorkout(workouts: Workout[], id: string, personId: string) 
   });
 }
 
+export function markExhausted(photo: Photo, workout: Workout, audience: string[]): Photo {
+  if (!photo.once || photo.exhaustedIn || !photo.seenBy.length ||
+    audience.some(id => id !== photo.by && !photo.seenBy.includes(id))) return photo;
+  return { ...photo, exhaustedIn: workout.shares.map(s => s.group) };
+}
+
 export function openOnce(workouts: Workout[], photoId: string, personId: string, audience: string[]) {
   const workout = workouts.find((workout) => workout.photos.some((photo) => photo.id === photoId));
   const photo = workout?.photos.find((candidate) => candidate.id === photoId);
   if (
     !audience.includes(personId) ||
     !workout ||
-    !photo?.once ||
+    !photo?.once || photo.exhaustedIn ||
     photo.seenBy.includes(personId)
   ) {
     return { workouts, allowed: false, exhausted: false };
@@ -98,11 +104,12 @@ export function openOnce(workouts: Workout[], photoId: string, personId: string,
     return { workouts, allowed, exhausted: false };
   }
   const seenBy = [...photo.seenBy, personId];
-  const photos = workout.photos.map((item) => item === photo ? { ...item, seenBy } : item);
+  const opened = markExhausted({ ...photo, seenBy }, workout, audience);
+  const photos = workout.photos.map(item => item === photo ? opened : item);
   return {
     workouts: modify(workouts, workout.id, (workout) => ({ ...workout, photos })),
     allowed: true,
-    exhausted: audience.every((id) => id === photo.by || seenBy.includes(id)),
+    exhausted: !!opened.exhaustedIn,
   };
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { selectedDay } from "@/lib/data";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { ParticipantNames } from "@/components/group/participant-names";
@@ -39,8 +40,12 @@ function DayFeed({ posts }: { posts: Post[] }) {
   const { nameOf } = useTypes();
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
-  const [selected, select] = useState<string>();
-  const date = selected ?? today;
+  const date = selectedDay(useSearchParams().get("date"), today);
+  function select(day: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", day);
+    window.history.replaceState(null, "", url);
+  }
   const list = posts.filter(post => post.date === date);
   const { stamp, time } = useDates();
 

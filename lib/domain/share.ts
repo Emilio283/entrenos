@@ -3,8 +3,8 @@ import { annualRanking } from "./gallery";
 import { postsIn } from "./posts";
 import { typeName, typesIn } from "./group-types";
 import type { Language, MessageStyle, State } from "./types";
-import { groupsOf, membersOf, workoutsIn } from "./visibility";
-import { shareWorkout, unshareWorkout } from "./workouts";
+import { audienceOf, currentMembers, groupsOf, membersOf, workoutsIn } from "./visibility";
+import { markExhausted, shareWorkout, unshareWorkout } from "./workouts";
 
 export function postGroup(state: State, email: string, id: string) {
   return groupsOf(state, email).find(group =>
@@ -20,14 +20,19 @@ function participant(state: State, source: string, id: string, me: string) {
   return post;
 }
 
+function shareGroups(state: State, me: string) {
+  return state.groups.filter(group => currentMembers(group).some(person => person.id === me));
+}
+
 export function destinations(state: State, source: string, id: string, me: string) {
   const post = participant(state, source, id, me);
-  return state.groups.filter(group => group.people.some(p => p.id === me))
+  const participants = state.workouts.find(w => w.id === id)!.people;
+  return shareGroups(state, me)
     .map(({ id: group, name, people }) => {
       const posts = postsIn(state, group, me);
       const viewer = membersOf(state, group).filter(member => member.id === me);
       const [row] = annualRanking(viewer, posts, post.date.slice(0, 4));
-      const others = people.filter(p => p.id !== me && post.people.includes(p.id));
+      const others = people.filter(p => p.id !== me && participants.includes(p.id));
       return {
         id: group, name, others: others.map(p => p.name),
         shared: posts.some(p => p.id === id), count: row?.count ?? 0,
@@ -36,15 +41,35 @@ export function destinations(state: State, source: string, id: string, me: strin
 }
 
 export function changeShare(state: State, source: string, id: string, me: string, target: string, on: boolean) {
-  const rows = destinations(state, source, id, me);
-  const row = rows.find(r => r.id === target);
-  if (!row) throw new ShareError();
-  if (row.shared === on) return state;
-  if (!on && !rows.some(r => r.shared && r.id !== target)) throw new ShareError();
-  const workouts = on
-    ? shareWorkout(state.workouts, id, { group: target, by: me })
-    : unshareWorkout(state.workouts, id, target);
-  return { ...state, workouts };
+  return changeShares(state, source, id, me, { [target]: on });
+}
+
+export function changeShares(state: State, source: string, id: string, me: string, changes: Record<string, boolean>) {
+  const post = participant(state, source, id, me);
+  const groups = new Set(shareGroups(state, me).map(g => g.id));
+  const entries = Object.entries(changes);
+  if (entries.some(([group]) => !groups.has(group))) throw new ShareError();
+  let workouts = state.workouts;
+  const original = workouts.find(w => w.id === id)!;
+  if (entries.some(([group, on]) => on && !original.shares.some(s => s.group === group))) {
+    const photos = original.photos.map(photo => photo.once && !photo.exhaustedIn && photo.seenBy.length
+      ? markExhausted(photo, original, audienceOf(state, original, photo)) : photo);
+    if (photos.some((photo, i) => photo !== original.photos[i])) {
+      workouts = workouts.map(w => w === original ? { ...w, photos } : w);
+    }
+  }
+  for (const [group, on] of entries) {
+    if (on) workouts = shareWorkout(workouts, post.id, { group, by: me });
+  }
+  for (const [group, on] of entries) {
+    if (!on) workouts = unshareWorkout(workouts, post.id, group);
+  }
+  if (!workouts.find(w => w.id === id)?.shares.some(s => groups.has(s.group))) throw new ShareError();
+  return workouts === state.workouts ? state : { ...state, workouts };
+}
+
+export function receipt({ source, rows }: { source: string; rows: ReturnType<typeof destinations> }) {
+  return rows.find(row => row.id === source && row.shared);
 }
 
 export function message(
@@ -79,6 +104,8 @@ function messageParts(state: State, group: string, id: string, me: string, langu
   return { sentence, list, photo: post.photos.find(p => p.by === me && !p.once)?.id };
 }
 
+const defaults = { line: "", list: true, photo: true };
+
 export function messageGroups(state: State, source: string, id: string, me: string, language: Language) {
   const person = state.people.find(p => p.id === me);
   if (!person?.email) throw new ShareError();
@@ -89,14 +116,19 @@ export function messageGroups(state: State, source: string, id: string, me: stri
   return groups.map(group => ({
     id: group.id, name: group.name,
     style: Object.hasOwn(person.messages, group.id)
-      ? person.messages[group.id] : { line: "", list: true, photo: true },
+      ? person.messages[group.id] : defaults,
     ...messageParts(state, group.id, id, me, language),
   }));
 }
 
-export function saveStyle(state: State, group: string, id: string, me: string, style: MessageStyle) {
+export function saveStyle(state: State, group: string, id: string, me: string, style: Partial<MessageStyle>) {
   participant(state, group, id, me);
-  const saved = { line: limitLine(style.line), list: style.list, photo: style.photo };
+  const { messages } = state.people.find(p => p.id === me)!;
+  const previous = Object.hasOwn(messages, group) ? messages[group] : defaults;
+  const saved = {
+    line: style.line === undefined ? previous.line : limitLine(style.line),
+    list: style.list ?? previous.list, photo: style.photo ?? previous.photo,
+  };
   return { ...state, people: state.people.map(p => p.id !== me ? p : {
     ...p, messages: { ...p.messages, [group]: saved },
   }) };

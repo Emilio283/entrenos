@@ -114,6 +114,18 @@ test("notes count graphemes and normalized line breaks and belong to the session
   expect((await readState()).workouts[0].notes).toEqual([first]);
 });
 
+test("a second workout on the same day saves without asking about my own", async () => {
+  await signIn();
+  const save = (id: string) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ type: "gym" }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", "save", id);
+  };
+  expect((await save("morning")).ok).toBe(true);
+  expect((await save("evening")).ok).toBe(true);
+  expect((await readState()).workouts).toHaveLength(2);
+});
+
 test("a concurrent shared log needs confirmation and later edits preserve new joins", async () => {
   const { a, b } = await signIn();
   const c = (await readState()).people[2];
@@ -190,4 +202,26 @@ test("workout writes record tags, skip self-joins and clean up removed shares", 
   await startSession(a.id);
   expect((await run("remove")).ok).toBe(true);
   expect((await readState()).responses).toEqual([]);
+});
+
+test("a former author can edit and delete their own workout without group access", async () => {
+  const { a, b } = await signIn();
+  const submit = (action: "edit" | "save" | "remove", fields = {}) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify({ id: "history", type: "gym", ...fields }));
+    return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "history");
+  };
+  expect((await submit("save")).ok).toBe(true);
+  await updateState(s => ({ ...s, groups: s.groups.map(group => ({ ...group,
+    people: group.people.map(person => person.id === a.id ? { ...person, left: true } : person),
+  })) }));
+  expect((await submit("save")).status).toBe(403);
+  expect((await submit("edit", { add: [b.id] })).ok).toBe(false);
+  expect((await submit("edit", { type: "cardio" })).ok).toBe(true);
+  expect((await readState()).workouts[0].type).toBe("cardio");
+  await startSession(b.id);
+  expect((await submit("edit", { add: [a.id] })).ok).toBe(false);
+  await startSession(a.id);
+  expect((await submit("remove")).ok).toBe(true);
+  expect((await readState()).workouts).toEqual([]);
 });

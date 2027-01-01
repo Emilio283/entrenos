@@ -20,7 +20,6 @@ export function Lens({ onPhoto, busy, children }: {
 
   useEffect(() => {
     const element = video.current!;
-    const phone = matchMedia("(width < 900px)");
     let active = true;
     let stream: MediaStream | undefined;
     let generation = 0;
@@ -31,7 +30,7 @@ export function Lens({ onPhoto, busy, children }: {
     }
     async function start() {
       stop();
-      if (!phone.matches || document.hidden) return;
+      if (document.hidden) return;
       const current = generation;
       try {
         if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
@@ -59,12 +58,10 @@ export function Lens({ onPhoto, busy, children }: {
       }
     }
     void start();
-    phone.addEventListener("change", start);
     document.addEventListener("visibilitychange", start);
     return () => {
       active = false;
       stop();
-      phone.removeEventListener("change", start);
       document.removeEventListener("visibilitychange", start);
     };
   }, [enabled]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { Bell } from "@/components/bell/bell";
 import { GroupHeader } from "@/components/group/header";
@@ -20,20 +20,7 @@ import s from "./dashboard.module.css";
 
 type Props = { posts: Post[] };
 
-const desktop = "(min-width: 900px)";
-
-function subscribe(update: () => void) {
-  const media = window.matchMedia(desktop);
-  media.addEventListener("change", update);
-  return () => media.removeEventListener("change", update);
-}
-
-export function Dashboard(props: Props) {
-  const wide = useSyncExternalStore(subscribe, () => window.matchMedia(desktop).matches, () => true);
-  return wide ? <Desktop {...props} /> : null;
-}
-
-function Desktop({ posts }: Props) {
+export function Dashboard({ posts }: Props) {
   const { today } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -78,7 +65,7 @@ function Desktop({ posts }: Props) {
         <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
         <Year posts={posts} compact />
       </div>
-      <Album posts={posts} open={open} />
+      <Album dashboard posts={posts} open={open} />
       {viewer}
       {(post || initial) && (
         <Sheet open kind="bottom" title={post ? t.edit : t.camera.upload} onClose={close}>

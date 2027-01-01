@@ -1,7 +1,7 @@
 import { typesIn } from "./group-types";
 import { postsIn, type Post } from "./posts";
 import type { Member, State, Workout } from "./types";
-import { groupsOf, membersOf } from "./visibility";
+import { groupsOf, historyOf, membersOf } from "./visibility";
 
 export const kinds = ["heart", "fire", "strong", "clap", "laugh"] as const;
 export type Kind = typeof kinds[number];
@@ -136,7 +136,7 @@ export function inbox(state: State, email: string, me: string, deferred: Record<
         rows.push({ ...base, by, at, unread: at > last, kind: replyTo === me ? "reply" : "comment", note: { id, text } });
       }
     }
-    return { id, name, members, types: typesIn(state, group) };
+    return { id, name, members, history: historyOf(state, id), types: typesIn(state, group) };
   });
   return { rows: rows.sort((a, b) => b.at.localeCompare(a.at)), groups, read };
 }

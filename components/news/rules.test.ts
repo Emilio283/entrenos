@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { markRead } from "./use-news";
 import type { Post } from "@/lib/domain/posts";
-import { canAttach, initialRead, latestPersonal, newsSince, visibleSlide } from "./rules";
+import { canAttach, initialRead, storyPosts, latestPersonal, newsSince, visibleSlide } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -62,4 +62,10 @@ it("records a bell visit in the originating group before its stack mounts", () =
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("resolves a viewer selection in its original order using refreshed posts", () => {
+  const updated = { ...own, photos: tagged.photos };
+  const ids = [own.id, "deleted", tagged.id];
+  expect(storyPosts([tagged, updated], ids)).toEqual([updated, tagged]);
 });

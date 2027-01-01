@@ -20,6 +20,7 @@ import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
 import { typing } from "./stage";
 import { locate, navigate, slidesFor, type Cursor } from "./story";
+import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
 
@@ -43,6 +44,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const slides = slidesFor(posts);
   const index = cursor ? locate(slides, cursor) : -1;
   const slide = slides[index];
+  const frame = usePicture(slides, index);
   const close = useEffectEvent(onClose);
   const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
     ? slide?.post.id : undefined;
@@ -125,11 +127,11 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.id ?? post.id} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         move={move} footer={footer}>
-        <Strip post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip key={photo?.id ?? post.id} post={post} active={photo?.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
     </dialog>
   );

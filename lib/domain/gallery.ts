@@ -12,6 +12,20 @@ export function latestMonth(posts: Post[], today: string, person?: string) {
   return (latest?.date ?? today).slice(0,7);
 }
 
+export function albumMonths(posts: Post[], today: string) {
+  const newest = posts[0]?.date ?? today;
+  const oldest = posts.at(-1)?.date ?? today;
+  const start = new Date((oldest < today ? oldest : today).slice(0,7) + "-01");
+  const end = (newest > today ? newest : today).slice(0,7);
+  const cursor = new Date(end + "-01");
+  const months: string[] = [];
+  while (cursor >= start) {
+    months.push(cursor.toISOString().slice(0,7));
+    cursor.setUTCMonth(cursor.getUTCMonth() - 1);
+  }
+  return months;
+}
+
 export function workoutYears(posts: Post[], today: string) {
   if (!posts.length) return [today.slice(0,4)];
   return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();
@@ -48,4 +62,19 @@ export function standings(
   const totals = Array.from(counts, ([type, count]) => ({ type, count })).sort((a,b) => b.count - a.count);
   const all = ranking(members, annual);
   return { rows: type ? ranking(all.map(row => row.person), annual, type) : all, totals };
+}
+
+export function tileDate(posts: Post[], locale: string, showMonth: boolean) {
+  const year = posts[0]?.date.slice(0,4);
+  const multiple = showMonth && posts.some(post => !post.date.startsWith(year));
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC", day: "numeric",
+    month: showMonth ? "short" : undefined,
+    year: multiple ? "numeric" : undefined,
+  });
+}
+
+export function nextPage(pages: number, visible: number, trigger: "manual" | "automatic" | "focused") {
+  if (trigger === "focused") return;
+  return { pages: pages + 1, focus: trigger === "manual" ? visible : -1 };
 }

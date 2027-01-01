@@ -35,12 +35,14 @@ export type GroupType = {
 export type Group = {
   id: string;
   name: string;
+  deleted?: true;
   admins: string[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; left?: true }[];
   types: GroupType[];
 };
 
 export type Member = {
+  left?: true;
   id: string;
   name: string;
   photo: string | null;
@@ -52,6 +54,7 @@ export type Photo = {
   by: string;
   once: boolean;
   seenBy: string[];
+  exhaustedIn?: string[];
 };
 
 export type Note = {

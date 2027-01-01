@@ -23,3 +23,8 @@ export function initialRead(posts: Post[], previous: Set<string> | null, me: str
 export function visibleSlide(photo?: PostPhoto) {
   return !photo?.once || photo.opened;
 }
+
+export function storyPosts(posts: Post[], ids: string[]) {
+  const current = new Map(posts.map(post => [post.id, post]));
+  return ids.flatMap(id => current.get(id) ?? []);
+}

@@ -7,9 +7,11 @@ import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
+import { useStories } from "@/components/news/viewer";
 import { Profile } from "@/components/people/profile";
 import { YearSelection } from "@/components/year/selection";
 import { Year } from "@/components/year/year";
+import { canGoBack } from "./back";
 import { Album } from "./album";
 import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
@@ -28,17 +30,19 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
   const { id } = useGroup();
   const { t } = useText();
   const router = useRouter();
+  const { open, viewer } = useStories(posts);
   return <main className={s.screen}>
     <div className={s.row}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={() => {
-        if (window.history.length > 1) router.back();
-        else router.push("/g/" + id);
+        if (canGoBack(window)) router.back();
+        else router.replace("/g/" + encodeURIComponent(id));
       }} />
       {member ? heading : <Link href={`/g/${id}/hoy`}>{t.today}</Link>}
     </div>
     {member && year && <Profile member={member} posts={posts} year={year} />}
     {children}
     <Year posts={posts} member={member} year={year} />
-    <Album posts={posts} profile={member?.id} />
+    <Album posts={posts} profile={member?.id} open={open} />
+    {viewer}
   </main>;
 }

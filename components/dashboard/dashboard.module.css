@@ -54,9 +54,10 @@
 .entry { padding-block: 4px; }
 .entry > :last-child:not(.detail) { align-self: flex-start; }
 .detail { flex: 1; }
+.people { flex-wrap: wrap; row-gap: 0; }
 .people > :first-child { flex: none; }
-.name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold; }
-.page .people a { display: inline-block; line-height: 44px; }
+.name { overflow-wrap: anywhere; font-weight: bold; }
+.page .people a { display: inline-block; max-width: 100%; line-height: 1.35; padding-block: 12px; }
 
 .type, .preview {
   background: transparent;

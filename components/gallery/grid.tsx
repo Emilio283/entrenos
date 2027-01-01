@@ -3,44 +3,43 @@
 import { useEffect, useRef, useState } from "react";
 import { Thumbnail } from "@/components/news/thumbnail";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTypes } from "@/components/group/types";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
+import type { OpenStory } from "@/components/news/viewer";
 import { Faces } from "@/components/ui/faces";
-import { page } from "@/lib/domain/gallery";
+import { nextPage, page, tileDate } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import s from "./gallery.module.css";
 
-export type OpenStory = (story: Pick<PhotoViewerProps, "posts" | "start">) => void;
-
-type Props = { posts: Post[]; person?: string; profile?: boolean; openStory?: OpenStory; showMonth?: boolean };
+type Props = { posts: Post[]; person?: string; profile?: boolean; openStory: OpenStory; showMonth?: boolean };
 
 export function Grid({ posts, person, profile, openStory, showMonth }: Props) {
   const { id, me, members } = useGroup();
   const { t, locale } = useText();
   const { nameOf } = useTypes();
-  const router = useRouter();
-  const [pages, extend] = useState(1);
-  const [start, open] = useState<PhotoViewerProps["start"]>();
+  const [{ pages, focus }, extend] = useState({ pages: 1, focus: -1 });
   const more = useRef<HTMLButtonElement>(null);
-  const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: showMonth ? "short" : undefined, timeZone: "UTC" });
+  const sentinel = useRef<HTMLDivElement>(null);
+  const format = tileDate(posts, locale, !!showMonth);
   const visible = page(posts, pages);
   useEffect(() => {
-    if (!more.current || !window.IntersectionObserver) return;
+    if (!sentinel.current || !window.IntersectionObserver) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) extend(n => n + 1);
+      if (!entry.isIntersecting) return;
+      const focused = document.activeElement === more.current;
+      const next = nextPage(pages, visible.length, focused ? "focused" : "automatic");
+      if (next) extend(next);
     }, { rootMargin: "300px" });
-    observer.observe(more.current);
+    observer.observe(sentinel.current);
     return () => observer.disconnect();
-  }, [visible.length, posts.length]);
+  }, [pages, visible.length, posts.length]);
 
   if (!posts.length) return <p>{t.gallery.empty}</p>;
   return <>
     <div className={s.grid}>
-      {visible.map(post => {
+      {visible.map((post, index) => {
         const who = person || post.people[0];
         const people = participants(post.people, members);
         const name = people.find(m => m.id === who)?.name;
@@ -53,7 +52,7 @@ export function Grid({ posts, person, profile, openStory, showMonth }: Props) {
         const target = { post: post.id, photo: photo?.id };
         const caption = <>{profile ? type : name} <b>{day}</b></>;
         return <div key={post.id} className={s.tile}>
-          <button onClick={() => openStory ? openStory({ posts, start: target }) : open(target)}
+          <button autoFocus={index === focus} onClick={() => openStory({ posts, start: target })}
             aria-label={[type, day, ...people.map(m => m.name), status].filter(Boolean).join(", ")}>
             {!photo?.once
               ? <Thumbnail post={post} photo={photo} />
@@ -64,11 +63,13 @@ export function Grid({ posts, person, profile, openStory, showMonth }: Props) {
             <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(who)}`}>{caption}</Link>}
         </div>;
       })}
-      {visible.length < posts.length && <button ref={more} onClick={() => extend(n => n+1)}>{t.more}</button>}
     </div>
-    {start && <PhotoViewer posts={posts} start={start} onClose={() => {
-      open(undefined);
-      router.refresh();
-    }} />}
+    {visible.length < posts.length && <>
+      <div ref={sentinel} aria-hidden />
+      <button ref={more} className={s.more} onClick={() => {
+        const next = nextPage(pages, visible.length, "manual");
+        if (next) extend(next);
+      }}>{t.more}</button>
+    </>}
   </>;
 }

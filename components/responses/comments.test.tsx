@@ -7,7 +7,7 @@ import { Comments } from "./comments";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const me = { id: "a", name: "Ada", photo: null, joined: true };
-const group = { id: "g", name: "Club", me, members: [me], types: [], today: "2026-01-01" };
+const group = { id: "g", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
 
 test("comment markup is rendered as plain text", () => {
   const thread = { key: "test", data: undefined, failed: false, pending: false, write: async () => true };
@@ -33,4 +33,12 @@ test("the first frame reserves the full response slot and keeps private posts lo
   expect(render(false)).toContain('data-full="true"');
   expect(render(true)).toContain('data-full="true"');
   expect(render(true)).not.toContain("<input");
+});
+
+test("feed reserves a row while the thread loads", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
+  expect(html).toContain('aria-busy="true"');
+  expect(html).toContain("lucide-heart");
+  expect(html).toContain("lucide-message-circle");
 });
