@@ -1,1 +1,7 @@
-{ "git": { "deploymentEnabled": false } }
+{
+  "git": {
+    "deploymentEnabled": {
+      "pr-images": false
+    }
+  }
+}
