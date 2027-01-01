@@ -1,0 +1,4 @@
+.editor { display: contents; }
+.editor > dialog:has(:global(.lucide-arrow-left)) > div:first-child > button {
+  display: none;
+}

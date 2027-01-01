@@ -9,13 +9,14 @@ import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-vi
 import type { Post } from "@/lib/domain/posts";
 import { editable, markWhenViewed, storyPosts } from "./rules";
 import { useNews } from "./use-news";
+import styles from "./viewer.module.css";
 
-function Viewed({ post, read }: { post: Post; read: (post: Post) => void }) {
+function Viewed({ post, read }: { post: Post; read: (post: Post, source?: string) => void }) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const dialog = marker.current?.closest("dialog");
     const image = dialog?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
-    return markWhenViewed(image ?? null, () => read(post));
+    return markWhenViewed(image ?? null, () => read(post, image?.getAttribute("src") ?? undefined));
   });
   return <span hidden ref={marker} />;
 }
@@ -40,9 +41,11 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   }
 
   const viewer = current ? (
-    <Sheet open kind="bottom" title={t.edit} onClose={close}>
-      <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
-    </Sheet>
+    <div className={styles.editor}>
+      <Sheet open kind="bottom" title={t.edit} onClose={close}>
+        <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
+      </Sheet>
+    </div>
   ) : story && (
     <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}
       onEdit={onEdit} onClose={close}
