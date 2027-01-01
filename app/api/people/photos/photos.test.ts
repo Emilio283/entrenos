@@ -22,7 +22,7 @@ beforeEach(() => {
       language: null, theme: null, joined: false, messages: {},
     })),
     groups: ["one","two"].map(id => ({
-      id, name: id, adminEmail: null, types: [], people: ["a","b"].map(id => ({ id, name: id })),
+      id, name: id, admins: [], types: [], people: ["a","b"].map(id => ({ id, name: id })),
     })),
     workouts: [],
   };

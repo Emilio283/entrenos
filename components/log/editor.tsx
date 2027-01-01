@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
-import { namesOf, participants } from "@/components/group/people";
+import { namesOf } from "@/lib/text/names";
+import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";

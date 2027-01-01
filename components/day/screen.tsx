@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { ParticipantNames } from "@/components/group/participant-names";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -33,13 +34,12 @@ export function Day({ posts }: { posts: Post[] }) {
 }
 
 function DayFeed({ posts }: { posts: Post[] }) {
-  const { id, me, members, today } = useGroup();
+  const { me, members, today } = useGroup();
   const { nameOf } = useTypes();
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
   const [selected, select] = useState<string>();
   const date = selected ?? today;
-  const root = "/g/" + encodeURIComponent(id);
   const list = posts.filter(post => post.date === date);
   const { stamp, time } = useDates();
 
@@ -56,11 +56,7 @@ function DayFeed({ posts }: { posts: Post[] }) {
             <div className={styles.row}>
               <Faces people={people} />
               <div className={styles.names}>
-                {people.map(person => (
-                  <Link key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}>
-                    {person.name}
-                  </Link>
-                ))}
+                <ParticipantNames people={people} />
               </div>
               <small>{nameOf(post.type)}</small>
               <PostMenu post={post} onEdit={() => onEdit(post)} />

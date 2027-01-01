@@ -33,8 +33,8 @@
   align-items: center;
   gap: 6px;
 }
-.date { justify-content: space-between; }
-.date:has(a) { max-width: 460px; }
+.date { justify-content: center; }
+.date:has(a) { justify-content: flex-start; }
 .date h2 { font-size: 17px; margin: 0; text-align: center; }
 .date button:disabled { opacity: .4; }
 .empty { text-align: center; color: var(--secondary-text); }
