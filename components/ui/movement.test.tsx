@@ -18,10 +18,12 @@ it("reads CSS timing on demand and honors a live preference change", () => {
   vi.stubGlobal("matchMedia", () => preference);
   vi.stubGlobal("document", { documentElement: {} });
   vi.stubGlobal("getComputedStyle", () => ({
-    getPropertyValue: (key: string) => key === "--touch" ? " 80ms" : key === "--press" ? " ease-in " : "ease-out",
+    getPropertyValue: (key: string) => key === "--touch" ? " 80ms" : key === "--hinge" ? ".28s" : key === "--surface" ? "280ms" : key === "--press" ? " ease-in " : "ease-out",
   }));
   expect(motion("touch")).toEqual({ duration: 80, easing: "ease-in" });
   expect(motion("touch", "arrive").easing).toBe("ease-out");
+  expect(motion("hinge").duration).toBe(280);
+  expect(motion("surface").duration).toBe(280);
   preference.matches = true;
   expect(reducedMotion()).toBe(true);
   expect(motion("touch").duration).toBe(0);
