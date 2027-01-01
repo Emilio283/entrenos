@@ -1,12 +1,12 @@
 :root {
-  --bg: light-dark(#f0f3ee, #0d1613);
-  --card: light-dark(#ffffff, #16231e);
-  --ink: light-dark(#13231d, #ebf2ee);
-  --muted: light-dark(#56665f, #9aaba3);
-  --line: light-dark(#dbe2da, #283a32);
-  --soft: light-dark(#e6ebe4, #20312a);
-  --accent: #ff6b35;
-  --on-accent: #13231d;
+  --bg: var(--paper);
+  --card: var(--paper);
+  --ink: var(--primary-text);
+  --muted: var(--secondary-text);
+  --line: var(--divider);
+  --soft: var(--wash);
+  --accent: var(--gold);
+  --on-accent: var(--on-gold);
   --radius: 20px;
 }
 
