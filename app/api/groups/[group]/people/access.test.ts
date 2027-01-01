@@ -388,7 +388,7 @@ test("an empty DELETE stream needs no JSON body, malformed JSON still fails", as
 
 test("correcting a pending address retains actual participation", async () => {
   state.people[1].joined = false;
-  state.workouts.push({ id: "w", createdAt: "now", date: "2026-01-01", type: "gym", createdBy: "a",
+  state.workouts.push({ id: "w", createdAt: "2026-01-01T12:00:00Z", date: "2026-01-01", type: "gym", createdBy: "a",
     people: ["a", "b"], notes: [], photos: [], shares: [{ group: "g", by: "a" }] });
   const params = Promise.resolve({ group: "g", id: "b" });
   const fields = { name: "b", originalEmail: "b@example.test", email: "correct@example.test" };
