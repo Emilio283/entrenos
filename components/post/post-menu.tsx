@@ -9,6 +9,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { useUndo } from "@/components/ui/undo";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import styles from "./post-menu.module.css";
 
 export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void };
 
@@ -52,5 +53,6 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   } else if (post.people.includes(me.id)) {
     items.push({ label: t.post.leave, icon: UserMinus, onSelect: remove });
   }
-  return <Menu label={t.post.options} items={items} />;
+  const menu = <Menu label={t.post.options} items={items} />;
+  return post.mine || !items.length ? menu : <div className={styles.leave}>{menu}</div>;
 }
