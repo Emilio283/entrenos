@@ -40,6 +40,9 @@ test("outsiders and direct requests fail and concurrent opens consume once",asyn
   const request = new Request("https://example.test/api/photos/p");
   const open = ()=>POST(request,ctx);
   expect((await open()).ok).toBe(false);
+  email="a";
+  expect((await open()).ok).toBe(true);
+  expect(state.workouts[0].photos[0].seenBy).toEqual([]);
   email="b";
   expect((await GET(request,ctx)).ok).toBe(false);
   const notes = (viewer: string) => postsIn(state, "g", viewer)[0].notes;
@@ -50,5 +53,7 @@ test("outsiders and direct requests fail and concurrent opens consume once",asyn
   expect(results.map(r => r.headers.get("X-Workout-Note")).filter(Boolean)).toEqual([Buffer.from("Once").toString("base64url")]);
   expect(notes("b")).toEqual([workout.notes[1]]);
   expect(notes("a")).toEqual(workout.notes);
+  email="a";
+  expect((await open()).ok).toBe(false);
   expect(deleted).toHaveBeenCalledWith("photos/p.jpg");
 });

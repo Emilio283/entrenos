@@ -23,8 +23,7 @@ export function serve(once: boolean) {
     const { photo: id } = await context.params;
     const lookup = (state: State) => find(state, id, session.email, once);
     const initial = lookup(await readState());
-    if (!initial || (once && (initial.photo.by === initial.viewer.id ||
-      initial.photo.seenBy.includes(initial.viewer.id)))) return denied();
+    if (!initial || (once && initial.photo.seenBy.includes(initial.viewer.id))) return denied();
     const path = `photos/${id}.jpg`;
     const stream = await readPhoto(path);
     if (!stream) return denied();
@@ -42,7 +41,7 @@ export function serve(once: boolean) {
         allowed = result.allowed;
         exhausted = result.exhausted;
         note = workout.notes.find(item => item.by === photo.by)?.text;
-        return allowed ? { ...state, workouts: result.workouts } : state;
+        return result.workouts === state.workouts ? state : { ...state, workouts: result.workouts };
       }
       allowed = true;
       if (viewer.id === photo.by || photo.seenBy.includes(viewer.id)) return state;
