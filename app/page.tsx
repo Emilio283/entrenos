@@ -38,9 +38,10 @@ async function Home({ searchParams }: PageProps<"/">) {
   const notice = change && change.email === account?.email
     ? <DepartureUndo token={change.token} /> : null;
   const linked = params.group ?? params.grupo;
+  const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
-    : typeof linked === "string" ? "/?group=" + encodeURIComponent(linked) : "/";
+    : typeof linked === "string" ? "/?" + new URLSearchParams({ group: linked, ...(title && { title }), tried: "1" }) : "/";
   const choose = params.local === "1" && localAccounts().length > 0;
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
@@ -53,12 +54,12 @@ async function Home({ searchParams }: PageProps<"/">) {
       : params.groups ? null : soleGroup(groups, home);
     if (target) redirect("/g/" + target.id);
   }
-  if (!choose && typeof linked === "string" && linked) {
-    return <Invitation group={linked} signedIn={!!account} wrong={params.tried === "1"}
-      title={typeof params.title === "string" ? params.title.slice(0, 40) : undefined} error={params.error === "login"} />;
+  if (account && !choose && typeof linked === "string" && linked) {
+    return <Invitation group={linked} signedIn wrong={params.tried === "1"}
+      title={title} error={params.error === "login"} />;
   }
   if (!account || choose || linked || (!creator && !groups.length)) {
-    return <>{notice}<Entry email={account?.email} groupLink={typeof linked === "string" ? linked : undefined} denied={!!linked}
+    return <>{notice}<Entry email={account?.email} title={linked ? title : undefined} denied={!!linked}
       choose={choose} error={params.error === "login"} path={path} /></>;
   }
   const { language } = await preferences();

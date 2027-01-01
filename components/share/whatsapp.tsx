@@ -10,7 +10,7 @@ import type { Post } from "@/lib/domain/posts";
 import { Bubble } from "./bubble";
 import { persist, previews, type Draft, type Preview } from "./draft";
 import { formatMessage } from "@/lib/domain/share";
-import { send } from "./send";
+import { canAttach, send } from "./send";
 import { useKeyboard } from "./use-keyboard";
 import { usePhoto } from "./use-photo";
 import s from "./whatsapp.module.css";
@@ -18,18 +18,22 @@ import s from "./whatsapp.module.css";
 export function WhatsApp({ post }: { post: Post }) {
   const { t } = useText();
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const failure = failed && <div role="alert">{t.saveFailed}</div>;
   const close = () => setOpen(false);
   return <>
-    <button className={s.trigger} type="button" aria-label={t.share.whatsapp} onClick={() => setOpen(true)}>
+    <button className={s.trigger} type="button" aria-label={t.share.whatsapp} onClick={() => { setFailed(false); setOpen(true); }}>
       <WhatsAppIcon size={27} />
     </button>
     <Sheet title={t.share.preview} open={open} kind="bottom" onClose={close}>
-      {open && <Load key={post.id} post={post.id} close={close} />}
+      {open && <Load key={post.id} post={post.id} close={close} fail={() => setFailed(true)} />}
+      {open && failure}
     </Sheet>
+    {!open && failure}
   </>;
 }
 
-type Props = { post: string; close: () => void };
+type Props = { post: string; close: () => void; fail: () => void };
 
 function Load(props: Props) {
   const { id } = useGroup();
@@ -51,7 +55,7 @@ function Load(props: Props) {
   return <Composer {...props} groups={groups} />;
 }
 
-function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
+function Composer({ groups, post, close, fail }: Props & { groups: Preview[] }) {
   const { t } = useText();
   const [selected, select] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>(() => groups.map(group => ({
@@ -64,6 +68,8 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
   const photo = usePhoto(group.photo);
   const attach = group.photo && draft.photo;
   const link = new URL("/p/"+encodeURIComponent(post), window.location.origin).href;
+  const text = formatMessage(group, link, draft);
+  const file = attach ? photo?.file : undefined;
   const ref = useKeyboard();
   const delayed = useRef<(() => void) | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -73,7 +79,7 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
     const next = { ...draft, ...changes };
     setDrafts(drafts.map((value, index) => index === selected ? next : value));
     if ("photo" in changes || "list" in changes) {
-      void persist(group.id, post, { photo: changes.photo, list: changes.list }, t.saveFailed);
+      void persist(group.id, post, { photo: changes.photo, list: changes.list }, fail);
       return;
     }
     if (!("pinned" in changes) && !("line" in changes && next.pinned)) return;
@@ -81,7 +87,7 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
     const save = () => {
       window.clearTimeout(timer.current);
       delayed.current = null;
-      void persist(group.id, post, { line: next.pinned ? next.line : "" }, t.saveFailed);
+      void persist(group.id, post, { line: next.pinned ? next.line : "" }, fail);
     };
     if ("pinned" in changes) save();
     else {
@@ -93,7 +99,7 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
   async function confirm() {
     setSending(true);
     try {
-      await send(formatMessage(group, link, draft), attach ? photo?.file : undefined);
+      await send(text, file);
       close();
     } catch (reason) {
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(t.share.sendError);
@@ -119,6 +125,7 @@ function Composer({ groups, post, close }: Props & { groups: Preview[] }) {
     </div>
     {(error || (attach && photo && !photo.file)) &&
       <div role="alert">{error || t.share.sendError}</div>}
+    {file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
     <button type="button" className={s.send} aria-label={t.share.whatsapp}
       disabled={sending || Boolean(attach && !photo?.file)} onClick={confirm}>
       <WhatsAppIcon size={34} />

@@ -109,7 +109,7 @@
 .daily:has(.recent) { --day-photo-height: 136px; }
 .daily article > div:first-child { flex-wrap: nowrap; }
 .daily article > div:first-child > div:has(+ small) {
-  flex: 1;
+  flex: 1 0 44px;
   min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -117,9 +117,17 @@
   scrollbar-width: none;
 }
 .daily article > div:first-child > div:has(+ small) > * { flex: none; }
-.daily article > div:first-child > small { max-width: 36%; }
+.daily article > div:first-child > small {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow-x: visible;
+}
+.daily article small time { white-space: nowrap; }
 
 .annual:lang(es) select:last-of-type:has(option[value=""]) option:not([value=""]),
 .annual:lang(es) select:last-of-type:has(option[value=""]):not(:has(option[value=""]:checked)) {
   text-transform: lowercase;
 }
+
+.receipt > main { height: min(680px, calc(85dvh - 84px)); }

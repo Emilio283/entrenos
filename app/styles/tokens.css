@@ -3,6 +3,7 @@
   --paper: light-dark(#fafaf7, #121315);
   --primary-text: light-dark(#17202b, #f7f7f5);
   --secondary-text: light-dark(#505862, #b8bbc0);
+  --group-secondary-text: light-dark(#59616a, #b8bbc0);
   --divider: light-dark(#bec2c4, #35383c);
   --wash: light-dark(#e6e8e8, #25282d);
   --error: light-dark(#a12616, #ff9988);

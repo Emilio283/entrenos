@@ -9,6 +9,7 @@ import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-vi
 import type { Post } from "@/lib/domain/posts";
 import { editable, storyPosts } from "./rules";
 import { useNews } from "./use-news";
+import styles from "./viewer.module.css";
 
 export type OpenStory = (story: Pick<PhotoViewerProps, "posts" | "start">) => void;
 type Story = { ids: string[]; start: PhotoViewerProps["start"] };
@@ -16,7 +17,7 @@ type Story = { ids: string[]; start: PhotoViewerProps["start"] };
 export function useStories(posts: Post[], edit?: (post: Post) => void) {
   const router = useRouter();
   const { t } = useText();
-  const news = useNews(posts);
+  const { news } = useNews(posts);
   const [story, setStory] = useState<Story>();
   const [editing, setEditing] = useState<string>();
   const current = editable(posts, editing);
@@ -30,12 +31,14 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   }
 
   const viewer = current ? (
-    <Sheet open kind="bottom" title={t.edit} onClose={close}>
-      <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
-    </Sheet>
+    <div className={styles.editor}>
+      <Sheet open kind="bottom" title={t.edit} onClose={close}>
+        <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
+      </Sheet>
+    </div>
   ) : story && (
     <PhotoViewer posts={storyPosts(posts, story.ids)} start={story.start}
-      onEdit={onEdit} onGroups={onEdit} onClose={close} />
+      onEdit={onEdit} onClose={close} />
   );
   return { news, open, viewer, onEdit };
 }

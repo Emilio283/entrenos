@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import type { State } from "@/lib/domain/types";
-import { groupsOf } from "@/lib/domain/visibility";
+import { currentMembers, groupsOf } from "@/lib/domain/visibility";
 import { readState, updateState } from "@/lib/state";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 
@@ -11,8 +11,8 @@ const limit = 1024 * 1024;
 
 export function canRead(state: State, viewer: string, url: string) {
   const owner = state.people.find(p => p.photo === url);
-  return !!owner && state.groups.some(({people}) =>
-    people.some(p => p.id === viewer) && people.some(p => p.id === owner.id));
+  return !!owner && state.groups.some(group =>
+    currentMembers(group).some(p => p.id === viewer) && group.people.some(p => p.id === owner.id));
 }
 
 export async function readBytes(source: Request | Response) {

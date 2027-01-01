@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { markRead } from "@/components/news/use-news";
-import { markWhenViewed, visibleSlide } from "@/components/news/rules";
+import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { PostMenu } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
@@ -47,11 +47,14 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const slide = slides[index];
   const close = useEffectEvent(onClose);
   const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
-    ? slide?.post.id : undefined;
+    ? slide?.post : undefined;
   useEffect(() => {
     if (!visiblePost) return;
     const image = dialog.current?.querySelector<HTMLImageElement>('span[role="status"] > img, picture > img[draggable="false"]');
-    return markWhenViewed(image ?? null, () => markRead(id, me.id, visiblePost));
+    return markWhenViewed(image ?? null, () => {
+      const key = readKey(visiblePost, me.id, image?.getAttribute("src") ?? undefined);
+      if (key) markRead(id, me.id, key);
+    });
   });
 
   const [threads] = useState<Threads>(() => new Map());
@@ -122,14 +125,14 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <div className={styles.names} key={post.id}>
+        <div className={styles.names} key={`names:${post.id}`}>
           {people.map(person => person.left ? <span key={person.id}>{person.name}</span> : (
             <Link key={person.id} href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}
               replace onNavigate={() => closeForLink(onClose)}>{person.name}</Link>
           ))}
         </div>
         <small>{nameOf(post.type)}</small>
-        <PostMenu key={post.id} post={post} onRemoved={onClose}
+        <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>

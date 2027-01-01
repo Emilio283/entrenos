@@ -30,14 +30,15 @@ export function destinations(state: State, source: string, id: string, me: strin
   const groups = shareGroups(state, me);
   const origin = groups.find(group => group.id === source);
   if (!origin) throw new ShareError();
-  const names = new Map(origin.people.filter(p => p.id !== me && participants.includes(p.id))
+  const names = new Map(currentMembers(origin).filter(p => p.id !== me && participants.includes(p.id))
     .map(p => [p.id, p.name]));
   return groups
-    .map(({ id: group, name, people }) => {
+    .map(destination => {
+      const { id: group, name } = destination;
       const posts = postsIn(state, group, me);
       const viewer = membersOf(state, group).filter(member => member.id === me);
       const [row] = annualRanking(viewer, posts, post.date.slice(0, 4));
-      const others = people.filter(p => p.id !== me && participants.includes(p.id));
+      const others = currentMembers(destination).filter(p => p.id !== me && participants.includes(p.id));
       return {
         id: group, name, others: others.map(p => p.name),
         showNames: others.length > 0 && (names.size !== others.length || others.some(p => names.get(p.id) !== p.name)),

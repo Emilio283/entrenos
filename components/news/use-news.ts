@@ -35,8 +35,9 @@ const visitKey = (group: string, me: string) => JSON.stringify(["entrenos", grou
 export function markRead(group: string, me: string, post: string) {
   const key = visitKey(group, me);
   const current = visits.get(key);
-  if (current?.has(post)) return;
-  update(key, new Set([...(current ?? []), ...(previous(key) ?? []), post]));
+  const saved = previous(key);
+  if ((!current && !saved) || current?.has(post)) return;
+  update(key, new Set([...(current ?? []), ...(saved ?? []), post]));
 }
 
 export function useNews(posts: Post[]) {
@@ -48,5 +49,5 @@ export function useNews(posts: Post[]) {
     if (!visits.has(key)) update(key, initialRead(posts, previous(key), me.id));
   }, [key, posts, me.id]);
 
-  return seen ? newsSince(posts, seen, me.id) : [];
+  return { news: seen ? newsSince(posts, seen, me.id) : [] };
 }
