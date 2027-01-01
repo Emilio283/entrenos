@@ -178,10 +178,15 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
       <div className={s.preview}><Photo photo={original}/></div>
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     </> : match ? <>
-      {preview && <div className={s.preview}><Photo photo={preview}/></div>}
+      {(draft.photo || preview) && <div className={s.preview}>
+        {draft.photo ? <Photo file={draft.photo}/> : <Photo photo={preview}/>}
+      </div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
+      <p className={s.match}>
+        {draft.photo && preview && <span><Photo photo={preview}/></span>}
+        {(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}
+      </p>
       <h2>{c.same}</h2>
       <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {

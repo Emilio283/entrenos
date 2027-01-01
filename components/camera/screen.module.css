@@ -9,6 +9,13 @@
   color: var(--primary-text);
 }
 .form { padding: 0; }
+.receipt[data-leaving] {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  animation: leave var(--surface) var(--arrive) forwards;
+}
+@keyframes leave { to { transform: translateX(100%); } }
 .screen {
   position: relative;
   isolation: isolate;
