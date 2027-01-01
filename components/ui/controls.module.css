@@ -38,6 +38,15 @@
 
 .icon > svg { translate: 0 2px; }
 
+@media (max-width: 850px) {
+  main > :first-child > .icon:first-child:has(> :global(.lucide-arrow-left), > :global(.lucide-x)) {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--wash);
+  }
+}
+
 .item {
   width: 100%;
   justify-content: flex-start;
@@ -120,8 +129,9 @@
 
 :is(dialog[data-kind="panel"], header) .faces b, .faces[data-size="32"] b {
   all: unset;
-  margin-left: 4px;
   font-size: 12px;
+  font-weight: 600;
+  color: var(--group-secondary-text);
 }
 
 [aria-current="page"] .faces > :not(b) {
