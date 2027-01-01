@@ -41,8 +41,13 @@ it("keeps the full ranking and historical counts without linking former members"
   }
 });
 
-it("omits zero-count types and hides an empty profile breakdown", () => {
-  const html = render(<Year member={me} posts={[post]} year="2026" />);
-  expect(html.match(/<i /g)).toHaveLength(1);
-  expect(render(<Year member={me} posts={[post]} year="2027" />)).toBe("");
+it("shows every group type with empty bars for zero counts, even in an inactive year", () => {
+  const profile = (year: string) => render(<Year member={me} posts={[post]} year={year} />);
+  const mixed = profile("2026");
+  expect(mixed).toContain("width:100%");
+  expect(mixed.match(/<b>0<\/b>/g)).toHaveLength(1);
+  expect(mixed.match(/width:0%/g)).toHaveLength(1);
+  const empty = profile("2027");
+  expect(empty.match(/<b>0<\/b>/g)).toHaveLength(2);
+  expect(empty.match(/width:0%/g)).toHaveLength(2);
 });

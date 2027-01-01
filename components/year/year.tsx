@@ -43,10 +43,9 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
     }));
   }
 
-  if (member && !totals[0]?.count) return null;
   if (member) return <section className={s.breakdown} aria-label={t.byType}>
     {me.id === member.id && <h2>{t.byType}</h2>}
-    {totals.filter(row => row.count > 0).map(({type,count}) => <div key={type} className={s.stat}>
+    {totals.map(({type,count}) => <div key={type} className={s.stat}>
       <div className={s.row}>{label(type)}<b>{count.toLocaleString(locale)}</b></div>
       <i style={{width: count * 100 / (totals[0].count || 1) + "%"}} />
     </div>)}
