@@ -12,6 +12,7 @@ import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
 import { useUndo } from "../ui/undo";
 import { TypeEditor } from "./type-editor";
+import bottle from "./otro.jpg";
 import styles from "./groups.module.css";
 
 export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
@@ -106,7 +107,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
 
   function source(type: GroupType | null) {
     return type?.photo ? "/api/groups/" + group + "?photo=" + encodeURIComponent(type.photo)
-      : typePicture(type?.id ?? "otro", types);
+      : !type || type.id === "otro" ? bottle.src : typePicture(type.id, types);
   }
 
   function picture(type: GroupType) {
