@@ -138,7 +138,9 @@ export function DayNavigation({ date, select, compact }: Props) {
       <IconButton icon={ChevronLeft} label={t.day.previous} disabled={date <= "2026-01-01"}
         onClick={() => move(-1)} />
       <h2 aria-live="polite"><span key={date}>
-        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>{label}</Link> : label}
+        {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>
+          <span className="sr-only">{t.day.title} · </span>{label}
+        </Link> : label}
       </span></h2>
       <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
         onClick={() => move(1)} />

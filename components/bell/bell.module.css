@@ -61,7 +61,7 @@
   max-height: none;
   border: 0;
   border-right: 1px solid var(--divider);
-  border-radius: 0;
+  border-radius: 0 16px 16px 0;
   box-shadow: 8px 0 22px #0002;
 }
 
@@ -69,16 +69,29 @@
   .anchor[data-sidebar=true], .card[data-sidebar=true] { --sidebar-width: 72px; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] {
-    animation: slide 240ms ease-out;
-  }
-}
+.anchor > dialog { overflow: hidden; }
+.anchor > dialog::backdrop { background: transparent; }
+.anchor > dialog[data-kind=full] > :first-child { display: none; }
 
-@keyframes slide {
-  from { transform: translateX(-100%); clip-path: inset(0 0 0 100%); }
-  to { transform: translateX(0); clip-path: inset(0); }
+@media (prefers-reduced-motion: no-preference) {
+  .anchor[data-sidebar=true] > dialog[data-kind=panel] {
+    --from: translateX(-12px) scale(.82, .58);
+    transform-origin: 0 calc(var(--top) - 22px);
+    opacity: 0;
+    transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
+      overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
+  }
+  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 1; }
+  @starting-style {
+    .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 0; }
+  }
+  .anchor [data-inline] { animation: detail var(--surface) var(--arrive); }
+  .list { transition: transform var(--surface) var(--arrive); }
+  .list[inert] { transform: translateX(-18px); transition: none; }
+  .ring { animation: ring var(--surface) var(--arrive); }
 }
+@keyframes ring { 45% { transform: rotate(6deg); } }
+@keyframes detail { from { transform: translateX(18px); opacity: .25; } }
 
 .anchor > dialog > :first-child, .heading { grid-area: 1 / 1; }
 .heading {
@@ -90,7 +103,13 @@
   font-weight: 600;
 }
 
-[data-kind="full"] > .heading { margin-left: 16px; }
+.anchor [data-kind="full"] > .heading {
+  margin: 0 16px;
+  min-height: 56px;
+  font-size: 22px;
+  letter-spacing: -1px;
+  font-weight: 700;
+}
 .heading:has(button) { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .heading button { pointer-events: auto; }
 .heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -119,12 +138,11 @@
   text-align: left;
   font-size: 15px;
   padding: 16px 2px 15px;
-  border-radius: 8px;
+  border-radius: 0;
   color: var(--primary-text);
   overflow-wrap: anywhere;
 }
 
-.notice:hover { background: var(--wash); }
 .notice::after {
   content: "";
   position: absolute;
@@ -190,7 +208,7 @@ main > .card[data-sidebar=true] {
 body:has([data-linked-invitation], [data-opening-invitation], dialog[open], fieldset[aria-busy="true"], section[aria-busy="true"]) .card { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .card { animation: drop .24s ease-out; }
+  .card { animation: drop var(--surface) var(--arrive); }
 }
 @keyframes drop { from { transform: translateY(-135%); } }
 
@@ -214,7 +232,7 @@ body:has([data-linked-invitation], [data-opening-invitation], dialog[open], fiel
 }
 
 .choices { justify-content: flex-end; margin-top: 12px; }
-.choices button { padding: 0 15px; min-width: 0; border-radius: 12px; }
+.choices button { padding: 0 15px; min-width: 0; border-radius: 6px; }
 .choices button[data-kind="quiet"] {
   background: transparent;
   color: var(--secondary-text);

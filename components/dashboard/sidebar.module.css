@@ -21,11 +21,11 @@
   padding: 0 12px;
   gap: 12px;
   background: transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   color: inherit;
   text-decoration: none;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .bar .brand {
@@ -56,15 +56,46 @@
 .bar .compact { display: none; }
 .full .row { gap: 9px; font-size: 14px; }
 .full > .row:not([aria-current]) { color: var(--secondary-text); }
-.bar :is(.row, .brand):is(a, button):hover { background: var(--wash); }
 .bar :is(.row, .brand):focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
-.bar .row[aria-current], .bar .row[aria-current]:hover, .bar .row[aria-haspopup=dialog][aria-expanded=true] {
+.bar :is(.row, .compact) { position: relative; }
+.bar :is([aria-current], [aria-haspopup][aria-expanded=true], [data-group-active]) {
+  --hover-wash: transparent;
+}
+.mark {
+  position: absolute;
+  pointer-events: none;
+  inset: 0 14px auto;
+  height: 44px;
+  border-radius: 6px;
   box-shadow: inset 3px 0 var(--gold);
   background: light-dark(#e1e3df, #2b2b2e);
-  font-weight: 600;
+  transform: translateY(var(--position));
+  transition: transform var(--surface) var(--arrive);
+}
+@starting-style {
+  .mark { transform: translateY(var(--start)); }
+}
+
+.content.content { display: block; min-width: 0; background: var(--paper); }
+:global(body):has(.content) { overflow-x: clip; }
+@media (prefers-reduced-motion: no-preference) {
+  .content[data-arrival] { animation: enter var(--surface) var(--arrive); }
+  .content[data-arrival=b] { animation-name: again; }
+}
+@media (width >= 900px) {
+  .content { --initial-opacity: .25; }
+  .bar { z-index: 1; }
+}
+/* Alternate names so successive navigations restart without remounting children. */
+@keyframes enter {
+  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
+}
+@keyframes again {
+  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
 }
 
 @media (width < 1024px) {
+  .mark { inset-inline: 10px; }
   .full { display: none; }
   .bar .compact { display: inline-flex; }
   .bar { padding-inline: 10px; }
