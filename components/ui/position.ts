@@ -10,8 +10,9 @@ export function position(
   const left = Math.max(8, Math.min(anchor.right - width, viewportWidth - width - edge));
   if (kind === "panel") return { left, top: anchor.bottom };
   const below = anchor.bottom + 4;
-  const top = below + height <= viewportHeight - edge ? below : anchor.top - height - 4;
-  return { left, top: Math.max(edge, top) };
+  const above = below + height > viewportHeight - edge && anchor.top > viewportHeight - anchor.bottom;
+  const top = above ? anchor.top - height - 4 : below;
+  return { left, top: Math.max(edge, Math.min(top, viewportHeight - height - edge)) };
 }
 
 export function followAnchor(node: HTMLElement, button: Element, kind: "menu" | "panel") {
@@ -20,7 +21,9 @@ export function followAnchor(node: HTMLElement, button: Element, kind: "menu" | 
     const { left, top } = position(kind, rect, node.offsetWidth, node.offsetHeight, innerWidth, innerHeight);
     node.style.setProperty("--left", left + "px");
     node.style.setProperty("--top", top + "px");
-    node.style.setProperty("--origin", (rect.right - left) + "px " + (top < rect.top ? "100%" : "0"));
+    const x = kind === "menu" ? rect.left + rect.width / 2 : rect.right;
+    const origin = Math.max(0, Math.min(node.offsetWidth, x - left));
+    node.style.setProperty("--origin", origin + "px " + (top < rect.top ? "100%" : "0"));
   }
   align();
   const observer = new ResizeObserver(align);

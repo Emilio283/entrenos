@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, type LucideIcon } from "lucide-react";
+import { Ellipsis, Trash, Trash2, UserMinus, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "./icon-button";
 import { Confirmation, type ConfirmationProps } from "./confirmation";
@@ -14,6 +14,15 @@ export type MenuItem = {
   onSelect: () => void | boolean | Promise<void | boolean>;
   confirm?: Omit<ConfirmationProps, "onCancel" | "onConfirm">;
 };
+
+function destructive(item: MenuItem) {
+  return item.confirm?.danger ?? [Trash, Trash2, UserMinus].includes(item.icon);
+}
+
+export function menuRows(items: MenuItem[]) {
+  return items.map(item => ({ ...item, danger: destructive(item) }))
+    .sort((a, b) => Number(a.danger) - Number(b.danger));
+}
 
 export function menuIndex(key: string, current: number, count: number) {
   switch (key) {
@@ -37,8 +46,13 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   useLayoutEffect(() => {
     if (!open) return;
     const node = panel.current!;
+    node.showPopover?.();
     node.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-    return followAnchor(node, trigger.current!, "menu");
+    const stop = followAnchor(node, trigger.current!, "menu");
+    return () => {
+      stop();
+      node.hidePopover?.();
+    };
   }, [open]);
 
   if (!items.length) return null;
@@ -59,7 +73,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
           setStep(open ? null : "");
         }}
       />
-      {step !== undefined && <div id={id} ref={panel} className={styles.menu} inert={!open} hidden={!open}
+      {step !== undefined && <div id={id} ref={panel} className={styles.menu} popover="manual" inert={!open}
         onClick={event => event.stopPropagation()}>
         {selected?.confirm ? (
           <Confirmation {...selected.confirm} returnFocus={trigger} onCancel={close}
@@ -68,20 +82,25 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
             }} />
         ) : (
           <div className={styles.actions} role="menu" aria-label={label} onKeyDown={event => {
+            if (event.key === "Tab") {
+              close();
+              trigger.current?.focus();
+              return;
+            }
             const rows = Array.from(event.currentTarget.querySelectorAll("button"));
             const index = menuIndex(event.key, rows.indexOf(event.target as HTMLButtonElement), rows.length);
             if (index === undefined) return;
             event.preventDefault();
             rows[index].focus();
           }}>
-            {items.map(({ label, icon: Icon, onSelect, confirm }) => (
-              <button key={label} data-press="" className={styles.item} type="button" role="menuitem"
+            {menuRows(items).map(({ label, icon: Icon, onSelect, confirm, danger }) => (
+              <button key={label} data-danger={danger} data-press="" className={styles.item} type="button" role="menuitem"
                 onClick={() => {
                   if (confirm) return setStep(label);
                   close();
                   onSelect();
                 }}>
-                <Icon size={22} strokeWidth={1.75} aria-hidden />
+                <Icon size={20} strokeWidth={1.75} aria-hidden />
                 {label}
               </button>
             ))}
