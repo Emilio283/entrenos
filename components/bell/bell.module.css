@@ -1,0 +1,82 @@
+.anchor { position: relative; flex: none; }
+.bell, .list button {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  color: var(--secondary-text);
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bell { place-items: center; }
+.bell:focus-visible, .list button:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.bell sup {
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 20px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: bold;
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+.list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+  color: var(--secondary-text);
+  text-align: center;
+}
+
+.list button {
+  width: 100%;
+  grid-template-columns: 32px minmax(0,1fr) 48px;
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+  padding: 15px 2px;
+  border-top: 1px solid var(--divider);
+  color: var(--primary-text);
+  overflow-wrap: anywhere;
+}
+
+.list button[data-new=true]::before {
+  content: "";
+  position: absolute;
+  left: -11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.list small { display: block; margin-top: 4px; font-size: 13px; color: var(--secondary-text); }
+.list button > img:last-child, .mini {
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--secondary-text);
+}
+
+@media (min-width: 900px) {
+  .list { max-height: min(78dvh, 780px); }
+}

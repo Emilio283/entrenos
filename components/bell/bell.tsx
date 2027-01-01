@@ -1,0 +1,127 @@
+"use client";
+
+import Image from "next/image";
+import { Bell as BellIcon, Timer, Dumbbell } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { GroupProvider, useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import { Responses } from "@/components/responses/responses";
+import { Sheet } from "@/components/ui/sheet";
+import { PhotoViewer } from "@/components/viewer/photo-viewer";
+import { photoUrl } from "@/lib/client/workouts";
+import type { inbox, Notice } from "@/lib/domain/responses";
+import styles from "./bell.module.css";
+
+type Inbox = ReturnType<typeof inbox>;
+
+function when(at: string, locale: string) {
+  const date = new Date(at);
+  const now = new Date();
+  const minutes = Math.max(0, Math.floor((+now - +date) / 60000));
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
+  if (!minutes) return relative.format(0, "second");
+  if (minutes < 60) return relative.format(-minutes, "minute");
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = (day(now) - day(date)) / 86400000;
+  if (!days) return relative.format(-Math.floor(minutes / 60), "hour");
+  if (days === 1) return relative.format(-1, "day");
+  return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
+export function Bell() {
+  const group = useGroup();
+  const { t, locale } = useText();
+  const copy = t.responses;
+  const [list, setList] = useState<Inbox>();
+  const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [selected, select] = useState<Notice>();
+  const [failed, setFailed] = useState(false);
+  const version = useRef(0);
+  const load = useCallback(async (mark: boolean) => {
+    const current = ++version.current;
+    try {
+      const response = await fetch("/api/me/bell", { method: mark ? "POST" : "GET" });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (current === version.current) {
+        setList(data);
+        setFailed(false);
+      }
+    } catch {
+      if (current === version.current) {
+        setList(undefined);
+        setFailed(true);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) return;
+    function refresh() { if (!document.hidden) load(false); }
+    refresh();
+    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [open, load]);
+
+  const unread = !open && list ? list.rows.filter(row => row.at > list.read).length : 0;
+  const number = new Intl.NumberFormat(locale);
+  const source = list?.groups.find(g => g.id === selected?.group);
+  const me = source?.members.find(m => m.id === group.me.id);
+
+  return <div className={styles.anchor}>
+    <button type="button" className={styles.bell} aria-expanded={open}
+      aria-label={unread ? copy.unread(number.format(unread)) : copy.bell}
+      onClick={() => {
+        setWide(window.matchMedia("(min-width: 900px)").matches);
+        setOpen(true);
+        load(true);
+      }}>
+      <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+      {!!unread && <sup>{number.format(unread)}</sup>}
+    </button>
+    <Sheet title={copy.bell} kind={wide ? "panel" : "full"} open={open}
+      onClose={() => {
+        if (selected) select(undefined);
+        else {
+          setOpen(false);
+          setList(undefined);
+        }
+      }}>
+      <div className={styles.list}>
+        {failed && <button type="button" onClick={() => load(true)}>{t.retry}</button>}
+        {list && !list.rows.length && <p>{copy.clear}</p>}
+        {list?.rows.map(row => {
+          const { post, by, kind, more, note, at } = row;
+          const origin = list.groups.find(g => g.id === row.group);
+          const author = origin?.members.find(m => m.id === by);
+          if (!origin || !author) return null;
+          const type = t.types[post.type];
+          const photo = post.photos.find(p => !p.once);
+          const description = note ? copy.said(kind === "reply", note.text)
+            : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
+          return <button type="button" key={JSON.stringify([origin.id, post.id, kind, note?.id])}
+            data-new={at > list.read} onClick={() => select(row)}>
+            <Avatar person={author} size={32} />
+            <span><b>{author.name}</b> {description}
+              <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
+            </span>
+            {photo ? <Image unoptimized src={photoUrl(photo.id)} width={48} height={60} alt="" />
+              : <span className={styles.mini}>{post.photos.length
+                ? <Timer aria-label={copy.once} size={22} strokeWidth={1.75} />
+                : <Dumbbell aria-hidden size={22} strokeWidth={1.75} />}</span>}
+          </button>;
+        })}
+      </div>
+      {source && selected && me && <GroupProvider group={{ ...source, me, today: group.today }}>
+        <PhotoViewer posts={[selected.post]} start={{ post: selected.post.id }} onClose={() => select(undefined)}
+          footer={post => <Responses post={post} full target={selected.note?.id} />} />
+      </GroupProvider>}
+    </Sheet>
+  </div>;
+}

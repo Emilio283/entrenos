@@ -1,5 +1,50 @@
-const es = {};
+const es = {
+  reactions: "Reacciones",
+  comments: "Comentarios",
+  empty: "Todavía no hay comentarios.",
+  comment: "Comentario",
+  compose: "Comentá…",
+  send: "Enviar",
+  reply: (name: string) => `Responder a ${name}`,
+  prefix: (name: string) => `${name}, `,
+  remove: "Eliminar comentario",
+  removed: "Comentario eliminado",
+  photo: "Ver foto",
+  once: "Ver una vez",
+  give: "Dar corazón",
+  retract: (name: string) => `Quitar reacción, ${name}`,
+  names: { heart: "Corazón", fire: "Fuego", strong: "Fuerza", clap: "Aplausos", laugh: "Risa" },
+  bell: "Notificaciones",
+  unread: (n: string) => `Notificaciones, ${n} sin leer`,
+  clear: "Todo al día.",
+  tag: (type: string) => `te etiquetó en ${type}`,
+  reacted: (type: string, more?: string) => more
+    ? `y ${more} más reaccionaron a tu ${type}` : `reaccionó a tu ${type}`,
+  said: (reply: boolean, text: string) => `${reply ? "te respondió" : "comentó"}: “${text}”`,
+};
 
-const en: typeof es = {};
+const en: typeof es = {
+  reactions: "Reactions",
+  comments: "Comments",
+  empty: "No comments yet.",
+  comment: "Comment",
+  compose: "Add a comment…",
+  send: "Send",
+  reply: name => `Reply to ${name}`,
+  prefix: name => `${name}, `,
+  remove: "Delete comment",
+  removed: "Comment deleted",
+  photo: "View photo",
+  once: "View once",
+  give: "Give a heart",
+  retract: name => `Remove reaction, ${name}`,
+  names: { heart: "Heart", fire: "Fire", strong: "Strength", clap: "Applause", laugh: "Laugh" },
+  bell: "Notifications",
+  unread: n => `Notifications, ${n} unread`,
+  clear: "All caught up.",
+  tag: type => `tagged you in ${type}`,
+  reacted: (type, more) => `${more ? `and ${more} others ` : ""}reacted to your ${type} workout`,
+  said: (reply, text) => `${reply ? "replied to you" : "commented"}: “${text}”`,
+};
 
 export const responses = { es, en };
