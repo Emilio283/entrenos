@@ -148,14 +148,15 @@ dialog.viewer .media { margin-inline: -12px; }
   background: var(--wash);
 }
 
-.stage:has(img), .flight { background: #101010; }
+.stage:has(img), .viewer:has(> .flight) .stage { background: transparent; }
+.media[data-once=true] .stage:has(img) { background: #101010; }
+.viewer:has(> .flight) .stage img { visibility: hidden; }
 
 .flight {
   position: fixed;
   z-index: 1000;
   pointer-events: none;
   object-fit: contain;
-  border-radius: 6px;
   max-width: none;
   max-height: none;
 }

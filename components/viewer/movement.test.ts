@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { boundsTransform, dragOffset, gesture, insideEdges, nextIndex, play, returnPhoto } from "./movement";
+import { boundsTransform, dragOffset, gesture, insideEdges, nextIndex, photoBox, tileFrame, play, returnPhoto } from "./movement";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,6 +10,28 @@ it("maps measured centers and dimensions in both directions and handles missing 
   expect(boundsTransform(tile, stage)).toBe("translate(120px, 210px) scale(4, 5)");
   expect(boundsTransform(stage, undefined)).toBeUndefined();
   expect(boundsTransform(stage, { ...tile, width: 0 })).toBeUndefined();
+});
+
+it("excludes side bars on desktop and vertical padding on the phone", () => {
+  const image = { naturalWidth: 800, naturalHeight: 1000 };
+  const desktop = { left: 480, top: 100, width: 480, height: 550 };
+  const phone = { left: 0, top: 120, width: 390, height: 590 };
+  expect(photoBox(desktop, image)).toEqual({ left: 500, top: 100, width: expect.closeTo(440, 6), height: 550 });
+  expect(photoBox(phone, image)).toEqual({ left: 0, top: 171.25, width: 390, height: 487.5 });
+  expect(photoBox(phone, { ...image, naturalWidth: 0 })).toBeUndefined();
+  expect(photoBox({ ...desktop, height: 0 }, image)).toBeUndefined();
+});
+
+it("centers a uniform cover crop in the tile in either orientation", () => {
+  const tile = { left: 50, top: 50, width: 100, height: 100 };
+  const portrait = { left: 0, top: 0, width: 400, height: 800 };
+  expect(tileFrame(portrait, tile)).toEqual({
+    transform: "translate(-100px, -300px) scale(0.25, 0.25)", clipPath: "inset(25% 0% round 24px)",
+  });
+  expect(tileFrame({ ...portrait, width: 800, height: 400 }, tile)).toEqual({
+    transform: "translate(-300px, -100px) scale(0.25, 0.25)", clipPath: "inset(0% 25% round 24px)",
+  });
+  expect(tileFrame(portrait)).toEqual({ opacity: 0 });
 });
 
 it("keeps both 24px edges for the browser and follows only the dominant axis", () => {

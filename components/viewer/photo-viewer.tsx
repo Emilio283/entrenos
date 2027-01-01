@@ -87,6 +87,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     const node = dialog.current;
     const stage = (node ?? detail.current)?.querySelector<HTMLElement>(`.${styles.stage}`);
     if (stage && direction.current) {
+      node?.querySelector(`.${styles.flight}`)?.remove();
       node?.getAnimations?.().forEach(animation => animation.cancel());
       arrive(stage, direction.current);
       direction.current = 0;

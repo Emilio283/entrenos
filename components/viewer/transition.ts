@@ -1,4 +1,5 @@
-import { boundsTransform, play, returnPhoto } from "./movement";
+import { type Bounds, boundsTransform, photoBox, play, returnPhoto, tileFrame } from "./movement";
+import { reducedMotion } from "@/components/ui/motion";
 import styles from "./viewer.module.css";
 
 export function thumbnail(media: Pick<HTMLElement, "dataset">, previous: Element | null) {
@@ -32,26 +33,48 @@ export function arrive(stage: HTMLElement, direction: number) {
   ], "surface");
 }
 
-function leave(media: HTMLElement, target?: HTMLElement | null) {
-  const once = media.dataset.once === "true";
-  const image = media.querySelector<HTMLImageElement>('span[role="status"] > img');
-  if (!image || !returnPhoto(once, image.src)) {
-    if (once && target) arrive(target, 0);
-    return;
-  }
-  const rect = image.getBoundingClientRect();
-  const transform = boundsTransform(rect, target?.getBoundingClientRect());
+const full = { transform: "none", clipPath: "inset(0% 0% round 0px)", opacity: 1 };
+
+function fly(host: HTMLElement, image: HTMLImageElement, rect: Bounds, frames: Keyframe[]) {
   image.inert = true;
   image.className = styles.flight;
   image.setAttribute("aria-hidden", "true");
   Object.assign(image.style, {
     left: rect.left + "px", top: rect.top + "px", width: rect.width + "px", height: rect.height + "px",
   });
-  document.body.append(image);
-  const animation = play(image, [{ transform: "none", opacity: 1 }, transform ? { transform } : { opacity: 0 }], "hinge");
-  const remove = () => image.remove();
+  host.append(image);
+  const animation = play(image, frames, "hinge");
+  const remove = () => { if (image.parentElement === host) image.remove(); };
   if (animation) animation.finished.then(remove, remove);
   else remove();
+}
+
+function interrupted(image: HTMLImageElement, rect: Bounds) {
+  return {
+    transform: boundsTransform(rect, image.getBoundingClientRect()),
+    clipPath: getComputedStyle(image).clipPath,
+  };
+}
+
+function tileImage(target?: HTMLElement | null) {
+  return target?.querySelector<HTMLImageElement>(target.dataset.stack !== undefined ? ":scope > :last-child img" : "img");
+}
+
+function leave(media: HTMLElement, target?: HTMLElement | null) {
+  if (media.dataset.once === "true") {
+    if (target) arrive(target, 0);
+    return;
+  }
+  if (reducedMotion()) return;
+  const opening = media.parentElement?.querySelector<HTMLImageElement>(`.${styles.flight}`);
+  const image = media.querySelector<HTMLImageElement>('span[role="status"] > img') ?? opening;
+  if (!image || !returnPhoto(false, image.src)) return;
+  const stage = media.querySelector<HTMLElement>(`.${styles.stage}`)!;
+  const rect = photoBox(stage.getBoundingClientRect(), image);
+  if (!rect) return;
+  const start = opening ? interrupted(opening, rect) : full;
+  const tile = (tileImage(target) ?? target)?.getBoundingClientRect();
+  fly(document.body, image, rect, [start, tileFrame(rect, tile)]);
 }
 
 export function openViewer(dialog: HTMLDialogElement) {
@@ -59,20 +82,19 @@ export function openViewer(dialog: HTMLDialogElement) {
   const media = dialog.querySelector<HTMLElement>(`.${styles.media}`)!;
   const target = thumbnail(media, previous);
   const returning = document.querySelector<HTMLImageElement>(`.${styles.flight}`);
-  const thumbnailImage = target?.querySelector("img");
-  const origin = returning && returning.src === thumbnailImage?.src ? returning : target;
-  const from = origin?.getBoundingClientRect();
-  returning?.remove();
+  const source = tileImage(target);
+  const tile = source?.getBoundingClientRect();
   dialog.showModal();
-  const rect = media.getBoundingClientRect();
-  const transform = boundsTransform(rect, from);
-  if (transform && media.dataset.once !== "true") {
-    dialog.style.transformOrigin = `50% ${rect.top - dialog.getBoundingClientRect().top + rect.height / 2}px`;
-    play(dialog, [{ transform }, { transform: "none" }], "hinge");
-    for (const child of dialog.children) {
-      if (child !== media) play(child, [{ opacity: 0 }, { opacity: 1 }], "hinge");
-    }
+  const rect = source && photoBox(media.getBoundingClientRect(), source);
+  if (rect && source && returnPhoto(media.dataset.once === "true", source.src) && !reducedMotion() && typeof dialog.animate === "function") {
+    const start = returning?.src === source.src ? interrupted(returning, rect) : tileFrame(rect, tile);
+    play(dialog, [{ backgroundColor: "transparent", boxShadow: "none" }, {}], "hinge");
+    for (const child of dialog.children) play(child, [{ opacity: 0 }, { opacity: 1 }], "hinge");
+    const image = new Image();
+    image.src = source.src;
+    fly(dialog, image, rect, [start, full]);
   } else arrive(media, 0);
+  returning?.remove();
 
   return () => {
     const current = dialog.querySelector<HTMLElement>(`.${styles.media}`);
