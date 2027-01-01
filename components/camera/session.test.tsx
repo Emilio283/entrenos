@@ -119,7 +119,7 @@ test("uses the actual facing direction and changes the mirror only with the play
   expect(video.style.transform).toBe("");
 });
 
-test("only multiple live inputs show the switch, which stays focusable while the shutter is disabled", () => {
+test("only multiple live inputs show the switch, which stays focusable and undimmed while switching", () => {
   const controls = (mode: Mode) => renderToStaticMarkup(<CameraControls mode={mode} busy={false}
     shoot={vi.fn()} switchCamera={vi.fn()} upload={vi.fn()}/>);
   for (const mode of ["first", "starting", "live", "blocked"] as const) expect(controls(mode)).not.toContain("Switch camera");
@@ -128,7 +128,9 @@ test("only multiple live inputs show the switch, which stays focusable while the
   const toggle = buttons.find(button => button.includes("Switch camera"));
   expect(toggle).toContain('aria-disabled="true"');
   expect(toggle).not.toContain(" disabled");
-  expect(buttons.find(button => button.includes("Take photo"))).toContain(" disabled");
+  const shutter = buttons.find(button => button.includes("Take photo"));
+  expect(shutter).toContain('aria-disabled="true"');
+  expect(shutter).not.toContain(" disabled");
 });
 
 function preview(reduced = false) {

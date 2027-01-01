@@ -91,10 +91,10 @@ export function CameraControls({ mode, busy, shoot, switchCamera, upload }: {
   const [turns, turn] = useState(0);
   return <>
     <IconButton className={s.round} label={c.choose} icon={Image} disabled={busy} onClick={upload}/>
-    <button className={s.shutter} disabled={busy || switching || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
+    <button className={s.shutter} disabled={busy || mode === "starting"} aria-disabled={switching} aria-label={c.shoot} onClick={shoot}/>
     {(mode === "multiple" || switching) && <IconButton className={s.round} label={c.switchCamera} icon={SwitchCamera}
       style={{ "--rotation": turns * 180 + "deg" } as CSSProperties}
-      aria-disabled={busy || switching} onClick={busy || switching ? undefined : () => {
+      disabled={busy} aria-disabled={switching} onClick={switching ? undefined : () => {
         turn(value => value + 1);
         switchCamera();
       }}/>}

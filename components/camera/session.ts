@@ -47,7 +47,7 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
   function detach() {
     release(stream);
     stream = undefined;
-    video.hidden = true;
+    video.style.opacity = "0";
     video.srcObject = null;
   }
 
@@ -91,7 +91,7 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
         const actual = next.getVideoTracks()[0]?.getSettings?.().facingMode;
         side.current = actual === "user" || actual === "environment" ? actual : requested;
         video.style.transform = side.current === "user" ? "scaleX(-1)" : "";
-        video.hidden = false;
+        video.style.opacity = "";
         enabled = true;
         if (switching) {
           if (frozen) frozen.dataset.fading = "";
