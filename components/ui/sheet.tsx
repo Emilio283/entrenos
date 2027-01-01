@@ -1,17 +1,22 @@
 "use client";
 
-import { useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useState, type ReactNode, type RefObject } from "react";
 import { Overlay } from "./overlay";
 
-export function Sheet({ open, ...props }: {
+type Props = {
   open: boolean;
   anchor?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   title: string;
   kind: "bottom" | "full" | "panel";
   children: ReactNode;
-}) {
-  const [mounted, setMounted] = useState(open);
-  if (open && !mounted) setMounted(true);
-  return mounted ? <Overlay active={open} {...props} /> : null;
+};
+
+export function Sheet(props: Props) {
+  const [last, setLast] = useState<Props | null>(props.open ? props : null);
+  const clear = useCallback(() => setLast(null), []);
+  if (props.open && last !== props) setLast(props);
+  const visible = props.open ? props : last;
+  if (!visible) return null;
+  return <Overlay {...visible} active={props.open} onExited={clear} />;
 }
