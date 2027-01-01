@@ -5,7 +5,7 @@ export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
   try {
     return Response.redirect(await beginGoogle(origin, searchParams.get("returnTo")), 303);
-  } catch {
-    return loginError(origin);
+  } catch (error) {
+    return loginError(origin, error);
   }
 }
