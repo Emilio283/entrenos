@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
+import { position } from "./position";
 import { IconButton } from "./icon-button";
 import { useOverlayBack } from "./track-back";
 import styles from "./overlay.module.css";
@@ -25,23 +26,22 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
     const node = dialog.current!;
     const button = anchor?.current ?? document.activeElement;
     node.showModal();
-    function position() {
+    if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    function align() {
       if (kind !== "menu" && kind !== "panel") return;
-      const rect = button?.getBoundingClientRect();
+      const rect = button !== document.body && button?.getBoundingClientRect();
       if (!rect) return;
-      const left = Math.min(innerWidth - node.offsetWidth - 8, rect.right - node.offsetWidth);
-      const top = rect.bottom + 8;
-      node.style.setProperty("--left", Math.max(8, left) + "px");
-      node.style.setProperty("--top", Math.max(8, top + node.offsetHeight > innerHeight - 8
-        ? rect.top - node.offsetHeight - 8 : top) + "px");
+      const { left, top } = position(kind, rect, node.offsetWidth, node.offsetHeight, innerWidth, innerHeight);
+      node.style.setProperty("--left", left + "px");
+      node.style.setProperty("--top", top + "px");
     }
-    position();
-    const observer = new ResizeObserver(position);
+    align();
+    const observer = new ResizeObserver(align);
     observer.observe(node);
-    window.addEventListener("resize", position);
+    window.addEventListener("resize", align);
 
     return () => {
-      window.removeEventListener("resize", position);
+      window.removeEventListener("resize", align);
       observer.disconnect();
       node.close();
     };
@@ -81,7 +81,7 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
               if (start.current !== null && event.clientY - start.current >= 64) onClose();
             }}
           />
-          <IconButton label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
         </div>
       )}
       {children}
