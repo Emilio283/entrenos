@@ -8,32 +8,44 @@
   inset: auto 0 0;
   margin: 0 auto;
   width: 100%;
-  max-width: 520px;
-  max-height: 92dvh;
+  max-width: none;
+  max-height: 85dvh;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
   border: 0;
-  border-radius: 20px 20px 0 0;
-  padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: 22px 22px 0 0;
+  padding: 20px max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   color: var(--primary-text);
   background: var(--paper);
   text-align: start;
-  font: 1rem/1.4 system-ui, sans-serif;
+  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif;
 }
 
-.dialog::backdrop {
-  background: rgb(0 0 0 / 28%);
-}
+.dialog::backdrop { background: rgb(0 0 0 / 40%); }
 
 .dialog[data-kind="full"] {
   height: 100dvh;
   max-height: none;
-  max-width: none;
   border-radius: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  line-height: 1.4;
 }
 
-.dialog[data-kind="menu"] { padding-top: 12px; }
+.dialog[data-kind="panel"] {
+  padding: 0 16px max(12px, env(safe-area-inset-bottom));
+  line-height: 1.4;
+}
+
+.dialog[data-kind="menu"] {
+  padding: 12px max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  line-height: 1.4;
+  border: 1px solid var(--divider);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 6px 30px rgb(0 0 0 / 13.33%);
+}
+
+.dialog[data-kind="menu"]::backdrop { background: rgb(0 0 0 / 33.333%); }
 
 .header {
   display: flex;
@@ -42,6 +54,17 @@
   z-index: 1;
   align-items: center;
   background: var(--paper);
+}
+
+.dialog:is([data-kind="panel"], [data-kind="full"]) .header {
+  padding-block: 8px;
+}
+
+.dialog[data-kind="full"] .header { padding-inline: 16px; }
+
+.header .close {
+  background: var(--wash);
+  border-radius: 50%;
 }
 
 .drag {
@@ -53,39 +76,57 @@
 
 .drag::before {
   content: "";
-  display: block;
-  width: 36px;
+  position: absolute;
+  inset: 5px 45% auto;
   height: 4px;
-  margin: 12px auto;
-  translate: 22px;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--divider);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .dialog[open] { animation: rise .16s ease-out; }
+  .dialog[open] { animation: rise .22s ease-out; }
+  .dialog[data-kind="menu"] { animation-duration: .16s; }
 }
 
 @keyframes rise {
-  from { transform: translateY(20px); opacity: 0; }
+  from { transform: translateY(100%); }
 }
 
-@media (min-width: 900px) {
-  .dialog:is([data-kind="menu"], [data-kind="panel"]) {
-    inset: var(--top, 8px) auto auto var(--left, 8px);
-    margin: 0;
-    max-height: calc(100dvh - 16px);
-    width: 360px;
-    border-radius: 12px;
-    border: 1px solid var(--divider);
-    box-shadow: 0 8px 30px rgb(0 0 0 / 20%);
+@media (min-width: 768px) {
+  .dialog[data-kind="bottom"] {
+    inset: 0;
+    margin: auto;
+    width: 420px;
+    border-radius: 20px;
     animation: none;
   }
 
-  .dialog[data-kind="menu"] {
-    width: 210px;
-    padding: 6px;
+  .dialog[data-kind="bottom"] .drag::before { display: none; }
+}
+
+@media (min-width: 851px) {
+  .dialog:is([data-kind="menu"], [data-kind="panel"]) {
+    inset: var(--top, 8px) auto auto var(--left, 8px);
+    margin: 0;
+    animation: none;
   }
+
+  .dialog[data-kind="panel"] {
+    width: 380px;
+    max-height: calc(100dvh - var(--top, 8px) - 14px);
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgb(0 0 0 / 20%);
+  }
+
+  .dialog[data-kind="menu"] {
+    width: 214px;
+    padding: 6px;
+    border-radius: 16px;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .dialog[data-kind="panel"] .drag::before { display: none; }
 
   .dialog:is([data-kind="menu"], [data-kind="panel"])::backdrop {
     background: transparent;
