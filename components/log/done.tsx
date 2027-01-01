@@ -31,9 +31,8 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const moved = source && source.id !== id;
   const { t, locale } = useText();
   const { nameOf, pictureOf } = useTypes();
-  const people = participants(post.people, members);
-  const companions = moved ? source.others.map(name => ({ name }))
-    : people.filter(person => person.id !== me.id);
+  const people = moved ? source.people : participants(post.people, members);
+  const companions = people.filter(person => person.id !== me.id);
   const names = namesOf(companions, locale, t.camera.you);
   const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
@@ -43,26 +42,28 @@ export function Done({ post, file, posts, onEdit, onClose }: {
     else onEdit();
   }
   const Hero = post.mine ? "button" : "div";
-  return <main className={s.done}>
-    <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={post.mine ? edit : undefined}>
-      <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
-      {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
-      <span className={s.top}>
-        <strong className={moved ? undefined : s.group}>{source?.name ?? name}</strong>
-        {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
-      </span>
-      <span className={s.summary}>
-        <span className={s.number}><FlipNumber value={total} tiles/></span>
-        <strong>{nameOf(post.type)}</strong>
-        <span className={s.names}>{!moved && <Faces people={people} size={34}/>}
-          {names}
+  return <WhatsApp key={post.id} post={post} source={source}>
+    <main className={s.done}>
+      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={post.mine ? edit : undefined}>
+        <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
+        {post.mine && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
+        <span className={s.top}>
+          <strong className={moved ? undefined : s.group}>{source?.name ?? name}</strong>
+          {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
         </span>
-      </span>
-    </Hero>
-    <div className={s.rows}><AlsoShare postId={post.id} onChange={setSource}/></div>
-    <div className={s.actions}>
-      <WhatsApp post={post}/>
-      <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
-    </div>
-  </main>;
+        <span className={s.summary}>
+          <span className={s.number}><FlipNumber value={total} tiles/></span>
+          <strong>{nameOf(post.type)}</strong>
+          <span className={s.names}><Faces people={people} size={34}/>
+            {names}
+          </span>
+        </span>
+      </Hero>
+      <div className={s.rows}><AlsoShare postId={post.id} onChange={setSource}/></div>
+      <div className={s.actions}>
+        <span style={{ flex: "0 0 50px" }} aria-hidden />
+        <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
+      </div>
+    </main>
+  </WhatsApp>;
 }

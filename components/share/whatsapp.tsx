@@ -1,105 +1,126 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { Sheet } from "@/components/ui/sheet";
+import { IconButton } from "@/components/ui/icon-button";
+import { useOverlayBack } from "@/components/ui/track-back";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { Post } from "@/lib/domain/posts";
+import { formatMessage, type receipt } from "@/lib/domain/share";
 import { Bubble } from "./bubble";
 import { persist, previews, type Draft, type Preview } from "./draft";
-import { formatMessage } from "@/lib/domain/share";
+import { GroupChooser } from "@/components/ui/group-chooser";
+import { travel } from "./motion";
 import { canAttach, send } from "./send";
+import { savedChanges, useSteps } from "./steps";
 import { useKeyboard } from "./use-keyboard";
 import { usePhoto } from "./use-photo";
 import s from "./whatsapp.module.css";
 
-export function WhatsApp({ post }: { post: Post }) {
-  const { t } = useText();
-  const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const failure = failed && <div role="alert">{t.saveFailed}</div>;
-  const close = () => setOpen(false);
-  return <>
-    <button className={s.trigger} type="button" aria-label={t.share.whatsapp} onClick={() => { setFailed(false); setOpen(true); }}>
-      <WhatsAppIcon size={27} />
-    </button>
-    <Sheet title={t.share.preview} open={open} kind="bottom" onClose={close}>
-      {open && <Load key={post.id} post={post.id} close={close} fail={() => setFailed(true)} />}
-      {open && failure}
-    </Sheet>
-    {!open && failure}
-  </>;
+function MessageBack({ back }: { back: () => void }) {
+  useOverlayBack(back);
+  useLayoutEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      back();
+    }
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [back]);
+  return null;
 }
 
-type Props = { post: string; close: () => void; fail: () => void };
+type Source = ReturnType<typeof receipt>;
 
-function Load(props: Props) {
+export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode }) {
   const { id } = useGroup();
   const { t } = useText();
-  const [groups, setGroups] = useState<Preview[]>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    previews(id, props.post, controller.signal).then(setGroups).catch(() => {
-      if (!controller.signal.aborted) setGroups([]);
-    });
-    return () => controller.abort();
-  }, [id, props.post, attempt]);
-  if (!groups) return <div role="status">{t.share.loading}</div>;
-  if (!groups.length) return <button type="button" className={s.restore} onClick={() => {
-    setGroups(undefined);
-    setAttempt(n => n + 1);
-  }}>{t.retry}</button>;
-  return <Composer {...props} groups={groups} />;
-}
-
-function Composer({ groups, post, close, fail }: Props & { groups: Preview[] }) {
-  const { t } = useText();
-  const [selected, select] = useState(0);
-  const [drafts, setDrafts] = useState<Draft[]>(() => groups.map(group => ({
-    ...group.style, pinned: Boolean(group.style.line), sentence: group.sentence,
-  })));
+  const steps = useSteps();
+  const { open } = steps;
+  const [expanded, expand] = useState(false);
+  const back = expanded ? () => expand(false) : steps.back;
+  const shell = useKeyboard(open);
+  const action = useRef<HTMLButtonElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
+  const [attempt, retry] = useState(0);
+  const [loaded, setLoaded] = useState<{ source: Source; groups: Preview[] }>();
+  const [selected, select] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const group = groups[selected];
-  const draft = drafts[selected];
-  const photo = usePhoto(group.photo);
-  const attach = group.photo && draft.photo;
-  const link = new URL("/p/"+encodeURIComponent(post), window.location.origin).href;
-  const text = formatMessage(group, link, draft);
+  const groups = loaded?.source === source ? loaded?.groups : undefined;
+  const group = groups?.find(g => g.id === selected) ?? groups?.[0];
+  const draft = group && steps.draft(group);
+  const photo = usePhoto(group?.photo);
+  const attach = group?.photo && draft?.photo;
   const file = attach ? photo?.file : undefined;
-  const ref = useKeyboard();
-  const delayed = useRef<(() => void) | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => delayed.current?.(), []);
+  const link = group ? new URL("/p/"+encodeURIComponent(post.id), window.location.origin).href : "";
+  const text = group && draft ? formatMessage(group, link, draft) : "";
 
-  function update(changes: Partial<Draft>) {
-    const next = { ...draft, ...changes };
-    setDrafts(drafts.map((value, index) => index === selected ? next : value));
-    if ("photo" in changes || "list" in changes) {
-      void persist(group.id, post, { photo: changes.photo, list: changes.list }, fail);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    previews(source?.id ?? id, post.id, signal).catch(() => []).then(groups => {
+      if (!signal.aborted) setLoaded({ source, groups });
+    });
+    return () => controller.abort();
+  }, [id, source, post.id, attempt]);
+
+  const previous = useRef(open);
+  useLayoutEffect(() => {
+    if (previous.current === open) return;
+    previous.current = open;
+    if (open) {
+      shell.current!.querySelector("."+s.scroll)?.scrollTo(0, 0);
+    }
+    (open ? arrow : action).current?.focus({ preventScroll: true });
+    return travel(shell.current!, open);
+  }, [open, shell]);
+
+  const slide = useRef(0);
+  function choose(id: string) {
+    if (!expanded && groups && group && group.id !== id) {
+      slide.current = groups.findIndex(item => item.id === id) > groups.indexOf(group) ? 6 : -6;
+    }
+    select(id);
+  }
+  useLayoutEffect(() => {
+    if (expanded) {
+      slide.current = -18;
       return;
     }
-    if (!("pinned" in changes) && !("line" in changes && next.pinned)) return;
-    window.clearTimeout(timer.current);
-    const save = () => {
-      window.clearTimeout(timer.current);
-      delayed.current = null;
-      void persist(group.id, post, { line: next.pinned ? next.line : "" }, fail);
-    };
-    if ("pinned" in changes) save();
-    else {
-      delayed.current = save;
-      timer.current = window.setTimeout(save, 400);
-    }
+    const distance = slide.current;
+    slide.current = 0;
+    if (!distance || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    shell.current?.querySelector("."+s.scroll)?.animate([
+      { opacity: .45, transform: "translateX("+distance+"px)" },
+      { opacity: 1, transform: "none" },
+    ], { duration: distance === -18 ? 240 : 160, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }, [expanded, selected, shell]);
+
+  function update(changes: Partial<Draft>) {
+    if (!group || !draft) return;
+    steps.edit(group, changes);
+    const saved = savedChanges(changes, draft.line);
+    setError("");
+    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed));
   }
 
   async function confirm() {
+    if (!open) {
+      setError("");
+      select("");
+      steps.enter();
+      return;
+    }
+    if (!group || sending || (attach && !file)) return;
     setSending(true);
     try {
       await send(text, file);
-      close();
+      back();
     } catch (reason) {
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(t.share.sendError);
     } finally {
@@ -107,27 +128,29 @@ function Composer({ groups, post, close, fail }: Props & { groups: Preview[] }) 
     }
   }
 
-  return <div ref={ref} className={s.composer}>
-    {groups.length > 1 && <div className={s.tabs}>
-      {groups.map(({ id, name }, index) => <button key={id} type="button"
-        aria-pressed={selected === index} onClick={event => {
-          delayed.current?.();
-          select(index);
-          const button = event.currentTarget;
-          requestAnimationFrame(() => button.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        }}>
-          {name}
-        </button>)}
-    </div>}
-    <div key={group.id} className={s.scroll}>
-      <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} />
-    </div>
-    {(error || (attach && photo && !photo.file)) &&
-      <div role="alert">{error || t.share.sendError}</div>}
-    {file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
-    <button type="button" className={s.send} aria-label={t.share.whatsapp}
-      disabled={sending || Boolean(attach && !photo?.file)} onClick={confirm}>
-      <WhatsAppIcon size={34} />
+  return <div ref={shell} className={s.shell}>
+    <div className={s.done} inert={open}>{children}</div>
+    <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
+      {open && <MessageBack back={back} />}
+      <GroupChooser groups={groups ?? []} selected={group?.id ?? ""} choose={choose}
+        expanded={expanded} onExpand={expand}
+        before={<IconButton ref={arrow} icon={ArrowLeft} label={t.back} onClick={back} />} />
+      <div key={group?.id} className={s.scroll} hidden={expanded}>
+        {!groups ? <div role="status">{t.share.loading}</div> : group && draft ?
+          <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} /> :
+          <button type="button" className={s.restore} onClick={() => {
+            setLoaded(undefined);
+            retry(n => n + 1);
+          }}>{t.retry}</button>}
+      </div>
+      {!expanded && attach && photo && !file && <div role="alert">{t.share.sendError}</div>}
+      {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
+    </section>
+    {!expanded && error && <div className={s.error} role="alert">{error}</div>}
+    <button ref={action} type="button" className={s.action} hidden={expanded} data-send={open}
+      aria-label={open ? t.share.send : t.share.whatsapp}
+      disabled={open && (sending || !group || Boolean(attach && !file))} onClick={confirm}>
+      <WhatsAppIcon size={open ? 26 : 27} />
     </button>
   </div>;
 }
