@@ -17,7 +17,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-body:has(dialog[open]) {
+html:has(dialog[open]) {
   overflow: hidden;
 }
 

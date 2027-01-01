@@ -7,6 +7,9 @@ export const PEOPLE = [
   { id: "fede", name: "Fede" },
 ] as const;
 
+export const photoPrefix = "/api/people/photos/";
+export const isPortrait = (id: string) => PEOPLE.some(person => person.id === id);
+
 export const TYPES = [
   "gym",
   "calistenia",
