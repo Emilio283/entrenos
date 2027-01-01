@@ -1,5 +1,6 @@
 import { Plus, UsersRound } from "lucide-react";
 import type { Member, WorkoutType } from "@/lib/domain/types";
+import { countFor, ranking } from "@/lib/domain/workouts";
 import { TYPES, type BoardWorkout as Workout } from "@/lib/data";
 import { Avatar } from "./avatar";
 import { dayLabel } from "./board-dates";
@@ -13,19 +14,16 @@ export function Standings({ people, current, today, openSheet }: {
   openSheet: (sheet: { person: string }) => void;
 }) {
   const { t, locale } = useText();
-  const ranking = people.map((person) => {
-    const own = current.filter((workout) => workout.people.includes(person.id));
-    return { ...person, count: own.length, last: own[0] };
-  }).sort((a, b) => b.count - a.count);
-  const top = ranking[0]?.count ?? 0;
-
-  const count = (type: WorkoutType, person?: string) =>
-    current.filter(
-      (workout) => workout.type === type && (!person || workout.people.includes(person)),
-    ).length;
+  const standings = ranking(people, current).map((row) => ({
+    ...row,
+    last: current.find((workout) => workout.people.includes(row.person.id)),
+  }));
+  const top = standings[0]?.count ?? 0;
+  const totalFor = (type: WorkoutType) =>
+    current.filter((workout) => workout.type === type).length;
   const maxCell = Math.max(
     1,
-    ...TYPES.flatMap((type) => people.map((person) => count(type, person.id))),
+    ...TYPES.flatMap((type) => people.map((person) => countFor(current, person.id, type))),
   );
 
   return (
@@ -33,22 +31,22 @@ export function Standings({ people, current, today, openSheet }: {
       <section className="ranking" aria-labelledby="ranking-title">
         <h2 id="ranking-title">{t.standings}</h2>
         <ol>
-          {ranking.map((person) => (
-            <li key={person.id} className={top > 0 && person.count === top ? "leader" : undefined}>
+          {standings.map(({ person, count, last }) => (
+            <li key={person.id} className={top > 0 && count === top ? "leader" : undefined}>
               <Avatar person={person} size={64} />
               <div className="who">
                 <span className="name">{person.name}</span>
                 <span className="last">
-                  {person.last
-                    ? `${t.types[person.last.type]}, ${dayLabel(person.last.date, today, t, locale)}`
+                  {last
+                    ? `${t.types[last.type]}, ${dayLabel(last.date, today, t, locale)}`
                     : t.notStarted}
                 </span>
                 <span className="bar" aria-hidden>
-                  <span style={{ width: `${top ? (person.count / top) * 100 : 0}%` }} />
+                  <span style={{ width: `${top ? (count / top) * 100 : 0}%` }} />
                 </span>
               </div>
-              <span className="count" key={person.count}>
-                {person.count.toLocaleString(locale)}
+              <span className="count" key={count}>
+                {count.toLocaleString(locale)}
               </span>
               <button
                 className="add"
@@ -92,7 +90,7 @@ export function Standings({ people, current, today, openSheet }: {
                   </span>
                 </th>
                 {people.map((person) => {
-                  const n = count(type, person.id);
+                  const n = countFor(current, person.id, type);
                   return (
                     <td key={person.id}>
                       <span
@@ -108,7 +106,7 @@ export function Standings({ people, current, today, openSheet }: {
                     </td>
                   );
                 })}
-                <td className="total">{count(type).toLocaleString(locale)}</td>
+                <td className="total">{totalFor(type).toLocaleString(locale)}</td>
               </tr>
             ))}
           </tbody>

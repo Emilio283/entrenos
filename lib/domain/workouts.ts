@@ -1,12 +1,14 @@
 import type { Member, Photo, Share, Workout, WorkoutType } from "./types";
 
-export function countFor(workouts: Workout[], id: string, type?: WorkoutType) {
+type Counted = Pick<Workout, "people" | "type">;
+
+export function countFor(workouts: Counted[], id: string, type?: WorkoutType) {
   return workouts.filter(
     (workout) => workout.people.includes(id) && (!type || workout.type === type),
   ).length;
 }
 
-export function ranking(members: Member[], workouts: Workout[], type?: WorkoutType) {
+export function ranking(members: Member[], workouts: Counted[], type?: WorkoutType) {
   const rows = members
     .map((person) => ({ person, count: countFor(workouts, person.id, type), place: 0 }))
     .sort((a, b) => b.count - a.count);

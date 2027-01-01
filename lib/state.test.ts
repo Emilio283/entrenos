@@ -60,9 +60,14 @@ afterEach(() => {
 test("legacy data stays byte-identical through conversion and first write", async () => {
   const file = join(folder, "dev", "state.json");
   const legacy = join(folder, "dev", "entrenos.json");
-  const bytes =
-    '[ { "id":"1", "person":"nemo", "date":"2026-12-12", ' +
-    '"type":"gym", "createdAt":"2026-12-12T12:00:00Z" } ]\n';
+  const old = ["1", "2", "3"].map((id) => ({
+    id,
+    person: "nemo",
+    date: "2026-12-12",
+    type: "gym",
+    createdAt: "2026-12-12T12:00:00Z",
+  }));
+  const bytes = ` ${JSON.stringify(old)}\n`;
   mkdirSync(join(folder, "dev"));
   writeFileSync(legacy, bytes);
   const state = await readState();
@@ -73,17 +78,24 @@ test("legacy data stays byte-identical through conversion and first write", asyn
     shares: [{ group: "entrenos", by: "nemo" }],
   });
   expect(state.groups[0].people).toHaveLength(4);
+  expect(state.groups[0].types.map((type) => type.id)).toEqual([
+    "gym", "calistenia", "natacion", "kickboxing", "cardio", "escalada", "otro",
+  ]);
   expect(state.people).toHaveLength(4);
   for (const person of state.people) {
     expect(state.groups[0].people.find((member) => member.id === person.id))
       .toEqual({ id: person.id, name: expect.any(String) });
-    expect(person).toMatchObject({ language: null, theme: null });
+    expect(person).toMatchObject({ language: null, theme: null, messages: {} });
     expect(person.photo).toBe(`/fotos/${person.id}.jpg`);
   }
   await updateState((state) => state);
   expect(existsSync(file)).toBe(false);
-  await updateState((s) => ({ ...s, workouts: [] }));
-  expect((await readState()).workouts).toEqual([]);
+  await updateState((current) => ({
+    ...current,
+    workouts: [...current.workouts, { ...current.workouts[0], id: "new" }],
+  }));
+  const ids = (await readState()).workouts.map((workout) => workout.id);
+  expect(ids).toEqual(["1", "2", "3", "new"]);
   expect(readFileSync(legacy, "utf8")).toBe(bytes);
   expect(get).not.toHaveBeenCalled();
 });

@@ -15,6 +15,7 @@ export function assignEmail(state: State, personId: string, address: string): St
     photo: previous?.photo ?? target.photo,
     language: previous?.language ?? target.language,
     theme: previous?.theme ?? target.theme,
+    messages: { ...target.messages, ...previous?.messages },
   };
   const people = state.people
     .filter((person) => person.id !== previous?.id)

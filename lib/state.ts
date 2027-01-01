@@ -1,5 +1,6 @@
 import "server-only";
 import { PEOPLE, type LegacyWorkout } from "./data";
+import { standardTypes } from "./domain/group-types";
 import type { State, Workout } from "./domain/types";
 import { readDocument, updateDocument } from "./storage";
 
@@ -15,9 +16,7 @@ export function toWorkout({ person, ...fields }: LegacyWorkout): Workout {
   };
 }
 
-export async function readState(): Promise<State> {
-  const { value } = await readDocument<State | null>("state.json", null);
-  if (value) return value;
+async function legacyState(): Promise<State> {
   const legacy = await readDocument<LegacyWorkout[]>("entrenos.json", []);
   return {
     people: PEOPLE.map(({ id }) => ({
@@ -27,17 +26,24 @@ export async function readState(): Promise<State> {
       joined: false,
       language: null,
       theme: null,
+      messages: {},
     })),
     groups: [{
       id: HOME_GROUP,
       name: "Entrenos",
       adminEmail: null,
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
+      types: standardTypes,
     }],
     workouts: legacy.value.map(toWorkout),
   };
 }
 
+export async function readState(): Promise<State> {
+  const { value } = await readDocument<State | null>("state.json", null);
+  return value ?? legacyState();
+}
+
 export async function updateState(change: (state: State) => State): Promise<State> {
-  return updateDocument("state.json", await readState(), change);
+  return updateDocument("state.json", legacyState, change);
 }
