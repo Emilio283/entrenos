@@ -53,9 +53,8 @@ export async function requireMember(groupId: string, mode: Mode = "page") {
 export async function requireAdmin(groupId: string, mode: Mode = "page") {
   const { group, state, email, person } = await access(groupId, mode);
   const creators = process.env.GROUP_CREATORS?.toLowerCase().split(",").map((item) => item.trim());
-  const listed = group.people.some((member) => member.id === person?.id);
-  const allowed = group.adminEmail
-    ? group.adminEmail.toLowerCase() === email && listed
+  const allowed = group.admins.length
+    ? group.people.some(({ id }) => id === person?.id && group.admins.includes(id))
     : groupId === HOME_GROUP && creators?.includes(email);
   if (!allowed) refuse(mode, 403, groupId);
   return { state, group, email };
