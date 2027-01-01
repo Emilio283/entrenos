@@ -232,7 +232,7 @@
 .bio > div { min-width: 0; }
 .bio > div > :is(img,svg) { vertical-align: middle; border-radius: 50%; }
 .bio h1 { font-size: 30px; letter-spacing: -1.4px; margin: 0; overflow-wrap: anywhere; }
-.bio small { color: var(--secondary-text); font-size: 14px; }
+.bio small, .year small { color: var(--secondary-text); font-size: 14px; }
 .bio > strong { font-size: 68px; }
 .bio[data-large=true] h1 { font-size: 23px; }
 .bio[data-large=true] > strong { font-size: 48px; }
