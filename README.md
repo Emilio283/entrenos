@@ -31,6 +31,18 @@ vercel env pull .env.local
 npm run dev
 ```
 
+Without access to the Vercel project, skip the `vercel` commands and create
+`.env.local` with a made-up PIN and a local data file:
+
+```sh
+APP_PIN=<any PIN>
+LOCAL_DATA_FILE=.data/entrenos.json
+```
+
+`LOCAL_DATA_FILE` only works with `npm run dev`; builds always use Blob.
+
+Run the tests with `npm test`.
+
 ## Deployment
 
 Every push to `main` is deployed to production automatically by Vercel.
