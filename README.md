@@ -1,6 +1,6 @@
 # Entrenos
 
-Yearly workout counter for Dikran, Javo, Nemo and Fede. The interface is in Spanish.
+Yearly workout counter for Dikran, Javo, Nemo and Fede. The interface supports Spanish and English.
 
 - **Cómo vamos:** leaderboard for the year, with a button to log a workout for each person.
 - **Por tipo:** table of workout types per person.
@@ -15,26 +15,28 @@ Blob writes retry on ETag conflicts. See `lib/storage.ts` and `lib/state.ts`.
 
 ## Access
 
-The whole app sits behind a shared PIN, set in the `APP_PIN` environment variable.
-Each device enters it once. Changing `APP_PIN` signs everyone out. Without it the app
-refuses to load. See `lib/auth.ts`.
+Google sign-in uses an OAuth web client. Register the callback at
+`/api/auth/callback` on each trusted deployment origin. Set `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, a random `SESSION_SECRET` (at least 32 random bytes),
+and `GROUP_CREATORS` (comma-separated email addresses) in the environment.
+Use separate session secrets per deployment environment. Rotating the secret
+signs everyone out. Membership is checked on every board request.
 
 ## Development
 
+Use Node 24 and set `LOCAL_DATA_DIR=.data` in `.env.local`. Run these commands.
+
 ```sh
 npm install
-vercel link
-vercel env pull .env.local
+npm run sample -- 4
 npm run dev
 ```
 
-Without access to the Vercel project, skip the `vercel` commands and create
-`.env.local` with a made-up PIN and a local data directory:
-
-```sh
-APP_PIN=<any PIN>
-LOCAL_DATA_DIR=.data
-```
+With local storage and no Google client ID, the sign-in button opens a chooser
+of invented accounts. Choose `sample-0@example.test` for the board or
+`guest@example.test` for no group. Start at `/?group=entrenos` and choose
+the guest to test denied access. The chooser is also at `/?local=1` in local
+development. Without a configured secret, local sessions last until restart.
 
 The app only uses `LOCAL_DATA_DIR` in development. To replace local sample state
 and seed a year of workouts with illustrated photos, run `npm run sample -- 4`

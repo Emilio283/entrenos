@@ -41,8 +41,6 @@ const group: Group = {
   name: "Home",
   people,
   adminEmail: null,
-  whatsapp: false,
-  language: "es",
 };
 const all = [workout];
 const base = { people: profiles, groups: [group], workouts: all };

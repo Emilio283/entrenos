@@ -1,9 +1,10 @@
+import { es } from "@/lib/text/es";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Entrenos",
-    short_name: "Entrenos",
+    name: es.brand,
+    short_name: es.brand,
     start_url: "/",
     display: "standalone",
     background_color: "#f0f3ee",

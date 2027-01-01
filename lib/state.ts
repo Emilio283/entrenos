@@ -32,8 +32,6 @@ export async function readState(): Promise<State> {
       id: HOME_GROUP,
       name: "Entrenos",
       adminEmail: null,
-      whatsapp: false,
-      language: "es",
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
     }],
     workouts: legacy.value.map(toWorkout),

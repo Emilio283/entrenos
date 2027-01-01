@@ -1,6 +1,6 @@
 import type { TYPES } from "../data";
 
-export type WorkoutType = (typeof TYPES)[number]["id"];
+export type WorkoutType = (typeof TYPES)[number];
 
 export type Language = "es" | "en";
 export type Theme = "light" | "dark";
@@ -18,8 +18,6 @@ export type Group = {
   id: string;
   name: string;
   adminEmail: string | null;
-  whatsapp: boolean;
-  language: Language;
   people: { id: string; name: string }[];
 };
 

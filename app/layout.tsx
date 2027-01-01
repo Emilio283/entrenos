@@ -1,28 +1,44 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { Suspense } from "react";
+import { LanguageProvider } from "@/components/language";
+import { preferences } from "@/lib/preferences";
+import { es } from "@/lib/text/es";
+import "./styles/tokens.css";
 import "./globals.css";
+import "./styles/entry.css";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
-  title: "Entrenos",
-  description: "Cuántas veces entrenamos en el año.",
+  title: es.brand,
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Entrenos", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: es.brand, statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = {
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f0f3ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1613" },
-  ],
-};
+export const viewport: Viewport = { viewportFit: "cover" };
+
+async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">) {
+  const { language, theme } = await preferences();
+  const lang = language === "es" ? "es" : "en";
+  const scheme = theme === "light" || theme === "dark" ? theme : "";
+  const script = `document.documentElement.lang='${lang}';document.documentElement.dataset.theme='${scheme}'`;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: script }} />
+      <LanguageProvider language={language} theme={theme}>{children}</LanguageProvider>
+    </>
+  );
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-UY" className={archivo.variable}>
-      <body>{children}</body>
+    <html className={archivo.variable} suppressHydrationWarning>
+      <body>
+        <Suspense fallback={null}>
+          <DocumentSettings>{children}</DocumentSettings>
+        </Suspense>
+      </body>
     </html>
   );
 }

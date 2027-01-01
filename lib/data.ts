@@ -8,21 +8,19 @@ export const PEOPLE = [
 ] as const;
 
 export const TYPES = [
-  { id: "gym", name: "GYM" },
-  { id: "calistenia", name: "Calistenia" },
-  { id: "natacion", name: "Natación" },
-  { id: "kickboxing", name: "Kickboxing" },
-  { id: "cardio", name: "Cardio" },
-  { id: "escalada", name: "Escalada" },
-  { id: "otro", name: "Otro" },
+  "gym",
+  "calistenia",
+  "natacion",
+  "kickboxing",
+  "cardio",
+  "escalada",
+  "otro",
 ] as const;
 
 export type BoardWorkout = Pick<Workout, "id" | "people" | "date" | "type" | "createdAt">;
 export type LegacyWorkout = Omit<BoardWorkout, "people"> & { person: string };
 
-export const typeName = (id: WorkoutType) => TYPES.find((t) => t.id === id)!.name;
-
-export const isType = (v: unknown): v is WorkoutType => TYPES.some((t) => t.id === v);
+export const isType = (v: unknown): v is WorkoutType => TYPES.some((type) => type === v);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -1,5 +1,4 @@
 :root {
-  color-scheme: light dark;
   --bg: light-dark(#f0f3ee, #0d1613);
   --card: light-dark(#ffffff, #16231e);
   --ink: light-dark(#13231d, #ebf2ee);
@@ -104,60 +103,12 @@ ul {
   letter-spacing: -0.01em;
 }
 
-.loading {
-  min-height: 100dvh;
-}
 
 .failed {
   align-content: center;
   justify-items: start;
   gap: 16px;
   min-height: 100dvh;
-}
-
-
-.gate {
-  align-content: center;
-  gap: 20px;
-  max-width: 400px;
-  min-height: 100dvh;
-}
-
-.gate h1 {
-  font-size: 2.5rem;
-  font-stretch: 125%;
-  font-weight: 850;
-  letter-spacing: -0.03em;
-}
-
-.gate form {
-  display: grid;
-  gap: 10px;
-}
-
-.gate label {
-  font-weight: 700;
-}
-
-.gate input {
-  width: 100%;
-  min-height: 60px;
-  padding: 0 18px;
-  border: 2px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.gate p {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.gate .pin-error {
-  color: var(--danger);
 }
 
 
@@ -302,6 +253,11 @@ ul {
 }
 
 
+.by-type {
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .by-type table {
   width: 100%;
   padding: 12px 8px 8px;
@@ -316,6 +272,7 @@ ul {
 }
 
 .by-type thead th {
+  overflow-wrap: anywhere;
   padding-bottom: 8px;
   color: var(--muted);
   font-size: 0.75rem;
@@ -417,6 +374,8 @@ ul {
 }
 
 .day .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
 }
 
@@ -431,8 +390,7 @@ ul {
 .edit {
   color: var(--muted);
   font-size: 0.875rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  flex: none;
 }
 
 .empty {
@@ -628,8 +586,7 @@ ul {
   min-height: 44px;
   padding: 0 12px;
   border-radius: 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  flex: none;
 }
 
 @keyframes toast-in {

@@ -1,12 +1,15 @@
 "use client";
 
+import { useText } from "@/components/language";
+
 export default function ErrorPage() {
+  const { t } = useText();
   return (
     <main className="page failed">
-      <h1>No pudimos cargar los entrenos</h1>
-      <p>Los datos siguen guardados. Probá de nuevo en un momento.</p>
+      <h1>{t.failed}</h1>
+      <p>{t.safe}</p>
       <button className="primary" onClick={() => window.location.reload()}>
-        Reintentar
+        {t.retry}
       </button>
     </main>
   );

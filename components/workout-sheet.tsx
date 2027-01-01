@@ -4,6 +4,7 @@ import type { Member, WorkoutType } from "@/lib/domain/types";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { addDays, TYPES, type BoardWorkout as Workout } from "@/lib/data";
+import { useText } from "./language";
 import { Avatar } from "./avatar";
 import { TypeIcon } from "./type-icon";
 
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function WorkoutSheet({ person, today, editing, onSave, onDelete, onClose }: Props) {
+  const { t } = useText();
   const ref = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(editing?.date ?? today);
   const [type, setType] = useState(editing?.type);
@@ -44,60 +46,58 @@ export function WorkoutSheet({ person, today, editing, onSave, onDelete, onClose
         <header className="sheet-head">
           <Avatar person={person} size={48} />
           <h2 id="sheet-title" tabIndex={-1} autoFocus>
-            {editing ? `Entreno de ${person.name}` : `¿Qué entrenó ${person.name}?`}
+            {editing ? t.workout(person.name) : t.question(person.name)}
           </h2>
-          <button className="icon-button" onClick={onClose} aria-label="Cerrar">
+          <button className="icon-button" onClick={onClose} aria-label={t.close}>
             <X size={22} aria-hidden />
           </button>
         </header>
 
-        <div className="dates" role="group" aria-label="Día del entreno">
+        <div className="dates" role="group" aria-label={t.date}>
           <button aria-pressed={date === today} onClick={() => setDate(today)}>
-            Hoy
+            {t.today}
           </button>
           <button aria-pressed={date === yesterday} onClick={() => setDate(yesterday)}>
-            Ayer
+            {t.yesterday}
           </button>
           <input
             type="date"
-            aria-label="Otro día"
+            aria-label={t.otherDate}
             value={date}
             min="2026-01-01"
             max={today}
             onChange={(e) => setDate(e.target.value)}
           />
         </div>
-        {!validDate && <p className="hint">Elegí un día que no sea futuro.</p>}
+        {!validDate && <p className="hint">{t.invalidDate}</p>}
 
-        <div className="types" role="group" aria-label="Tipo de entrenamiento">
-          {TYPES.map((t) => (
+        <div className="types" role="group" aria-label={t.workoutType}>
+          {TYPES.map((kind) => (
             <button
-              key={t.id}
+              key={kind}
               disabled={!validDate}
-              aria-pressed={editing ? type === t.id : undefined}
-              onClick={() => (editing ? setType(t.id) : onSave(t.id, date))}
+              aria-pressed={editing ? type === kind : undefined}
+              onClick={() => (editing ? setType(kind) : onSave(kind, date))}
             >
-              <TypeIcon type={t.id} size={24} />
-              {t.name}
+              <TypeIcon type={kind} size={24} />
+              {t.types[kind]}
             </button>
           ))}
         </div>
 
-        {editing ? (
+        {editing && (
           <div className="sheet-actions">
-            <button className="danger" onClick={onDelete}>
-              <Trash2 size={18} aria-hidden /> Eliminar
+            <button className="danger" aria-label={t.delete} onClick={onDelete}>
+              <Trash2 size={18} aria-hidden />
             </button>
             <button
               className="primary"
               disabled={!validDate || !type}
               onClick={() => type && onSave(type, date)}
             >
-              Guardar
+              {t.save}
             </button>
           </div>
-        ) : (
-          <p className="hint">Tocá el tipo y queda anotado.</p>
         )}
       </div>
     </dialog>
