@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { AlsoShare } from "@/components/share/also-share";
 import { WhatsApp } from "@/components/share/whatsapp";
 import { Pencil } from "lucide-react";
@@ -9,7 +10,7 @@ import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
 import { Faces } from "@/components/ui/faces";
-import { previewPhoto } from "./rules";
+import { notePreview, previewPhoto } from "./rules";
 import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
@@ -45,7 +46,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       <span className={s.summary}>
         <span className={s.number}><FlipNumber value={total}/></span>
         <strong>{nameOf(post.type)}</strong>
-        {note && <span className={s.note}>{note}</span>}
+        {note && <DoneNote text={note}/>}
         <span className={s.names}><Faces people={people}/>
           {names}
         </span>
@@ -57,4 +58,25 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
     </div>
   </main>;
+}
+
+function DoneNote({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    function fit() {
+      node.textContent = notePreview(text, value => {
+        node.textContent = value;
+        return node.scrollHeight <= node.clientHeight;
+      });
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text]);
+  return <>
+    <span className="sr-only">{text}</span>
+    <span className={s.note} ref={ref} aria-hidden />
+  </>;
 }

@@ -47,8 +47,8 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const match = posts.find(post => post.id === matches[0]);
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
-  const names = (ids: string[]) => namesOf(participants(ids.filter(id => id !== me.id), members), locale);
-  const omitted = match && names(missingCompanions(match, draft, me.id));
+  const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
+  const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -106,7 +106,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {preview && <div className={s.preview}><Photo photo={preview}/></div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(names(match.people), nameOf(match.type))}</p>
+      <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
       <h2>{c.same}</h2>
       <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {

@@ -1,5 +1,5 @@
 import { Responses } from "@/components/responses/responses";
-import { DayNavigation, useDates } from "@/components/day/date";
+import { DayNavigation, FreshDot, useDates } from "@/components/day/date";
 import { Seen } from "@/components/post/seen";
 import { frames } from "@/components/viewer/story";
 import { namesOf } from "@/lib/text/names";
@@ -61,7 +61,7 @@ export function Feed({ list, news, day, move, open, edit }: Props) {
                     </div>
                   </div>
                   <button className={s.type} onClick={show}>
-                    {fresh && <span className={s.dot}><span className="sr-only">{t.day.fresh} </span></span>}
+                    {fresh && <FreshDot />}
                     {nameOf(post.type)} · {time(post.createdAt)}
                   </button>
                 </div>

@@ -17,7 +17,7 @@ import { useStories } from "@/components/news/viewer";
 import { PostMenu } from "@/components/post/post-menu";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
-import { DayNavigation, useDates } from "./date";
+import { DayNavigation, FreshDot, useDates } from "./date";
 import type { Post } from "@/lib/domain/posts";
 import { Attach } from "./attach";
 import styles from "./day.module.css";
@@ -66,7 +66,8 @@ function DayFeed({ posts }: { posts: Post[] }) {
               <div className={styles.names}>
                 <ParticipantNames people={people} />
               </div>
-              <small>{nameOf(post.type)} · {time(post.createdAt)}{fresh && <> · {t.day.fresh}</>}</small>
+              {fresh && <FreshDot />}
+              <small>{nameOf(post.type)} · {time(post.createdAt)}</small>
               <PostMenu post={post} onEdit={() => onEdit(post)} />
             </div>
             <div className={styles.media}>

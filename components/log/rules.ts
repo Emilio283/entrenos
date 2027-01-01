@@ -35,3 +35,17 @@ export function pickerTypes(options: { id: string }[], original?: string) {
   if (original && !ids.includes(original)) ids.push(original);
   return ids;
 }
+
+export function notePreview(text: string, fits: (value: string) => boolean) {
+  if (fits(text)) return text;
+  const parts = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), p => p.segment);
+  let low = 0;
+  let high = parts.length;
+  const shorten = (count: number) => parts.slice(0, count).join("").replace(/[.\s…]+$/u, "") + "…";
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (fits(shorten(mid))) low = mid;
+    else high = mid;
+  }
+  return shorten(low);
+}

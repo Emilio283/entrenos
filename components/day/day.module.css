@@ -28,7 +28,7 @@
   font-weight: 700;
   border-radius: 6px;
 }
-.date, .row, .names, .media, .once {
+.date, .row, .media, .once {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -44,13 +44,28 @@
 }
 .row { min-height: 44px; }
 .names {
-  flex: 1;
-  overflow-x: auto;
+  flex: 1 0 max-content;
   white-space: nowrap;
   font-size: 14px;
   font-weight: 700;
 }
-.row small { max-width: 45%; overflow-wrap: anywhere; color: var(--secondary-text); font-size: 13px; }
+.row small {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
 .photos {
   position: relative;
   flex: 1;

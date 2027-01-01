@@ -69,6 +69,7 @@
 }
 
 .type { overflow-wrap: anywhere; color: var(--secondary-text); font-size: 13px; text-align: left; }
+.type > span { margin-right: 6px; }
 .type:hover { text-decoration: underline; }
 
 .preview {
@@ -103,14 +104,6 @@
   gap: 0 24px;
 }
 
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-}
 .caption {
   width: 100%;
   min-height: 44px;
