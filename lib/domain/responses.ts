@@ -22,7 +22,7 @@ export type Summary = { count: number; reactions?: Reaction[]; comments?: Note[]
 export function pruneResponses(state: State): State {
   if (!state.responses?.length) return state;
   const workouts = new Set(state.workouts.map(w => w.id));
-  const groups = new Set(state.groups.filter(g => !g.deleted).map(g => g.id));
+  const groups = new Set(state.groups.map(g => g.id));
   const responses = state.responses.filter(r => workouts.has(r.workout) && groups.has(r.group));
   return responses.length === state.responses.length ? state : { ...state, responses };
 }
@@ -33,11 +33,18 @@ function thread(state: State, group: string, workout: string): Thread {
 }
 
 function protect(data: Thread, photos: Photo[]) {
-  const additions = photos.filter(p => !data.locks?.some(lock => lock.photo === p.id));
-  if (!additions.length) return data;
-  const comments = [...data.comments.map(c => c.id), ...(data.deleted ?? []).map(d => d.note.id)];
-  const locks = additions.map(p => ({ photo: p.id, readers: [p.by, ...p.seenBy], comments }));
-  return { ...data, locks: [...data.locks ?? [], ...locks] };
+  if (!photos.length) return data;
+  const notes = [...data.comments, ...(data.deleted ?? []).map(d => d.note)];
+  const locks = new Map(data.locks?.map(lock => [lock.photo, lock]));
+  for (const photo of photos) {
+    const previous = locks.get(photo.id);
+    const readers = [photo.by, ...photo.seenBy];
+    const protectedIds = new Set(previous?.comments);
+    const comments = notes.filter(note => !previous || protectedIds.has(note.id) || readers.includes(note.by))
+      .map(note => note.id);
+    locks.set(photo.id, { photo: photo.id, readers, comments });
+  }
+  return { ...data, locks: [...locks.values()] };
 }
 
 function expired(state: State, post: Post) {
