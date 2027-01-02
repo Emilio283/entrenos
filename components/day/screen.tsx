@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canGoBack } from "../gallery/back";
 import { PhoneHeader } from "@/components/group/header";
-import { GroupHome } from "@/components/group/phone-only";
+import { HeaderVariants } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { useText } from "@/components/language";
 import { useStories } from "@/components/news/viewer";
@@ -33,7 +33,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const root = "/g/" + encodeURIComponent(id);
   return (
     <main aria-label={t.day.title} className={styles.screen}>
-      <GroupHome phone={<PhoneHeader activity />} wide={<div className={styles.top}>
+      <HeaderVariants phone={<PhoneHeader activity />} wide={<div className={styles.top}>
         <Link data-press="" className={styles.back} href={root} replace onNavigate={event => {
           if (canGoBack(window)) {
             event.preventDefault();

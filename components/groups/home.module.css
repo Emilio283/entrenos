@@ -18,6 +18,11 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 .home small { display: block; font-size: 14px; color: var(--secondary-text); }
 .home p { margin: 12px 0 22px; line-height: 1.48; color: var(--secondary-text); text-wrap: pretty; }
 
+@media (width >= 900px) {
+  .home > header.phone { display: none; }
+  .brand svg { width: 26px; height: 26px; }
+  .brand::after { content: attr(aria-label); }
+}
 .home > header { display: flex; align-items: center; gap: 2px; height: 68px; }
 .brand { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-right: auto; font-size: 21px; font-weight: 700; letter-spacing: -.9px; }
 .brand svg { color: light-dark(var(--primary-text), var(--gold)); }

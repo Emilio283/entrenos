@@ -14,7 +14,7 @@ import { YearPicker } from "@/components/year/selection";
 import { useStories } from "@/components/news/viewer";
 import header from "../group/header.module.css";
 import { GroupHeader } from "@/components/group/header";
-import { GroupHome } from "@/components/group/phone-only";
+import { HeaderVariants } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { Year } from "@/components/year/year";
 import { album, albumMonths, latestMonth, workoutYears } from "@/lib/domain/gallery";
@@ -53,7 +53,7 @@ export function Screen({ posts, member, title, children }: Props) {
         if (canGoBack(window)) router.back();
         else router.replace(route.back);
       }} />
-      {member ? title : <GroupHome wide={<PeopleLink />} phone={<GroupHeader />} />}
+      {member ? title : <HeaderVariants wide={<PeopleLink />} phone={<GroupHeader />} />}
     </div>
     <div className={member ? profile.columns : undefined}>
       {member && <Profile member={member} posts={posts} year={year} heading={heading}>{children}</Profile>}

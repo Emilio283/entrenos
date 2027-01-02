@@ -25,3 +25,8 @@ export function useDesktop(server = false) {
 export function GroupHome({ phone, wide }: { phone: ReactNode; wide: ReactNode }) {
   return useDesktop(true) ? wide : phone;
 }
+
+export function HeaderVariants({ phone, wide }: { phone: ReactNode; wide?: ReactNode }) {
+  const desktop = useSyncExternalStore<boolean | null>(subscribe, isDesktop, () => null);
+  return <>{desktop !== true && phone}{desktop !== false && wide}</>;
+}
