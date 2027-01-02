@@ -43,7 +43,7 @@ it("fills missing photos with drawn ones", () => {
 
 it("offers only names without an account, and none to someone who already has a profile", () => {
   expect(unlinkedGroup(state, state.groups[0], undefined, "2027")).toEqual(
-    { id: "g", name: "Club", count: 3, people: [{ id: "teo", name: "Teo", count: 0 }] });
+    { id: "g", name: "Club", count: 3, people: [{ id: "teo", name: "Teo", count: 0 }], names: [expect.stringContaining("Ari"), expect.stringContaining("Mora"), "Teo"] });
   expect(unlinkedGroup(state, state.groups[0], state.people[0], "2027").people).toEqual([]);
 });
 

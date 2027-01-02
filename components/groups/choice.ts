@@ -24,10 +24,12 @@ export function groupChoice(state: State, group: Group, viewer: string, year: st
 
 export function unlinkedGroup(state: State, group: Group, owner: Person | undefined, year: string): Unlinked {
   const workouts = workoutsIn(state, group.id);
+  const members = membersOf(state, group.id);
   const free = new Set(state.people.filter(person => !person.email).map(person => person.id));
   return {
     id: group.id, name: group.name, count: workouts.filter(item => item.date.startsWith(year)).length,
-    people: owner?.name || owner?.joined ? [] : membersOf(state, group.id).filter(member => free.has(member.id))
+    people: owner?.name || owner?.joined ? [] : members.filter(member => free.has(member.id))
       .map(member => ({ id: member.id, name: member.name, count: countFor(workouts, member.id) })),
+    names: members.map(member => member.name),
   };
 }

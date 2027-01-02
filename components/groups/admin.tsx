@@ -119,7 +119,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
             <Avatar person={person} size={40} />
             <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
               {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
-              <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
+              <small>{person.invitation ? t.awaiting : !person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
             </span>
             {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
             {types && !person.joined && person.email &&

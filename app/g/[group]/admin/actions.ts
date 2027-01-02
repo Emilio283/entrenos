@@ -12,10 +12,10 @@ import { updateState } from "@/lib/state";
 export async function invitationDetails(groupId: string, value: string) {
   const { state, group } = await requireAdmin(groupId, "route");
   const emails = new Set(addresses(value).filter(validEmail));
-  const known = state.people.filter(p => p.name && p.email && emails.has(p.email.toLowerCase()));
-  const former = historyOf(state, group.id).filter(m => m.left && known.some(p => p.id === m.id));
+  const former = historyOf(state, group.id).filter(m => m.left &&
+    emails.has(state.people.find(p => p.id === m.id)?.email?.toLowerCase() ?? ""));
   const workouts = former.length ? workoutsIn(state, group.id) : [];
-  return { known: !!known.length, returning: former.map(m => ({
+  return { returning: former.map(m => ({
     name: m.name.split(" ")[0], count: countFor(workouts, m.id),
   })).filter(m => m.count > 0) };
 }

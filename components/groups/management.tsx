@@ -33,7 +33,7 @@ export async function Management({ id, view = false, leave }: { id: string; leav
       const person = state.people.find(p => p.id === invite.person);
       if (!person || person.email?.toLowerCase() !== invite.email) continue;
       people.push({ id: person.id, invitation: invite.id, name: invite.name, photo: null,
-        email: invite.email, joined: !!person.name, admin: false, self: false });
+        email: invite.email, joined: false, admin: false, self: false });
     }
   }
   const types = !email ? undefined : typesIn(state, group).filter(type => type.own);

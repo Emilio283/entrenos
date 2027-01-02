@@ -254,8 +254,9 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
       });
       if (!result.ok) throw new Error();
-      const { group } = await result.json();
+      const { group, relinked } = await result.json();
       if (action === "accept") {
+        if (relinked) return location.replace("/g/" + encodeURIComponent(group));
         setPending({ id });
         startNavigation(() => navigate("/g/" + encodeURIComponent(group)));
         return;

@@ -26,7 +26,7 @@ test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] a
   "after undoing a correction, explain the replacement link in %s", async (language, message) => {
     function Offer() {
       const offer = useGroupUndo();
-      offer("receipt", { restored: "share" });
+      offer("receipt", { restored: true });
       return null;
     }
     toast.mockClear();
@@ -50,16 +50,15 @@ test.each([true, false])("personal group preferences precede people for admin=%s
   expect(html).not.toContain("lucide-link");
 });
 
-test("only a new account gets a collapsed sharing control", () => {
+test("every pending invitation looks the same, with or without an account", () => {
   const people = ["owner", "fresh", "known"].map(id => ({
-    id, name: id, email: id + "@example.test", joined: id !== "fresh", photo: null,
+    id, name: id, email: id + "@example.test", joined: id === "owner", photo: null,
     self: id === "owner", admin: id === "owner", invitation: id === "owner" ? undefined : id,
   }));
   const html = renderToStaticMarkup(<Admin id="one" name="Training" people={people} names={[]} types={[]} />);
-  expect(html.match(/aria-label="Share invitation"/g)).toHaveLength(1);
-  expect(html.match(/aria-label="Copy link"/g)).toHaveLength(1);
-  expect(html).toContain("Invitation pending");
-  expect(html).toContain("Hasn’t signed in");
+  expect(html.match(/aria-label="Share invitation"/g)).toHaveLength(2);
+  expect(html.match(/Invitation pending/g)).toHaveLength(2);
+  expect(html).not.toContain("Hasn’t signed in");
   expect(html).toContain("WhatsApp");
 });
 
@@ -171,15 +170,14 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   }
 });
 
-test("the withdrawal confirmation only mentions a link for people without an account", () => {
+test("the withdrawal confirmation says the same with or without an account", () => {
   function render(joined: boolean) {
     const person = { id: "b", invitation: "i", email: "b@example.test", name: "Bea", photo: null, joined, admin: false, self: false };
     return renderToStaticMarkup(<Confirm decision={{ action: "remove", person }} people={[person]}
       name="Home" busy={false} error="" close={vi.fn()} run={vi.fn()} />);
   }
-  expect(render(true)).toContain("b@example.test");
-  expect(render(true)).not.toContain("link");
-  expect(render(false)).toContain("through the link");
+  expect(render(true)).toBe(render(false));
+  expect(render(true)).toContain("through the link");
 });
 
 test("mail opens an addressed draft with encoded subject and body", () => {

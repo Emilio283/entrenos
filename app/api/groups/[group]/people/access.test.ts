@@ -261,13 +261,13 @@ test("claiming cannot merge an existing admin into a legacy profile", async () =
   expect(state.groups.map(group => group.admins)).toEqual([["a"], []]);
 });
 
-test("only admins can preview returns and the first account needing a link opens once", async () => {
+test("only admins can preview returns and the first new invitation opens its link once", async () => {
   state.groups[0].people.pop();
   state.people[1].name = "Bea";
   const emails = "b@example.test c@example.test d@example.test";
-  expect(await invitationDetails("g", emails)).toMatchObject({ known: true });
+  expect(await invitationDetails("g", emails)).toEqual({ returning: [] });
   const result = await (await POST(request({ emails }), context)).json();
-  expect(result.share).toBe(state.groups[0].invitations![1].id);
+  expect(result.share).toBe(state.groups[0].invitations![0].id);
   expect((await (await POST(request({ emails }), context)).json()).share).toBeUndefined();
   login("b@example.test");
   await expect(invitationDetails("g", emails)).rejects.toMatchObject({ status: 403 });

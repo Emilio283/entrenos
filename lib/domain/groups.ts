@@ -1,7 +1,7 @@
 import { standardTypes } from "./group-types";
 import { syncResponses } from "./responses";
-import { assignEmail, canUndoEmail } from "./people";
-import type { Group, Person, State } from "./types";
+import { assignEmail, canTakeName, canUndoEmail } from "./people";
+import type { Group, Invitation, Person, State } from "./types";
 import { currentMembers, groupsOf, workoutsIn } from "./visibility";
 
 export { groupTypePhoto } from "./group-types";
@@ -59,6 +59,7 @@ function groupName(state: State, email: string, value: unknown, except?: string)
 }
 
 export const GROUP_LIMIT = 5;
+export const INVITE_LIMIT = 30;
 
 export function createGroup(state: State, email: string, value: unknown, id: string, personId: string) {
   const name = groupName(state, email, value);
@@ -195,6 +196,18 @@ function checkEmailChange(state: State, group: Group, id: string) {
     workoutsIn(scope, g.id).some(w => w.people.includes(id)))) throw new GroupError("anotherGroup", 403);
 }
 
+function invite(state: State, group: Group, actor: string, fields: Pick<Invitation, "person" | "email" | "name" | "claims">) {
+  const sender = state.people.find(p => p.email?.toLowerCase() === actor);
+  const at = new Date().toISOString();
+  const day = at.slice(0, 10);
+  const count = sender?.invites?.day === day ? sender.invites.count : 0;
+  if (count >= INVITE_LIMIT) throw new GroupError("inviteLimit", 429);
+  const people = state.people.map(p => p === sender ? { ...p, invites: { day, count: count + 1 } } : p);
+  const others = (group.invitations ?? []).filter(i => i.person !== fields.person && (!fields.claims || i.claims !== fields.claims));
+  return replaceGroup({ ...state, people }, { ...group,
+    invitations: [...others, { id: crypto.randomUUID(), ...fields, by: sender?.id, at }] });
+}
+
 export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
   const current = state.people.find(person => person.id === id);
   if (id !== undefined && (!current || !currentMembers(group).some(member => member.id === id))) {
@@ -212,6 +225,8 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
     checkEmailChange(state, group, current.id);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
+    if (unused && canTakeName(state, unused, current))
+      return invite(state, group, actor, { person: unused.id, email, name: group.people.find(p => p.id === id)!.name, claims: current.id });
     if (unused) {
       if (unused.joined || unused.name || unused.photo || unused.correction ||
         state.groups.some(g => g.invitations?.some(i => i.person === unused.id)) ||
@@ -236,15 +251,12 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     throw new GroupError("duplicateEmail");
   }
   if (!current) {
-    const by = state.people.find(p => p.email?.toLowerCase() === actor)?.id;
     if (!group.admins.length && email === actor) {
       const people = group.people.filter(p => p.id !== profile.id);
       return replaceGroup({ ...state, people: profile.people }, { ...group, people: [...people, { id: profile.id, name }] });
     }
-    const invitations = group.invitations ?? [];
-    if (invitations.some(i => i.person === profile.id)) return state;
-    const invite = { id: crypto.randomUUID(), person: profile.id, email, name, by, at: new Date().toISOString() };
-    return replaceGroup({ ...state, people: profile.people }, { ...group, invitations: [...invitations, invite] });
+    if (group.invitations?.some(i => i.person === profile.id)) return state;
+    return invite({ ...state, people: profile.people }, group, actor, { person: profile.id, email, name });
   }
   return replaceGroup(state, { ...group, people: group.people.map(p => p.id === id ? { ...p, name } : p) });
 }

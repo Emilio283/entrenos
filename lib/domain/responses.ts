@@ -159,7 +159,7 @@ export function invitationsFor(state: State, email: string, me: string) {
     .map(i => ({
       id: i.id, group: group.name, deferred: !!i.deferred,
       by: historyOf(state, group.id).find(m => m.id === i.by)?.name ?? state.people.find(p => p.id === i.by)?.name ?? "",
-      count: group.people.some(m => m.id === me) ? workoutsIn(state, group.id).filter(w => w.people.includes(me)).length : 0,
+      count: group.people.some(m => m.id === (i.claims ?? me)) ? workoutsIn(state, group.id).filter(w => w.people.includes(i.claims ?? me)).length : 0,
     })));
 }
 

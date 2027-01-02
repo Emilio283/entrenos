@@ -23,7 +23,7 @@ export type Choice = {
   photos: Shot[]; activity: number[]; authors?: string[]; others?: string[];
 };
 type Candidate = { id: string; name: string; count: number };
-export type Unlinked = { id: string; name: string; count: number; people: Candidate[] };
+export type Unlinked = { id: string; name: string; count: number; people: Candidate[]; names: string[] };
 type Panel = "help" | "link" | "new" | "decline" | Candidate;
 
 function subscribe(update: () => void) {
@@ -145,7 +145,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get("name")).trim();
         if (!name) return setError(t.person.missing);
-        if (link.people.some(person => person.name.toLowerCase() === name.toLowerCase())) return setError(copy.taken);
+        if (link.names.some(taken => taken.toLowerCase() === name.toLowerCase())) return setError(copy.taken);
         join(link, name);
       }}>
         <label className={styles.field}>{t.person.name}

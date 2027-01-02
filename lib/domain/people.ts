@@ -1,4 +1,5 @@
-import type { State } from "./types";
+import { isPortrait } from "../data";
+import type { Person, State } from "./types";
 
 export function clearInvitations(state: State, person: string, email?: string) {
   const affected = state.groups.filter(g => g.invitations?.some(i => i.person === person && i.email !== email));
@@ -26,7 +27,23 @@ export function assignEmail(state: State, personId: string, address: string, sou
         return { ...group, invitations };
       })
     : clearInvitations(state, personId, email);
-  return { ...state, groups, people: state.people.map(p => p === target ? profile : p) };
+  const claimed = groups.some(group => group.invitations?.some(i => i.claims === personId));
+  return { ...state, groups: claimed ? groups.map(group => group.invitations
+    ? { ...group, invitations: group.invitations.filter(i => i.claims !== personId) } : group) : groups,
+  people: state.people.map(p => p === target ? profile : p) };
+}
+
+export function canTakeName(state: State, account: Person, old: Person) {
+  const both = (ids: string[]) => ids.includes(account.id) && ids.includes(old.id);
+  return account.joined && !account.correction && old.email === null && isPortrait(old.id) && !isPortrait(account.id) &&
+    !state.groups.some(group => both(group.people.map(p => p.id))) && !state.workouts.some(workout => both(workout.people));
+}
+
+// The account moves to the old id: account ids are random, so replacing one cannot touch text that people wrote.
+export function takeName(state: State, account: Person, old: Person): State {
+  const moved: State = JSON.parse(JSON.stringify(state).replaceAll(JSON.stringify(account.id), JSON.stringify(old.id)));
+  return { ...moved, people: moved.people.filter(p => p.id !== old.id || p.email !== null)
+    .map(p => p.id === old.id ? { ...p, photo: p.photo ?? old.photo, messages: { ...old.messages, ...p.messages } } : p) };
 }
 
 export function canUndoEmail(at: string) {

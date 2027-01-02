@@ -29,7 +29,7 @@ export async function write(request: Request | null, change: (state: State, emai
       const group = options.group ?? options.create;
       const previous = state.groups.find(g => g.id === group)?.invitations;
       share = next.groups.find(g => g.id === group)?.invitations?.find(i =>
-        !previous?.some(p => p.id === i.id) && !next.people.find(p => p.id === i.person)?.name)?.id;
+        !previous?.some(p => p.id === i.id))?.id;
       if (options.group && fields.originalEmail === null && typeof fields.email === "string") {
         const address = fields.email.trim().toLowerCase();
         const assigned = next.people.find(p => p.email === address && !p.joined);

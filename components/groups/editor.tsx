@@ -68,7 +68,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         const pending = invitationDetails(group, key);
         lookup.current = pending;
         const result = await pending;
-        const text = [...result.returning.map(p => t.returns(p.name, p.count)), result.known && t.notify].filter(Boolean).join(" ");
+        const text = result.returning.map(p => t.returns(p.name, p.count)).join(" ");
         if (active) describe({ key, text });
       } catch {
         if (active) describe({ key, text: "" });
@@ -117,12 +117,12 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         const code: string = result.error;
         setError(code === "anotherGroup" || code === "isAdmin" ? copy[code] :
           code === "duplicateEmail" ? copy.taken : code === "duplicateName" || code === "invalidEmail" ||
-          code === "conflict" || code === "groupLimit" ? t[code] : t.failed);
+          code === "conflict" || code === "groupLimit" || code === "inviteLimit" ? t[code] : t.failed);
         return;
       }
       if (group) {
         if (result.share) added?.(result.share);
-        if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
+        if (result.undo) offer(result.undo, { restored: !!person?.invitation });
         close();
         refresh();
       } else {
