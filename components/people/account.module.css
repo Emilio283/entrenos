@@ -73,7 +73,8 @@
 .settings summary::-webkit-details-marker { display: none; }
 .settings summary svg { transition: transform var(--adjust) var(--arrive); }
 .settings details[open] summary svg { transform: rotate(90deg); }
-.settings details > button { margin: 12px 0; }
+.settings details > button { margin: 12px 12px 12px 0; }
+.settings details > button + button { margin: 0 0 12px; }
 .settings details > button[hidden] { display: none; }
 .settings details > [role=group] { margin: 12px 0; }
 .portrait { flex: none; min-width: 64px; }
