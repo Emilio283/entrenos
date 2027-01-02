@@ -8,6 +8,7 @@ import type { Member } from "@/lib/domain/types";
 type Group = {
   id: string;
   name: string;
+  canSwitch?: boolean;
   me: Member;
   members: Member[];
   history: Member[];

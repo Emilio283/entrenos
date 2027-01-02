@@ -63,3 +63,8 @@ it("hides the summary and reactions only when the on-screen keyboard shrinks the
   expect(responses).not.toMatch(/^\.root.*input:focus.*display: none/m);
   expect(css).toContain("[data-keyboard] .footer:has(.responses input:focus) { height: calc(48px + var(--send-error)); }");
 });
+
+it("centers the photo error on the plain stage without changing its size", () => {
+  expect(css).toMatch(/\.stage\s*\{[^}]*place-items: center;[^}]*background: var\(--wash\)/);
+  expect(css).toMatch(/\.photoFrame\s*\{[^}]*color: var\(--error\);[^}]*14px\/19px[^}]*text-align: center;/);
+});

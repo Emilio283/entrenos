@@ -22,6 +22,7 @@ const es = {
     ? `${names.length === 1 ? "La vio" : "La vieron"} ${namesOf(names.map(name => ({ name })), "es")}`
     : "Sin abrir",
   failed: "No se pudo abrir la foto.",
+  loadFailed: "No se pudo cargar la foto.",
 };
 
 const en: typeof es = {
@@ -44,6 +45,7 @@ const en: typeof es = {
   seen: "Already viewed",
   seenBy: names => names.length ? `Seen by ${namesOf(names.map(name => ({ name })), "en")}` : "Unopened",
   failed: "Couldn’t open the photo.",
+  loadFailed: "Couldn’t load the photo.",
 };
 
 export const post = { es, en };

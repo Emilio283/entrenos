@@ -19,7 +19,8 @@ export async function Adding({ id, member }: { id: string; member: boolean }) {
   return <main className={home.home}>
     <Header viewer={await viewerOf(account)} />
     <AddPeople id={id} member={member} name={group.name} photo={groupPicture(group)} left={invitesLeft(state, email)}
-      emails={[...members.flatMap(person => addresses.get(person.id) ?? []), ...(group.invitations ?? []).map(invitation => invitation.email)]}
+      people={[...members.map(person => ({ email: addresses.get(person.id) ?? null })),
+        ...(group.invitations ?? []).map(({ email }) => ({ email, invitation: true }))]}
       missing={missing.map(({ id, name, photo }) => ({ id, name, photo, count: countFor(workouts, id) }))} />
   </main>;
 }

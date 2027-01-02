@@ -190,7 +190,12 @@ dialog.viewer .column { margin-inline: -12px; }
   font-weight: 600;
 }
 
-.error { color: var(--error); font-size: 14px; }
+.photoFrame {
+  color: var(--error);
+  font: 500 14px/19px "Helvetica Neue", Arial, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 
 .strip {
   z-index: 1;

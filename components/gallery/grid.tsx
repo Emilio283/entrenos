@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePage, MissingImages } from "../image-retry";
 import { GridProgress } from "./progress";
 import { Empty } from "@/components/ui/feedback";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -41,6 +42,7 @@ function slide(track: HTMLElement, from: number) {
 
 export function Grid({ posts, news, person, profile, openStory, month, anchor, turn, children }: Props) {
   const { t, locale } = useText();
+  const [missing] = useState(() => new Set<string>());
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const pending = useRef<number | null>(null);
@@ -143,7 +145,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
   function leaf(page: GalleryPage | undefined, position: number) {
     if (!page) return null;
     const { items, layout } = page;
-    return <div key={page.month + ":" + page.start} className={s.leaf} inert={position !== 0}
+    const content = <div className={s.leaf} inert={position !== 0}
       style={{ left: position * 100 + "%", "--columns": layout.columns, "--tile": layout.tile + "px",
         "--gap": layout.gap + "px", "--between": layout.between + "px" } as React.CSSProperties}>
       {!items.length && <Empty className={s.empty}>{t.gallery.empty}</Empty>}
@@ -167,6 +169,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
           })}
         </div>)}
     </div>;
+    return <ImagePage key={page.month + ":" + page.start} value={position === 0}>{content}</ImagePage>;
   }
 
   return <>
@@ -186,7 +189,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
         if (event.target === event.currentTarget) release(event);
       }}>
       <div className={s.track} ref={track}>
-        {leaf(older, -1)}{leaf(current, 0)}{leaf(newer, 1)}
+        <MissingImages value={missing}>{leaf(older, -1)}{leaf(current, 0)}{leaf(newer, 1)}</MissingImages>
       </div>
       <GridProgress />
     </div>

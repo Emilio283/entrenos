@@ -127,9 +127,9 @@ export function Slide({ frame, loading, note, slideId, pending, setPending, post
   return (
     <>
       <div ref={setColumn} className={styles.column}>
-        <div className={styles.media} data-post={post.id} data-by={photo?.by} data-once={photo?.once}>
+        <div className={styles.media} data-post={post.id} data-by={photo?.by} data-photo={photo?.once ? undefined : photo?.id} data-once={photo?.once}>
           <Stage move={move} close={close}>
-            {!photo || mode === "public" ? <span ref={frame} role="status" /> :
+            {!photo || mode === "public" ? <span className={styles.photoFrame} ref={frame} role="status" /> :
               opened ? <Picture source={opened.photo} onReady={() => setPending(false)} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
               mode === "cover" ? (
                 <div className={styles.cover}>

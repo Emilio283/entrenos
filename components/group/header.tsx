@@ -57,17 +57,17 @@ export function useGroupMenu(phoneOnly = false) {
 }
 
 function GroupName() {
-  const { name, id } = useGroup();
+  const { name, id, canSwitch } = useGroup();
   const { t } = useText();
   const { menu, retry } = useGroupMenu(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return <>
     <Link data-press="" href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
-    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
-    {menu && (menu.creation !== "none" || menu.groups.length > 1) &&
-      <IconButton ref={trigger} icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open}
-        onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
+    {canSwitch && (menu === null
+      ? <IconButton icon={RotateCw} label={t.retry} onClick={retry} />
+      : <IconButton ref={trigger} icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open && !!menu}
+          onClick={event => { event.currentTarget.focus(); setOpen(true); }} />)}
     {menu && <Panel open={open} anchor={trigger} menu={menu} close={() => setOpen(false)} />}
   </>;
 }

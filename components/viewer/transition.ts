@@ -1,3 +1,4 @@
+import { photoUrl } from "@/lib/client/workouts";
 import { type Bounds, boundsTransform, photoBox, play, returnPhoto, tileFrame } from "./movement";
 import { reducedMotion } from "@/components/ui/motion";
 import styles from "./viewer.module.css";
@@ -82,7 +83,9 @@ export function openViewer(dialog: HTMLDialogElement) {
   const media = dialog.querySelector<HTMLElement>(`.${styles.media}`)!;
   const target = thumbnail(media, previous);
   const returning = document.querySelector<HTMLImageElement>(`.${styles.flight}`);
-  const source = tileImage(target);
+  const tilePhoto = tileImage(target);
+  const source = media.dataset.photo && tilePhoto?.getAttribute("src") !== photoUrl(media.dataset.photo)
+    ? undefined : tilePhoto;
   const tile = source?.getBoundingClientRect();
   dialog.showModal();
   const rect = source && photoBox(media.getBoundingClientRect(), source);
