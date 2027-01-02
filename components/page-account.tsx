@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from "react";
 import { pageFetch } from "@/lib/client/page-fetch";
-import { useRefresh } from "./ui/use-refresh";
+import { hasVisibleDraft, useRefresh } from "./ui/use-refresh";
 
 export function PageAccount({ account }: { account: string }) {
   const refresh = useRefresh();
@@ -18,7 +18,7 @@ export function PageAccount({ account }: { account: string }) {
     let pending = false;
     window.fetch = pageFetch(original.bind(window), account, probe => {
       if (!active) return false;
-      const draft = !!document.querySelector("[data-draft]");
+      const draft = hasVisibleDraft();
       if (!draft && edited?.getClientRects().length) return true;
       if (pending || probe) return draft;
       pending = true;
