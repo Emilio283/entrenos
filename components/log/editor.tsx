@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
@@ -34,7 +34,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
-  const router = useRouter();
+  const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
@@ -72,7 +72,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
         setErase("private");
       } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
-        router.refresh();
+        refresh();
       } else setError(failure(err, image));
     } finally {
       setBusy(false);

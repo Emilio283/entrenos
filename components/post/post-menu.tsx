@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canEdit } from "@/components/news/rules";
@@ -21,7 +20,6 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const refresh = useRefresh();
   const { t } = useText();
   const offer = useUndo();
-  const router = useRouter();
   const [status, setStatus] = useState<"idle" | "confirm" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
@@ -34,7 +32,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
         await leaveWorkout(id, post.id);
         offer(t.post.left, async () => {
           await rejoinWorkout(id, post.id);
-          router.refresh();
+          refresh();
         });
       }
       setStatus("idle");

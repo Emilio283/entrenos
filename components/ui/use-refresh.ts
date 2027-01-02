@@ -1,19 +1,25 @@
 "use client";
 
+import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { afterBack } from "./track-back";
 
+type Options = { keepDraft?: boolean };
+
 // When a refresh gets no answer, Next loads the whole page instead: an error page, and what was being written is lost.
-export async function refreshIfReachable(refresh: () => void) {
+export async function refreshIfReachable(refresh: () => void, options?: Options) {
   try {
-    await fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const answer = await fetch("/api/me/bell", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (answer.status >= 500) return;
   } catch {
     return;
   }
-  await afterBack(refresh);
+  await afterBack(() => {
+    if (!options?.keepDraft || !document.querySelector("[data-draft]")) refresh();
+  });
 }
 
 export function useRefresh() {
   const router = useRouter();
-  return () => void refreshIfReachable(() => router.refresh());
+  return useCallback((options?: Options) => refreshIfReachable(() => router.refresh(), options), [router]);
 }
