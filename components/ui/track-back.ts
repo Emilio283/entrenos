@@ -32,6 +32,8 @@ function back() {
 }
 
 export function trackBack(close: () => void) {
+  // After a reload history keeps the old numbers: new ones have to be above them.
+  sequence = Math.max(sequence, history.state?.overlay ?? 0);
   const top = layers.at(-1);
   const reuse = top && !top.close && history.state?.overlay === top.id;
   if (top?.close && history.state?.overlay !== top.id) {

@@ -2,6 +2,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/language";
 import { Profile } from "./profile";
+import { undoPhotoRemoval } from "./change-photo";
 import type { Post } from "@/lib/domain/posts";
 
 const me = { id: "me", name: "Sam", photo: null, joined: true };
@@ -17,6 +18,16 @@ function posts(count: number): Post[] {
     people: ["friend", "me"], photos: [], notes: [], mine: true,
   }));
 }
+
+it("returns focus to Change profile photo only after a successful undo", async () => {
+  const focus = vi.fn();
+  const portrait = { current: { focus } };
+  const restore = vi.fn().mockRejectedValueOnce(new Error("conflict")).mockResolvedValueOnce(undefined);
+  await expect(undoPhotoRemoval(restore, portrait)).rejects.toThrow("conflict");
+  expect(focus).not.toHaveBeenCalled();
+  await undoPhotoRemoval(restore, portrait);
+  expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+});
 
 it("reserves the rank and activity slots for an inactive member", () => {
   const html = render(<Profile member={me} posts={[]} year="2026" />);
