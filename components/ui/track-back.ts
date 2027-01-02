@@ -3,7 +3,7 @@
 import { useEffectEvent, useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 
-type Layer = { id: number; position: ScrollToOptions; previous?: number; close?: () => void };
+type Layer = { id: number; position: ScrollToOptions; returnScroll?: ScrollToOptions; previous?: number; close?: () => void };
 
 const layers: Layer[] = [];
 let sequence = 0;
@@ -38,13 +38,13 @@ function back() {
     if (layers.at(-1) === layer) history.pushState({ overlay: layer.id }, "");
     return;
   }
-  keepScroll(before);
+  keepScroll(layer.returnScroll ?? before);
   // Closing may have opened the next layer already.
   layers.splice(layers.indexOf(layer), 1);
   if (!layers.length) window.removeEventListener("popstate", back);
 }
 
-export function trackBack(close: () => void) {
+export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
   // After a reload history keeps the old numbers: new ones have to be above them.
   sequence = Math.max(sequence, history.state?.overlay ?? 0);
   const top = layers.at(-1);
@@ -54,8 +54,9 @@ export function trackBack(close: () => void) {
     if (closing) history.pushState({ overlay: top.id }, "");
     else history.replaceState({ ...history.state, overlay: top.id }, "");
   }
-  const layer = reuse ? top : { id: ++sequence, position: position(), previous: history.state?.overlay, close };
+  const layer: Layer = reuse ? top : { id: ++sequence, position: position(), previous: history.state?.overlay, close };
   layer.close = close;
+  layer.returnScroll = returnScroll;
   if (!reuse) {
     history.pushState({ overlay: layer.id }, "");
     layers.push(layer);
@@ -72,8 +73,9 @@ export function trackBack(close: () => void) {
     queueMicrotask(() => {
       const current = layers.at(-1)?.id;
       let count = 0;
+      let target: ScrollToOptions | undefined;
       while (layers.length && !layers.at(-1)?.close) {
-        layers.pop();
+        target = layers.pop()?.returnScroll ?? target;
         count++;
       }
       if (!layers.length) window.removeEventListener("popstate", back);
@@ -85,7 +87,7 @@ export function trackBack(close: () => void) {
       if (!count) return;
       returning = new Promise(done => window.addEventListener("popstate", () => {
         returning = undefined;
-        keepScroll();
+        keepScroll(target);
         done();
       }, { once: true }));
       if (count === 1) history.back();
@@ -106,11 +108,11 @@ export function closeForLink(close: () => void) {
   close();
 }
 
-export function useOverlayBack(onClose: () => void, active = true) {
+export function useOverlayBack(onClose: () => void, active = true, returnScroll?: ScrollToOptions) {
   const dismiss = useEffectEvent(onClose);
   useLayoutEffect(() => {
-    if (active) return trackBack(() => dismiss());
-  }, [active]);
+    if (active) return trackBack(() => dismiss(), returnScroll);
+  }, [active, returnScroll]);
 }
 
 // Back shows pages as they were before the person joined this group.
