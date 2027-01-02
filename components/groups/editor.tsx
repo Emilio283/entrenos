@@ -9,6 +9,7 @@ import { addresses } from "@/lib/domain/groups";
 import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
 import { Sheet, useSheetClosing } from "../ui/sheet";
+import { LossSheet } from "./admin-loss";
 import { Button } from "../ui/button";
 import styles from "./groups.module.css";
 
@@ -26,7 +27,7 @@ type Props = {
 };
 
 export function Editor({ group, added, onForbidden, lostAdmin, names = [], rename, anchor, person, people = [], close }: Props) {
-  const { t: { groups: t, person: copy, camera, ui } } = useText();
+  const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
   const feedback = useId();
@@ -86,17 +87,17 @@ export function Editor({ group, added, onForbidden, lostAdmin, names = [], renam
     field?.select();
   }, []);
 
-  const dirty = !lostAdmin && value !== initial;
+  const dirty = value !== initial;
+  if (lostAdmin) return <LossSheet draft={dirty ? { label: person ? t.email : title, value } : undefined} onClose={close} />;
   return <Sheet open anchor={anchor} title={title} kind="bottom" onClose={close}>
     <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
       <input className={field.field} aria-describedby={feedback} type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
         placeholder={person ? undefined : t.groupName} autoCapitalize={person && "none"}
-        readOnly={lostAdmin} aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
-      <Feedback reserve id={feedback}>{lostAdmin ? t.lostAdmin : message}</Feedback>
-      {lostAdmin ? <Button onClick={close}>{ui.close}</Button> :
-        <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>}
+        aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
+      <Feedback reserve id={feedback}>{message}</Feedback>
+      <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>
     </form>
   </Sheet>;
 }

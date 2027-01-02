@@ -19,8 +19,9 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, destination, type Decision } from "./decision";
-import { peopleHref, type GroupMenu } from "./panel";
-import { Sheet, SheetSlot } from "../ui/sheet";
+import { lostAdminRights, LossSheet } from "./admin-loss";
+import { peopleHref } from "./panel";
+import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
@@ -51,7 +52,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types: ed
   line?: string; muted?: boolean;
   link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
-  const [loss, setLoss] = useState<"open" | "closed">();
+  const [loss, setLoss] = useState<{ typeName?: string; closed?: boolean }>();
   const types = loss ? undefined : editable;
   const me = people.find(person => person.self);
   const { t: labels } = useText();
@@ -88,24 +89,16 @@ export function Admin({ link, leave, edit, creation, id, name, people, types: ed
     };
   }, [refresh, types]);
 
-  async function onForbidden() {
-    try {
-      const response = await fetch("/api/groups", { cache: "no-store" });
-      if (!response.ok) return false;
-      const { groups }: GroupMenu = await response.json();
-      if (groups.find(group => group.id === id)?.admin !== false) return false;
-    } catch {
-      return false;
-    }
-    setLoss("open");
-    setEditing(current => current === "rename" ? current : undefined);
+  async function onForbidden(readType?: () => string | undefined) {
+    if (!await lostAdminRights(id)) return false;
+    setLoss({ typeName: readType?.() });
     setDecision(undefined);
     setError("");
     return true;
   }
 
   function closeLoss() {
-    setLoss("closed");
+    setLoss({ closed: true });
     setEditing(undefined);
     const path = peopleHref(id);
     void afterBack(() => {
@@ -232,13 +225,8 @@ export function Admin({ link, leave, edit, creation, id, name, people, types: ed
         anchor={editing === "rename" ? renameButton : undefined}
         person={typeof editing === "object" ? editing : undefined}
         people={people.filter(p => p !== editing)}
-        close={loss ? closeLoss : () => setEditing(undefined)} /> : loss === "open" &&
-        <Sheet open title={name} kind="bottom" onClose={closeLoss}>
-          <div className={styles.stack}>
-            <Feedback>{t.lostAdmin}</Feedback>
-            <Button onClick={closeLoss}>{labels.ui.close}</Button>
-          </div>
-        </Sheet>}</SheetSlot>
+        close={loss ? closeLoss : () => setEditing(undefined)} /> : loss && !loss.closed &&
+        <LossSheet draft={loss.typeName ? { label: t.name, value: loss.typeName } : undefined} onClose={closeLoss} />}</SheetSlot>
     </main>
   );
 }

@@ -8,6 +8,8 @@ import { Confirm } from "./decision";
 import { SheetSlot } from "../ui/sheet";
 import { Admin } from "./admin";
 import { Editor } from "./editor";
+import { AddPeople } from "./wizard";
+import { LossActions } from "./admin-loss";
 import { TypeList } from "./type-list";
 import { LanguageProvider } from "../language";
 
@@ -35,18 +37,22 @@ function find(node: ReactNode, type: unknown): React.ReactElement<{ children?: R
   }
 }
 
-function mount(language: "en" | "es" = "en") {
+function setup() {
   const doc = Object.assign(new EventTarget(), { documentElement: { dataset: {} } });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {} }));
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, setTimeout }));
   vi.stubGlobal("location", new URL("https://example.test/g/g/admin"));
   vi.stubGlobal("fetch", send);
   const host = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: doc });
   root = createRoot(host as unknown as HTMLElement);
+}
+
+function mount(language: "en" | "es" = "en") {
+  setup();
   const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin: true };
   const other = { ...me, id: "b", name: "Bea", email: "b@example.test", self: false, admin: false };
-  const invited = { ...other, id: "c", invitation: "invite", joined: false };
+  const invited = { ...other, id: "c", email: "c@example.test", invitation: "invite", joined: false };
   let page!: ReturnType<typeof Admin>;
   let editor!: ReturnType<typeof Editor>;
   function Rename(props: ComponentProps<typeof Editor>) {
@@ -61,16 +67,20 @@ function mount(language: "en" | "es" = "en") {
   act(() => root.render(<LanguageProvider language={language} theme={null}><Page /></LanguageProvider>));
   return {
     html: () => renderToStaticMarkup(<LanguageProvider language={language} theme={null}>{page}</LanguageProvider>),
-    editor: () => renderToStaticMarkup(editor),
+    editor: () => renderToStaticMarkup(<LanguageProvider language={language} theme={null}>{editor}</LanguageProvider>),
     rename: async () => {
       act(() => page.props.children[0].props.children.at(-1).props.onClick());
       act(() => editor.props.children.props.children[2].props.onChange({ target: { value: "My draft" } }));
       await act(async () => editor.props.children.props.onSubmit({ preventDefault() {} }));
     },
+    email: async (value: string) => {
+      act(() => editor.props.children.props.children[2].props.onChange({ target: { value } }));
+      await act(async () => editor.props.children.props.onSubmit({ preventDefault() {} }));
+    },
     close: () => act(() => editor.props.onClose()),
     sheet,
     types: () => find(page, TypeList) as React.ReactElement<ComponentProps<typeof TypeList>>,
-    actOnPerson: (action: "promote" | "remove") => {
+    actOnPerson: (action: "promote" | "remove" | "edit") => {
       const menu = find(page, PersonMenu) as React.ReactElement<ComponentProps<typeof PersonMenu>>;
       menu.props.select(action);
     },
@@ -122,6 +132,7 @@ it("removes type controls after a forbidden type change", async () => {
   expect(page.html()).toContain("You can no longer edit this group.");
   expect(page.types()).toBeFalsy();
   expect(page.html()).not.toContain("readOnly");
+  expect(page.html()).toContain("<h2>Group permissions</h2>");
 });
 
 it.each(["promote", "remove"] as const)("removes rights controls after a forbidden %s", async action => {
@@ -144,4 +155,67 @@ it("withdrawal checks membership before hiding invitations", async () => {
   expect(send.mock.calls.map(([path]) => path)).toEqual(["/api/me/invitations", "/api/groups"]);
   expect(page.html()).toContain("You can no longer edit this group.");
   expect(page.html()).not.toContain("Share invitation");
+});
+
+it.each(["new@example.test", "b@example.test"])("shows only changed email text on loss (%s)", async value => {
+  const page = mount();
+  send.mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(member());
+  act(() => page.actOnPerson("edit"));
+  await page.email(value);
+  const html = page.editor();
+  expect(html).not.toMatch(/b@example.test|Bea|data-leave/);
+  if (value === "new@example.test") expect(html).toMatch(/readOnly=""[^>]*value="new@example.test"/);
+  else expect(html).toContain("<h2>Group permissions</h2>");
+});
+
+it.each(["New type", "Original"])("shows only changed type text on loss (%s)", async name => {
+  const page = mount();
+  type.mockResolvedValueOnce({ error: "forbidden" });
+  send.mockResolvedValueOnce(member());
+  let save!: () => Promise<void>;
+  function Types() {
+    const list = TypeList(page.types().props);
+    const add = list.props.children[5];
+    const editor = list.props.children.at(-2).props.children;
+    if (!editor) add.props.onClick();
+    else save = () => {
+      const pending = editor.props.run({ action: "save", name: "Submitted", originalName: "Original" });
+      editor.props.nameField.current = { value: name };
+      return pending;
+    };
+    return null;
+  }
+  renderToStaticMarkup(<Types />);
+  await act(async () => save());
+  expect(page.html()).not.toContain("Original");
+  if (name === "New type") expect(page.html()).toMatch(/readOnly=""[^>]*value="New type"/);
+  else expect(page.html()).toContain("<h2>Group permissions</h2>");
+});
+
+it("keeps pasted names and addresses in Add people and hides suggested members", async () => {
+  setup();
+  let frame!: React.JSX.Element;
+  const draft = "Jo <jo@example.test>, Bea <bea@example.test>";
+  function Form({ editor }: { editor: React.JSX.Element }) {
+    frame = editor.type(editor.props);
+    return null;
+  }
+  function Visit() {
+    const editor = AddPeople({ id: "g", member: true, name: "Club", photo: null, people: [],
+      missing: [{ id: "a", name: "Hidden", photo: null, count: 5 }], left: 30 })?.props.children;
+    return editor ? <Form editor={editor} /> : null;
+  }
+  act(() => root.render(<Visit />));
+  const form = () => frame.props.children;
+  act(() => form().props.children[2].props.fields.setValue(draft));
+  send.mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(member());
+  await act(async () => form().props.onSubmit({ preventDefault() {} }));
+  const html = renderToStaticMarkup(frame);
+  expect(html).toContain("Add people");
+  expect(html).toMatch(/<textarea [^>]*readOnly="">Jo &lt;jo@example.test&gt;, Bea &lt;bea@example.test&gt;/);
+  expect(html).not.toMatch(/Hidden|data-leave|type="submit"/);
+  expect(html).toContain("You can no longer edit this group.");
+  const actions = find(frame, LossActions) as React.ReactElement<ComponentProps<typeof LossActions>>;
+  act(() => actions.props.close());
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/g/g/admin?view=people"));
 });

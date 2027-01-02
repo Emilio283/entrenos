@@ -27,7 +27,8 @@ import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
 import { afterBack, closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
 import { createdGroup } from "./created";
-import { groupPath } from "./panel";
+import { lostAdminRights, LossActions } from "./admin-loss";
+import { groupPath, peopleHref } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./wizard.module.css";
 
@@ -281,11 +282,12 @@ export function AddPeople(props: Adding) {
 function AddForm({ id, member, name, photo, people, missing, left, finish }: Adding & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
+  const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, describe] = useState<{ key: string; text: string }>();
   const fields = useEmails(people, left);
-  const key = fields.warning ? "" : fields.list.join(" ");
+  const key = lost || fields.warning ? "" : fields.list.join(" ");
 
   useEffect(() => {
     if (!key) return;
@@ -320,12 +322,25 @@ function AddForm({ id, member, name, photo, people, missing, left, finish }: Add
         if (!finish(() => back(true))) router.refresh();
         return;
       }
+      if (response.status === 403 && await lostAdminRights(id)) {
+        setLost(true);
+        setBusy(false);
+        return;
+      }
       const { error: code } = await response.json();
       setError(code === "inviteLimit" ? t.inviteLimit : code === "duplicateEmail" ? t.alreadyIn : t.failed);
     } catch {
       setError(t.failed);
     }
     setBusy(false);
+  }
+
+  if (lost) {
+    const close = () => router.replace(peopleHref(id));
+    return <Frame title={t.add} back={close} busy={false} finish={finish}>
+      <label>{t.gmail}<textarea className={field.field} rows={4} value={fields.value} readOnly /></label>
+      <LossActions close={() => finish(close)} />
+    </Frame>;
   }
 
   return <Frame title={t.add} back={back} busy={busy} sample={fields.value || undefined} finish={finish}>
