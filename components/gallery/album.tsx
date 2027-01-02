@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -23,6 +24,14 @@ type Props = {
   months?: string[];
   person?: string;
 };
+
+const narrow = "(width < 360px)";
+
+function watchWidth(update: () => void) {
+  const media = window.matchMedia(narrow);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
 
 function Picker({ label, options, value, choose }: {
   label: string; options: [string, string][]; value: string; choose: (value: string) => void;
@@ -50,8 +59,9 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   const choices: [string, string][] = [["", t.gallery.all]];
   for (const item of types.filters) choices.push(["t" + item.id, types.nameOf(item.id)]);
   if (!profile) for (const m of history) choices.push(["p" + m.id, m.name]);
+  const showYear = useSyncExternalStore(watchWidth, () => window.matchMedia(narrow).matches, () => false);
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
-    year: months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
+    year: showYear || months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
   const dates = months.map<[string, string]>(date => {
     const name = format.format(new Date(date + "-01"));
     return [date, name[0].toLocaleUpperCase(locale) + name.slice(1)];
