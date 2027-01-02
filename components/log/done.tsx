@@ -8,6 +8,7 @@ import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
+import { useLeave } from "@/components/ui/leave";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
@@ -27,6 +28,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
 }) {
   const { id, me, members, name } = useGroup();
   const router = useRouter();
+  const leave = useLeave();
   const [source, setSource] = useState<ReturnType<typeof receipt>>();
   const moved = source && source.id !== id;
   const { t, locale } = useText();
@@ -46,7 +48,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const Hero = editable ? "button" : "div";
   return <WhatsApp key={post.id} post={post} source={source}>
     <main className={s.done}>
-      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={editable ? edit : undefined}>
+      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={editable ? () => leave(edit) : undefined}>
         <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
         {editable && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
         <span className={s.top}>
@@ -65,7 +67,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
       <div className={s.rows}><AlsoShare postId={post.id} onChange={setSource}/></div>
       <div className={s.actions}>
         <span style={{ flex: "0 0 50px" }} aria-hidden />
-        <Button className={s.finish} onClick={onClose}>{t.camera.done}</Button>
+        <Button className={s.finish} onClick={() => leave(onClose)}>{t.camera.done}</Button>
       </div>
     </main>
   </WhatsApp>;

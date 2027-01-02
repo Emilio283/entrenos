@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
+import { useLeave } from "@/components/ui/leave";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { Post } from "@/lib/domain/posts";
@@ -26,7 +27,7 @@ function MessageBack({ back }: { back: () => void }) {
       if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      back();
+      if (!event.repeat) back();
     }
     window.addEventListener("keydown", escape, true);
     return () => window.removeEventListener("keydown", escape, true);
@@ -42,7 +43,8 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   const steps = useSteps();
   const { open } = steps;
   const [expanded, expand] = useState(false);
-  const back = expanded ? () => expand(false) : steps.back;
+  const leave = useLeave();
+  const back = () => leave(expanded ? () => expand(false) : steps.back, true);
   const shell = useRef<HTMLDivElement>(null);
   useKeyboard(shell, open);
   const action = useRef<HTMLButtonElement>(null);
@@ -52,6 +54,7 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   const [selected, select] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const [saving, setSaving] = useState(0);
   const groups = loaded?.source === source ? loaded?.groups : undefined;
   const group = groups?.find(g => g.id === selected) ?? groups?.[0];
   const draft = group && steps.draft(group);
@@ -107,8 +110,11 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     if (!("pinned" in changes)) steps.edit(group, changes);
     const saved = savedChanges(changes, draft.line);
     setError("");
-    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed),
-      line => steps.edit(group, { saved: line, manual: true }));
+    if (saved) {
+      setSaving(n => n + 1);
+      void persist(group.id, post.id, saved, () => setError(t.saveFailed),
+        line => steps.edit(group, { saved: line, manual: true })).finally(() => setSaving(n => n - 1));
+    }
   }
 
   async function confirm() {
@@ -118,11 +124,12 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
       steps.enter();
       return;
     }
-    if (!group || sending || (attach && !file)) return;
+    if (!group || !draft || sending || (attach && !file)) return;
     setSending(true);
     try {
       await send(text, file);
-      back();
+      steps.delivered(group.id, draft);
+      steps.back();
     } catch (reason) {
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(t.share.sendError);
     } finally {
@@ -130,7 +137,8 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     }
   }
 
-  return <div ref={shell} className={s.shell}>
+  return <div ref={shell} className={s.shell} data-hold={sending || saving > 0}
+    data-leave={steps.unsaved(loaded?.groups ?? [])}>
     <div className={s.done} inert={open}>{children}</div>
     <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
       {open && <MessageBack back={back} />}

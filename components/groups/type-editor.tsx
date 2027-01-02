@@ -11,6 +11,7 @@ import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { useText } from "../language";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
+import { LeaveButton } from "../ui/leave";
 import { Sheet } from "../ui/sheet";
 import styles from "./groups.module.css";
 
@@ -47,8 +48,10 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
     }
   }
 
+  const dirty = name !== (type?.name ?? "") || !!image;
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
+    <form data-draft={dirty || reading || undefined} data-hold={busy || reading}
+      data-leave={dirty ? name.trim() || title : undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
@@ -67,8 +70,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
         value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
       {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
       <Button type="submit" disabled={busy || reading || invalid}>{type ? t.save : t.submit}</Button>
-      {type && type.id !== "otro" && <Button kind="quiet" disabled={busy}
-        onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</Button>}
+      {type && type.id !== "otro" && <LeaveButton kind="quiet" disabled={busy}
+        onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</LeaveButton>}
     </form>
   </Sheet>;
 }

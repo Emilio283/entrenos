@@ -24,6 +24,7 @@ it.each(["name", "address", "invite", "type"])("marks only unsaved changes to a 
       isValidElement<{ value?: string }>(child) && child.props.value !== undefined);
     if (!isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
     expect(!!form.props["data-draft"]).toBe(step === 1);
+    expect(form.props["data-leave"] !== undefined).toBe(step === 1);
     if (step++ < 2) input.props.onChange({ target: { value: step === 1 ? "new" : initial } });
     return null;
   }

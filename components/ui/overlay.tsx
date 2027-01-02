@@ -8,6 +8,9 @@ import { motion } from "./motion";
 import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
 import { pressedOutside, startPress } from "./press-outside";
+import { isDesktop } from "@/components/group/phone-only";
+import { LeaveContext, useLeaveGuard } from "./leave";
+import leaveStyles from "./leave.module.css";
 import { useOverlayBack } from "./track-back";
 import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
@@ -54,7 +57,9 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
-  useOverlayBack(onClose, active);
+  const { leave, focus, prompt } = useLeaveGuard(dialog);
+  const close = () => leave(onClose);
+  useOverlayBack(close, active);
   useKeyboard(dialog);
 
   useLayoutEffect(() => {
@@ -64,6 +69,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
     const button = trigger ?? document.activeElement;
     node.showModal();
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    else if (isDesktop()) node.querySelector<HTMLElement>("[data-write-first]")?.focus();
     const stop = (kind === "menu" || kind === "panel") && button && button !== document.body
       ? followAnchor(node, button, kind) : undefined;
     return () => {
@@ -73,25 +79,28 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
   }, [active, anchor, kind, onExited]);
 
   return (
-    <dialog ref={dialog} inert={!active} aria-label={title} data-kind={kind} className={styles.dialog}
+    <dialog ref={dialog} inert={!active} aria-label={prompt ? t.ui.unsaved : title}
+      data-kind={prompt ? "question" : kind} className={prompt ? leaveStyles.question : styles.dialog}
+      onFocusCapture={focus}
       onCancel={event => {
         event.stopPropagation();
         event.preventDefault();
-        onClose();
+        close();
       }}
       onKeyDown={event => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
         event.preventDefault();
-        onClose();
+        event.stopPropagation();
+        if (!event.repeat) close();
       }}
       // Browsers close a dialog by themselves on a repeated cancel, whatever onCancel says.
-      onClose={({ currentTarget: node }) => { if (node.isConnected && !node.open) node.showModal(); }}
+      onClose={({ currentTarget: node }) => { if (dialog.current === node && node.isConnected && !node.open) node.showModal(); }}
       onPointerDown={startPress}
       onClick={event => {
         event.stopPropagation();
-        if (pressedOutside(event)) onClose();
+        if (pressedOutside(event)) close();
       }}>
-      {kind !== "menu" && (
+      {!prompt && kind !== "menu" && (
         <div className={styles.header}>
           <div className={styles.drag}
             onPointerDown={event => {
@@ -108,13 +117,20 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
               start.current = null;
             }}
             onPointerUp={event => {
-              if (start.current !== null && event.clientY - start.current >= 64) onClose();
+              if (start.current !== null && event.clientY - start.current >= 64) {
+                start.current = null;
+                dialog.current!.style.translate = "";
+                close();
+              }
             }}
           />
-          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={close} />
         </div>
       )}
-      <div className={styles.body}>{children}</div>
+      <div className={styles.body} style={prompt ? { display: "none" } : undefined} inert={!!prompt}>
+        <LeaveContext value={leave}>{children}</LeaveContext>
+      </div>
+      {prompt}
     </dialog>
   );
 }

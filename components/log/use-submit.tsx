@@ -33,7 +33,7 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
   function recovery(busy: boolean, run: (action: () => Promise<void>) => void) {
     if (!retry) return null;
     const saved = committed(posts, retry.draft, me.id, retry.target?.id);
-    return <fieldset data-draft={me.id} className={s.editor} disabled={busy}>
+    return <fieldset data-draft={me.id} className={s.editor} data-hold={busy} disabled={busy}>
       <p role="alert">{retry.attached ? c.attached : c.uncertain}</p>
       {saved ? <Button onClick={() => onSaved(saved, null)}>{c.viewSaved}</Button>
         : <Button onClick={() => retry.attached ? refresh()

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLeave } from "@/components/ui/leave";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -59,6 +60,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
+  const leave = useLeave();
   const retry = recovery(busy, run);
   function back() {
     setError("");
@@ -66,7 +68,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
       if (erase === "private") setRemovePhoto(false);
       setErase(undefined);
     } else if (match) setMatches([]);
-    else onBack(draft);
+    else leave(() => onBack(draft));
   }
   useOverlayBack(() => {
     if (busy || retry) return;
@@ -127,18 +129,24 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
     });
   }
 
-  if (resume) return <fieldset data-draft={me.id} className={s.editor}>
+  const note = post?.notes.find(n => n.by === me.id)?.text ?? "";
+  const dirty = post && (removePhoto || Object.keys(shares).length ||
+    Object.keys(changes(post, me.id, draft)).length);
+  const sample = !dirty ? undefined : draft.once || original?.once ? t.ui.privatePhoto :
+    draft.note !== undefined && draft.note !== note ? draft.note.trim() || t.ui.removedCaption : nameOf(draft.type);
+
+  if (resume) return <fieldset data-draft={me.id} data-leave={sample} className={s.editor}>
     <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>
     <Button onClick={() => run(resume)}>{t.retry}</Button>
-    <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
+    <Button kind="quiet" data-editor-back="" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
   if (retry) return retry;
 
   const editing = post && !erase && !match;
-  return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  return <fieldset data-draft={me.id} data-leave={sample} data-hold={busy} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
-      <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
+      <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
         {post?.mine && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
         <PostingError error={error} />

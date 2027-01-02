@@ -14,7 +14,7 @@ export function changes(post: Post, me: string, draft: Draft, erase?: "photo" | 
   const add = draft.people.filter(id => !post.people.includes(id));
   const remove = post.people.filter(id => !draft.people.includes(id));
   const result: Changes = {};
-  if (draft.note !== undefined && draft.note !== post.notes.find(n => n.by === me)?.text) result.note = draft.note;
+  if (draft.note !== undefined && draft.note !== (post.notes.find(n => n.by === me)?.text ?? "")) result.note = draft.note;
   if (post.type !== draft.type) result.type = draft.type;
   if (erase) {
     result.photo = null;
