@@ -130,7 +130,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         {clipboard.result === "copied" ? t.copied : t.copy}
         {clipboard.result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
-      {reachable === false ? <Retry retry={check} /> :
+      {reachable === false ? <Retry quiet retry={check} /> :
         <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={check}>{copy.check}</Button>}
       <p role="status">{clipboard.result === "failed" ? t.copyError : reachable && t.groups.noNotices}</p>
     </Step>;

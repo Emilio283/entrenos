@@ -73,7 +73,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     }
   }
 
-  if (!data) return failed ? <Retry retry={() => {
+  if (!data) return failed ? <Retry quiet retry={() => {
     setFailed(false);
     setAttempt(value => value + 1);
   }} /> : null;

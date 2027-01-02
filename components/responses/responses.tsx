@@ -49,7 +49,8 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
-  const sendFailed = failed === "comment" && !!data && (showing || !!full && unlocked);
+  const canComment = showing || !!full && unlocked;
+  const sendFailed = failed === "comment" && !!data && canComment;
   const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
   if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
@@ -78,7 +79,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
     {failed && !sendFailed && (failed !== "delete" || !data) && (failed === "read" || !data
-      ? <Retry retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
+      ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
