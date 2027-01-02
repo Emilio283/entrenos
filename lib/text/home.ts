@@ -11,7 +11,7 @@ const es = {
   pick: (group: string) => `Elegí tu nombre en ${group}. Vas a conservar los entrenos que ya sumaste.`,
   missing: "No estoy en la lista",
   join: (group: string) => `Sumate a ${group}`, seen: "Este es el nombre que van a ver tus amigos.",
-  taken: "Ese nombre ya está en la lista.",
+  taken: "Ese nombre ya está en la lista.", name: "Tu nombre",
   sure: (name: string) => `¿Sos ${name}?`, yes: (name: string) => `Sí, soy ${name}`, another: "Elegir otro nombre",
   result: (count: number, name: string, group: string) => count
     ? `Al vincular tu cuenta vas a ver ${count === 1 ? "el entreno" : `los ${count.toLocaleString("es-UY")} entrenos`} de ${name} en ${group}.`
@@ -44,7 +44,7 @@ const en: typeof es = {
   pick: group => `Choose your name in ${group}. You keep the workouts you already added.`,
   missing: "I’m not on the list",
   join: group => `Join ${group}`, seen: "This is the name your friends will see.",
-  taken: "That name is already on the list.",
+  taken: "That name is already on the list.", name: "Your name",
   sure: name => `Are you ${name}?`, yes: name => `Yes, I’m ${name}`, another: "Choose another name",
   result: (count, name, group) => count
     ? `Once linked, you’ll see ${name}’s ${count === 1 ? "workout" : `${count.toLocaleString("en-US")} workouts`} in ${group}.`

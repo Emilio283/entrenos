@@ -148,7 +148,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         if (link.names.some(taken => taken.toLowerCase() === name.toLowerCase())) return setError(copy.taken);
         join(link, name);
       }}>
-        <label className={styles.field}>{t.person.name}
+        <label className={styles.field}>{copy.name}
           <input name="name" defaultValue={viewer.name.slice(0, 40)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
         {alert}
         <Button type="submit" disabled={busy}>{copy.link}</Button>
