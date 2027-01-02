@@ -45,7 +45,8 @@
 @keyframes day {
   from { opacity: .25; translate: var(--day-entry) 0; }
 }
-@media (max-width: 899px) {
+@media (width < 900px) {
+  .screen > .top { display: none; }
   .screen { overflow-x: clip; touch-action: pan-y pinch-zoom; }
   .row .names { flex: 1; min-width: 0; overflow-x: auto; }
   .screen .date h2, .screen .post, .screen .empty {
@@ -173,6 +174,7 @@
   .screen > header { margin-inline: -16px; }
 }
 @media (min-width: 900px) {
+  .screen > header { display: none; }
   .screen { max-width: 540px; margin: auto; padding-top: calc(16px + env(safe-area-inset-top)); }
 }
 @media (min-width: 900px) and (max-height: 690px) {

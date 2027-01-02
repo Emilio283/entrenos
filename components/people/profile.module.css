@@ -89,7 +89,12 @@ main.page.page {
   .card { padding: 8px 12px; margin-bottom: 5px; }
   .total { margin: 5px 0; padding: 6px 0; }
 }
+@media (width < 900px) {
+  .types > div:nth-child(n + 3) { display: none; }
+}
 @media (min-width: 900px) {
+  .title > button:not([aria-expanded]) { display: none; }
+  .head .phoneOnly { display: none; }
   .crumb { height: 68px; }
   .columns { display: grid; grid-template-columns: 285px minmax(0, 1fr); gap: 40px; align-items: start; }
   .card { padding: 22px 22px 24px; margin: 0; }

@@ -20,6 +20,12 @@
   justify-content: space-between;
   gap: 8px;
 }
+@media (width < 900px) {
+  .top > a { display: none; }
+}
+@media (width >= 900px) {
+  .top > header { display: none; }
+}
 .top > button {
   width: 44px;
   height: 44px;

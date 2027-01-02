@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import s from "./profile.module.css";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/language";
@@ -8,8 +10,6 @@ import type { Post } from "@/lib/domain/posts";
 const me = { id: "me", name: "Sam", photo: null, joined: true };
 const friend = { ...me, id: "friend", name: "Kai" };
 const types = Array.from({ length: 32 }, (_, i) => ({ id: "t" + i, own: true, name: "Sport " + i }));
-const desktop = vi.hoisted(() => vi.fn());
-vi.mock("@/components/group/phone-only", () => ({ useDesktop: desktop }));
 vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "club", me, members: [me, friend], types }) }));
 
 function posts(count: number): Post[] {
@@ -57,12 +57,16 @@ it.each([0, 1, 2, 13, 60, 300])("keeps the total and Spanish label for %i workou
   expect(html).toContain("Por tipo");
 });
 
-it.each([false, true])("bounds the preview and offers all active types on desktop=%s", wide => {
-  desktop.mockReturnValue(wide);
-  const limit = wide ? 5 : 2;
+it("ships the five desktop types and limits the phone preview before hydration", () => {
   const card = (count: number) => render(<Profile member={friend} posts={posts(count)} year="2026" />);
-  expect(card(limit)).not.toContain("View all");
+  expect(card(2)).not.toContain("View all");
+  expect(card(3)).toContain(s.phoneOnly);
+  expect(card(5)).toContain(s.phoneOnly);
   const html = card(60);
   expect(html).toContain("View all");
-  expect(html.match(/title="Sport /g)).toHaveLength(limit);
+  expect(html).not.toContain(s.phoneOnly);
+  expect(html.match(/title="Sport /g)).toHaveLength(5);
+  const css = readFileSync(new URL("./profile.module.css", import.meta.url), "utf8");
+  expect(css).toContain(".types > div:nth-child(n + 3) { display: none; }");
+  expect(css).toContain(".head .phoneOnly { display: none; }");
 });

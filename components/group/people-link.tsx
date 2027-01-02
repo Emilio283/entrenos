@@ -13,7 +13,7 @@ export function PeopleLink() {
   return <Link href={peopleHref(id)} className={s.people}>
     <h1 title={name}>{name}</h1>
     <span>
-      {members.slice(0, 4).map(person => <Avatar key={person.id} person={person} size={23} />)}
+      {members.slice(0, 4).map(person => <Avatar key={person.id} person={person} size={23} loading="lazy" />)}
       {t.dashboard.members(members.length)}
     </span>
   </Link>;

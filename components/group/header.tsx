@@ -9,27 +9,30 @@ import { Logo } from "../logo";
 import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
 import { Camera, ChevronDown, GalleryVertical, Grid2X2, RotateCw } from "lucide-react";
+import { isDesktop } from "./phone-only";
 import { useGroup } from "./context";
 import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
-function useGroupVisit(person: string, group: string) {
+function useGroupVisit(person: string, group: string, phoneOnly: boolean) {
   useEffect(() => {
+    if (phoneOnly && isDesktop()) return;
     try {
       localStorage.setItem("visit:" + person + ":" + group, String(Date.now()));
     } catch {}
-  }, [person, group]);
+  }, [person, group, phoneOnly]);
 }
 
-export function useGroupMenu() {
+export function useGroupMenu(phoneOnly = false) {
   const { id, me, name } = useGroup();
   const invited = pending(me);
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
 
-  useGroupVisit(me.id, id);
+  useGroupVisit(me.id, id, phoneOnly);
 
   useEffect(() => {
+    if (phoneOnly && isDesktop()) return;
     const controller = new AbortController();
     async function load() {
       if (invited && await enterGroup(id)) throw new Error();
@@ -47,7 +50,7 @@ export function useGroupMenu() {
       controller.abort();
       window.removeEventListener("online", refresh);
     };
-  }, [attempt, id, invited, name]);
+  }, [attempt, id, invited, name, phoneOnly]);
 
   return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
 }
@@ -55,7 +58,7 @@ export function useGroupMenu() {
 function GroupName() {
   const { name, id } = useGroup();
   const { t } = useText();
-  const { menu, retry } = useGroupMenu();
+  const { menu, retry } = useGroupMenu(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return <>
@@ -77,7 +80,7 @@ export function GroupHeader() {
 export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const { id, name } = useGroup();
   const { t } = useText();
-  const { menu, retry } = useGroupMenu();
+  const { menu, retry } = useGroupMenu(true);
   const root = "/g/" + encodeURIComponent(id);
   const Switch = activity ? Camera : GalleryVertical;
   // Back in the middle of the slide, or reduced motion: no animation end clears the mark.

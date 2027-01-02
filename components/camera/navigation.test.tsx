@@ -40,11 +40,29 @@ it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as cons
 
 it.each([["camera and activity", PhoneHeader], ["gallery", GroupHeader]])("records the group visit from %s without opening a picker", (_, Header) => {
   const setItem = vi.fn();
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("localStorage", { setItem });
   vi.mocked(useEffect).mockImplementationOnce(run => { run(); });
   try {
     expect(renderToStaticMarkup(<Header />)).not.toContain("<dialog");
     expect(setItem).toHaveBeenCalledWith("visit:me:club", expect.stringMatching(/^\d+$/));
+  } finally {
+    vi.mocked(useEffect).mockReset();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([PhoneHeader, GroupHeader])("skips the hidden phone menu and visit on desktop", Header => {
+  const setItem = vi.fn();
+  const fetch = vi.fn();
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+  vi.stubGlobal("localStorage", { setItem });
+  vi.stubGlobal("fetch", fetch);
+  vi.mocked(useEffect).mockImplementationOnce(run => { run(); }).mockImplementationOnce(run => { run(); });
+  try {
+    renderToStaticMarkup(<Header />);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   } finally {
     vi.mocked(useEffect).mockReset();
     vi.unstubAllGlobals();
