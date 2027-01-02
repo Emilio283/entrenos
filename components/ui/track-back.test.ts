@@ -167,3 +167,24 @@ it("keeps the viewer when its sheet closes after the page was reloaded with the 
   release();
   await new Promise(done => setTimeout(done, 5));
 });
+
+it("keeps the step that opens again while Back closes the question above it", async () => {
+  const entries: unknown[] = [null];
+  vi.mocked(history.pushState).mockImplementation(state => { Object.assign(history, { state }); entries.push(state); });
+  function pressBack() { entries.pop(); pop(entries.at(-1)); }
+  const message = vi.fn(() => closeMessage());
+  let closeMessage = () => {};
+  const question = vi.fn(() => { closeQuestion(); closeMessage = trackBack(message); });
+  const closeQuestion = trackBack(question);
+  pressBack();
+  await Promise.resolve();
+  expect(question).toHaveBeenCalledOnce();
+  expect(message).not.toHaveBeenCalled();
+  expect(entries).toHaveLength(2);
+  pressBack();
+  await Promise.resolve();
+  expect(message).toHaveBeenCalledOnce();
+  expect(entries).toHaveLength(1);
+  expect(history.back).not.toHaveBeenCalled();
+  await new Promise(done => setTimeout(done));
+});

@@ -32,7 +32,8 @@ function back() {
     return;
   }
   keepScroll(before);
-  layers.pop();
+  // Closing may have opened the next layer already.
+  layers.splice(layers.indexOf(layer), 1);
   if (!layers.length) window.removeEventListener("popstate", back);
 }
 
