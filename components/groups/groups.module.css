@@ -41,7 +41,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 
 :is(.person, .mobile, .stack) :global(.avatar) { border-radius: 50%; background: var(--wash); object-fit: cover; flex: none; }
 :is(.person, .mobile, .stack) text { text-anchor: middle; fill: var(--primary-text); font: 600 14px "Helvetica Neue", Arial, sans-serif; }
-.header, .row, .person, .choice, .type, .mobile, .sources {
+.header, .row, .person, .type, .mobile, .sources {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -62,7 +62,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   color: inherit;
   cursor: pointer;
 }
-.row h1, .person > span, .mobile strong, .choice > span:nth-child(2), .type span {
+.row h1, .person > span, .mobile strong, .type span {
   flex: 1;
   min-width: 0;
 }
@@ -77,13 +77,6 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .header > div:first-child { display: flex; align-items: center; min-width: 0; }
 .header > div:first-child > a { min-width: 0; min-height: 44px; }
 .members { min-height: 44px; margin-inline-start: auto; }
-.choices { display: grid; gap: 16px; margin: 28px 0; }
-.choice { padding: 16px 0; border-bottom: 1px solid var(--divider); }
-.choice strong { font-size: 18px; }
-.tile, .action { background: var(--wash); border-radius: 16px; }
-.tile { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; flex: none; }
-.tile img { object-fit: cover; }
-.action { padding: 0 16px; min-height: 44px; font-weight: 600; margin-bottom: 16px; justify-content: center; }
 
 .menu .line, .menu .switchGroup {
   display: grid;
@@ -91,7 +84,6 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   min-width: 0;
   gap: 6px;
 }
-.page a.manage { background: var(--gold); color: var(--on-gold); }
 .line, .create { min-height: 56px; padding-inline: 10px; width: 100%; }
 .line { grid-template-columns: minmax(0, 1fr) 44px; }
 .line:not(:last-child) { border-bottom: 1px solid var(--divider); }
@@ -111,7 +103,6 @@ dialog[data-kind="panel"]:has(> div > .menu) > div:first-child { display: none; 
 .page .row h1 { font-size: 24px; }
 .page[data-invited] { display: flex; flex-direction: column; margin-inline: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .page[data-invited] .row { margin: 0; }
-.page[data-invited] footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
 @media (min-width: 768px) {
   .page[data-invited] { padding: 22px 24px; }
 }
