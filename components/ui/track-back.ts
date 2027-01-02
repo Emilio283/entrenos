@@ -73,8 +73,9 @@ export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
     queueMicrotask(() => {
       const current = layers.at(-1)?.id;
       let count = 0;
+      let target: ScrollToOptions | undefined;
       while (layers.length && !layers.at(-1)?.close) {
-        layers.pop();
+        target = layers.pop()?.returnScroll ?? target;
         count++;
       }
       if (!layers.length) window.removeEventListener("popstate", back);
@@ -86,7 +87,7 @@ export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
       if (!count) return;
       returning = new Promise(done => window.addEventListener("popstate", () => {
         returning = undefined;
-        keepScroll();
+        keepScroll(target);
         done();
       }, { once: true }));
       if (count === 1) history.back();
