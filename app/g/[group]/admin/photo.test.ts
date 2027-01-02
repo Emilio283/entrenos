@@ -33,7 +33,7 @@ test("only admins can upload, only current members can read and replacements inv
   const upload = new FormData();
   const bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } }).jpeg().toBuffer();
   upload.set("photo", new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }));
-  const save = () => changeType("entrenos", { action: "save", id: "gym" }, upload);
+  const save = (originalPhoto: string | null = null) => changeType("entrenos", { action: "save", id: "gym", originalPhoto }, upload);
   const read = (id: string) => GET(new Request("https://example.test" + groupTypePhoto("entrenos", id)),
     { params: Promise.resolve({ group: "entrenos" }) });
   await startSession(b.id);
@@ -48,7 +48,9 @@ test("only admins can upload, only current members can read and replacements inv
   })) }));
   expect((await read(id)).status).toBe(403);
   await startSession(a.id);
-  expect((await save()).id).toBe("gym");
+  expect((await save()).error).toBe("conflict");
+  expect((await read(id)).status).toBe(200);
+  expect((await save(id)).id).toBe("gym");
   expect((await read(id)).status).toBe(403);
 });
 

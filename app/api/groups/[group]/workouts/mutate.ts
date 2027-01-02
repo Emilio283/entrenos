@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { canLog } from "@/lib/domain/group-types";
 import { currentAccount } from "@/lib/access";
 import { changeShares, ShareError } from "@/lib/domain/share";
@@ -51,8 +52,11 @@ export async function mutate(request: Request, group: string, action: Action, ta
     if (data.shares && action !== "edit") fail("invalid");
     const date = action === "save" ? await today() : "";
     const createdAt = new Date().toISOString();
+    const replacement = action === "edit" && data.bytes
+      ? createHash("sha256").update(JSON.stringify({ ...data, bytes: undefined })).update(new Uint8Array(data.bytes)).digest("hex")
+      : undefined;
     const photo = data.bytes ? {
-      id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [],
+      id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [], replacement,
     } : undefined;
     let removed: Photo[] = [];
 
@@ -110,6 +114,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
         if (!ownsWorkout(old, by)) fail("forbidden", 403);
+        if (replacement && old.photos.some(p => p.by === by && p.replacement === replacement)) return current;
         if (action === "edit" && old.photos.some(p => p.by !== by && data.remove?.includes(p.by) &&
           !data.removePhotos?.includes(p.id))) fail("photo_changed", 409);
         if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&

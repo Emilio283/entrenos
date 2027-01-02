@@ -9,6 +9,7 @@ import { startSession } from "@/lib/session";
 import { updateState, readState } from "@/lib/state";
 import { readPhoto } from "@/lib/storage";
 import { GET } from "@/app/api/photos/[photo]/route";
+import { POST as open } from "@/app/api/photos/[photo]/open/route";
 import { shareWorkout } from "@/lib/domain/workouts";
 import { workoutsIn } from "@/lib/domain/visibility";
 import { mutate } from "./mutate";
@@ -579,4 +580,24 @@ test.each(["stored", "rejected", "unreadable"])("checks workout upload after a f
   expect(read).toHaveBeenCalledOnce();
   const file = await readPhoto(write.mock.calls[0][0]);
   expect(file === null).toBe(outcome === "rejected");
+});
+
+test("retrying a replacement after a lost answer keeps the same one-time photo and its viewers", async () => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym" }, jpeg);
+  const replace = () => submit("edit", { once: true }, jpeg);
+  const { photos: [photo] } = await (await replace()).json();
+  const view = () => open(new Request("https://example.test", { method: "POST" }),
+    { params: Promise.resolve({ photo: photo.id }) });
+  await startSession(b.id);
+  expect((await view()).status).toBe(200);
+  await startSession(a.id);
+  const before = await readState();
+  const retry = await replace();
+  expect(retry.status).toBe(200);
+  expect((await retry.json()).photos[0].id).toBe(photo.id);
+  expect(await readState()).toEqual(before);
+  await startSession(b.id);
+  expect((await view()).status).toBe(403);
 });

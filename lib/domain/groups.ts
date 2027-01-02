@@ -176,16 +176,20 @@ export function addPeople(state: State, group: Group, actor: string, value: unkn
   }, state);
 }
 
-function correctionScope(state: State & { groupChanges?: { expires: number; before: Group }[] }): State {
+function correctionScope(state: State & { groupChanges?: { expires: number; before: Group }[] }, groupId: string, id: string): State {
   const now = Date.now();
   const active = state.groupChanges?.filter(change => change.expires > now);
   if (!active?.length) return state;
+  for (const { before } of active) {
+    if (before.admins.includes(id)) throw new GroupError("isAdmin", 403);
+    if (before.id !== groupId && currentMembers(before).some(m => m.id === id)) throw new GroupError("anotherGroup", 403);
+  }
   return { ...state, groups: state.groups.map(group => group.deleted
     ? active.findLast(change => change.before.id === group.id)?.before ?? group : group) };
 }
 
 function checkEmailChange(state: State, group: Group, id: string) {
-  const scope = correctionScope(state);
+  const scope = correctionScope(state, group.id, id);
   if (scope.groups.some(g => !g.deleted && g.admins.includes(id))) throw new GroupError("isAdmin", 403);
   if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
     throw new GroupError("anotherGroup", 403);

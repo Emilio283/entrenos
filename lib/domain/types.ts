@@ -68,6 +68,7 @@ export type Member = {
 };
 
 export type Photo = {
+  replacement?: string;
   id: string;
   by: string;
   once: boolean;
