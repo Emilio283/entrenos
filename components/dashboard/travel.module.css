@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+  .page[data-arrival] { animation: enter var(--surface) var(--arrive); }
+  .page[data-arrival=b] { animation-name: again; }
+}
+@media (width >= 900px) { .page { --initial-opacity: .25; } }
+/* Alternate names so successive navigations restart without remounting children. */
+@keyframes enter {
+  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
+}
+@keyframes again {
+  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
+}

@@ -6,7 +6,7 @@ import { GroupShell } from "./sidebar";
 
 vi.mock("next/link", () => ({ default: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSelectedLayoutSegments: () => [] }));
-vi.mock("../group/phone-only", () => ({ useDesktop: () => true }));
+vi.mock("../group/phone-only", () => ({ useDesktop: () => true, isDesktop: () => true }));
 vi.mock("../group/header", () => ({ useGroupMenu: () => ({}) }));
 vi.mock("../group/context", () => ({
   useGroup: () => ({ id: "a", name: "Club", me: { id: "me", name: "Ana" } }),

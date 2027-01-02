@@ -17,6 +17,8 @@ import { useText } from "../language";
 import { Feedback } from "../ui/feedback";
 import field from "../ui/field.module.css";
 import { LeavePage, useLeave } from "../ui/leave";
+import { useArrival } from "../dashboard/travel";
+import arrival from "../dashboard/travel.module.css";
 import { List } from "../ui/list";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
@@ -36,8 +38,8 @@ export function NewGroupLink({ creation, href, className, current, close }: {
     aria-current={current ? "page" : undefined} onClick={close && (() => closeForLink(close))}><Plus aria-hidden />{t.create}</Link>;
 }
 
-function Frame({ title, step, back, busy, children, sample, finish }: Finish & {
-  title: string; step?: number; back: () => void; busy: boolean; children: ReactNode; sample?: string;
+function Frame({ title, step, back, busy, children, sample, finish, alone = false }: Finish & {
+  alone?: boolean; title: string; step?: number; back: () => void; busy: boolean; children: ReactNode; sample?: string;
 }) {
   const { t } = useText();
   const leave = useLeave();
@@ -60,7 +62,9 @@ function Frame({ title, step, back, busy, children, sample, finish }: Finish & {
     window.addEventListener("click", navigate, true);
     return () => window.removeEventListener("click", navigate, true);
   }, [busy, finish, leave, router, sample, step]);
-  return <section className={styles.wizard} data-leave={sample} data-hold={busy} data-draft={!!sample || busy || undefined}>
+  // Inside a group its frame moves the page.
+  const page = useArrival<HTMLElement>("", alone);
+  return <section ref={page} className={styles.wizard + " " + arrival.page} data-leave={sample} data-hold={busy} data-draft={!!sample || busy || undefined}>
     <header>
       <IconButton data-editor-back="" icon={ArrowLeft} label={t.back} disabled={busy} onClick={previous} />
       <h1>{title}</h1>{step && <small>{step} / 2</small>}
@@ -143,7 +147,7 @@ export function CreateGroup(props: Creating) {
 function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const { t: { groups: t, camera } } = useText();
   const router = useRouter();
-  const [second, setSecond] = useState(false);
+  const [second, setSecond] = useState<boolean>();
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<string>(groupPhotos[0]);
   const [own, setOwn] = useState<{ url: string; file: Blob }>();
@@ -226,7 +230,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
 
   const sample = [name, fields.value].filter(Boolean).join(" · ") ||
     (custom || preset !== groupPhotos[0] ? t.groupPhoto : undefined);
-  return <Frame sample={sample} finish={finish} title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy || reading}>
+  return <Frame alone={!home.startsWith("/g/")} sample={sample} finish={finish} title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy || reading}>
     <form key={second ? "people" : "name"} data-second={second} noValidate onSubmit={submit}>
       {second ? <>
         <Identity name={title} photo={custom && own ? own.url : `/tipos/${preset}.jpg`} />

@@ -19,6 +19,8 @@ import { Logo } from "../logo";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import s from "./sidebar.module.css";
+import { useArrival } from "./travel";
+import arrival from "./travel.module.css";
 
 type Place = "home" | "settings" | "people" | "profile" | "other" | "create";
 type Groups = { creation: Creation; groups: { id: string; name: string; photo: string | null }[] };
@@ -33,52 +35,16 @@ export function currentPlace([section, person]: string[], me: string): Place {
   }
 }
 
-// A group change replaces the dynamic layout. Carry only navigation coordinates
-// across that boundary, never the outgoing page or its contents.
-let previousPath = "";
-let previousIndex: number | undefined;
-let sequence = 0;
-
-function entryIndex(): number | undefined {
-  const browser = window as Window & { navigation?: { currentEntry?: { index: number } } };
-  return browser.navigation?.currentEntry?.index ?? history.state?.placeIndex;
-}
 let previousMark: number | undefined;
-
-export function travelDirection(from: string, to: string, fromIndex: number | undefined, toIndex: number) {
-  if (!from || from === to) return 0;
-  if (fromIndex !== undefined && fromIndex !== toIndex) return toIndex < fromIndex ? -1 : 1;
-  return from.startsWith(to + "/") && /^\/g\/[^/]+$/.test(to) ? -1 : 1;
-}
-
-function usePageMotion(route: string) {
-  const content = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const page = content.current!;
-    const path = location.pathname;
-    const current = entryIndex();
-    const index = current ?? ++sequence;
-    if (current === undefined) history.replaceState({ ...history.state, placeIndex: index }, "");
-    sequence = Math.max(sequence, index);
-    const direction = travelDirection(previousPath, path, previousIndex, index);
-    previousPath = path;
-    previousIndex = index;
-    if (direction) {
-      page.style.setProperty("--step", direction * 18 + "px");
-      page.dataset.arrival = page.dataset.arrival === "a" ? "b" : "a";
-    }
-  }, [route]);
-  return content;
-}
 
 export function GroupShell({ children, initial }: { children: ReactNode; initial?: Groups }) {
   const { me, id } = useGroup();
   const segments = useSelectedLayoutSegments();
   const wide = useDesktop();
-  const content = usePageMotion([id, ...segments].join("/"));
+  const content = useArrival<HTMLDivElement>([id, ...segments].join("/"));
   return <div className={layout.shell}>
     {wide && <Sidebar key={me.id + ":" + id} initial={initial} place={currentPlace(segments, me.id)} />}
-    <div ref={content} className={layout.content + " " + s.content}>
+    <div ref={content} className={layout.content + " " + s.content + " " + arrival.page}>
       <GalleryRoute active={segments[0] === "galeria"}>{children}</GalleryRoute>
     </div>
   </div>;

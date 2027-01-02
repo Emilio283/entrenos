@@ -17,7 +17,7 @@ export function PeopleHeading({ id, count, admin, member = true }: { id: string;
   const { t: { groups: t }, locale } = useText();
   return <div className={styles.heading}>
     <h2>{t.people} · {count.toLocaleString(locale)}</h2>
-    {admin && <Link href={groupPath(id, member, "add")}><Plus aria-hidden />{t.add}</Link>}
+    {admin && <Link data-press="" href={groupPath(id, member, "add")}><Plus aria-hidden />{t.add}</Link>}
   </div>;
 }
 

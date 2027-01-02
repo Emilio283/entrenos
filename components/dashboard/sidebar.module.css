@@ -75,20 +75,8 @@
 .content:has(> [data-gallery-progress]) { position: relative; }
 .content.content { display: block; min-width: 0; background: var(--paper); }
 :global(body):has(.content) { overflow-x: clip; }
-@media (prefers-reduced-motion: no-preference) {
-  .content[data-arrival] { animation: enter var(--surface) var(--arrive); }
-  .content[data-arrival=b] { animation-name: again; }
-}
 @media (width >= 900px) {
-  .content { --initial-opacity: .25; }
   .bar { z-index: 1; }
-}
-/* Alternate names so successive navigations restart without remounting children. */
-@keyframes enter {
-  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
-}
-@keyframes again {
-  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
 }
 
 @media (width < 1024px) {
