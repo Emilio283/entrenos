@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Layers, RotateCw, Settings } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { GalleryRoute } from "../gallery/progress";
 import { Avatar } from "../avatar";
 import { Bell, useBellOpen } from "../bell/bell";
 import { useGroup } from "../group/context";
@@ -77,7 +78,9 @@ export function GroupShell({ children, initial }: { children: ReactNode; initial
   const content = usePageMotion([id, ...segments].join("/"));
   return <div className={layout.shell}>
     {wide && <Sidebar key={me.id + ":" + id} initial={initial} place={currentPlace(segments, me.id)} />}
-    <div ref={content} className={layout.content + " " + s.content}>{children}</div>
+    <div ref={content} className={layout.content + " " + s.content}>
+      <GalleryRoute active={segments[0] === "galeria"}>{children}</GalleryRoute>
+    </div>
   </div>;
 }
 

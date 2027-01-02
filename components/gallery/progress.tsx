@@ -4,7 +4,7 @@ import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } fr
 import { Loading } from "@/components/ui/loading";
 import s from "./gallery.module.css";
 
-const Shared = createContext(false);
+export const GalleryRouteContext = createContext(false);
 const radius = 13;
 
 type Tile = { top: number; bottom: number; left: number; right: number; pending: boolean };
@@ -22,31 +22,56 @@ export function loadingRow(tiles: Tile[], center: number, height: number) {
   return best;
 }
 
-function Progress() {
+export function GalleryRoute({ active, children }: { active: boolean; children: ReactNode }) {
+  return <GalleryRouteContext value={active}>{children}{active && <Progress route />}</GalleryRouteContext>;
+}
+
+function isPending(cover: Element) {
+  const image = cover.querySelector<HTMLImageElement>("img[data-loading=true]");
+  return !!image && !image.complete;
+}
+
+export function openingProgress() {
+  let first: Element | null | undefined;
+  return (covers: Element[]) => {
+    if (first === undefined) first = covers[0];
+    if (first !== covers[0]) first = null;
+    if (first === null) return;
+    return covers.length > 0 && covers.every(isPending);
+  };
+}
+
+function Progress({ route = false }: { route?: boolean }) {
   const sign = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const marker = sign.current!;
     const area = marker.parentElement!;
+    const opening = route ? openingProgress() : undefined;
     function place() {
-      const grid = area.matches("[data-grid]") ? area : area.querySelector("[data-grid]");
+      const grid = route ? Array.from(area.querySelectorAll("[data-gallery-area] [data-grid]"))
+        .find(node => node.getClientRects().length) : area.matches("[data-grid]") ? area : area.querySelector("[data-grid]");
       if (!grid || grid.matches('[data-grid="measuring"]')) {
         marker.hidden = !grid && !area.querySelector("[data-gallery-wait]");
         marker.style.top = "50dvh";
         marker.style.left = "50%";
         return;
       }
-      if (!grid.querySelector("img[data-loading=true]:not([inert] *)")) {
+      const covers = Array.from(grid.querySelectorAll("[data-gallery-post]:not([inert] *)"));
+      const visible = opening?.(covers);
+      if (visible !== undefined) {
+        marker.hidden = !visible;
+        return;
+      }
+      if (!covers.some(isPending)) {
         marker.hidden = true;
         return;
       }
       const rect = grid.getBoundingClientRect();
       const center = rect.left + rect.width / 2;
-      const tiles = Array.from(grid.querySelectorAll("[data-gallery-post]:not([inert] *)"), cover => {
+      const tiles = covers.map(cover => {
         const { top, bottom, left, right } = cover.getBoundingClientRect();
         const label = cover.closest("button")?.parentElement?.querySelector("[data-caption]");
-        const image = cover.querySelector<HTMLImageElement>("img[data-loading=true]");
-        const pending = !!image && !image.complete;
-        return { top, bottom: label?.getBoundingClientRect().top ?? bottom, left, right, pending };
+        return { top, bottom: label?.getBoundingClientRect().top ?? bottom, left, right, pending: isPending(cover) };
       });
       const y = loadingRow(tiles, center, innerHeight);
       marker.hidden = y === undefined;
@@ -59,21 +84,24 @@ function Progress() {
     place();
     const observer = new MutationObserver(place);
     observer.observe(area, { subtree: true, childList: true, attributeFilter: ["data-loading", "src", "inert", "data-grid"] });
+    area.addEventListener("load", place, true);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
       observer.disconnect();
+      area.removeEventListener("load", place, true);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, []);
-  return <div className={s.progress} ref={sign}><Loading overlay size={26} /></div>;
+  }, [route]);
+  return <div data-gallery-progress="" className={s.progress} ref={sign}><Loading overlay size={26} /></div>;
 }
 
 export function GalleryArea({ children }: { children: ReactNode }) {
-  return <Shared value={true}><div className={s.area}>{children}<Progress /></div></Shared>;
+  const route = useContext(GalleryRouteContext);
+  return <GalleryRouteContext value={true}><div data-gallery-area="" className={s.area}>{children}{!route && <Progress />}</div></GalleryRouteContext>;
 }
 
 export function GridProgress() {
-  return useContext(Shared) ? null : <Progress />;
+  return useContext(GalleryRouteContext) ? null : <Progress />;
 }
