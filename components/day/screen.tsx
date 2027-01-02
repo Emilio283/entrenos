@@ -30,7 +30,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const list = posts.filter(post => post.date === date);
   const root = "/g/" + encodeURIComponent(id);
   return (
-    <main className={styles.screen}>
+    <main aria-label={t.day.title} className={styles.screen}>
       <div className={styles.top}>
         <Link className={styles.back} href={root} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
