@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Camera, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import type { Creation } from "@/lib/access";
 import { shrink } from "@/lib/client/image";
@@ -78,7 +78,37 @@ function Identity({ name, photo }: { name: string; photo: string | null }) {
   </div>;
 }
 
-export function CreateGroup({ names, email, left, home }: { names: string[]; email: string; left: number; home: string }) {
+// Next keeps a page in memory after leaving it: a finished form has to start again when it is opened next.
+function useFresh() {
+  const [key, renew] = useState(0);
+  const shown = useRef(true);
+  const done = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      if (!done.current) return;
+      done.current = false;
+      renew(value => value + 1);
+    };
+  }, []);
+  const finish = useCallback(() => {
+    if (shown.current) done.current = true;
+    else renew(value => value + 1);
+    return shown.current;
+  }, []);
+  return { key, finish };
+}
+
+type Finish = { finish: () => boolean };
+type Creating = { names: string[]; email: string; left: number; home: string };
+
+export function CreateGroup(props: Creating) {
+  const { key, finish } = useFresh();
+  return <CreateForm key={key} finish={finish} {...props} />;
+}
+
+function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
   const [second, setSecond] = useState(false);
@@ -92,7 +122,6 @@ export function CreateGroup({ names, email, left, home }: { names: string[]; ema
   const fields = useEmails([email], left);
   const input = useRef<HTMLInputElement>(null);
   const created = useRef<string>(undefined);
-  useEffect(() => () => { if (own) URL.revokeObjectURL(own.url); }, [own]);
 
   useOverlayBack(() => {
     const destination = created.current;
@@ -113,6 +142,7 @@ export function CreateGroup({ names, email, left, home }: { names: string[]; ema
     if (!source) return;
     try {
       const file = await shrink(source, typePhoto);
+      if (own) URL.revokeObjectURL(own.url);
       setOwn({ url: URL.createObjectURL(file), file });
       setCustom(true);
       setInvalid(false);
@@ -149,6 +179,7 @@ export function CreateGroup({ names, email, left, home }: { names: string[]; ema
         return setError(code === "duplicateName" || code === "groupLimit" || code === "inviteLimit" ? t[code] :
           code === "invalidPhoto" ? t.otherPhoto : t.failed);
       }
+      if (!finish()) return;
       created.current = "/g/" + encodeURIComponent(result.id);
       history.back();
     } catch {
@@ -195,9 +226,16 @@ export function CreateGroup({ names, email, left, home }: { names: string[]; ema
   </Frame>;
 }
 
-export function AddPeople({ id, member, name, photo, emails, missing, left }: {
+type Adding = {
   id: string; member: boolean; name: string; photo: string | null; emails: string[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
-}) {
+};
+
+export function AddPeople(props: Adding) {
+  const { key, finish } = useFresh();
+  return <AddForm key={key} finish={finish} {...props} />;
+}
+
+function AddForm({ id, member, name, photo, emails, missing, left, finish }: Adding & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -235,7 +273,7 @@ export function AddPeople({ id, member, name, photo, emails, missing, left }: {
       const response = await fetch("/api/groups/" + encodeURIComponent(id) + "/people", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emails: key }),
       });
-      if (response.ok) return back(true);
+      if (response.ok) return finish() ? back(true) : router.refresh();
       const { error: code } = await response.json();
       setError(code === "inviteLimit" ? t.inviteLimit : code === "duplicateEmail" ? t.alreadyIn : t.failed);
     } catch {

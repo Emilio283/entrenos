@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -37,7 +37,8 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const refresh = useRefresh();
   const router = useRouter();
   const offer = useGroupUndo();
-  const [editing, setEditing] = useState<Row | "rename" | undefined>(() => people.find(person => person.id === edit && !person.email));
+  const toEdit = () => people.find(person => person.id === edit && !person.email);
+  const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
@@ -45,6 +46,9 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const href = "/g/" + id;
   const members = people.filter(person => !person.invitation);
   const invited = people.filter(person => person.invitation);
+
+  const openEdit = useEffectEvent(() => setEditing(toEdit()));
+  useEffect(() => { if (edit) queueMicrotask(openEdit); }, [edit]);
 
   useEffect(() => {
     if (!types) return;

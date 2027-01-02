@@ -88,7 +88,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     else go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
   const leave = () => { if (!busy) go(); };
-  useOverlayBack(back, panel !== undefined);
+  useOverlayBack(back, panel !== undefined && (!chosen || !!invitation));
 
   async function join(group: Unlinked, name: string, candidate?: Candidate) {
     setBusy(true);
