@@ -27,7 +27,7 @@ it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
       <Day posts={[]} />
     </LanguageProvider>);
     expect(html).toContain('<main aria-label="' + title + '"');
-    expect(html).toContain('<h2 aria-live="polite">' + today + " · ");
+    expect(html).toContain('<h2 aria-live="polite"><span>' + today + " · ");
     expect(html.split(today)).toHaveLength(2);
   },
 );
