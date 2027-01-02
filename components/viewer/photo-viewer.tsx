@@ -105,7 +105,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   if (!slide || !cursor) return null;
   const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
-  const people = viewerPeople(group, post.people);
+  const people = viewerPeople(group, photo ? [photo.by, ...post.people.filter(id => id !== photo.by)] : post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
@@ -145,7 +145,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <div className={styles.names} key={`names:${post.id}`}>
+        <div className={styles.names} key={`names:${post.id}:${photo?.by}`}>
           <ParticipantNames people={people} onNavigate={() => closeForLink(onNavigate ?? onClose)} />
         </div>
         <small>{nameOf(post.type)}</small>
