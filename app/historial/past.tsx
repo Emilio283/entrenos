@@ -4,9 +4,9 @@ import { useFailedImages } from "@/components/image-retry";
 import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useDesktop } from "@/components/group/phone-only";
+import { restoreFocus } from "@/components/ui/close-dialog";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
@@ -28,12 +28,13 @@ export function Past({ groups: source }: { groups: Groups }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
-  const [selection, select] = useState<{ group: string; id: string; listScroll?: ScrollToOptions }>();
+  const [selection, select] = useState<{ group: string; id: string; listScroll: ScrollToOptions }>();
   const [saved, setSaved] = useState<{ source: Groups; groups: Groups }>();
   const groups = saved?.source === source ? saved.groups : source;
   const entries: { group: Groups[number]; row?: Row }[] = groups.flatMap(group =>
     [{ group }, ...group.rows.map(row => ({ group, row }))]);
-  const list = useGone(entries, entry => entry.group.id + ":" + (entry.row?.id ?? ""));
+  const keyOf = (group: string, id = "") => group + ":" + id;
+  const list = useGone(entries, entry => keyOf(entry.group.id, entry.row?.id));
   const [deleting, confirm] = useState(false);
   const group = groups.find(g => g.id === selection?.group);
   const row = group?.rows.find(w => w.id === selection?.id);
@@ -51,27 +52,43 @@ export function Past({ groups: source }: { groups: Groups }) {
     confirm(false);
     fail(false);
   }
-  const desktop = useDesktop(true);
+  const panel = useRef<HTMLElement>(null);
+  const origin = useRef<{ key: string; index: number }>(null);
+  if (selection && !row) select(undefined);
+  useLayoutEffect(() => {
+    if (group && row) {
+      const key = keyOf(group.id, row.id);
+      if (origin.current?.key === key) return;
+      const visible = entries.filter(entry => entry.row && !list.has(entry));
+      origin.current = { key, index: visible.findIndex(e => e.group === group && e.row === row) };
+    } else if (origin.current && panel.current) {
+      const { key, index } = origin.current;
+      origin.current = null;
+      const buttons = Array.from(panel.current.querySelectorAll<HTMLButtonElement>("[data-workout]"));
+      restoreFocus(buttons.find(button => button.dataset.workout === key) ??
+        buttons[Math.min(index, buttons.length - 1)] ?? panel.current.querySelector<HTMLButtonElement>("[data-editor-back]"));
+    }
+  });
   const listScroll = selection?.listScroll;
-  useOverlayBack(() => { if (!busy) select(undefined); }, !desktop && !!row, listScroll);
+  useOverlayBack(() => { if (!busy) select(undefined); }, !!row, listScroll);
   useLayoutEffect(() => {
     if (listScroll) window.scrollTo({ top: 0, behavior: "instant" });
   }, [listScroll]);
   function backToList() {
-    if (desktop) select(undefined);
     // A type refresh can erase the overlay marker, but its history entry is still there.
-    else if (!busy) window.history.back();
+    if (!busy) window.history.back();
   }
   useOverlayBack(cancelDelete, deleting && !!row);
   const solo = s.page + " " + s.solo;
   const error = failed && <Feedback>{t.saveFailed}</Feedback>;
-  if (!group || !row) return <main className={solo}>
+  if (!group || !row) return <main ref={panel} className={solo}>
     <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
     <p>{t.person.retained}</p>
-    {list.render(({ group: g, row: w }) => w ? <button className={s.row}
+    {list.render(({ group: g, row: w }) => w ? <button className={s.row} data-workout={keyOf(g.id, w.id)}
       onClick={() => {
         confirm(false);
-        select({ group: g.id, id: w.id, listScroll: desktop ? undefined : { top: window.scrollY, behavior: "instant" } });
+        const position: ScrollToOptions = { top: window.scrollY, behavior: "instant" };
+        select(current => ({ group: g.id, id: w.id, listScroll: current?.listScroll ?? position }));
         fail(false);
       }}>
       {picture(w, g.id)}
@@ -87,7 +104,7 @@ export function Past({ groups: source }: { groups: Groups }) {
       if (type && id) {
         setSaved({ source, groups: groups.map(g => ({ ...g, rows: g.rows.map(w =>
           w.id === row.id ? { ...w, id, type } : w) })) });
-        select({ group: group.id, id, listScroll });
+        select(current => current && { ...current, id });
       } else if (!type) {
         const entry = entries.find(item => item.group === group && item.row === row)!;
         list.remove(entry, {

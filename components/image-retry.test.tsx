@@ -12,6 +12,7 @@ import { Comments } from "./responses/comments";
 import { useThread } from "./responses/use-thread";
 import { ImagePage, MissingImages } from "./image-retry";
 import { WorkoutImage } from "./post/workout-image";
+import { LeavePage } from "./ui/leave";
 import { LanguageProvider } from "./language";
 import { usePicture } from "./viewer/use-picture";
 
@@ -176,7 +177,37 @@ it.each([["es", "No se pudo cargar la foto."], ["en", "Couldn’t load the photo
   },
 );
 
-it("restores the selected past workout photo after a failed load without reopening it", () => {
+function historyStack(width = 390) {
+  const media = Object.assign(new EventTarget(), { matches: width >= 900 });
+  Object.assign(window, {
+    matchMedia: () => media,
+    scrollX: 0, scrollY: 500,
+    scrollTo: vi.fn(({ top }: ScrollToOptions) => Object.assign(window, { scrollY: top })),
+  });
+  const frames: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => frames.push(run));
+  const paint = () => frames.splice(0).forEach(run => run());
+  const stack: unknown[] = [null];
+  const history = {
+    get state() { return stack.at(-1); },
+    pushState: (state: unknown) => stack.push(state),
+    back() { this.go(-1); },
+    go(delta: number) {
+      stack.splice(delta);
+      window.dispatchEvent(new Event("popstate"));
+    },
+  };
+  vi.stubGlobal("history", history);
+  Object.assign(window, { history });
+  return { stack, history, paint, resize() {
+    media.matches = !media.matches;
+    media.dispatchEvent(new Event("change"));
+    window.dispatchEvent(new Event("resize"));
+  } };
+}
+
+it("restores the selected past workout photo after a failed load without reopening it", async () => {
+  const { history } = historyStack();
   const groups = [{ id: "g", name: "Club", types: [], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
   let page: ReturnType<typeof Past>;
   function History() {
@@ -192,6 +223,7 @@ it("restores the selected past workout photo after a failed load without reopeni
   expect(renderToStaticMarkup(cover())).toContain("Couldn’t load the photo.");
   act(() => { window.dispatchEvent(new Event("online")); });
   expect(cover().props.src).toBe("/historial/foto/old");
+  await act(async () => history.back());
 });
 
 it("reloads failed viewer comments on reconnect without submitting or clearing the draft", async () => {
@@ -289,6 +321,7 @@ it.each([
 });
 
 it("keeps history type buttons mounted across a split, a refresh, a second edit and Back", async () => {
+  const { stack, history } = historyStack();
   let groups = [{ id: "g", name: "Club", types: [{ id: "gym", name: null, shown: true, photo: null }], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
   let page!: ReturnType<typeof Past>;
   function History() {
@@ -306,6 +339,8 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
   const button = options()[1];
   act(() => button.props.onClick());
   expect(options()[1].props["aria-disabled"]).toBe(true);
+  act(() => history.back());
+  expect(stack).toHaveLength(2);
   expect(options()[1].props.disabled).toBeFalsy();
   act(() => options()[1].props.onClick());
   expect(updatePast).toHaveBeenCalledTimes(1);
@@ -323,71 +358,93 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
 });
 
-it.each([390, 899, 900, 1440])("only phone Back returns from a past workout to the list at %ipx", async width => {
-  Object.assign(window, {
-    matchMedia: (query: string) => Object.assign(new EventTarget(), { matches: query === "(min-width: 900px)" && width >= 900 }),
-    scrollX: 0, scrollY: 500,
-    scrollTo: vi.fn(({ top }: ScrollToOptions) => Object.assign(window, { scrollY: top })),
-  });
-  const frames: (() => void)[] = [];
-  vi.stubGlobal("requestAnimationFrame", (run: () => void) => frames.push(run));
-  const paint = () => frames.splice(0).forEach(run => run());
-  const stack: unknown[] = [null];
-  const history = {
-    get state() { return stack.at(-1); },
-    pushState: (state: unknown) => stack.push(state),
-    back() { this.go(-1); },
-    go(delta: number) {
-      stack.splice(delta);
-      window.dispatchEvent(new Event("popstate"));
-    },
-  };
-  vi.stubGlobal("history", history);
-  Object.assign(window, { history });
-  const groups = [{ id: "g", name: "Club", types: [], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
+it.each([390, 899, 900, 1440])("Back restores the history row and exact list position at %ipx", async width => {
+  const { stack, paint, history, resize } = historyStack(width);
+  const workout = { id: "w", date: "2026-01-02", type: "gym", photo: "old" };
+  let groups = [{ id: "g", name: "Club", types: [], rows: [{ ...workout, id: "previous" }, workout] }];
+  const focus = vi.fn();
+  const buttons = groups[0].rows.map(({ id }) => ({
+    isConnected: true, dataset: { workout: "g:" + id }, focus: (options: FocusOptions) => focus(id, options),
+  }));
   let page!: ReturnType<typeof Past>;
+  Object.assign(doc, { querySelector: () => null });
   function History() {
+    const wrapper = LeavePage({ children: null });
+    wrapper.props.children[0].props.ref.current = {
+      querySelector: () => ({ click: () => detail()[0].props.back() }),
+    };
     page = Past({ groups });
+    if (page.props.ref) page.props.ref.current = {
+      querySelectorAll: () => buttons.filter(button => page.props.children.at(-1).some(
+        (item: React.JSX.Element) => item.props.children?.props["data-workout"] === button.dataset.workout)),
+    };
     return null;
   }
   const open = () => page.props.children.at(-1).at(-1).props.children.props.onClick();
   const detail = () => page.props.children.props.children[0].props.children;
   act(() => root.render(<History />));
-  act(open);
-  expect(stack).toHaveLength(width < 900 ? 2 : 1);
+  const first = page.props.children.at(-1)[1].props.children.props.onClick;
+  const second = page.props.children.at(-1)[2].props.children.props.onClick;
+  act(first);
+  const entry = history.state;
+  act(resize);
+  act(second);
+  expect(history.state).toBe(entry);
+  expect(stack).toHaveLength(2);
   paint();
-  expect.soft(window.scrollY).toBe(width < 900 ? 0 : 500);
+  expect.soft(window.scrollY).toBe(0);
   Object.assign(window, { scrollY: 125 });
   window.dispatchEvent(new Event("scroll"));
   act(() => detail()[3].props.onClick());
   act(() => history.back());
   paint();
   expect(detail()[0].props.title).toBe("Club");
-  if (width < 900) act(() => history.back());
-  else await act(async () => detail()[0].props.back());
+  expect(focus).not.toHaveBeenCalled();
+  act(() => history.back());
   expect(stack).toHaveLength(1);
   paint();
-  expect.soft(window.scrollY).toBe(width < 900 ? 500 : 125);
+  expect.soft(window.scrollY).toBe(500);
+  expect(focus).toHaveBeenLastCalledWith("w", { preventScroll: true });
   Object.assign(window, { scrollY: 348 });
   act(open);
   paint();
-  expect.soft(window.scrollY).toBe(width < 900 ? 0 : 348);
+  expect.soft(window.scrollY).toBe(0);
   // A type change refreshes the route and can replace the current history state.
   stack[stack.length - 1] = null;
   await act(async () => detail()[0].props.back());
   expect(stack).toHaveLength(1);
   paint();
   expect.soft(window.scrollY).toBe(348);
+  expect(focus).toHaveBeenCalledTimes(2);
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
+
+  act(open);
+  act(() => { window.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" })); });
+  paint();
+  expect(focus).toHaveBeenCalledTimes(3);
+  expect(focus).toHaveBeenLastCalledWith("w", { preventScroll: true });
+  expect(window.scrollY).toBe(348);
 
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
   vi.mocked(updatePast).mockResolvedValueOnce({ key: "undo", id: undefined });
   act(open);
   act(() => detail()[3].props.onClick());
   await act(async () => page.props.children.at(-1).props.onClick());
+  paint();
+  expect(window.scrollY).toBe(348);
   expect(stack).toHaveLength(1);
+  expect(focus).toHaveBeenLastCalledWith("previous", { preventScroll: true });
   await act(async () => page.props.children.at(-1).at(-1).props.undo());
   expect(updatePast).toHaveBeenLastCalledWith({ undo: "undo" });
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
   expect(stack).toHaveLength(1);
+
+  act(() => page.props.children.at(-1)[1].props.children.props.onClick());
+  groups = [{ ...groups[0], rows: [workout] }];
+  await act(async () => root.render(<History />));
+  paint();
+  expect(stack).toHaveLength(1);
+  expect(window.scrollY).toBe(348);
+  expect(focus).toHaveBeenCalledTimes(5);
+  expect(focus).toHaveBeenLastCalledWith("w", { preventScroll: true });
 });
