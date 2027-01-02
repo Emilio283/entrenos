@@ -109,8 +109,7 @@ export function respond(state: State, group: string, workout: string, me: string
       if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new ResponseError(400);
       const existing = next.comments.find(c => c.id === id);
       if (existing) {
-        if (existing.by !== me || existing.text !== text.trim() || existing.replyTo !== replyTo)
-          throw new ResponseError(409);
+        if (existing.by !== me || existing.text !== text.trim()) throw new ResponseError(409);
         return { state, view };
       }
       if (previous.deleted?.some(d => d.note.id === id)) throw new ResponseError(409);
