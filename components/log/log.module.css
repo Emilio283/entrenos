@@ -171,11 +171,7 @@
   background: light-dark(#f1f2ee, #191a1c);
 }
 .editor[data-photo-form] .write textarea { min-height: 47px; padding-block: 12px; line-height: 1.4; }
-.editor[data-photo-form] :is(.once, [role=switch]) { min-height: var(--row-height); padding-right: 3px; }
-.editor[data-photo-form] [role=switch] > span { width: 48px; height: 28px; border-radius: 20px; background: var(--secondary-text); }
-.editor[data-photo-form] [role=switch] > span::before { inset: 3px auto auto 3px; width: 22px; height: 22px; background: white; }
-.editor[data-photo-form] [role=switch][aria-checked=true] > span { background: var(--gold); }
-.editor[data-photo-form] [role=switch][aria-checked=true] > span::before { background: #121315; transform: translateX(20px); }
+.editor[data-photo-form] [role=switch] { min-height: var(--row-height); padding-right: 3px; }
 .editor[data-photo-form] .people {
   margin: 0;
   padding: 0 0 14px;

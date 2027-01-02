@@ -92,6 +92,12 @@
 [aria-checked="true"] > .track { background: var(--primary-text); }
 [aria-checked="true"] > .track::before { transform: translateX(16px); }
 
+.button[role="switch"][data-large] { padding-inline: 0 3px; border-bottom: 0; }
+[data-large] > .track { width: 48px; height: 28px; border-radius: 20px; background: var(--secondary-text); }
+[data-large] > .track::before { inset: 3px auto auto 3px; width: 22px; height: 22px; background: white; }
+[data-large][aria-checked="true"] > .track { background: var(--gold); }
+[data-large][aria-checked="true"] > .track::before { background: #121315; transform: translateX(20px); }
+
 .icon {
   width: 44px;
   height: 44px;
