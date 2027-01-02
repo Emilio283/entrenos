@@ -4,6 +4,7 @@ import sharp from "sharp";
 import type { State } from "@/lib/domain/types";
 import { currentMembers, groupsOf } from "@/lib/domain/visibility";
 import { readState, updateState } from "@/lib/state";
+import { discardUnused } from "@/app/g/[group]/admin/changes";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 
 export { prefix };
@@ -53,10 +54,11 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
   const key = crypto.randomUUID();
   const photo = bytes ? prefix + key : null;
   let previous: string | null = null;
-  if (bytes) await writePhoto(pathFor(key), bytes);
   try {
+    if (bytes) await writePhoto(pathFor(key), bytes);
     await updateState(state => {
       const owner = state.people.find(p => p.id === id);
+      if (photo && owner?.photo === photo) return state;
       const groups = groupsOf(state,email);
       if (!owner || owner.email?.toLowerCase() !== email || (!confirmed && !groups.length) ||
         (group === null ? (!confirmed && owner.joined) || owner.photo : !groups.some(g => g.id === group))) throw new Forbidden();
@@ -64,7 +66,7 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
       return { ...state, people: state.people.map(p => p === owner ? { ...p, photo } : p) };
     });
   } catch (error) {
-    await discard(photo);
+    if (photo) await discardUnused(key);
     throw error;
   }
   await discard(previous);

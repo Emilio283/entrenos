@@ -9,6 +9,7 @@ import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNot
 import { personalType } from "./personal";
 import { departure, prune, restore } from "./undo";
 import { updateState } from "@/lib/state";
+import { discardUnused } from "@/app/g/[group]/admin/changes";
 import { deletePhoto, writePhoto } from "@/lib/storage";
 import { today } from "@/lib/today";
 import { fail, input } from "./input";
@@ -65,6 +66,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       }
       const list = current.workouts;
       const old = list.find(w => w.id === id);
+      if (photo && old?.photos.some(p => p.id === photo.id)) return current;
       removed = [];
       if (action === "rejoin") return restore(current, group, by, id!);
       const visible = workoutsIn(current, group);
@@ -136,8 +138,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
 
     const preview = change(state);
     if (photo && data.bytes && preview !== state) {
-      await writePhoto(path(photo), data.bytes);
       uploaded = photo;
+      await writePhoto(path(photo), data.bytes);
     }
     const result = await updateState(current => {
       const next = change(current);
@@ -160,6 +162,6 @@ export async function mutate(request: Request, group: string, action: Action, ta
       return Response.json({ error: "seen" }, { status: 409 });
     throw error;
   } finally {
-    if (uploaded) await discard(uploaded);
+    if (uploaded) await discardUnused(uploaded.id);
   }
 }
