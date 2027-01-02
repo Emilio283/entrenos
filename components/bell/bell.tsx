@@ -20,6 +20,7 @@ import { WorkoutImage } from "@/components/post/workout-image";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { inbox, Notice } from "@/lib/domain/responses";
 import styles from "./bell.module.css";
+import { answerInvitation } from "./answer";
 
 type Inbox = ReturnType<typeof inbox>;
 
@@ -60,6 +61,7 @@ const Controls = createContext<{
   linked: (id: string) => ReactNode;
   invitations: Invitations; busy: boolean; error?: "inactive" | "failed";
   answer: (id: string, action: Action) => void;
+  feedback: (id?: string) => ReactNode;
   dashboardNotice: ReactNode;
 } | null>(null);
 
@@ -151,7 +153,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     setInvitations(invitations);
     setPending(false);
   }
-  const [failure, setError] = useState<AnswerError>();
+  const [failure, setError] = useState<AnswerError & { item: Invitations[number]; action: Action; linked: boolean }>();
   const error = invitationError(failure, invitations);
   useEffect(() => {
     if (!failure) return;
@@ -281,17 +283,21 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   }
 
   async function answer(id: string, action: Action, linked = false) {
-    if (busy) return;
+    const item = invitations.find(i => i.id === id);
+    if (busy || !item) return;
     setPending(true);
     setError(undefined);
     ++version.current;
     try {
-      const result = await fetch("/api/me/invitations", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
-      });
-      if (!result.ok) throw new Error();
-      const { group, relinked } = await result.json();
-      if (action === "accept") {
+      const { group, relinked, inactive } = await answerInvitation(id, action, person);
+      if (inactive) {
+        const remaining = invitations.filter(i => i.id !== id);
+        setInvitations(remaining);
+        setError({ item, ids: remaining.map(i => i.id), inactive: true, action, linked });
+        setPending(false);
+        return;
+      }
+      if (action === "accept" && group) {
         if (relinked) return location.replace("/g/" + encodeURIComponent(group));
         setPending({ id });
         const path = "/g/" + encodeURIComponent(group);
@@ -307,10 +313,20 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         if (invitations.length === 1) close();
       }
     } catch {
-      const current = await load(false) ?? invitations;
-      setError({ ids: current.map(i => i.id), inactive: !current.some(i => i.id === id) });
+      setError({ item, ids: invitations.map(i => i.id), inactive: false, action, linked });
     }
     setPending(false);
+  }
+
+  const retry = failure && <Retry quiet retry={() => answer(failure.item.id, failure.action, failure.linked)}>
+    {t.saveFailed}
+  </Retry>;
+  function feedback(id?: string) {
+    if (!failure || !error) return null;
+    if (error === "inactive") return !id && <Feedback>
+      {!!invitations.length && <b>{failure.item.group} · </b>}{t.groups.inactive}
+    </Feedback>;
+    return failure.item.id === id && retry;
   }
 
   const dot = !!invitations.length || newEntry;
@@ -323,23 +339,23 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     return <section className={styles.invite} data-linked-invitation>
       {item ? <InviteRow item={item} inside={false} busy={busy}
         answer={(id, action) => answer(id, action, true)} /> : <p>{t.groups.inactive}</p>}
-      {error === "failed" && <Feedback>{t.saveFailed}</Feedback>}
+      {feedback(id)}
     </section>;
   }
 
   const dashboard = sidebar && /^\/g\/[^/]+\/?$/.test(pathname);
   const card = <>
-    {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar} role="alert">{t.groups.inactive}</section>}
+    {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar}>{feedback()}</section>}
     {showing && error !== "inactive" && <section className={styles.card} data-sidebar={sidebar} aria-live="polite">
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
         <button data-press="" type="button" className={styles.line} onClick={show}>
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
           <span>{t.groups.invites(invitations.length)}</span>{arrow}
         </button>}
-      {error && <Feedback>{t.saveFailed}</Feedback>}
+      {invitations.length === 1 && feedback(invitations[0].id)}
     </section>}
   </>;
-  return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
+  return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, feedback, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
     <div ref={drawer} className={styles.anchor} data-sidebar={sidebar}>
@@ -357,9 +373,10 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       <div className={styles.list} inert={detail}>
         {failed && <Retry quiet={invitations.length > 0} retry={() => load(true)} />}
         {loading && !list && <Loading />}
-        {error && <Feedback>{error === "inactive" ? t.groups.inactive : t.saveFailed}</Feedback>}
+        {feedback()}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
           <InviteRow item={item} inside busy={busy || loading} answer={answer} />
+          {feedback(item.id)}
         </div>)}
         {list?.entries.map(entry => {
           const origin = list.groups.find(g => g.id === entry.group);
