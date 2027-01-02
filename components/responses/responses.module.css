@@ -92,11 +92,15 @@
 .inlineList { display: flex; flex-direction: column; }
 .inlineList .thread { min-height: 0; overflow: auto; }
 .sendError { flex: none; }
+.root[data-full=true] .sendError { margin-top: -4px; }
 .compose { scroll-margin-bottom: 80px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
-.compose button:is(:enabled, [aria-busy=true]) { background: var(--gold); color: var(--on-gold); }
+.compose button { background: var(--gold); color: var(--on-gold); }
+.compose button:disabled { opacity: 1; }
 .thread { position: relative; padding-top: 4px; }
-.root[data-full=true] :is(.thread, .voters) {
+.thread[data-thread] { padding: 0 12px; }
+.root[data-full=true]:has(.voters:not([hidden])) :is(.choices, .compose) { display: none; }
+.root[data-full=true] .voters {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -104,7 +108,7 @@
   touch-action: pan-y;
   scrollbar-width: thin;
 }
-.thread, .root:not([data-full=true]) .compose { animation: arrive var(--surface) var(--arrive); }
+.root:not([data-full=true]) :is(.thread, .compose) { animation: arrive var(--surface) var(--arrive); }
 .note {
   min-height: 44px;
   flex-wrap: wrap;
@@ -120,4 +124,5 @@
 
 @media (max-height: 690px) {
   .root[data-full=true] { gap: 2px; }
+  .root[data-full=true] .sendError { margin-top: -2px; }
 }

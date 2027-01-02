@@ -57,7 +57,7 @@
   background: var(--wash);
   cursor: default;
 }
-.preview { flex: 1 0 96px; }
+.preview { flex: none; height: clamp(96px, 30svh, 300px); }
 .replace { position: absolute; inset: 0; }
 .replace > svg { position: absolute; bottom: 8px; right: 8px; color: white; }
 .preview .remove, .pencil, .badge {
@@ -151,8 +151,6 @@
   line-height: 1.22;
 }
 
-[data-keyboard] .editor .preview { flex: none; height: 96px; min-height: 0; }
-
 .editor[data-photo-form] {
   --row-height: 52px;
   --divider: light-dark(#ced1d1, #35383c);
@@ -202,7 +200,6 @@
 @media (min-width: 851px) {
   .editor[data-photo-form] .preview { height: clamp(160px, 100svh - 700px, 416px); }
 }
-[data-keyboard] .editor[data-photo-form] .preview { height: 96px; }
 
 .zoom {
   position: fixed;

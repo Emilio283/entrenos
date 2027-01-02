@@ -124,3 +124,22 @@ it("blocks a second press on viewer controls only while the opening photo is pre
     vi.unstubAllGlobals();
   }
 });
+
+it("links the displayed photo's author in a shortened byline unless they left", () => {
+  const members = ["Ari", "Paz", "Leo"].map(id => ({ id, name: id, photo: null, joined: true }));
+  const history = [...members, { ...members[0], id: "Sol", name: "Sol", left: true as const }];
+  const group = { id: "club", name: "Club", me: members[0], members, history, types: [], today: "2026-01-01" };
+  const people = history.map(person => person.id);
+  const post = {
+    id: "shared", people, type: "gym", date: group.today, createdAt: "2026-01-01T12:00:00Z", mine: true, notes: [],
+    photos: people.map(by => ({ id: by, by, once: false, opened: false, seenBy: [] })),
+  };
+  const render = (photo: string) => renderToStaticMarkup(<GroupProvider group={group}>
+    <PhotoViewer posts={[post]} start={{ post: post.id, photo }} onClose={vi.fn()} />
+  </GroupProvider>);
+  for (const author of members) {
+    expect(render(author.id)).toContain(`href="/g/club/personas/${author.id}">${author.name}</a>`);
+  }
+  expect(render("Sol")).toContain("<span>Sol</span>");
+  expect(render("Sol")).not.toContain("/personas/Sol");
+});
