@@ -64,7 +64,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   }
   const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
   return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>

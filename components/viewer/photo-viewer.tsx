@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Keyb
 import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
+import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { markRead } from "@/components/news/use-news";
 import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
@@ -118,9 +119,11 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   }
 
   function keyDown(e: KeyboardEvent<HTMLElement>) {
-    if (e.defaultPrevented || !(e.target instanceof HTMLElement) || typing(e.target) || e.altKey || e.metaKey || e.ctrlKey ||
+    if (e.defaultPrevented || !(e.target instanceof HTMLElement) || e.altKey || e.metaKey || e.ctrlKey ||
       e.target.closest('[role="menu"], dialog') !== e.currentTarget.closest("dialog")) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (typing(e.target) && !(e.target instanceof HTMLInputElement && !e.target.value &&
+        e.target.matches("form[data-no-swipe] > input") && !e.nativeEvent.isComposing && isDesktop())) return;
       e.preventDefault();
       move(e.key === "ArrowLeft" ? -1 : 1);
     }
