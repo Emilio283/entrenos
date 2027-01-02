@@ -1,7 +1,6 @@
 "use client";
 
 import { EmailUndo } from "@/components/people/email-undo";
-import Image from "next/image";
 import { closeForLink } from "@/components/ui/track-back";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
@@ -15,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
-import { photoUrl } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { inbox, Notice } from "@/lib/domain/responses";
 import styles from "./bell.module.css";
@@ -53,6 +52,8 @@ const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
   unread: number; dot: boolean; shortcut: ReactNode;
   linked: (id: string) => ReactNode;
+  invitations: Invitations; busy: boolean; error?: "inactive" | "failed";
+  answer: (id: string, action: Action) => void;
   dashboardNotice: ReactNode;
 } | null>(null);
 
@@ -80,6 +81,10 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
 
 export function LinkedInvitation({ id }: { id: string }) {
   return useContext(Controls)?.linked(id) ?? null;
+}
+
+export function useInvitations() {
+  return useContext(Controls);
 }
 
 export function DashboardNotice() {
@@ -217,8 +222,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       event.preventDefault();
       select(undefined);
     }
-    window.addEventListener("keydown", back);
-    return () => window.removeEventListener("keydown", back);
+    window.addEventListener("keydown", back, true);
+    return () => window.removeEventListener("keydown", back, true);
   }, [detail]);
 
   const showing = !open && invitations.some(i => !i.deferred);
@@ -294,7 +299,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       {error && <small role="alert">{t.saveFailed}</small>}
     </section>}
   </>;
-  return <Controls value={{ button, show, open, unread, dot, shortcut, linked, dashboardNotice: dashboard && card }}>
+  return <Controls value={{ button, show, open, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
     <div className={styles.anchor} hidden={!open} data-sidebar={sidebar}>
@@ -346,13 +351,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
               select(row);
             }}>
             <Avatar person={author} size={32} />
-            <span><b>{author.name}</b> {description}
+            <span><span className={note ? styles.comment : undefined}><b>{author.name}</b> {description}</span>
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
             </span>
             {!photo && post.photos.length > 0
               ? <span className={styles.mini}><Eye aria-label={copy.once} size={22} strokeWidth={1.75} /></span>
-              : <Image unoptimized width={48} height={60} alt=""
-                src={photo ? photoUrl(photo.id) : typePicture(post.type, origin.types, origin.id)} />}
+              : <WorkoutImage width={48} height={60} photo={photo?.id}
+                fallback={typePicture(post.type, origin.types, origin.id)} />}
           </button>;
         })}
       </div>

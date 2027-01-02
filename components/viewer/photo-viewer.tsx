@@ -9,28 +9,25 @@ import { markConsumed, useConsumed } from "@/components/news/consumed";
 import { markRead } from "@/components/news/use-news";
 import { photoKey, markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
+import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
+import { useKeyboard } from "@/components/ui/use-keyboard";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { nextIndex } from "./movement";
 import { arrive, openViewer } from "./transition";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, navigate, slidesFor, type Cursor, viewerPeople } from "./story";
+import { locate, navigate, refreshOnceLeft, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
-
-function outside(e: React.MouseEvent<HTMLDialogElement>) {
-  if (e.target !== e.currentTarget) return false;
-  const rect = e.currentTarget.getBoundingClientRect();
-  return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
-}
 
 export type PhotoViewerProps = {
   posts: Post[];
@@ -53,13 +50,18 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const detail = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
   const direction = useRef(0);
-  const backdrop = useRef(false);
   const slides = slidesFor(posts);
   const target = cursor ? locate(slides, cursor) : -1;
   const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
   const consumed = useConsumed(me.id, slide?.photo?.id);
+  const refresh = useRefresh();
+  const [visit] = useState(() => refreshOnceLeft(refresh));
+  useEffect(() => {
+    visit.enter();
+    return visit.leave;
+  }, [visit]);
   const visiblePost = visibleSlide(slide?.photo) || consumed
     ? slide?.post : undefined;
   useEffect(() => {
@@ -77,6 +79,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     preloadThreads(threads, posts, active, id);
   }, [threads, posts, active, id]);
   useOverlayBack(onClose);
+  useKeyboard(dialog);
 
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -156,6 +159,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           markConsumed(me.id, photoId);
           markRead(id, me.id, photoKey(photoId));
         }}
+        onReveal={visit.reveal}
         move={slides.length > 1 ? move : undefined} footer={footer}>
         <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => {
           if (cursor.opening) return;
@@ -174,7 +178,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
         e.stopPropagation();
       }
     }}
-    onPointerDownCapture={e => { backdrop.current = outside(e); }}
-    onClick={e => { if (backdrop.current && outside(e)) onClose(); }}
+    onPointerDownCapture={startPress}
+    onClick={e => { if (pressedOutside(e)) onClose(); }}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
 }

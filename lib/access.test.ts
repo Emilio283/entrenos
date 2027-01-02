@@ -33,7 +33,7 @@ const context = { params: Promise.resolve({ group, id: "one" }) };
 const request = new Request("https://example.test/api/groups/entrenos/workouts/one", { method: "DELETE" });
 
 beforeEach(() => {
-  vi.mocked(getSession).mockResolvedValue({ email });
+  vi.mocked(getSession).mockImplementation(async () => ({ email, state: await readState() }));
   vi.mocked(readState).mockResolvedValue(original);
   vi.stubEnv("GROUP_CREATORS", "");
 });
@@ -92,4 +92,39 @@ test("every administrator can enter", async () => {
     groups: [{ ...original.groups[0], admins: ["other", "a"] }],
   });
   expect((await requireAdmin(group, "route")).email).toBe(email);
+});
+
+test("only a former member learns they left, including removal during a write", async () => {
+  const { POST: comment } = await import("@/app/api/groups/[group]/workouts/[id]/comments/route");
+  const { PUT: heart } = await import("@/app/api/groups/[group]/workouts/[id]/reaction/route");
+  const left = structuredClone(original);
+  left.groups[0].people[0].left = true;
+  for (const send of [comment, heart]) {
+    for (const [state, error] of [[left, "left_group"], [removed, "forbidden"], [{ ...original, groups: [] }, "forbidden"]] as [State, string][]) {
+      vi.mocked(readState).mockResolvedValue(state);
+      const result = await send(request, context);
+      expect(result.status).toBe(403);
+      expect(await result.json()).toEqual({ error });
+    }
+    vi.mocked(readState).mockResolvedValue(original);
+    vi.mocked(updateState).mockImplementation(async change => change(left));
+    const result = await send(new Request(request.url, { method: "POST", body: "{}" }), context);
+    expect(await result.json()).toEqual({ error: "left_group" });
+  }
+});
+
+test("deleted workouts give the same refusal for comment, heart, leave and edit", async () => {
+  const { POST: comment } = await import("@/app/api/groups/[group]/workouts/[id]/comments/route");
+  const { PUT: heart } = await import("@/app/api/groups/[group]/workouts/[id]/reaction/route");
+  const { POST: leave } = await import("@/app/api/groups/[group]/workouts/[id]/route");
+  vi.mocked(updateState).mockImplementation(async change => change({ ...original, workouts: [] }));
+  for (const send of [comment, heart, leave, PATCH]) {
+    const form = new FormData();
+    form.set("data", "{}");
+    const result = await send(new Request(request.url + "?leave", {
+      method: "POST", body: send === PATCH ? form : "{}",
+    }), context);
+    expect(result.status).toBe(404);
+    expect(await result.json()).toEqual({ error: "unavailable" });
+  }
 });

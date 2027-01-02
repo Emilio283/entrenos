@@ -45,7 +45,7 @@ export function Tile({ post, fresh, person, day, profile, autoFocus, onOpen }: P
     }}
       aria-label={[type, day, ...names, label].filter(Boolean).join(", ")}>
       <span className={s.cover} data-gallery-post={post.id}>
-        {photo ? <Thumbnail post={post} photo={photo} fresh={freshPhoto(fresh, photo)} /> : t.post.empty}
+        <Thumbnail post={post} photo={photo} fresh={!!photo && freshPhoto(fresh, photo)} />
       </span>
       {profile && <><span className={s.label}>{type} · {day}</span>{status}</>}
     </button>

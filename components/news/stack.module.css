@@ -1,20 +1,18 @@
-.grid, .stack {
+.stack {
   display: grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
   cursor: pointer;
-  color: var(--secondary-text);
-}
-.stack {
   --hover-wash: transparent;
   border: none;
-  padding: 8px;
+  padding: 0;
   background: none;
   color: inherit;
   font: inherit;
   position: relative;
-  height: 101.6px;
+  width: 58px;
+  height: 62px;
 }
 .cards {
   position: relative;

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
@@ -29,6 +30,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   const me = people.find(person => person.self);
   const { t: labels, locale } = useText();
   const t = labels.groups;
+  const refresh = useRefresh();
   const router = useRouter();
   const offer = useGroupUndo();
   const [editing, setEditing] = useState<Row | "add" | "rename">();
@@ -45,14 +47,14 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       queueMicrotask(() => setShare(auto));
     }
     if (!types) return;
-    const refresh = () => { if (!document.hidden) router.refresh(); };
-    window.addEventListener("focus", refresh);
-    const timer = setInterval(refresh, 60000);
+    const update = () => { if (!document.hidden) refresh({ keepDraft: true }); };
+    window.addEventListener("focus", update);
+    const timer = setInterval(update, 60000);
     return () => {
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", update);
       clearInterval(timer);
     };
-  }, [id, router, types]);
+  }, [id, refresh, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     setError("");
@@ -67,14 +69,14 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           const result = await response.json();
           if (result.undo) offer(result.undo, { message: t.withdrawn });
           setDecision(undefined);
-          router.refresh();
+          await refresh();
           return;
         }
         const code = action === "destroy" ? await deleteGroup(id, name)
           : await changeRole(id, person!.id, action, replacement);
         if (typeof code === "string") {
           setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
-          router.refresh();
+          await refresh();
           return;
         }
         if (action === "leave" || action === "destroy" || person?.self) {
@@ -83,10 +85,10 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         } else {
           offer(code.undo);
           setDecision(undefined);
-          router.refresh();
+          await refresh();
         }
       } catch {
-        setError(t.failed);
+        setError(action === "destroy" ? labels.camera.eraseFailed : t.failed);
       }
     });
   }

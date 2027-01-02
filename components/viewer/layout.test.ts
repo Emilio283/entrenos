@@ -36,3 +36,9 @@ it("stacks the thumbnail strip above the entire photo and caption on both layout
   expect(shared).toMatch(/\.media\s*\{[^}]*isolation: isolate;/);
   expect(shared).toMatch(/\.strip\s*\{[^}]*z-index: 1;/);
 });
+
+it("covers only the thumbnails, never the preview in the add-photo panel inside the strip", () => {
+  const tile = readFileSync(new URL("../news/thumbnail.module.css", import.meta.url), "utf8");
+  expect(tile).toMatch(/\.tile\s*\{[^}]*position: absolute;/);
+  expect(css).not.toMatch(/\.strip[^{},]* img/);
+});

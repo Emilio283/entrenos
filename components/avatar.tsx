@@ -2,7 +2,7 @@ import styles from "./avatar.module.css";
 import Image from "next/image";
 import type { Member } from "@/lib/domain/types";
 
-export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo">; size: number }) {
+export function Avatar({ person, size, loading = "eager" }: { person: Pick<Member, "name" | "photo">; size: number; loading?: "lazy" | "eager" }) {
   if (person.photo) {
     return (
       <Image
@@ -12,7 +12,7 @@ export function Avatar({ person, size }: { person: Pick<Member, "name" | "photo"
         alt=""
         width={size}
         height={size}
-        loading="eager"
+        loading={loading}
       />
     );
   }

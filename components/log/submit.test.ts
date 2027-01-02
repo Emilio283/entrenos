@@ -29,7 +29,7 @@ test("stay on the page after a network failure and request login for an expired 
   expect(saveRecovery(new RequestError("wrong_account"))).toBe("error");
 });
 
-test.each(["network", "signed_out"])("retry after %s sends the same photo and workout ID", async code => {
+test.each(["network", "signed_out", "failed"])("retry after %s sends the same photo and workout ID", async code => {
   const draft = { id: "w", type: "gym", people: ["me"], once: true, photo: new Blob(["photo"]) };
   const save = vi.mocked(saveWorkout);
   save.mockRejectedValueOnce(new RequestError(code));

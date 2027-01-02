@@ -2,11 +2,10 @@ import { useConsumed } from "./consumed";
 import { Eye, EyeClosed } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import styles from "./thumbnail.module.css";
-import Image from "next/image";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { photoUrl } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
 export function usePhotoInfo(photo?: PostPhoto) {
@@ -20,7 +19,7 @@ export function usePhotoInfo(photo?: PostPhoto) {
     ? t.post.seenBy(history.filter(person => photo.seenBy.includes(person.id)).map(person => person.name))
     : seen ? t.post.seen : t.post.once;
   const label = photo ? [t.post.photo(author?.name ?? ""), photo.once && t.post.once,
-    state !== t.post.once && state].filter(Boolean).join(", ") : t.post.empty;
+    state !== t.post.once && state].filter(Boolean).join(", ") : undefined;
   return { author, own, seen, state, label };
 }
 
@@ -39,11 +38,11 @@ export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
     <span className={styles.tile} data-story-post={post.id} data-story-by={photo?.by}
       onClickCapture={e => e.currentTarget.closest("button")?.focus({ preventScroll: true })}
       data-pending={photo?.once && !own && !seen} data-compact={compact} data-seen={seen}
-      data-fresh={fresh && !seen} role="img" aria-label={photo ? label : `${nameOf(post.type)} · ${label}`}>
+      data-fresh={fresh && !seen} role="img" aria-label={photo ? label : nameOf(post.type)}>
       {photo?.once ? <>
-        {author && <Avatar person={author} size={compact ? 54 : 86} />}
+        {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
-      </> : <Image unoptimized fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />}
+      </> : <WorkoutImage fill photo={photo?.id} fallback={pictureOf(post.type)} />}
     </span>
   );
 }

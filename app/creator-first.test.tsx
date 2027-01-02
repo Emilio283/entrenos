@@ -8,12 +8,13 @@ import { POST } from "./api/groups/route";
 import Page from "./page";
 
 vi.mock("@/lib/session", () => ({
-  getSession: async () => ({ email: "creator@example.test" }),
+  getSession: async () => ({ state: await readState(), email: "creator@example.test" }),
   identity: async () => ({ email: "creator@example.test" }),
 }));
 vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 vi.mock("@/lib/today", () => ({ today: async () => "2027-01-01" }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "accept-language": "es" }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}), redirect: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: async () => new Map(), headers: async () => new Headers({ "accept-language": "es" }) }));
 afterEach(() => vi.unstubAllEnvs());
 
 it.each([
@@ -55,7 +56,8 @@ it.each([
   </LanguageProvider>);
   await stream.allReady;
   const html = await new Response(stream).text();
-  expect(html.includes("Administrar grupo")).toBe(manage);
+  expect(html.includes("/?manage=entrenos")).toBe(manage);
+  expect(html.includes("Vincular mi nombre")).toBe(manage);
   expect(html.includes("Crear grupo")).toBe(create);
   expect(html.includes("Pedile a quien administra Equipo que agregue tu correo.")).toBe(scenario === "second creator");
   const before = state;
