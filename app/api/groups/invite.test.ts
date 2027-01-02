@@ -96,3 +96,17 @@ test("a daily cap on invitations that withdrawing does not reset", async () => {
   state = { ...state, people: state.people.map(p => p.invites ? { ...p, invites: { ...p.invites, day: "2000-01-01" } } : p) };
   expect((await add(request({ emails: list(50, 1) }), at("entrenos"))).status).toBe(200);
 });
+
+test.each([["created openly", "account"], ["from before", undefined]])("changing a member's address in a group %s", async (_, creator) => {
+  state.people.push(person("member", "member@example.test", "Mora"), person("taken", "taken@example.test", "Teo"));
+  state.groups[1] = { ...state.groups[1], creator, people: [...state.groups[1].people, { id: "member", name: "Mora", accepted: "i" }] };
+  vi.mocked(getSession).mockImplementation(async () => ({ email: "old@example.test", state }));
+  const before = state;
+  const answers = [];
+  for (const email of ["taken@example.test", "free@example.test"]) {
+    const response = await link(request({ name: "Mora", originalEmail: "member@example.test", email }), at("own", "member"));
+    answers.push([response.status, (await response.json()).error]);
+  }
+  expect(answers).toEqual(creator ? [[403, "forbidden"], [403, "forbidden"]] : [[400, "duplicateEmail"], [200, undefined]]);
+  if (creator) expect(state).toBe(before);
+});

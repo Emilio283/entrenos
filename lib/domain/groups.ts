@@ -223,6 +223,8 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   if (current && email !== address) {
     const by = memberId(state, group, actor);
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
+    // Anyone can make these groups, so the answer must not depend on who has an account.
+    if (group.creator && address) throw new GroupError("forbidden", 403);
     checkEmailChange(state, group, current.id);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
     if (unused && canTakeName(state, unused, current))
