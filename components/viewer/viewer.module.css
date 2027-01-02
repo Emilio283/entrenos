@@ -35,10 +35,6 @@
   background: #0009;
 }
 
-.viewer button:focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 2px;
-}
 
 .row, .byline, .strip, .progress {
   display: flex;
@@ -114,7 +110,6 @@
   justify-content: flex-end;
 }
 
-.names a:focus-visible { outline-offset: -2px; }
 
 .column {
   isolation: isolate;
@@ -222,7 +217,6 @@ dialog.viewer .column { margin-inline: -12px; }
 .stage button:is(.prev, .next):focus-visible {
   opacity: 1;
   font-weight: 600;
-  outline-offset: -4px;
 }
 
 .error { color: var(--error); font-size: 14px; }
@@ -255,7 +249,7 @@ dialog.viewer .column { margin-inline: -12px; }
 }
 
 .strip button[aria-current], .strip button.add { width: 46px; height: 46px; }
-.strip button[aria-current=true] { outline: 2px solid var(--gold); }
+.strip button[aria-current=true]:not(:focus-visible) { outline: 2px solid var(--gold); }
 .strip button.add { border: 1px dashed var(--secondary-text); background: transparent; }
 .strip > button:not([aria-current], .add), form.strip > label { padding-inline: 8px; }
 .strip > button[type=submit] { background: var(--gold); color: var(--on-gold); }

@@ -92,9 +92,6 @@
   background: #ffb337;
 }
 
-.entry :focus-visible {
-  outline-color: light-dark(#10578d, #7cc4ff);
-}
 
 .entry-art { position: relative; height: 230px; }
 .entry-art img { object-fit: cover; }

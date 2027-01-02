@@ -30,7 +30,6 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .page a, .header a, .menu a { display: flex; align-items: center; text-decoration: none; color: inherit; }
 .page a[aria-label] { min-width: 44px; min-height: 44px; }
 .page button, .header button, .stack button { min-height: 44px; }
-:is(.page, .stack, .header, .menu) :focus-visible { outline: 2px solid #5f95d6; outline-offset: -2px; }
 :is(.page, .stack, .header, .menu) svg:global(.lucide) {
   width: 22px;
   height: 22px;

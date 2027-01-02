@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --focus-ring: 2px solid light-dark(#356bb0, #5f95d6);
   --touch: 80ms;
   --adjust: 160ms;
   --surface: 240ms;

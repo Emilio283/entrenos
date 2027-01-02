@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { share } from "@/lib/text/share";
 import { LanguageProvider } from "../language";
+import styles from "./list.module.css";
 import { List, matches, Search } from "./list";
 import { Empty, Feedback, Gone, Loading, Retry } from "./feedback";
 
@@ -28,6 +30,7 @@ it.each([20, 30, 37, 60])("previews four of %i people and gives search its own r
   const all = people(count, true);
   expect(all.match(/<b>/g)).toHaveLength(count);
   expect(all).toContain('type="search"');
+  expect(all).toContain(styles.scroll);
   expect(all).toContain("Ver selección · 2");
   expect(people(count, true, 0)).toMatch(/<button[^>]*disabled[^>]*>Ver selección · 0/);
 });
@@ -110,4 +113,35 @@ it("brings phone search to the top for results without moving desktop search", (
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("keeps expanded page results searchable without a scroll box", () => {
+  const names = Array.from({ length: 30 }, (_, i) => "Group " + i);
+  const html = render(<List page expanded names={names}>{names.map(name => <b key={name}>{name}</b>)}</List>);
+  expect(html).toContain('type="search"');
+  expect(html.match(/<b>/g)).toHaveLength(names.length);
+  expect(html).not.toContain(styles.scroll);
+});
+
+it("uses one theme-aware ring outside the control for fields and keyboard focus", () => {
+  const tokens = readFileSync(new URL("../../app/styles/tokens.css", import.meta.url), "utf8");
+  const base = readFileSync(new URL("../../app/styles/base.css", import.meta.url), "utf8");
+  expect(tokens).toContain("--focus-ring: 2px solid light-dark(#356bb0, #5f95d6)");
+  expect(base).toMatch(/:focus-visible, :is\(input, textarea, select\):focus\s*\{\s*outline: var\(--focus-ring\);\s*outline-offset: 2px;/);
+  for (const file of ["field", "controls", "close-dialog"]) {
+    const css = readFileSync(new URL("./" + file + ".module.css", import.meta.url), "utf8");
+    expect(css).not.toMatch(/outline(?:-offset)?:\s*-?\d/);
+  }
+});
+
+it.each([
+  ["es", "No pudimos cargar los grupos.", "Reintentar"],
+  ["en", "We couldn’t load the groups.", "Try again"],
+] as const)("names the groups that failed to load and keeps Retry quiet in %s", (language, message, retry) => {
+  const html = render(<LanguageProvider language={language} theme={null}>
+    <Retry quiet retry={vi.fn()} message={share[language].loadFailed} />
+  </LanguageProvider>);
+  expect(html).toContain(message);
+  expect(html).toContain('data-kind="quiet"');
+  expect(html).toContain(retry);
 });

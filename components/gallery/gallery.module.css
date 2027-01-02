@@ -63,7 +63,16 @@
   cursor: pointer;
   text-overflow: ellipsis;
 }
-.grid:not(:has(img[data-loading=true]:not([inert] *))) > [role=status] { display: none; }
+.area { position: relative; }
+.progress {
+  position: absolute;
+  top: 50dvh;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
 .album[data-dashboard=true] {
   margin-top: 6px;
   border-top: 1px solid var(--divider);
@@ -116,7 +125,7 @@
   cursor: pointer;
   font-size: 16px;
 }
-.picker:has(:focus-visible) { outline: 3px solid var(--primary-text); }
+.picker:has(:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; }
 .turns { margin-left: auto; flex: none; }
 .turns button { width: 44px; height: 44px; border-radius: 50%; color: inherit; }
 .turns button:disabled { opacity: .26; }
@@ -126,6 +135,26 @@
   .picker { font-size: 13px; gap: 1px; }
   .picker:first-of-type { font-size: 14px; }
   .turns { margin-right: -8px; }
+}
+.shortMonth { display: none; }
+@media (360px <= width <= 430px) {
+  .picker:first-of-type { flex-shrink: 0; }
+  .picker[data-years=true] { flex-basis: 88px; }
+  .picker[data-years=true] span:first-child { display: none; }
+  .picker .shortMonth { display: block; overflow: visible; text-overflow: clip; }
+}
+@media (width < 360px) {
+  .bar {
+    display: grid;
+    grid-template-columns: 164px minmax(0, 1fr);
+    grid-template-rows: repeat(2, 44px);
+    height: 88px;
+    row-gap: 0;
+  }
+  .album .bar :is(h1,h2) { border-right: 0; }
+  .turns { grid-area: 1 / 2; }
+  .picker { grid-row: 2; }
+  .picker:first-of-type span { overflow: visible; text-overflow: clip; }
 }
 .grid {
   position: relative;
@@ -247,10 +276,6 @@
 .stat .row { overflow-wrap: anywhere; }
 .stat i { display: block; background: var(--primary-text); height: 3px; margin: 4px 0 12px; }
 .year small { color: var(--secondary-text); font-size: 14px; }
-.screen :focus-visible, .album :focus-visible, .year :focus-visible {
-  outline: 3px solid var(--primary-text);
-  outline-offset: -3px;
-}
 :is(.screen,.album,.year) :is(a,button,select):hover { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
   .race :is(a,button):active, .today:active { transform: scale(.97); }

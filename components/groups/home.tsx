@@ -199,7 +199,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     }
     return <>{invites}{unanswered}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
-      <List names={choices.map(group => group.name)} expanded>{choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
+      <List page names={choices.map(group => group.name)} expanded>{choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>
           {(group.started || !group.photo) && pictures(group.photos, 2).slice(0, group.photo ? 1 : 2).map(picture =>
             <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}

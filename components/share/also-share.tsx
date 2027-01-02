@@ -106,7 +106,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     setFailed(false);
     setAttempt(value => value + 1);
   };
-  if (!data) return failed ? <Retry quiet retry={retry} /> : null;
+  if (!data) return failed ? <Retry quiet retry={retry} message={t.share.loadFailed} /> : null;
   if (stage && data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
@@ -116,7 +116,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const copy = t.share;
   return (
     <section className={styles.groups} aria-busy={busy} data-hold={busy} aria-label={copy.also}>
-      <List names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
+      <List page={!stage} names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
         const locked = shared && (active.length === 1 || !keepsAccess(required, new Set(active.filter(group => group !== id))));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
         const Icon = shared ? Minus : Plus;

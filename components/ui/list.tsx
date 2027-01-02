@@ -47,12 +47,13 @@ export function Search({ id, query, search }: {
   </div>;
 }
 
-export function List({ names, children, selected, preview = 4, className, expanded = false }: {
+export function List({ names, children, selected, preview = 4, className, page, expanded = false }: {
   names: (string | undefined)[];
   children: ReactNode[];
   selected?: boolean[];
   preview?: number;
   className?: string;
+  page?: boolean;
   expanded?: boolean;
 }) {
   const { t } = useText();
@@ -76,7 +77,7 @@ export function List({ names, children, selected, preview = 4, className, expand
       if (scroll.current) scroll.current.scrollTop = 0;
       search(value);
     }} />}
-    <div id={id} className={open ? s.scroll : undefined} ref={scroll}>
+    <div id={id} className={open && !page ? s.scroll : undefined} ref={scroll}>
       {open && !found.length ? <Empty>{t.ui.none}</Empty> :
         rows(open ? found.map(i => children[i]) : children.slice(0, preview))}
     </div>

@@ -140,6 +140,7 @@ export function LeavePage({ children, onClose }: { children: ReactNode; onClose?
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing ||
         document.querySelector("dialog[open]")) return;
+      event.preventDefault();
       if (onClose) guard.leave(onClose);
       else root.current?.querySelector<HTMLButtonElement>("[data-editor-back]")?.click();
     }

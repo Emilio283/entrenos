@@ -45,14 +45,20 @@ function changePhoto(group: string, person: string, body: Blob | null, headers?:
   });
 }
 
+export async function undoPhotoRemoval(run: Revert, button: { current: Pick<HTMLButtonElement, "focus"> | null }) {
+  await run();
+  button.current?.focus({ preventScroll: true });
+}
+
 function PhotoControl({ id, me, choose }: Control) {
   const { t } = useText();
+  const portrait = useRef<HTMLButtonElement>(null);
   const [revert, setRevert] = useState<{ run: Revert }>();
   const [open, show] = useState(false);
   const [busy, saving] = useState(false);
   return <>
     <div className={s.control}>
-      <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
+      <button ref={portrait} type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
         {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
         <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
       </button>
@@ -60,7 +66,7 @@ function PhotoControl({ id, me, choose }: Control) {
     </div>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
       {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run: async () => {
-        await run();
+        await undoPhotoRemoval(run, portrait);
         setRevert(undefined);
       } })} />}
     </Sheet>

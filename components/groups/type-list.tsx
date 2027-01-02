@@ -1,7 +1,6 @@
 "use client";
 
 import { List, matches, Search } from "../ui/list";
-import lists from "../ui/list.module.css";
 import { Empty, Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
@@ -112,7 +111,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
     {long && <Search id={id} query={query} search={search} />}
-    <div ref={list} id={id} className={long ? styles.sortList + " " + lists.scroll : styles.sortList}>
+    <div ref={list} id={id} className={styles.sortList}>
       {!found.length && <Empty>{labels.ui.none}</Empty>}
       {shown.render((type, i) => (!filtering || found.includes(i)) && <div className={styles.type}>
         <button data-press="" onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
@@ -131,7 +130,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     <span className="sr-only" role="status">{status}</span>
     <button data-press="" className={styles.add} onClick={() => edit(null)}><Plus aria-hidden />{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}
-    <List names={hidden.map(type => name(type.id))}>{hidden.map(type => <div className={styles.type} key={type.id}>
+    <List page expanded names={hidden.map(type => name(type.id))}>{hidden.map(type => <div className={styles.type} key={type.id}>
       <button data-press="" className={styles.unused} aria-label={t.restore(name(type.id))} onClick={() => run({ action: "restore", id: type.id })}>
         {picture(type)}<span>{name(type.id)}</span><Plus aria-hidden />
       </button>

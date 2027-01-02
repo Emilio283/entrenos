@@ -271,3 +271,17 @@ test("holds the refresh while the missing workout message is on screen", async (
   expect(html).toContain("data-draft=");
   expect(onBack).not.toHaveBeenCalled();
 });
+
+test("the last no saves when the server asked, and only returns to the form when asked after the photo", async () => {
+  const mine: Post = { ...post, mine: false, photos: [] };
+  const draft: Draft = { id: "new", type: "gym", people: ["Me"], once: false, photo: new Blob(["x"]) };
+  render("en", draft, [mine]).button("No, another one").onClick!();
+  expect(saveWorkout).not.toHaveBeenCalled();
+  vi.mocked(saveWorkout).mockRejectedValueOnce(new RequestError("same_day", ["w"])).mockResolvedValueOnce(mine);
+  const form = render("en", draft, [mine]);
+  form.picker.choose!("gym");
+  await vi.waitFor(() => expect(render("en", draft, [mine]).button("No, another one")).toBeDefined());
+  render("en", draft, [mine]).button("No, another one").onClick!();
+  await vi.waitFor(() => expect(saveWorkout).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(saveWorkout).mock.calls[1][1].confirmed).toContain("w");
+});
