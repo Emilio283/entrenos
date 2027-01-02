@@ -58,7 +58,7 @@
 .settings .row { font-weight: 400; }
 .settings .row:last-of-type svg:last-child { margin-left: auto; }
 .settings .page section > form { margin-top: 24px; }
-.settings .page section > form button { padding: 0; gap: 10px; }
+.settings .page section > form button { gap: 10px; padding: 0; background: transparent; }
 .settings summary {
   display: flex;
   align-items: center;
