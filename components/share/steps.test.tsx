@@ -1,3 +1,6 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { LeaveContext, useLeaveGuard } from "@/components/ui/leave";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { useSteps, savedChanges } from "./steps";
@@ -164,4 +167,80 @@ it("ignores a repeated tap in the WhatsApp trigger area but allows keyboard and 
   expect(repeatTap(tap, { ...tap, clientX: 190 })).toBe(false);
   expect(repeatTap(tap, { ...tap, timeStamp: 650 })).toBe(false);
   expect(repeatTap(tap, { ...tap, detail: 0 })).toBe(false);
+});
+
+it.each(["stay", "back", "discard", "unchanged"])("returns from the message exit question via %s", async choice => {
+  const doc = new EventTarget();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", { document: doc, HTMLIFrameElement: class {}, location: new URL("https://example.test") });
+  class Field {
+    selectionStart = 2;
+    selectionEnd = 5;
+    selectionDirection = "backward";
+    setSelectionRange = vi.fn();
+    focus = vi.fn();
+  }
+  vi.stubGlobal("HTMLInputElement", class {});
+  vi.stubGlobal("HTMLTextAreaElement", Field);
+  const field = new Field();
+  const fetch = vi.fn(async () => Response.json([group, { ...group, id: "b" }]));
+  vi.stubGlobal("fetch", fetch);
+  const host = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: doc });
+  const root = createRoot(host as unknown as HTMLElement);
+  const post = { id: "w", createdAt: "", date: "", type: "gym", photos: [], notes: [], people: [], mine: true };
+  const scroll = { scrollTop: 0, scrollTo() { this.scrollTop = 0; } };
+  const shell = { dataset: { leave: undefined }, querySelector: () => scroll };
+  const panel = { current: {
+    querySelector: (selector: string) => selector === "[data-leave]" ? shell.dataset.leave && shell :
+      selector.startsWith("textarea") ? field : null,
+    querySelectorAll: () => [scroll],
+  } as unknown as HTMLElement };
+  let guard!: ReturnType<typeof useLeaveGuard>;
+  let view!: ReturnType<typeof WhatsApp>;
+  function Message() {
+    view = WhatsApp({ post, source: undefined, children: null });
+    view.props.ref.current = shell;
+    shell.dataset.leave = view.props["data-leave"];
+    view.props.children[0].props.ref.current = { dataset: {}, style: { removeProperty: vi.fn() } };
+    return null;
+  }
+  function Page() {
+    guard = useLeaveGuard(panel);
+    return <LeaveContext value={guard.leave}><Message /></LeaveContext>;
+  }
+  const track = () => view.props.children[0].props;
+  const composer = () => track().children[1].props.children;
+  const bubble = () => composer()[2].props.children.props;
+  const exit = vi.fn();
+  try {
+    await act(async () => root.render(<Page />));
+    await act(async () => track().children[0].props.children[1].props.onClick({ detail: 0 }));
+    act(() => composer()[1].props.choose("b"));
+    if (choice !== "unchanged") act(() => bubble().update({ sentence: "Changed" }));
+    scroll.scrollTop = 72;
+    act(() => composer()[0].props.back());
+    expect(track()["data-open"]).toBe(false);
+    scroll.scrollTop = field.selectionStart = 0;
+    act(() => guard.leave(exit));
+    if (choice === "unchanged") expect(guard.prompt).toBeFalsy();
+    else {
+      expect(guard.prompt?.props.sample).toBe("Changed");
+      act(() => choice === "back" ? guard.leave(exit) : guard.prompt!.props[choice]());
+    }
+    const resume = choice === "stay" || choice === "back";
+    expect(exit).toHaveBeenCalledTimes(resume ? 0 : 1);
+    expect(track()["data-open"]).toBe(resume);
+    if (resume) {
+      expect(composer()[1].props.selected).toBe("b");
+      expect(bubble().draft.sentence).toBe("Changed");
+      expect(scroll.scrollTop).toBe(72);
+      expect(field.setSelectionRange).toHaveBeenCalledWith(2, 5, "backward");
+      expect(field.focus).toHaveBeenCalledWith({ preventScroll: true });
+    }
+    expect(fetch).toHaveBeenCalledOnce();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });

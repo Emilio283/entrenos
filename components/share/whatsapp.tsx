@@ -52,7 +52,7 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   const { open } = steps;
   const [expanded, expand] = useState(false);
   const leave = useLeave();
-  const back = () => leave(expanded ? () => expand(false) : steps.back, true);
+  const back = () => expanded ? leave(() => expand(false), true) : leave(steps.back, steps.enter);
   const shell = useRef<HTMLDivElement>(null);
   useKeyboard(shell, open);
   const track = useRef<HTMLDivElement>(null);
