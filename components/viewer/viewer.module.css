@@ -313,9 +313,7 @@ dialog.viewer .column { margin-inline: -12px; }
 
 [data-keyboard] .column:has([data-list] input:focus) + .footer { display: none; }
 
-@media (width < 480px) {
-  .byline:has(> [data-two-line]) > span[aria-hidden] > b { display: none; }
-}
+.byline > span[aria-hidden] > b { display: none; }
 
 @media (width >= 480px) {
   .byline > [data-two-line] { display: flex; align-items: center; gap: 12px; }
