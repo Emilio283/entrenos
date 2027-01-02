@@ -8,7 +8,7 @@ import { POST } from "./api/groups/route";
 import Page from "./page";
 
 vi.mock("@/lib/session", () => ({
-  getSession: async () => ({ email: "creator@example.test" }),
+  getSession: async () => ({ state: await readState(), email: "creator@example.test" }),
   identity: async () => ({ email: "creator@example.test" }),
 }));
 vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));

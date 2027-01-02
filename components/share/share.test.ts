@@ -67,7 +67,7 @@ it("formats four or twelve members and limits the optional line", () => {
 });
 
 
-vi.mock("@/lib/session", () => ({ getSession: async () => ({ email: "0@example.invalid" }) }));
+vi.mock("@/lib/session", () => ({ getSession: async () => ({ state: await readState(), email: "0@example.invalid" }) }));
 vi.mock("@/lib/state", () => ({ readState: vi.fn(), updateState: vi.fn() }));
 
 it("applies concurrent requests to the latest state and checks membership again", async () => {
