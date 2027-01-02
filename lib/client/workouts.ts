@@ -35,14 +35,18 @@ type Api = {
   openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
 };
 
+export async function requestError(response: Response) {
+  if (response.status >= 500) return new RequestError("failed");
+  const data = await response.json().catch(() => null);
+  const fallback = response.status === 413 ? "too_large" : response.status === 401 ? "signed_out" : "refused";
+  return new RequestError(data?.error ?? fallback, data?.matches);
+}
+
 async function request(url: string, method: string, body?: FormData, author?: string) {
   const response = await fetch(url, { method, body, ...(author && { headers: { "X-Author": author } }) }).catch(() => {
     throw new RequestError("network");
   });
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new RequestError(data?.error ?? (response.status === 413 ? "too_large" : "failed"), data?.matches);
-  }
+  if (!response.ok) throw await requestError(response);
   return response;
 }
 

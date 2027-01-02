@@ -10,6 +10,7 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 }
 .home svg { flex: none; }
 .home :global(.lucide) { width: 21px; height: 21px; stroke-width: 1.75; }
+.home :global(.lucide-bell) { stroke-width: 1.8; color: var(--primary-text); }
 .home [data-kind=primary] > :global(.lucide) { width: 19px; height: 19px; }
 .home a { color: inherit; text-decoration: none; }
 .home small { display: block; font-size: 14px; color: var(--secondary-text); }
@@ -78,7 +79,7 @@ html:has(.home), body:has(.home) { background: var(--paper); }
   text-overflow: ellipsis;
 }
 .shot:not([data-slot="0"]) > span { opacity: 0; }
-.count { position: absolute; z-index: 4; top: 69.2%; right: 20.1%; font-size: 14cqw; pointer-events: none; }
+.count { position: absolute; z-index: 4; top: 66.55%; right: 20.1%; font-size: 14cqw; pointer-events: none; }
 .home .caption { margin-top: 9px; text-align: center; font-size: 13px; }
 
 .copy { margin-top: 26px; text-align: center; }

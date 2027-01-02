@@ -3,14 +3,14 @@
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
-import { crop, drawCrop } from "./crop";
+import { canSaveCrop, crop, decodeCrop, drawCrop } from "./crop";
 import s from "./photo.module.css";
 
 type Subject = { id: string; name: string; photo: string | null };
@@ -60,36 +60,35 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   const library = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [file, pick] = useState<File>();
-  const [image, load] = useState<HTMLImageElement>();
+  const [preview, load] = useState<{ image: HTMLImageElement; file?: File }>();
+  const image = preview?.image;
+  const ready = canSaveCrop(image, file, preview?.file);
   const [error, report] = useState("");
   const [zoom, scale] = useState(1);
   const [offset, move] = useState({ x:0, y:0 });
   const drag = useRef<{x:number; y:number} | null>(null);
 
+  const source = file ?? (choose && me.photo?.startsWith("https:") ? null : me.photo);
   useEffect(() => {
+    if (!source) return;
     let active = true;
-    const url = file ? URL.createObjectURL(file) : undefined;
-    const src = url ?? (choose && me.photo?.startsWith("https:") ? null : me.photo);
-    if (!src) return;
-    const photo = new window.Image();
-    photo.src = src;
-    photo.decode().then(() => {
-      if (active) load(photo);
+    decodeCrop(source).then(image => {
+      if (!active) return;
+      load({ image, file });
+      scale(1);
+      move({ x:0, y:0 });
     }).catch(() => active && report(t.gallery.invalid));
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [file, me.photo, choose, t]);
+    return () => { active = false; };
+  }, [source, file, t.gallery.invalid]);
 
   const frame = image && crop(image.width,image.height,zoom,offset.x,offset.y);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (image && frame && context) drawCrop(context, image, frame);
   }, [image, frame]);
 
   function pan(x: number, y: number) {
-    if (!image || !frame || busy) return;
+    if (!ready || !image || !frame || busy) return;
     move({ x: (image.width-frame.size)/2-frame.left+x*frame.size,
       y: (image.height-frame.size)/2-frame.top+y*frame.size });
   }
@@ -98,15 +97,12 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
     const next = input.files?.[0];
     if (!next) return;
     input.value = "";
-    if (next.size > 10 * 1024 * 1024) return report(t.camera.large);
-    load(undefined);
     pick(next);
     report("");
-    scale(1);
-    move({ x:0, y:0 });
   }
 
   async function save(remove = false) {
+    if (!remove && !ready) return;
     saving(true);
     try {
       const body = remove ? null : await new Promise<Blob | null>(resolve =>
@@ -132,7 +128,7 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   return <div className={s.editor}>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
-      <Button disabled={!image || busy} onClick={() => save()}>{t.save}</Button>
+      <Button disabled={!ready || busy} onClick={() => save()}>{t.save}</Button>
     </div>
     <div className={s.square}>
       <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
@@ -157,7 +153,7 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
     <div>
       <IconButton label={t.gallery.take} icon={Camera} disabled={busy} onClick={() => camera.current?.click()} />
       <input hidden type="file" accept="image/*" capture="user" ref={camera} onChange={e => select(e.target)} />
-      <input type="range" aria-label={t.gallery.zoom} disabled={!image || busy} min={1} max={5} step={.01}
+      <input type="range" aria-label={t.gallery.zoom} disabled={!ready || busy} min={1} max={5} step={.01}
         value={zoom} onChange={e => scale(e.target.valueAsNumber)} />
       <input hidden type="file" accept="image/*" ref={library} onChange={e => select(e.target)} />
       <IconButton label={t.gallery.pick} icon={ImagePlus} disabled={busy} onClick={() => library.current?.click()} />

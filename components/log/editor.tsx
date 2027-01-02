@@ -94,7 +94,11 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
       } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
         refresh();
-      } else setError(failure(err, image));
+      } else {
+        if (err instanceof RequestError && err.code === "type_removed")
+          update({ ...draft, type: post?.type ?? "otro" });
+        setError(failure(err, image));
+      }
     } finally {
       setBusy(false);
     }
