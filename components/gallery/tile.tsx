@@ -44,8 +44,8 @@ export function Tile({ post, fresh, person, day, profile, desktop, onOpen }: Pro
       <span className={s.cover} aria-hidden={profile || undefined} data-gallery-post={post.id}>
         <Thumbnail gallery post={post} photo={photo} fresh={!!photo && freshPhoto(fresh, photo)} />
       </span>
-      {!link && <span className={s.caption}>{caption}</span>}
+      {!link && <span data-caption="" className={s.caption}>{caption}</span>}
     </button>
-    {link && <ProfileLink className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>}
+    {link && <ProfileLink data-caption="" className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>}
   </div>;
 }
