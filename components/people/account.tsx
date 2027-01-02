@@ -4,6 +4,7 @@ import { ChevronRight, Ellipsis } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
@@ -29,6 +30,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const { id, me } = useGroup();
   const profileName = originalName ?? me.name;
   const [status, setStatus] = useState("");
+  const refresh = useRefresh();
   const router = useRouter();
   const { busy, start, failed, fail, save } = usePreferences(undefined, language);
   const { open, show } = useProfileSettings();
@@ -79,7 +81,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
         const result = await fetch("/api/people/photos?" + new URLSearchParams({ group: id, person: me.id }),
           { method: "DELETE" });
         if (!result.ok) throw new Error();
-        router.refresh();
+        await refresh();
       } catch { fail(true); }
     });
   }

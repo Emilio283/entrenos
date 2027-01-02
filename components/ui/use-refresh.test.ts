@@ -1,8 +1,16 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { refreshIfReachable } from "./use-refresh";
 
 vi.mock("next/navigation", () => ({ useRouter: vi.fn() }));
-afterEach(() => vi.unstubAllGlobals());
+const querySelector = vi.fn();
+beforeEach(() => {
+  querySelector.mockReturnValue(null);
+  vi.stubGlobal("document", { querySelector });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("refreshes once the server answers", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
@@ -16,4 +24,34 @@ it("keeps the page as it is without an answer", async () => {
   const refresh = vi.fn();
   await refreshIfReachable(refresh);
   expect(refresh).not.toHaveBeenCalled();
+});
+
+it.each([401, 403, 500])("requires a successful bell response (%i)", async status => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status }));
+  vi.stubGlobal("fetch", fetch);
+  const refresh = vi.fn();
+  await refreshIfReachable(refresh);
+  expect(fetch).toHaveBeenCalledWith("/api/me/bell", expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) }));
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it("leaves unsaved work alone when it refreshes by itself, also work begun while it asked", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  const refresh = vi.fn();
+  const pending = refreshIfReachable(refresh, { keepDraft: true });
+  await Promise.resolve();
+  querySelector.mockReturnValue({});
+  await vi.runAllTimersAsync();
+  await pending;
+  expect(querySelector).toHaveBeenCalledWith("[data-draft]");
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it("shows the result of an action while another workout waits unsaved", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  querySelector.mockReturnValue({});
+  const refresh = vi.fn();
+  await refreshIfReachable(refresh);
+  expect(refresh).toHaveBeenCalledOnce();
 });
