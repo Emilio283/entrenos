@@ -1,6 +1,7 @@
+import { Switch } from "@/components/ui/switch";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
-import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
+import { Image as PhotoIcon, Plus, X } from "lucide-react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,8 +17,9 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ input, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   input: RefObject<HTMLInputElement | null>;
+  saving: boolean;
   draft: Draft;
   update: (draft: Draft) => void;
   removing?: string;
@@ -41,7 +43,7 @@ export function Picker({ input, draft, update, removing, cancel, toggle, choose,
   const person = others.find(p => p.id === removing);
   return <>
     <div className={s.preview}>
-      <button className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
+      <button data-press="" className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
         onClick={() => selectedPhoto ? setZoom(true) : input.current?.click()}>
         <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)} contain={!!(photo || draft.photo)}/>
         {editing ? <PhotoIcon size={22} strokeWidth={1.75} aria-hidden/>
@@ -67,10 +69,9 @@ export function Picker({ input, draft, update, removing, cancel, toggle, choose,
       <b>{t.camera.people}</b>
       {others.map(person => {
         const selected = people.includes(person.id);
-        return <button key={person.id} aria-label={person.name} aria-pressed={selected}
+        return <button data-press="" key={person.id} aria-label={person.name} aria-pressed={selected}
           onClick={() => toggle(person.id)}>
           <Avatar person={person} size={34}/>
-          {selected && !selectedPhoto && <Check size={22} strokeWidth={1.75} aria-hidden/>}
         </button>;
       })}
     </div>}
@@ -79,10 +80,10 @@ export function Picker({ input, draft, update, removing, cancel, toggle, choose,
       if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
     }}>
       {pickerTypes(options, original).map(type =>
-        <button key={type} onClick={() => choose(type)}
+        <button data-press="" aria-busy={saving && type === draft.type} key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
           <Image unoptimized src={pictureOf(type)} alt="" width={selectedPhoto ? 34 : 32} height={selectedPhoto ? 34 : 32}/>
-          {nameOf(type)}
+          <span>{saving && type === draft.type ? t.camera.saving : nameOf(type)}</span>
         </button>)}
     </div>
   </>;
@@ -93,10 +94,8 @@ export function Once({ draft, update, locked }: {
 }) {
   const { t: { camera: c } } = useText();
   return <>
-    <label className={s.once}>{c.once}
-      <input type="checkbox" role="switch" checked={draft.once} disabled={locked}
-        onChange={() => update({ ...draft, once: !draft.once })}/>
-    </label>
+    <Switch label={c.once} checked={draft.once} disabled={locked}
+      onChange={once => update({ ...draft, once })}/>
     {locked && <small>{c.locked}</small>}
   </>;
 }

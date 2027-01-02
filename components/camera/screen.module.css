@@ -8,6 +8,14 @@
   background: var(--paper);
   color: var(--primary-text);
 }
+.form { padding: 0; }
+.receipt[data-leaving] {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  animation: leave var(--surface) var(--arrive) forwards;
+}
+@keyframes leave { to { transform: translateX(100%); } }
 .screen {
   position: relative;
   isolation: isolate;
@@ -78,7 +86,7 @@
 .scene::before { content: ""; position: absolute; inset: 0; background: var(--on-gold); }
 .scene video, .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scene canvas { pointer-events: none; }
-.scene canvas[data-fading] { animation: fade 240ms ease forwards; }
+.scene canvas[data-fading] { animation: fade var(--surface) var(--arrive) forwards; }
 @keyframes fade { to { opacity: 0; } }
 :where(.screen > :not(.lens), .lens > :not(.scene)) { z-index: 1; }
 .scene::after {
@@ -114,7 +122,6 @@
   color: var(--primary-text);
   background: var(--paper);
 }
-.lens .enable:active { transform: scale(.97); }
 .lens p { grid-area: view; place-self: center; max-width: 65%; text-align: center; color: white; }
 .corners {
   grid-area: view;
@@ -153,15 +160,16 @@
 .controls .round svg {
   translate: none;
   transform: rotate(var(--rotation, 0deg));
-  transition: transform 280ms cubic-bezier(.2,.8,.2,1);
+  transition: transform var(--hinge) var(--arrive);
 }
 @media (hover: hover) and (pointer: fine) {
   .controls .round:enabled:hover { background: light-dark(var(--wash), #ffffff38); }
 }
 .none:disabled, .controls button:disabled { opacity: .5; cursor: default; }
-.controls [aria-disabled=true] { cursor: default; }
+.controls button[aria-disabled=true]:enabled { opacity: 1; cursor: default; }
 .controls button:focus-visible, .none:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .shutter {
+  --hover-wash: light-dark(var(--wash), var(--primary-text));
   box-sizing: border-box;
   width: 76px;
   height: 76px;
@@ -170,9 +178,6 @@
   background: light-dark(var(--wash), var(--primary-text));
   box-shadow: inset 0 0 0 4px var(--paper);
   cursor: pointer;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .controls button:enabled:not([aria-disabled=true]):active, .none:enabled:active { transform: scale(.95); }
 }
 @media (prefers-reduced-motion: reduce) {
   .controls .round svg { transition: none; }
