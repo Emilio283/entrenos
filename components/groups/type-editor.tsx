@@ -20,7 +20,6 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
 }) {
   const { t: { groups: t, camera: copy } } = useText();
   const [name, setName] = useState(type?.name ?? "");
-  const [attempt] = useState(() => crypto.randomUUID());
   const [sources, setSources] = useState(false);
   const [image, setImage] = useState<{ url: string; file: Blob }>();
   const [reading, setReading] = useState(false);
@@ -51,7 +50,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      run({ action: "save", attempt, id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
         name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
