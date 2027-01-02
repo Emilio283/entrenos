@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Mail, Users } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
 import { Bell, InvitationShortcut, useInvitations } from "../bell/bell";
@@ -16,6 +16,7 @@ import { useOverlayBack } from "../ui/track-back";
 import { CreateGroup } from "./editor";
 import { Hero, pictures, Shown, type Shot } from "./hero";
 import controls from "../ui/controls.module.css";
+import { peopleHref } from "./panel";
 import styles from "./home.module.css";
 
 export type Choice = {
@@ -85,7 +86,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     if (!busy) go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
   useOverlayBack(back, panel !== undefined);
-  useEffect(() => () => { delete document.documentElement.dataset.toGroups; }, []);
 
   async function join(group: Unlinked, name: string, candidate?: Candidate) {
     setBusy(true);
@@ -191,14 +191,16 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     }
     return <section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
-      {choices.map(group => <Link key={group.id} data-press="" className={styles.entry} href={"/g/" + group.id}>
+      {choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>{pictures(group.photos, 2).map(picture =>
           <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}</span>
         <span className={styles.name}><strong>{group.name}</strong>
           <small>{group.news ? t.groups.news(group.news, locale) : copy.upToDate}</small></span>
         <FlipNumber value={group.count} tiles pad />
-        <ChevronRight aria-hidden />
-      </Link>)}
+      </Link>
+      <Link data-press="" className={styles.people} href={peopleHref(group.id)} aria-label={t.groups.people + " · " + group.name}>
+        <Users aria-hidden />
+      </Link></div>)}
       {extra}{create}
     </section>;
   }
@@ -211,7 +213,9 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   }).sort((a, b) => b.last - a.last);
   const open = step();
   const camera = !desktop && !open && choices[0];
-  return <main className={styles.home} data-linked-invitation={invitation && true}>
+  return <main className={styles.home} data-linked-invitation={invitation && true} onAnimationEnd={event => {
+    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
+  }}>
     <header>
       <Link href={camera ? "/g/" + encodeURIComponent(camera.id) : "/?groups=1"} aria-label={t.brand} className={styles.brand} onNavigate={event => {
         if (!open) return;

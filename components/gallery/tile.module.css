@@ -8,6 +8,7 @@
   color: white;
 }
 .tile button, .profile button {
+  --hover-wash: transparent;
   display: block;
   width: 100%;
   height: 100%;

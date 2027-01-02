@@ -36,12 +36,12 @@ export function Tile({ post, fresh, person, day, profile, desktop, onOpen }: Pro
   const caption = <><span>{profile ? type : author?.name}</span>{status}</>;
 
   return <div className={profile ? s.profile : s.tile}>
-    <button type="button" onClick={event => {
+    <button type="button" data-press="" onClick={event => {
       event.currentTarget.focus({ preventScroll: true });
       onOpen(photo?.id);
     }}
       aria-label={[type, day, ...names, profile ? summary : label].filter(Boolean).join(", ")}>
-      <span className={s.cover} aria-hidden={profile || undefined}>
+      <span className={s.cover} aria-hidden={profile || undefined} data-gallery-post={post.id}>
         <Thumbnail post={post} photo={photo} fresh={!!photo && freshPhoto(fresh, photo)} />
       </span>
       {!link && <span className={s.caption}>{caption}</span>}

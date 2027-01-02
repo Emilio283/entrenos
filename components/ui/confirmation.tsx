@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
+import { useSheetClosing } from "./sheet";
 import { Button } from "./button";
 import { submitOnce, useDisclosure } from "./disclosure";
 import styles from "./confirmation.module.css";
@@ -27,13 +28,14 @@ export function Confirmation(props: ConfirmationProps) {
   const panel = useRef<HTMLDivElement>(null);
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
+  const closing = useSheetClosing();
   const busy = pending || !!props.busyLabel;
 
   function cancel() {
     if (lock.current || busy) return false;
     props.onCancel();
   }
-  useDisclosure(true, panel, props.returnFocus, cancel);
+  useDisclosure(!closing, panel, props.returnFocus, cancel);
 
   useLayoutEffect(() => {
     const node = panel.current!;
@@ -43,7 +45,7 @@ export function Confirmation(props: ConfirmationProps) {
   }, []);
 
   async function commit() {
-    if (busy || props.disabled || lock.current) return;
+    if (closing || busy || props.disabled || lock.current) return;
     setPending(true);
     setFailed(false);
     setFailed(!await submitOnce(lock, props.onConfirm));
