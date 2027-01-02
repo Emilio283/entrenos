@@ -20,7 +20,7 @@ const post: Post = {
 };
 
 function tile(item: Post, person?: string, profile = false) {
-  return render(<Tile post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
+  return render(<Tile desktop post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
 }
 
 it("uses the selected participant's cover without requesting view-once images", () => {
@@ -37,7 +37,8 @@ it("keeps the profile caption in the same action and shows the type picture with
   expect(empty).toContain('src="/tipos/gym.jpg"');
   expect(empty).toContain('aria-label="Gym"');
   expect(empty).not.toContain("undefined");
-  expect(empty).toContain("Gym · 24");
+  expect(empty).toContain(">Gym</span>");
+  expect(empty).not.toContain("<time");
   expect(empty).not.toContain("href=");
 });
 
@@ -49,7 +50,7 @@ it("shows former members without a broken profile link", () => {
 
 it("carries the gallery month and return filters into the profile", () => {
   const html = render(<ProfileQuery value="month=2026-11&gallery=2026-11&person=b">
-    <Tile post={post} person="b" day="24" onOpen={() => {}} />
+    <Tile desktop post={post} person="b" day="24" onOpen={() => {}} />
   </ProfileQuery>);
   expect(html).toContain("/g/club/personas/b?month=2026-11&amp;gallery=2026-11&amp;person=b");
 });
@@ -65,7 +66,7 @@ it("marks only the unread participant and keeps seen states outside the picture"
   const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
   expect(viewed).toContain('data-fresh="false"');
   expect(viewed).toContain("lucide-eye-closed");
-  expect(viewed).toMatch(/>Sam<\/span>.*>24<\/time>.*>Already viewed<\/span>/);
+  expect(viewed).toMatch(/>Sam<\/span>.*>Already viewed<\/span>/);
   expect(cover("a")).not.toContain("lucide-eye");
   const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
   expect(own).toContain(">K</text>");
@@ -79,7 +80,7 @@ it.each([
 ] as const)("keeps the gallery status short and names all viewers in %s", (language, one, many, full) => {
   const renderOwn = (seenBy: string[]) => render(
     <LanguageProvider language={language} theme={null}>
-      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} profile day="24" onOpen={() => {}} />
+      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} day="24" onOpen={() => {}} />
     </LanguageProvider>
   );
   expect(renderOwn(["b"])).toContain(`>${one}</span>`);
@@ -107,4 +108,21 @@ it("defers gallery images including portraits on closed tiles", () => {
   expect(closed).toContain('loading="lazy"');
   expect(closed).toContain("/api/people/photos/lee");
   expect(closed).not.toContain("/api/photos/private");
+});
+
+it("uses a count instead of names on profile tiles", () => {
+  const html = tile({ ...post, photos: [{ ...photo, by: "a", seenBy: ["b"] }] }, "a", true);
+  expect(html).toContain('aria-label="Gym, 24, Seen by 1"');
+  expect(html).toContain(">Seen by 1</span>");
+  expect(html).not.toContain(">Seen by Sam</span>");
+  expect(html).not.toContain("/api/photos/private");
+});
+
+it("includes the name inside the only photo button on phones and keeps the desktop profile link", () => {
+  const phone = render(<Tile post={post} person="b" day="24" onOpen={() => {}} />);
+  expect(phone.match(/<button/g)).toHaveLength(1);
+  expect(phone).toMatch(/<button[^>]*>.*>Sam<\/span>.*<\/button>/);
+  expect(phone).not.toContain("href=");
+  expect(phone).not.toContain("/api/photos/private");
+  expect(tile(post, "b")).toMatch(/<\/button><a [^>]*href="\/g\/club\/personas\/b[^"]*">.*>Sam<\/span>/);
 });

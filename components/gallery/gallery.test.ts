@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { album, albumMonths, latestMonth, leaders, nextPage, page, standings, tileDate, workoutYears } from "@/lib/domain/gallery";
+import { album, albumMonths, latestMonth, leaders, standings, workoutYears } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 
 const members = ["a","b","c"].map(id => ({ id, name: id, photo: null, joined: true }));
@@ -13,13 +13,6 @@ it("includes tagged people and separates months across years", () => {
   expect(album(posts,"2027-01","b")).toEqual([posts[0]]);
   expect(album(posts,"2027-01")).toEqual(posts.slice(0,2));
   expect(album(posts,"2027-02")).toEqual([]);
-});
-
-it("extends a single ordered prefix across partial pages", () => {
-  const list = Array.from({length: 51}, (_,i) => ({...posts[0], id:String(i)}));
-  expect(page(list,1)).toEqual(list.slice(0,24));
-  expect(page(list,2)).toEqual(list.slice(0,48));
-  expect(page(list,3)).toEqual(list);
 });
 
 it("ranks the year by type, counting shared participation and ties", () => {
@@ -87,25 +80,11 @@ it("keeps zero rows in the group but counts only the selected member in profile 
   expect(totals.every(row => row.count === 0)).toBe(true);
 });
 
-it("adds years to all-month captions only when years differ", () => {
-  const date = tileDate(posts, "en-US", true);
-  expect(date.format(new Date(posts[0].date))).toBe("Jan 3, 2027");
-  expect(date.format(new Date(posts[2].date))).toBe("Jan 1, 2026");
-  expect(tileDate(posts.slice(0,2), "en-US", true).format(new Date(posts[0].date))).toBe("Jan 3");
-  expect(tileDate(posts, "en-US", false).format(new Date(posts[0].date))).toBe("3");
-});
-
 it("replaces fifth place when I am sixth", () => {
   const group = Array.from({length: 6}, (_, i) => ({ ...members[0], id: String(i) }));
   const { rows } = standings(group, [], "2027", groupTypes);
   expect(leaders(rows, "5")).toEqual([...rows.slice(0, 4), rows[5]]);
   expect(leaders(rows, "0")).toHaveLength(5);
-});
-
-it("focuses the first new tile only after a manual request and pauses while More has focus", () => {
-  expect(nextPage(1, 24, "manual")).toEqual({ pages: 2, focus: 24 });
-  expect(nextPage(1, 24, "automatic")).toEqual({ pages: 2, focus: -1 });
-  expect(nextPage(1, 24, "focused")).toBeUndefined();
 });
 
 it("includes a new month across time zones and extends back to the oldest workout", () => {
@@ -117,12 +96,4 @@ it("includes a new month across time zones and extends back to the oldest workou
   expect(albumMonths([], "2027-01-01")).toEqual(["2027-01"]);
   expect(albumMonths(history.slice(0,1), "2027-02-01")).toEqual(["2027-02","2027-01"]);
   expect(albumMonths(history.slice(0,1), "2026-12-31")).toEqual(["2027-01","2026-12"]);
-});
-
-it("starts the desktop album with two whole rows and extends it without skipping the last partial row", () => {
-  const list = Array.from({ length: 31 }, (_, i) => ({ ...posts[0], id: String(i) }));
-  expect(page(list, 1, 9)).toEqual(list.slice(0,18));
-  expect(page(list, 2, 9)).toEqual(list.slice(0,27));
-  expect(page(list, 3, 9)).toEqual(list);
-  expect(page(list, 1, 10)).toEqual(list.slice(0,20));
 });
