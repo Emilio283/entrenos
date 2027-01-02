@@ -3,7 +3,7 @@
 import { Feedback, Retry } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -17,7 +17,7 @@ import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
-type Props = { post: Post; full?: boolean; threads?: Threads; target?: string; onComments?: () => void };
+type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -25,11 +25,11 @@ export function Responses(props: Props) {
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
 }
 
-function Controls({ post, full, threads, target, onComments }: Props) {
+function Controls({ post, full, column, threads, target, onComments }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
-  const [panel, setPanel] = useState<"comments" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
+  const [panel, setPanel] = useState<"comments" | "closing" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
   const [question, ask] = useState<string>();
   const [pulse, setPulse] = useState<{ kind: Kind; drop: boolean }>();
   const root = useRef<HTMLDivElement>(null);
@@ -37,6 +37,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const totalButton = useRef<HTMLButtonElement>(null);
   const names = useId();
   const open = panel === "comments";
+  const show = useCallback((next: boolean) => setPanel(next ? "comments" : undefined), []);
   const thread = useThread(post, !!full || open, threads);
   const { data, write, failed, key, denied, forget } = thread;
   const [held, hold] = useState(false);
@@ -50,7 +51,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
   const canComment = showing || !!full && unlocked;
-  const sendFailed = failed === "comment" && !!data && canComment;
+  const sendError = data && canComment && (failed === "comment" || failed === "offline")
+    ? failed === "offline" ? copy.offline : t.saveFailed
+    : undefined;
   const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
   if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
@@ -68,6 +71,12 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const total = number.format(reactions.length);
   useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
 
+  function toggleComments() {
+    if (!unlocked) return onComments?.();
+    if (showing && column) setPanel("closing");
+    else show(!showing);
+  }
+
   function react(kind: Kind) {
     const drop = mine === kind;
     setPulse({ kind, drop });
@@ -78,7 +87,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && !sendFailed && (failed !== "delete" || !data) && (failed === "read" || !data
+    {failed && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
       ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
@@ -95,7 +104,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       </button>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
         aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
-        onClick={() => unlocked ? setPanel(showing ? undefined : "comments") : onComments?.()}>
+        onClick={toggleComments}>
         {full && showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
@@ -110,8 +119,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         </div>;
       })}</List>
     </div>
-    {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
-      full={full} sendFailed={sendFailed} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
+    {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
+      open={panel === "closing" ? "closing" : showing}
+      full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}>
       {full && denied && !denied.comment && <Denied {...denied} />}
       {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}

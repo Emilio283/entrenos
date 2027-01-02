@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
 import { LanguageProvider } from "@/components/language";
-import { Comments, Denied, keepField, revealDeleteError } from "./comments";
+import { Comments, Denied, commentOffset, glide, keepField, measureSendError, revealDeleteError, scrollToComment } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -34,6 +34,7 @@ test("the first frame reserves the full response slot and keeps private posts lo
       }} />
     </GroupProvider>
   );
+  expect(render(false)).toContain('data-thread=""');
   expect(render(false)).toMatch(/<div\b[^>]*aria-label=/);
   expect(render(true)).not.toMatch(/<div\b[^>]*aria-label=/);
   expect(render(false)).toContain("<input");
@@ -64,6 +65,7 @@ test("comments expand in the feed and only the viewer includes the five reaction
   expect(inline).toContain('aria-expanded="true"');
   expect(inline).toContain("<form");
   expect(inline).not.toContain("<dialog");
+  expect(inline).not.toContain("data-thread");
   expect(inline).not.toContain('data-kind="choice"');
   expect(render(true).match(/data-kind="choice"/g)).toHaveLength(5);
 });
@@ -267,18 +269,24 @@ test.each([true, false])("pressing in the list keeps the field's focus only for 
   expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });
 
-test("failed sends appear once directly above the comment field", () => {
+test.each([
+  ["en", "comment", "Couldn’t save. Check your connection and try again."],
+  ["en", "offline", "You’re offline. Try again."],
+  ["es", "offline", "Sin conexión. Probá de nuevo."],
+] as const)("failed sends appear once directly above the comment field (%s, %s)", (language, failed, message) => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
   const read = vi.spyOn(threads, "useThread").mockReturnValue({
-    key: "p", data: { count: 0, comments: [] }, failed: "comment", denied: undefined,
+    key: "p", data: { count: 0, comments: [] }, failed, denied: undefined,
     forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
   });
   try {
     for (const full of [false, true]) {
-      const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>);
-      expect(html.match(/Couldn’t save/g)).toHaveLength(1);
+      const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
+        <GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>
+      </LanguageProvider>);
+      expect(html.split(message)).toHaveLength(2);
       expect(html).not.toContain("data-reserve");
-      expect(html).toMatch(/role="alert">Couldn’t save[^<]*<\/div>(?:<\/div>)?<form/);
+      expect(html).toMatch(/role="alert">[^<]+<\/div>(?:<\/div>)?<form/);
     }
   } finally {
     read.mockRestore();
@@ -294,7 +302,7 @@ test.each(["edit", "retry"])("typing adds no error row and %s clears a failed se
   let submit!: () => void;
   let type!: (value: string) => void;
   function Form() {
-    const view = Comments({ thread, notes: [], open: true, sendFailed: failed, ask: vi.fn(), show: vi.fn(), children: null });
+    const view = Comments({ thread, notes: [], open: true, sendError: failed ? "Couldn’t save" : undefined, ask: vi.fn(), show: vi.fn(), children: null });
     const form = view.props.children.at(-1);
     const input = form.props.children[0].props;
     type = value => input.onChange({ target: { value } });
@@ -311,4 +319,84 @@ test.each(["edit", "retry"])("typing adds no error row and %s clears a failed se
   if (action === "edit") type("XY");
   else submit();
   expect(thread.forget).toHaveBeenCalledOnce();
+});
+
+test("seeks a linked comment once and follows an own send", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({ id: String(i), scrollIntoView: vi.fn() }));
+  const list = { children: rows, lastElementChild: rows.at(-1) } as unknown as HTMLElement;
+  expect(scrollToComment(list, "")).toBeUndefined();
+  expect(rows.some(row => row.scrollIntoView.mock.calls.length)).toBe(false);
+  const waiting = scrollToComment({ children: [] as unknown as HTMLCollection, lastElementChild: null }, "20");
+  const done = scrollToComment(list, waiting);
+  scrollToComment(list, done);
+  expect(rows[20].scrollIntoView).toHaveBeenCalledOnce();
+  scrollToComment(list, "last");
+  expect(rows[59].scrollIntoView).toHaveBeenCalledOnce();
+});
+
+test("reveals the empty line, a single row or two full rows including the caption gap", () => {
+  const view = { top: 100, bottom: 600 };
+  const first = { top: 640, bottom: 712 };
+  const second = { top: 712, bottom: 804 };
+  expect(commentOffset(view, { top: 600, bottom: 646 })).toBe(46);
+  expect(commentOffset(view, first)).toBe(112);
+  expect(commentOffset(view, first, second)).toBe(204);
+  expect(commentOffset({ top: 500, bottom: 600 }, first, second)).toBe(112);
+  expect(commentOffset({ top: 550, bottom: 600 }, first, second)).toBe(90);
+});
+
+test("glides back from the current position, cancels on reversal and skips motion when reduced", () => {
+  const done = vi.fn();
+  const clock = { effect: { getComputedTiming: () => ({ progress: .5 }) }, cancel: vi.fn(), onfinish: null as (() => void) | null };
+  const animate = vi.fn(() => clock);
+  const scrollTo = vi.fn();
+  const column = { scrollTop: 200, scrollTo, animate } as unknown as HTMLElement;
+  let frame = () => {};
+  vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { frame = fn; return 1; });
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("document", { documentElement: {} });
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: (name: string) => name === "--surface" ? ".24s" : "ease-out" }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  try {
+    const cancel = glide(column, 0, done);
+    expect(animate).toHaveBeenCalledWith(expect.anything(), { duration: 240, easing: "ease-out" });
+    frame();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 100);
+    cancel?.();
+    expect(clock.cancel).toHaveBeenCalledOnce();
+    expect(done).not.toHaveBeenCalled();
+    glide(column, 20, done);
+    clock.onfinish?.();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 20);
+    expect(done).toHaveBeenCalledOnce();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    glide(column, 0, done);
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(done).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("the viewer gives up the measured height when the send error wraps and restores it on edit", () => {
+  const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
+  const row = { offsetHeight: 19 };
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    const clear = measureSendError({ style } as unknown as HTMLElement, row as HTMLElement);
+    expect(style.setProperty).toHaveBeenLastCalledWith("--send-error", "19px");
+    row.offsetHeight = 38;
+    resize();
+    expect(style.setProperty).toHaveBeenLastCalledWith("--send-error", "38px");
+    clear();
+    expect(style.removeProperty).toHaveBeenCalledWith("--send-error");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
