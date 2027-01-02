@@ -28,6 +28,18 @@ import s from "./account.module.css";
 
 type Props = { originalName?: string; email: string; theme: Theme | null; language: Language | null };
 
+export function useProfileFeedback(nameError: string | false) {
+  const { t } = useText();
+  const [undo, setUndo] = useState<"clear" | "newer" | "older">("clear");
+  const [previous, remember] = useState(nameError);
+  if (previous !== nameError) {
+    remember(nameError);
+    if (nameError && undo === "newer") setUndo("older");
+  }
+  const message = undo === "newer" || (undo === "older" && !nameError) ? t.ui.failed : nameError;
+  return { message, onUndoFailure: (failed: boolean) => setUndo(failed ? "newer" : "clear") };
+}
+
 export function Account({ originalName, email, theme, language, page = false }: Props & { page?: boolean }) {
   const { t } = useText();
   const [notice, setNotice] = useState("");
@@ -53,6 +65,8 @@ export function Account({ originalName, email, theme, language, page = false }: 
   useOverlayBack(close, page && account);
   const [data, load] = useState<Awaited<ReturnType<typeof settingsGroups>>>();
   const [invalid, warn] = useState("");
+  const nameError = invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed);
+  const { message, onUndoFailure } = useProfileFeedback(nameError);
   useEffect(() => {
     const hash = location.hash;
     if (!["#settings", "#verify", "#taken"].includes(hash)) return;
@@ -116,7 +130,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
       <section>
         <h2>{copy.accountTitle}</h2>
         <div className={s.profileEdit}>
-          <div className={s.portrait}><ChangePhoto /></div>
+          <div className={s.portrait}><ChangePhoto onUndoFailure={onUndoFailure} /></div>
           <label className={s.field}>{copy.name}
             <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
               onChange={e => {
@@ -129,8 +143,10 @@ export function Account({ originalName, email, theme, language, page = false }: 
               }} />
           </label>
         </div>
-        <Feedback reserve id={feedback}>{invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed)}</Feedback>
-        <p>{copy.applies}</p>
+        <div className={s.nameHelp} id={feedback}>
+          <span aria-hidden={!!message}>{copy.applies}</span>
+          <Feedback>{message}</Feedback>
+        </div>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-press="">{email}<ChevronRight aria-hidden /></summary>
           <Button kind="quiet" disabled={closing} onClick={() => switchAccount(true)}>{copy.switch}</Button>
@@ -140,9 +156,8 @@ export function Account({ originalName, email, theme, language, page = false }: 
           {confirm && <Confirmation title={copy.signOutTitle}
             cancelLabel={t.camera.cancel} confirmLabel={copy.confirmSignOut}
             busyLabel={closing ? copy.signingOut : undefined}
-            onConfirm={signOut} onCancel={() => ask(false)} returnFocus={trigger}>
-            <p>{copy.staySignedIn}</p>
-          </Confirmation>}
+            onConfirm={signOut} onCancel={() => ask(false)} returnFocus={trigger}
+            helper={copy.staySignedIn} />}
           <p role="status">{notice}</p>
         </details>
         <PreferenceRows language={language} theme={theme} busy={busy} save={save} />

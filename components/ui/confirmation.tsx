@@ -19,6 +19,7 @@ export type ConfirmationProps = {
   busyLabel?: string;
   error?: string;
   failure?: string;
+  helper?: string;
   children?: ReactNode;
   returnFocus?: RefObject<HTMLElement | null>;
 };
@@ -30,6 +31,7 @@ export function Confirmation(props: ConfirmationProps) {
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
   const closing = useSheetClosing();
+  const error = props.error || (failed && (props.failure || t.saveFailed));
   const busy = pending || !!props.busyLabel;
 
   function cancel() {
@@ -58,7 +60,9 @@ export function Confirmation(props: ConfirmationProps) {
       aria-busy={busy} onClick={event => event.stopPropagation()}>
       <strong>{props.title}</strong>
       {props.children}
-      <Feedback reserve>{props.error || (failed && (props.failure || t.saveFailed))}</Feedback>
+      {props.helper ? <div className={styles.helper}>
+        {error ? <Feedback>{error}</Feedback> : props.helper}
+      </div> : <Feedback reserve>{error}</Feedback>}
       <div className={styles.actions}>
         <Button kind="quiet" disabled={busy} onClick={cancel}>{props.cancelLabel}</Button>
         <Button kind={props.danger === false ? "primary" : "danger"}

@@ -1,3 +1,5 @@
+import { Confirmation } from "@/components/ui/confirmation";
+import { useState } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
@@ -5,7 +7,7 @@ import { FirstPhoto } from "./change-photo";
 import { GroupMenu, ProfileGroups, ProfileSettings } from "./profile-groups";
 import { LoginOptions, Recovery } from "./account-options";
 
-import { Account } from "./account";
+import { Account, useProfileFeedback } from "./account";
 
 vi.mock("./account-sessions", () => ({ signOutOthers: vi.fn() }));
 vi.mock("./settings-groups", () => ({ settingsGroups: vi.fn() }));
@@ -69,4 +71,47 @@ it("puts the group name before 32px faces and a fixed right-aligned count", () =
   expect(html).toMatch(/<strong>Team<\/strong><span[^>]*data-size="32".*<\/span><b>12<\/b>/);
   const css = readFileSync(new URL("./account.module.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.menu a > b\s*\{[^}]*flex: 0 0 30px; text-align: end/);
+});
+
+it("keeps a 44px undo slot between two 10px gaps and shares the name helper row", () => {
+  const css = readFileSync(new URL("./account.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.profileEdit \{[^}]*gap: 10px; margin: 24px 0 12px;/);
+  for (const size of [64, 86]) {
+    expect(css).toContain(`.profileEdit .portrait { min-width: ${size + 10 + 44}px; }`);
+  }
+  expect(css).toContain(".profileEdit .portrait > div { gap: 10px; }");
+  expect(css).toContain(".nameHelp > * { grid-area: 1 / 1; }");
+  const html = render(<ProfileSettings><Account page email="a@example.test" language={null} theme={null} /></ProfileSettings>);
+  expect(html).toMatch(/aria-describedby="([^"]+)"[^>]*>.*<div[^>]*id="\1"><span aria-hidden="false">Your name and photo/);
+});
+
+it("replaces the sign-out explanation with the error above stationary buttons", () => {
+  const props = { title: "Sign out?", helper: "Stay signed in here", cancelLabel: "Cancel",
+    confirmLabel: "Sign out", onConfirm: vi.fn(), onCancel: vi.fn() };
+  expect(render(<Confirmation {...props} />)).toContain(props.helper);
+  const failed = render(<Confirmation {...props} error="Try again" />);
+  expect(failed).not.toContain(props.helper);
+  expect(failed).toMatch(/role="alert">Try again.*Cancel.*Sign out/);
+  const css = readFileSync(new URL("../ui/confirmation.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.helper \{[^}]*min-height: 2lh;/);
+  expect(css).toContain(".helper + .actions { margin-top: 16px; }");
+});
+
+it("shows the newest profile error and restores the helper after undo clears", () => {
+  const seen: string[] = [];
+  function Flow() {
+    const [name, setName] = useState<string | false>("Missing name");
+    const { message, onUndoFailure } = useProfileFeedback(name);
+    const current = message || "helper";
+    if (seen.at(-1) !== current) seen.push(current);
+    if (seen.length === 1) onUndoFailure(true);
+    else if (seen.length === 2 && name === "Missing name") {
+      setName("Too long");
+    } else if (seen.length === 3) {
+      setName(false);
+    } else if (seen.length === 4) onUndoFailure(false);
+    return null;
+  }
+  render(<Flow />);
+  expect(seen).toEqual(["Missing name", "Couldn’t undo.", "Too long", "Couldn’t undo.", "helper"]);
 });

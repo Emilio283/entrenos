@@ -21,6 +21,14 @@
 }
 
 
+.helper {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--secondary-text);
+  min-height: 2lh;
+}
+.helper + .actions { margin-top: 16px; }
+
 .card select {
   width: 100%;
   display: block;
