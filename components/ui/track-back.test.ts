@@ -216,3 +216,16 @@ it("keeps the history in order when Back answers a question and the screen below
   expect(entries).toEqual([null, screen]);
   await new Promise(done => setTimeout(done));
 });
+
+it("returns to the remembered place when the page closes its step, also below a question", async () => {
+  const place = { top: 900, behavior: "instant" } as const;
+  const closeWorkout = trackBack(vi.fn(), place);
+  const closeQuestion = trackBack(vi.fn());
+  closeQuestion();
+  closeWorkout();
+  await Promise.resolve();
+  expect(history.go).toHaveBeenCalledWith(-2);
+  pop(null);
+  await new Promise(done => setTimeout(done));
+  expect(window.scrollTo).toHaveBeenCalledWith(place);
+});
