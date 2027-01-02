@@ -1,6 +1,6 @@
 "use client";
 
-import { Feedback, Retry } from "@/components/ui/feedback";
+import { Feedback, Retry, useOffline } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
 import { ColumnList, type Layer } from "./column-list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
@@ -25,6 +25,15 @@ export function Responses(props: Props) {
   const { id, me } = useGroup();
   const { post } = props;
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
+}
+
+export function ReadFailure({ retry }: { retry: () => void }) {
+  const { t: { responses: copy } } = useText();
+  const offline = useOffline();
+  return <div data-read-error="" onMouseDown={keepField}>
+    <Feedback>{offline ? copy.offlineLabel : copy.loadFailed}</Feedback>
+    <Button kind="quiet" onClick={retry}>{copy.retry}</Button>
+  </div>;
 }
 
 function Controls({ post, full, column, threads, target, onComments, layer }: Props) {
@@ -115,10 +124,7 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
     {failed && !readError && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
       ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
-    {readError ? <div data-read-error="" onMouseDown={keepField}>
-      <Feedback>{copy.offlineLabel}</Feedback>
-      <Button kind="quiet" onClick={thread.retry}>{copy.retry}</Button>
-    </div> : <div className={styles.summary} aria-busy={choice !== undefined}>
+    {readError ? <ReadFailure retry={thread.retry} /> : <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
         aria-pressed={!!mine} disabled={loading || denied?.gone} onClick={() => react(mine ?? "heart")}>

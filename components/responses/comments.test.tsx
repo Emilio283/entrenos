@@ -429,8 +429,8 @@ test("the viewer gives up the measured height when the send error wraps and rest
   }
 });
 
-test.each([["es", "Sin conexión", "Reintentar"], ["en", "Offline", "Retry"]] as const)(
-  "viewer read failure replaces counts, keeping the five reactions and composer in place (%s)", (language, offline, retry) => {
+test.each([["es", "Error al cargar", "Reintentar"], ["en", "Couldn’t load", "Retry"]] as const)(
+  "viewer read failure replaces counts, keeping the five reactions and composer in place (%s)", (language, message, retry) => {
     const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
     const read = vi.spyOn(threads, "useThread");
     const render = () => renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
@@ -440,7 +440,7 @@ test.each([["es", "Sin conexión", "Reintentar"], ["en", "Offline", "Retry"]] as
       const thread = { key: "p", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false };
       read.mockReturnValue({ ...thread, data: undefined, failed: "read" });
       const failed = render();
-      expect(failed).toContain(">" + offline + "</div>");
+      expect(failed).toContain(">" + message + "</div>");
       expect(failed).toContain(">" + retry + "</button>");
       expect(failed).toMatch(/data-read-error=""[^>]*><div[^>]*role="alert".*<button[^>]*data-kind="quiet".*<form.*<input/);
       expect(failed).not.toContain("lucide-message-circle");
