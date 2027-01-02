@@ -23,6 +23,10 @@ import { PATCH as preferences } from "@/app/api/me/preferences/route";
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 
+function login(email: string | null) {
+  vi.mocked(getSession).mockImplementation(async () => email ? { email, state: await readState() } : null);
+}
+
 const email = "a@example.test";
 const context = { params: Promise.resolve({ group: "g", id: "a" }) };
 const request = (body = {}) => new Request("https://example.test", {
@@ -39,7 +43,7 @@ beforeEach(() => {
     groups: [{ id: "g", name: "Group", admins: ["a"], people, types: standardTypes }],
     workouts: [],
   };
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
 });
@@ -49,7 +53,7 @@ afterEach(() => {
 });
 
 test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writes by %s", async address => {
-  vi.mocked(getSession).mockResolvedValue(address ? { email: address } : null);
+  login(address);
   for (const response of await Promise.all([
     rename(request(), context), POST(request(), context),
     PATCH(request(), context), DELETE(request(), context),
@@ -93,7 +97,7 @@ test("creates, reuses identities, keeps names local and saves preferences", asyn
 test("an unclaimed home allows its creator to invite others and then claim their own seat", async () => {
   const creator = "creator@example.test";
   vi.stubEnv("GROUP_CREATORS", creator);
-  vi.mocked(getSession).mockResolvedValue({ email: creator });
+  login(creator);
   const home = state.groups[0];
   home.id = "entrenos";
   home.admins = [];
@@ -109,7 +113,7 @@ test("an unclaimed home allows its creator to invite others and then claim their
 
 test("bootstrap creators can assign legacy accounts without membership", async () => {
   vi.stubEnv("GROUP_CREATORS", "owner@example.test");
-  vi.mocked(getSession).mockResolvedValue({ email: "owner@example.test" });
+  login("owner@example.test");
   state.groups[0].id = "entrenos";
   state.groups[0].admins = [];
   state.people[0].email = null;
@@ -134,9 +138,9 @@ test("removal and rejoining preserve history, totals and one-time photos", async
   expect(postsIn(state, "g", "a")).toEqual(before);
   expect(audienceOf(state, state.workouts[0], photo)).toEqual(["a"]);
   expect(ranking(historyOf(state, "g"), before)[1]).toMatchObject({ count: 1, person: { id: "b", left: true } });
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   await expect(requireMember("g", "route")).rejects.toMatchObject({ status: 403 });
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect((await POST(request({ emails: "B@example.test" }), context)).ok).toBe(true);
   expect(state.groups[0].people[1].left).toBe(true);
   const key = state.groups[0].invitations![0].id;
@@ -220,7 +224,7 @@ test.each(["demote", "leave", "remove"] as const)("last admin must hand over to 
 
 test("concurrent admins stepping down cannot leave the group without an admin", async () => {
   state.groups[0].admins.push("b");
-  vi.mocked(getSession).mockResolvedValueOnce({ email }).mockResolvedValueOnce({ email: "b@example.test" });
+  vi.mocked(getSession).mockResolvedValueOnce({ email, state }).mockResolvedValueOnce({ email: "b@example.test", state });
   const results = await Promise.all([changeRole("g", "a", "demote"), changeRole("g", "b", "demote")]);
   expect(results).toContain("last_admin");
   expect(results).toContainEqual({ undo: expect.any(String) });
@@ -239,12 +243,12 @@ test("a concurrent demotion revokes rights on retry", async () => {
 });
 
 test("members can leave but cannot change roles", async () => {
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   expect(await changeRole("g", "b", "promote")).toBe("forbidden");
   expect(await changeRole("g", "a", "leave")).toBe("forbidden");
   expect(await changeRole("g", "b", "leave", "a")).toBe("forbidden");
   expect(await changeRole("g", "b", "leave")).toMatchObject({ undo: expect.any(String) });
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect(await changeRole("g", "a", "remove", "b")).toBe("not_joined");
 });
 
@@ -265,7 +269,7 @@ test("only admins can preview returns and the first account needing a link opens
   const result = await (await POST(request({ emails }), context)).json();
   expect(result.share).toBe(state.groups[0].invitations![1].id);
   expect((await (await POST(request({ emails }), context)).json()).share).toBeUndefined();
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   await expect(invitationDetails("g", emails)).rejects.toMatchObject({ status: 403 });
 });
 
@@ -285,9 +289,9 @@ test("creation and pasted invitations are atomic and case insensitive", async ()
 });
 
 test("deleting needs the current name and admin rights and only marks the group", async () => {
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   expect(await deleteGroup("g", "Group")).toBe("forbidden");
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect(await deleteGroup("g", "wrong")).toBe("conflict");
   expect(await deleteGroup("g", "Group")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].deleted).toBe(true);
@@ -299,7 +303,7 @@ test("deleting needs the current name and admin rights and only marks the group"
 });
 
 test("a group link alone never authorizes people or posts", async () => {
-  vi.mocked(getSession).mockResolvedValue({ email: "guest@example.test" });
+  login("guest@example.test");
   await expect(requireMember("g", "route")).rejects.toMatchObject({ status: 403 });
   expect(await (await GET()).json()).toEqual({ error: "forbidden" });
 });
@@ -313,12 +317,12 @@ test("leaving and rejoining restores the local name, count and gallery without t
     shares: [{ group: "g", by: "b" }],
   });
   const posts = postsIn(state, "g", "a");
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   expect(await changeRole("g", "b", "leave")).toMatchObject({ undo: expect.any(String) });
   expect(postsIn(state, "g", "a")).toEqual(posts);
   expect(ranking(historyOf(state, "g"), posts).at(-1)?.count).toBe(1);
   expect((await POST(request({ emails: "sample-other@gmail.com" }), context)).status).toBe(403);
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect((await POST(request({ emails: "b@example.test" }), context)).ok).toBe(true);
   state = respond(state, state.groups[0].invitations![0].id, "b@example.test", "accept");
   expect(membersOf(state, "g")[1].name).toBe("Bee");
@@ -338,9 +342,9 @@ test("a login elsewhere does not qualify an invitee for handover until entry her
   const { id } = await (await create(request({ name: "New", emails: "b@example.test" }))).json();
   expect(await changeRole(id, "a", "leave", "b")).toBe("not_joined");
   expect(await changeRole(id, "b", "promote")).toBe("forbidden");
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   state = respond(state, state.groups[1].invitations![0].id, "b@example.test", "accept");
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect(await changeRole(id, "a", "leave", "b")).toMatchObject({ undo: expect.any(String) });
 });
 
@@ -381,9 +385,9 @@ test("a refused identity merge preserves a pending solo workout undo", () => {
 test("only the departing admin can undo a handover, once", async () => {
   const result = await changeRole("g", "a", "leave", "b");
   if (typeof result === "string") throw new Error(result);
-  vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+  login("b@example.test");
   expect(await undoGroup(result.undo)).toBeNull();
-  vi.mocked(getSession).mockResolvedValue({ email });
+  login(email);
   expect(await undoGroup(result.undo)).toBe("g");
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(membersOf(state, "g")).toHaveLength(2);
@@ -472,7 +476,7 @@ test("undoing the first edit never gives up the bootstrap claim", async () => {
 
 test("entering without membership or a session is a clean refusal", async () => {
   const before = structuredClone(state);
-  vi.mocked(getSession).mockResolvedValue({ email: "other@example.test" });
+  login("other@example.test");
   expect(await enterGroup("g")).toBe("forbidden");
   vi.mocked(getSession).mockResolvedValue(null);
   expect(await enterGroup("g")).toBe("signed_out");
@@ -483,7 +487,7 @@ test.each(["leave", "remove"] as const)("history records when a member departs v
   const now = new Date("2027-01-01T12:34:56.000Z");
   vi.useFakeTimers().setSystemTime(now);
   try {
-    if (action === "leave") vi.mocked(getSession).mockResolvedValue({ email: "b@example.test" });
+    if (action === "leave") login("b@example.test");
     const result = await changeRole("g", "b", action);
     if (typeof result === "string") throw new Error(result);
     expect(historyOf(state, "g").find(p => p.id === "b")).toMatchObject({ left: true, leftAt: now.toISOString() });
@@ -512,7 +516,7 @@ test("pending is outside every membership gate and the bell reveals only the inv
   const guest = "guest@example.test";
   await POST(request({ emails: guest }), context);
   const { id, person } = state.groups[0].invitations![0];
-  vi.mocked(getSession).mockResolvedValue({ email: guest });
+  login(guest);
   await expect(requireMember("g", "route")).rejects.toMatchObject({ status: 403 });
   expect(() => checkMembership(state, "g", guest, person)).toThrow();
   expect((await GET()).status).toBe(403);
@@ -602,15 +606,15 @@ test.each(["member", "left", "deleted member", "deleted former", "admin", "left 
         shares: [{ group: other.id, by: "b" }],
       });
       if (scenario.startsWith("left") || scenario === "deleted former") {
-        vi.mocked(getSession).mockResolvedValue({ email: fields.email });
+        login(fields.email);
         expect(await changeRole(other.id, "b", "leave")).toHaveProperty("undo");
-        vi.mocked(getSession).mockResolvedValue({ email });
+        login(email);
       }
       if (scenario.startsWith("deleted")) expect(await deleteGroup(other.id, other.name)).toHaveProperty("undo");
     }
     const before = structuredClone(state);
     for (const actor of [email, fields.email]) {
-      vi.mocked(getSession).mockResolvedValue({ email: actor });
+      login(actor);
       state = structuredClone(before);
       const response = await preferences(request({ undo }));
       if (scenario === "left without workouts") {

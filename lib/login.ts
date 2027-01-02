@@ -1,4 +1,5 @@
 import "server-only";
+import type { State } from "./domain/types";
 import { findInvitation, respond } from "./domain/invitations";
 import { groupsOf, hasInvitation } from "./domain/visibility";
 import { startSession } from "./session";
@@ -17,11 +18,11 @@ export function formOrigin(request: Request) {
   return request.headers.get("origin") === origin ? origin : null;
 }
 
-export async function login(email: string, path: string, origin: string, name?: string, picture?: string, invite?: string) {
+export async function login(email: string, path: string, origin: string, name?: string, picture?: string, invite?: string, updated?: State) {
   const state = invite ? await updateState(current => {
     const found = findInvitation(current, invite, email);
     return found?.person.name ? respond(current, invite, email, "accept") : current;
-  }) : await readState();
+  }) : updated ?? await readState();
   const linked = invite && findInvitation(state, invite, email);
   const joined = invite && groupsOf(state, email).find(g => g.people.some(m => m.accepted === invite));
   if (joined) path = "/g/" + encodeURIComponent(joined.id) + "?welcome=1";

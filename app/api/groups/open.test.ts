@@ -28,7 +28,7 @@ beforeEach(() => {
     workouts: [{ id: "old", date: "2026-01-01", createdAt: "2026-01-01", createdBy: original, people: [original],
       type: "gym", photos: [], notes: [], shares: [{ group: "entrenos", by: original }] }],
   };
-  vi.mocked(getSession).mockResolvedValue({ email: stranger });
+  vi.mocked(getSession).mockImplementation(async () => ({ email: stranger, state }));
   vi.mocked(readState).mockImplementation(async () => state);
   vi.mocked(updateState).mockImplementation(async change => state = change(state));
 });
@@ -73,7 +73,7 @@ test("five groups per person, deleted ones included, whoever else administers th
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({ error: "groupLimit" });
   expect(state).toBe(before);
-  vi.mocked(getSession).mockResolvedValue({ email: "other@example.test" });
+  vi.mocked(getSession).mockImplementation(async () => ({ email: "other@example.test", state }));
   expect((await POST(request({ name: "Group 1" }))).status).toBe(200);
 });
 

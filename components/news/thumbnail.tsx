@@ -37,9 +37,9 @@ export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
     <span className={styles.tile} data-compact={compact} data-seen={seen}
       data-fresh={fresh && !seen} role="img" aria-label={photo ? label : `${nameOf(post.type)} · ${label}`}>
       {photo?.once ? <>
-        {author && <Avatar person={author} size={compact ? 54 : 86} />}
+        {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
-      </> : <Image unoptimized fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />}
+      </> : <Image unoptimized loading="lazy" fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />}
     </span>
   );
 }
