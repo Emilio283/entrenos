@@ -222,7 +222,7 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
         aria-describedby={feedback} aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
         onChange={event => setValue(event.target.value)} />}
     <Feedback reserve id={feedback}>{message || (adding && info && <small>{info}</small>)}</Feedback>
-    <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning || (adding && !fresh.length)}>
+    <Button type="submit" busyLabel={busy ? adding ? t.inviting : camera.saving : undefined} disabled={!!warning || (adding && !fresh.length)}>
       {rename || person?.email ? t.save : naming ? t.next : group ? t.submit : t.create}
     </Button>
   </form>;

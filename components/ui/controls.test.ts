@@ -57,3 +57,15 @@ it("places the semibold secondary group count directly after the faces", () => {
   const tokens = readFileSync(new URL("../../app/styles/tokens.css", import.meta.url), "utf8");
   expect(tokens).toContain("--group-secondary-text: light-dark(#59616a, #b8bbc0)");
 });
+
+it("keeps the busy label out of sizing and overrides disabled opacity while working", () => {
+  const loading = readFileSync(new URL("./loading.module.css", import.meta.url), "utf8");
+  expect(css).toContain(":is(.button, .icon)[data-press][aria-busy=true] { opacity: 1;");
+  expect(css).toContain(".reserve { display: contents; visibility: hidden; }");
+  expect(loading).toMatch(/\.action\[data-button=label\] \{[^}]*position: absolute;[^}]*inset: 0;/);
+});
+
+it("only washes the background of an idle disabled primary button", () => {
+  expect(css).not.toMatch(/(?:\.icon|data-kind="row")[^{]*:disabled[^}]*background:/);
+  expect(css).toMatch(/\.button\[data-kind=primary\]\[data-press\]:disabled:not\(\[aria-busy=true\]\) \{[^}]*background: var\(--wash\)/);
+});

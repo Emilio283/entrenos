@@ -139,8 +139,10 @@
   outline-offset: 2px;
 }
 
-:is(.button, .icon)[aria-busy=true] { opacity: 1; cursor: wait; }
-:is(.button, .icon, .item)[data-press]:disabled:not([aria-busy=true]) {
+:is(.button, .icon)[data-press][aria-busy=true] { opacity: 1; cursor: wait; }
+.button[aria-busy=true] { position: relative; }
+.reserve { display: contents; visibility: hidden; }
+.button[data-kind=primary][data-press]:disabled:not([aria-busy=true]) {
   opacity: 1;
   color: var(--secondary-text);
   background: var(--wash);

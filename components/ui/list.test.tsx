@@ -62,12 +62,17 @@ it("search never submits the parent form and Escape clears the search first", ()
   expect(search).toHaveBeenCalledWith("");
 });
 
+it("keeps the participant footer in place when the selected rows change", () => {
+  const list = readFileSync(new URL("./list.module.css", import.meta.url), "utf8");
+  expect(list).toMatch(/\.list \{[^}]*overflow-anchor: none/);
+  expect(list).toMatch(/\.scroll \{[^}]*flex: none;[^}]*height: clamp/);
+});
+
 it("keeps the composer controls on the same border box and reserves two lines of feedback", () => {
   const fields = readFileSync(new URL("./field.module.css", import.meta.url), "utf8");
   expect(fields).toMatch(/\.row > :is\(input, button\)[^{]*\{[^}]*box-sizing: border-box;[^}]*margin: 0;[^}]*height: 44px;[^}]*line-height: 22px/);
   const css = readFileSync(new URL("./controls.module.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.feedback\[data-reserve\][^{]*\{[^}]*min-height: 54px/);
-  expect(css).toMatch(/\[data-press\]:disabled[^}]*opacity: 1;[^}]*background: var\(--wash\)/);
   expect(render(<Feedback reserve id="name-error">{null}</Feedback>)).toContain('id="name-error"');
 });
 
