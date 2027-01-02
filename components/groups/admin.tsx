@@ -24,11 +24,12 @@ import { Invitations, PeopleHeading } from "./people-block";
 import { useGroupUndo } from "./undo";
 import type { Creation } from "@/lib/access";
 import { NewGroupLink } from "./wizard";
+import controls from "../ui/controls.module.css";
 import styles from "./groups.module.css";
 
-export function Admin({ leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
+export function Admin({ link, leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
-  leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+  link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
   const me = people.find(person => person.self);
   const { t: labels } = useText();
@@ -111,9 +112,13 @@ export function Admin({ leave, edit, creation, id, name, people, types, names, l
         <h1>{name}</h1>
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
+      {link && <div className={styles.linking}>
+        <p>{labels.home.admin}</p>
+        <Link className={controls.button} data-kind="primary" href="/?groups=1&link=1">{labels.home.link}</Link>
+      </div>}
       {me && <ForYou id={id} line={line} muted={muted} />}
       <section>
-        <PeopleHeading id={id} count={members.length} admin={!!types} />
+        <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
         {members.map(person => (
           <div key={person.id} className={styles.person}>
             <Avatar person={person} size={40} />

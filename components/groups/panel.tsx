@@ -17,6 +17,13 @@ export function peopleHref(id: string) {
   return "/g/" + encodeURIComponent(id) + "/admin?view=people";
 }
 
+export function groupPath(id: string, member: boolean, action?: "edit" | "add", person = "1") {
+  const query = new URLSearchParams(action && { [action]: person });
+  if (!member) return "/?" + new URLSearchParams([["manage", id], ...query]);
+  const root = "/g/" + encodeURIComponent(id);
+  return action === "add" ? root + "/agregar" : action ? root + "/admin?" + query : root;
+}
+
 export type GroupMenu = {
   groups: { name: string; id: string; photo: string | null; admin: boolean; members: Member[] }[];
   creation: Creation;

@@ -18,6 +18,7 @@ import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
 import { closeForLink, useOverlayBack } from "../ui/track-back";
+import { groupPath } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./wizard.module.css";
 
@@ -194,8 +195,8 @@ export function CreateGroup({ names, email, left, home }: { names: string[]; ema
   </Frame>;
 }
 
-export function AddPeople({ id, name, photo, emails, missing, left }: {
-  id: string; name: string; photo: string | null; emails: string[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
+export function AddPeople({ id, member, name, photo, emails, missing, left }: {
+  id: string; member: boolean; name: string; photo: string | null; emails: string[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
 }) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
@@ -217,7 +218,7 @@ export function AddPeople({ id, name, photo, emails, missing, left }: {
 
   function back(changed = false) {
     if (!canGoBack(window)) {
-      router.replace("/g/" + encodeURIComponent(id));
+      router.replace(groupPath(id, member));
       if (changed) router.refresh();
       return;
     }
@@ -249,7 +250,7 @@ export function AddPeople({ id, name, photo, emails, missing, left }: {
       {missing.length > 0 && <>
         <h3>{t.already}</h3>
         {missing.map(person => <Link key={person.id} className={styles.candidate} replace
-          href={"/g/" + encodeURIComponent(id) + "/admin?edit=" + encodeURIComponent(person.id)}>
+          href={groupPath(id, member, "edit", person.id)}>
           <Avatar person={person} size={40} /><span>{person.name}</span><small>{t.workouts(person.count ?? 0)}</small>
         </Link>)}
       </>}

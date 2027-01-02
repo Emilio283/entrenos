@@ -2,7 +2,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupHeader } from "../group/header";
 import { LanguageProvider } from "../language";
-import { Panel } from "./panel";
+import { groupPath, Panel } from "./panel";
 
 vi.mock("@/app/g/[group]/admin/actions", () => ({ enterGroup: vi.fn() }));
 vi.mock("../group/context", () => ({
@@ -27,4 +27,12 @@ test.each([["es", "Personas"], ["en", "People"]] as const)("menu links follow ea
   expect(html).toMatch(/href="\/g\/one\/admin"[^>]*><svg[^>]*lucide-pencil/);
   expect(html).toContain('aria-label="' + label + '"');
   expect(html).toMatch(/href="\/g\/two\/admin\?view=people"[^>]*><svg[^>]*lucide-users/);
+});
+
+test("an admin who is not a member yet stays outside the group's own pages", () => {
+  expect(groupPath("g", true, "add")).toBe("/g/g/agregar");
+  expect(groupPath("g", true, "edit", "a b")).toBe("/g/g/admin?edit=a+b");
+  expect(groupPath("g", false, "add")).toBe("/?manage=g&add=1");
+  expect(groupPath("g", false, "edit", "ana")).toBe("/?manage=g&edit=ana");
+  expect(groupPath("g", false)).toBe("/?manage=g");
 });

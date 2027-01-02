@@ -6,17 +6,18 @@ import { useState, type ReactNode } from "react";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
 import { ShareInvitation } from "./share-invitation";
+import { groupPath } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./people-block.module.css";
 
 export type Invited = { id: string; email: string };
 const size = 4;
 
-export function PeopleHeading({ id, count, admin }: { id: string; count: number; admin: boolean }) {
+export function PeopleHeading({ id, count, admin, member = true }: { id: string; count: number; admin: boolean; member?: boolean }) {
   const { t: { groups: t }, locale } = useText();
   return <div className={styles.heading}>
     <h2>{t.people} · {count.toLocaleString(locale)}</h2>
-    {admin && <Link href={"/g/" + encodeURIComponent(id) + "/agregar"}><Plus aria-hidden />{t.add}</Link>}
+    {admin && <Link href={groupPath(id, member, "add")}><Plus aria-hidden />{t.add}</Link>}
   </div>;
 }
 

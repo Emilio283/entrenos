@@ -1,10 +1,11 @@
 const es = {
   who: "¿Con quién entrenás?",
-  created: "Creaste este grupo", link: "Vincular mi nombre",
+  created: "Creaste este grupo", admin: "Administrás este grupo.", link: "Vincular mi nombre",
   find: "Elegí tu nombre en la lista del grupo para recuperar tus fotos y tu contador.",
   which: "¿Cuál sos vos?",
   pick: (group: string) => `Elegí tu nombre en ${group}. Vas a conservar los entrenos que ya sumaste.`,
   missing: "No estoy en la lista",
+  elsewhere: (missing: string) => `No podés vincular este nombre acá. Volvé y elegí «${missing}» para entrar con otro nombre.`,
   join: (group: string) => `Sumate a ${group}`, seen: "Este es el nombre que van a ver tus amigos.",
   taken: "Ese nombre ya está en la lista.", name: "Tu nombre",
   sure: (name: string) => `¿Sos ${name}?`, yes: (name: string) => `Sí, soy ${name}`, another: "Elegir otro nombre",
@@ -23,11 +24,12 @@ const es = {
 
 const en: typeof es = {
   who: "Who do you train with?",
-  created: "You created this group", link: "Link my name",
+  created: "You created this group", admin: "You manage this group.", link: "Link my name",
   find: "Choose your name in the group’s list to get back your photos and your counter.",
   which: "Which one is you?",
   pick: group => `Choose your name in ${group}. You keep the workouts you already added.`,
   missing: "I’m not on the list",
+  elsewhere: missing => `You can’t link this name here. Go back and choose “${missing}” to join under another name.`,
   join: group => `Join ${group}`, seen: "This is the name your friends will see.",
   taken: "That name is already on the list.", name: "Your name",
   sure: name => `Are you ${name}?`, yes: name => `Yes, I’m ${name}`, another: "Choose another name",

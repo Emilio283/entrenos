@@ -24,6 +24,7 @@ import { Entry } from "@/components/entry/entry";
 import { Invitation } from "@/components/groups/invitation";
 import { UndoProvider } from "@/components/ui/undo";
 import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
+import { Adding } from "@/components/groups/adding";
 import { Home } from "@/components/groups/home";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
@@ -122,7 +123,8 @@ async function Start({ searchParams }: PageProps<"/">) {
       </main>;
     }
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
-      return <Management id={home.id} />;
+      if (params.add && !groups.includes(home)) return <Adding id={home.id} member={false} />;
+      return <Management id={home.id} link={!groups.length} edit={typeof params.edit === "string" ? params.edit : undefined} />;
     }
     const target = linked ? groups.find(group => group.id === linked)
       : params.groups ? null : soleGroup(groups, home);
@@ -142,7 +144,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   return <>{notice}<Home person={person?.id} failed={params.error === "login"}
     viewer={await viewerOf(account, user?.name)}
     groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
-    link={link && unlinkedGroup(state, link, person, year)}
+    linking={params.link === "1"} link={link && unlinkedGroup(state, link, person, year)}
     manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
     waiting={home ? undefined : waiting?.name} creation={creation(state, email)} /></>;
 }

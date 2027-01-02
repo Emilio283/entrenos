@@ -40,8 +40,8 @@ function visit(person: string, id: string) {
   }
 }
 
-function Step({ title, body, label, back, children }: {
-  title: string; body: string; label?: string; back: () => void; children: ReactNode;
+function Step({ title, body, label, back, leave, children }: {
+  title: string; body: string; label?: string; back: () => void; leave?: () => void; children: ReactNode;
 }) {
   const { t } = useText();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -51,7 +51,7 @@ function Step({ title, body, label, back, children }: {
   }, []);
   return <section className={styles.panel}>
     {label ? <div className={styles.top}><IconButton icon={ArrowLeft} label={label} onClick={back} /><h2 ref={heading} tabIndex={-1}>{title}</h2></div> : <>
-      <button type="button" className={styles.back} onClick={back}><ArrowLeft aria-hidden />{t.groups.title}</button>
+      <button type="button" className={styles.back} onClick={leave ?? back}><ArrowLeft aria-hidden />{t.groups.title}</button>
       <h2 ref={heading} tabIndex={-1}>{title}</h2>
     </>}
     <p>{body}</p>
@@ -59,14 +59,14 @@ function Step({ title, body, label, back, children }: {
   </section>;
 }
 
-export function Home({ viewer, person, groups, link, waiting, manage, creation, failed }: {
-  viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; waiting?: string;
+export function Home({ viewer, person, groups, link, linking, waiting, manage, creation, failed }: {
+  viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; linking?: boolean; waiting?: string;
   manage?: { id: string; name: string }; creation: Creation; failed: boolean;
 }) {
   const { t, locale } = useText();
   const copy = t.home;
   const inbox = useInvitations();
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<Panel | undefined>(linking && link ? "link" : undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const visits = useSyncExternalStore(subscribe,
@@ -87,6 +87,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
     if (chosen) go(chosen.declining && groups.length ? { invite: chosen.invite } : undefined);
     else go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
+  const leave = () => { if (!busy) go(); };
   useOverlayBack(back, panel !== undefined);
 
   async function join(group: Unlinked, name: string, candidate?: Candidate) {
@@ -100,7 +101,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
       });
       if (response.ok) return location.replace("/");
       const { error: code } = await response.json();
-      setError(code === "duplicateEmail" ? t.person.taken : t.saveFailed);
+      setError(code === "duplicateEmail" ? t.person.taken : code === "anotherGroup" ? copy.elsewhere(copy.missing) : t.saveFailed);
     } catch {
       setError(t.saveFailed);
     }
@@ -128,7 +129,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => go("new")}>{copy.missing}</Button>
       {alert}
     </Step>;
-    if (panel === "new") return <Step key="new" title={copy.join(link.name)} body={copy.seen} back={back}>
+    if (panel === "new") return <Step key="new" title={copy.join(link.name)} body={copy.seen} back={back} leave={leave}>
       <form noValidate onChange={() => setError("")} onSubmit={event => {
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get("name")).trim();
@@ -143,7 +144,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
       </form>
     </Step>;
     if (typeof panel === "object" && "name" in panel) return <Step key={panel.id} title={copy.sure(panel.name)}
-      body={copy.result(panel.count, panel.name, link.name)} back={back}>
+      body={copy.result(panel.count, panel.name, link.name)} back={back} leave={leave}>
       <Button disabled={busy} onClick={() => join(link, panel.name, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={back}>{copy.another}</Button>
       {alert}
@@ -213,7 +214,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
 
   const open = step();
   return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined}>
-    <HomeHeader viewer={viewer} leave={open ? () => { if (!busy) go(); } : undefined} />
+    <HomeHeader viewer={viewer} leave={open ? leave : undefined} />
     {failed && <p role="alert">{t.loginError}</p>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
       <h1>{t.groups.title}</h1>

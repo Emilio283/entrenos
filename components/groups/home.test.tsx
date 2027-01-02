@@ -83,3 +83,9 @@ it("starts somebody without a group with one button", () => {
   expect(html).toMatch(/El primer entreno de Mora.*¿Con quién entrenás\?.*href="\/nuevo".*Crear grupo/);
   expect(html).not.toContain("Cómo recibir");
 });
+
+it("opens the list of names straight from managing the group", () => {
+  const link = unlinkedGroup(state, state.groups[0], undefined, "2027");
+  expect(render({ link, linking: true })).toMatch(/¿Cuál sos vos\?.*Teo.*No estoy en la lista/);
+  expect(render({ linking: true })).not.toContain("¿Cuál sos vos?");
+});

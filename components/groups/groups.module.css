@@ -341,3 +341,7 @@ button.cover {
   }
   dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
 }
+
+.linking { margin-bottom: 26px; }
+.linking p { margin: 0 0 16px; color: var(--secondary-text); }
+.page .linking a { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 6px; color: var(--on-gold); font-weight: 600; }
