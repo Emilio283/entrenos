@@ -37,7 +37,8 @@ it("keeps the profile caption in the same action and shows the type picture with
   expect(empty).toContain('src="/tipos/gym.jpg"');
   expect(empty).toContain('aria-label="Gym"');
   expect(empty).not.toContain("undefined");
-  expect(empty).toContain("Gym · 24");
+  expect(empty).toContain(">Gym</span>");
+  expect(empty).not.toContain("<time");
   expect(empty).not.toContain("href=");
 });
 
@@ -65,7 +66,7 @@ it("marks only the unread participant and keeps seen states outside the picture"
   const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
   expect(viewed).toContain('data-fresh="false"');
   expect(viewed).toContain("lucide-eye-closed");
-  expect(viewed).toMatch(/>Sam<\/span>.*>24<\/time>.*>Already viewed<\/span>/);
+  expect(viewed).toMatch(/>Sam<\/span>.*>Already viewed<\/span>/);
   expect(cover("a")).not.toContain("lucide-eye");
   const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
   expect(own).toContain(">K</text>");

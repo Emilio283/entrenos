@@ -1,67 +1,66 @@
 .tile, .profile {
   min-width: 0;
-  box-sizing: border-box;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--primary-text);
+  position: relative;
+  height: var(--tile);
+  overflow: hidden;
+  background: var(--wash);
+  border-radius: 6px;
+  color: white;
 }
-.tile { padding-inline: 4px; }
 .tile button, .profile button {
   display: block;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: none;
   background: transparent;
   color: inherit;
-  font: inherit;
   cursor: pointer;
 }
 .cover {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 5px;
-  height: 86px;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: var(--wash);
-  border-radius: 6px;
-  line-height: 1.22;
-  font-weight: 500;
-  text-align: center;
-  overflow-wrap: anywhere;
+  border-radius: inherit;
 }
-.state {
-  display: block;
-  grid-column: 1 / -1;
-  color: var(--secondary-text);
-  font-weight: 400;
-}
+.cover [data-seen] > span { top: 5px; bottom: auto; right: 5px; }
 .caption {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: repeat(2, 17px);
-  align-content: center;
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   height: 44px;
-  column-gap: 4px;
+  padding: 0 6px 6px;
+  background: linear-gradient(transparent, #050708eb);
+  text-align: left;
+  font-size: 13px;
+  line-height: 16px;
   font-weight: 600;
+  letter-spacing: -.2px;
   text-decoration: none;
   color: inherit;
 }
-.caption time { color: var(--secondary-text); text-align: right; }
-.caption span, .state, .label {
-  overflow: hidden;
+.caption:has(.state) { background: linear-gradient(#05070844, #050708eb); }
+span.caption { pointer-events: none; }
+.caption span {
   white-space: nowrap;
   text-overflow: ellipsis;
+  overflow: hidden;
 }
-.profile .cover { height: 90px; gap: 4px; }
-.label { display: block; text-align: center; }
-.tile a:hover, .profile button:hover { text-decoration: underline; }
-@media (prefers-reduced-motion: no-preference) {
-  .tile :is(a,button):active, .profile button:active { transform: scale(.97); }
+.state { font-size: 12px; font-weight: 400; }
+.tile a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .cover img { transition: transform var(--surface) var(--arrive); }
+  :is(.tile,.profile):hover img { transform: scale(1.045); }
 }
 .tile button:focus-visible .cover, .profile button:focus-visible .cover, .tile a:focus-visible {
-  outline: 3px solid var(--primary-text);
+  outline: 3px solid white;
   outline-offset: -3px;
+}
+@media (min-width: 900px) {
+  .caption { font-size: 14px; padding-left: 8px; }
+}
+@media (max-width: 380px) {
+  .caption { font-size: 12px; padding-inline: 4px; }
 }

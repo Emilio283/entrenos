@@ -50,13 +50,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
     </div>
     {member && year && <Profile member={member} posts={posts} year={year}>{children}</Profile>}
     <div className={s.columns}>
-      <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person}
-        onFilter={(month, person) => {
-          const next = new URLSearchParams(member ? route.profileQuery : "");
-          next.set("month", month);
-          if (!member && person) next.set("person", person);
-          window.history.replaceState(null, "", "?" + next);
-        }} />
+      <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person} />
       <Year posts={posts} member={member} year={year} />
     </div>
     {!member && <Link data-press="" className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.day.title}</Link>}
