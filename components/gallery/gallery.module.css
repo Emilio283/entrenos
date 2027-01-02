@@ -194,6 +194,10 @@
 .track, .leaf { position: absolute; inset: 0; }
 .track { right: -12px; }
 .leaf .empty { padding: 48px 0; }
+.album[data-profile=true] .grid:has(.emptyProfile) { min-height: 154px; }
+.emptyProfile { text-align: center; padding: 10px 0; }
+.emptyProfile img { display: block; margin: 0 auto 18px; border-radius: 6px; object-fit: cover; transform: rotate(-6deg); }
+.album .emptyProfile h2 { margin: 0; line-height: 1.4; letter-spacing: -.6px; }
 .leaf { width: calc(100% - 12px); }
 .year { font-size: 14px; line-height: 1.3; }
 .screen .year { margin-top: 16px; border-top: 1px solid var(--divider); }

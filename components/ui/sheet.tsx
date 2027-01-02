@@ -8,6 +8,7 @@ type Props = {
   anchor?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   title: string;
+  heading?: ReactNode;
   kind: "bottom" | "full" | "panel";
   children: ReactNode;
 };

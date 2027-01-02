@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { ImagePage, MissingImages } from "../image-retry";
 import { GridProgress } from "./progress";
 import { Empty } from "@/components/ui/feedback";
@@ -19,6 +20,7 @@ type Props = {
   news: Post[];
   person?: string;
   profile: boolean;
+  emptyProfile?: boolean;
   openStory: OpenStory;
   month: string;
   anchor: string | null;
@@ -40,7 +42,7 @@ function slide(track: HTMLElement, from: number) {
   ], timing);
 }
 
-export function Grid({ posts, news, person, profile, openStory, month, anchor, turn, children }: Props) {
+export function Grid({ posts, news, person, profile, emptyProfile, openStory, month, anchor, turn, children }: Props) {
   const { t, locale } = useText();
   const [missing] = useState(() => new Set<string>());
   const track = useRef<HTMLDivElement>(null);
@@ -145,10 +147,10 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
   function leaf(page: GalleryPage | undefined, position: number) {
     if (!page) return null;
     const { items, layout } = page;
-    const content = <div className={s.leaf} inert={position !== 0}
+    const content = <div className={s.leaf} data-columns={layout.columns} inert={position !== 0}
       style={{ left: position * 100 + "%", "--columns": layout.columns, "--tile": layout.tile + "px",
         "--gap": layout.gap + "px", "--between": layout.between + "px" } as React.CSSProperties}>
-      {!items.length && <Empty className={s.empty}>{t.gallery.empty}</Empty>}
+      {!items.length && !emptyProfile && <Empty className={s.empty}>{t.gallery.empty}</Empty>}
       {dayRows(page).map(({ groups, resumed, continuous }) =>
         <div key={groups[0][0].id} className={s.line} data-continuous={continuous} data-resumed={resumed}>
           {groups.map((group, index) => {
@@ -180,7 +182,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
         <IconButton icon={ChevronRight} label={t.gallery.newer} disabled={!newer} onClick={() => move(newer)} />
       </div>
     </div>
-    <div className={s.grid} data-grid={size ? "ready" : "measuring"} style={{ height: size?.height }} onDragStart={e => e.preventDefault()}
+    <div className={s.grid} data-grid={size || emptyProfile ? "ready" : "measuring"} style={{ height: size?.height }} onDragStart={e => e.preventDefault()}
       onPointerDown={event => {
         if (event.isPrimary && event.button === 0 && pending.current === null)
           drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -188,6 +190,10 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
       onLostPointerCapture={event => {
         if (event.target === event.currentTarget) release(event);
       }}>
+      {emptyProfile && <div className={s.emptyProfile}>
+        <Image src="/tipos/gym.jpg" alt="" width={88} height={88} unoptimized />
+        <h2>{t.noWorkouts}</h2>
+      </div>}
       <div className={s.track} ref={track}>
         <MissingImages value={missing}>{leaf(older, -1)}{leaf(current, 0)}{leaf(newer, 1)}</MissingImages>
       </div>

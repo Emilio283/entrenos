@@ -70,3 +70,14 @@ it("ships the five desktop types and limits the phone preview before hydration",
   expect(css).toContain(".types > div:nth-child(n + 3) { display: none; }");
   expect(css).toContain(".head .phoneOnly { display: none; }");
 });
+
+it("places the full type list title in the panel header beside Close", () => {
+  function OpenTypes() {
+    const card = Profile({ member: me, posts: posts(6), year: "2026" });
+    const sheet = card.props.children.at(-1);
+    return <sheet.type {...sheet.props} open />;
+  }
+  const html = render(<OpenTypes />);
+  expect(html).toMatch(/<h2[^>]*>By type<\/h2>.*aria-label="Close"/);
+  expect(html.match(/By type<\/h2>/g)).toHaveLength(1);
+});

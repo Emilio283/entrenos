@@ -21,6 +21,7 @@ type Props = {
   onExited?: () => void;
   kind: "bottom" | "panel" | "full" | "menu";
   title: string;
+  heading?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   align?: "start";
@@ -57,7 +58,7 @@ function block(event: React.SyntheticEvent) {
   event.stopPropagation();
 }
 
-export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor, align }: Props) {
+export function Overlay({ active = true, onExited, kind, title, heading, onClose, children, anchor, align }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
@@ -108,6 +109,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
       }}>
       {!prompt && kind !== "menu" && (
         <div className={styles.header}>
+          {heading}
           <div className={styles.drag}
             onPointerDown={event => {
               if (!event.isPrimary || event.button !== 0) return;

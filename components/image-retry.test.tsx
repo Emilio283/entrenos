@@ -1,3 +1,4 @@
+import { updatePast } from "@/app/historial/actions";
 import { Slide } from "./viewer/slide";
 import { markConsumed, useConsumed } from "./news/consumed";
 import { usePhotoInfo } from "./news/thumbnail";
@@ -284,4 +285,39 @@ it.each([
   expect(html).toContain(label);
   expect(html.includes("Couldn’t open the photo.")).toBe(!seen);
   expect(html.includes("View once")).toBe(!seen);
+});
+
+it("keeps history type buttons mounted across a split, a refresh, a second edit and Back", async () => {
+  let groups = [{ id: "g", name: "Club", types: [{ id: "gym", name: null, shown: true, photo: null }], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
+  let page!: ReturnType<typeof Past>;
+  function History() {
+    page = Past({ groups });
+    return null;
+  }
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof updatePast>>>();
+  const saved = { id: "personal", key: "key" };
+  vi.mocked(updatePast).mockReturnValueOnce(pending.promise).mockResolvedValue(saved);
+  const section = () => page.props.children.props.children[0].props.children;
+  const options = () => section()[2];
+  act(() => root.render(<History />));
+  act(() => page.props.children.at(-1).at(-1).props.children.props.onClick());
+  const button = options()[1];
+  act(() => button.props.onClick());
+  expect(options()[1].props["aria-disabled"]).toBe(true);
+  expect(options()[1].props.disabled).toBeFalsy();
+  act(() => options()[1].props.onClick());
+  expect(updatePast).toHaveBeenCalledTimes(1);
+  await act(async () => pending.resolve(saved));
+  expect(options()[1].key).toBe(button.key);
+  expect(options()[1].props["aria-pressed"]).toBe(true);
+  expect(options()[1].props["aria-disabled"]).toBe(false);
+  groups = [{ ...groups[0], rows: [{ ...groups[0].rows[0], id: "personal", type: "otro" }] }];
+  act(() => root.render(<History />));
+  expect(options()[1].props["aria-pressed"]).toBe(true);
+  await act(async () => options()[0].props.onClick());
+  expect(updatePast).toHaveBeenLastCalledWith({ group: "g", id: "personal", type: "gym" });
+  expect(options()[0].props["aria-pressed"]).toBe(true);
+  act(() => section()[0].props.back());
+  expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
 });

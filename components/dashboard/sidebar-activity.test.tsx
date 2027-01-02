@@ -65,6 +65,7 @@ it("restores the last visible marker and history direction without replaying a b
   vi.stubGlobal("window", browser);
   vi.stubGlobal("document", doc);
   vi.stubGlobal("location", location);
+  vi.stubGlobal("history", { state: null });
   vi.stubGlobal("ResizeObserver", Observer);
   vi.stubGlobal("MutationObserver", Observer);
   const root = createRoot(new ElementStub("div") as unknown as HTMLElement);

@@ -76,9 +76,8 @@ export function Profile({ member, posts, year, heading, children }: Props) {
         <div className={s.track}><div style={{ width: count / total * 100 + "%" }} /></div>
       </div>)}
     </div>
-    <Sheet open={open} title={t.byType} kind="panel" onClose={() => show(false)}>
+    <Sheet open={open} title={t.byType} heading={<h2 className={s.typeTitle}>{t.byType}</h2>} kind="panel" onClose={() => show(false)}>
       <div className={s.all}>
-        <h2>{t.byType}</h2>
         {rows.length >= 30 && <input className={field.field} type="search" autoFocus aria-label={t.gallery.search} placeholder={t.gallery.search}
           value={query} onChange={event => search(event.target.value)} />}
         <div>
