@@ -66,6 +66,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const [removePhoto, setRemovePhoto] = useState(false);
   const form = useRef<HTMLFieldSetElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
   useLayoutEffect(() => {
@@ -286,10 +287,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       </> : <>
         <Picker photoOnly={chooseAgain} page={page} input={input} saving={!post && !retry && !!saving} attempted={retry} draft={draft} update={update} original={post?.type}
           removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
-          photo={removePhoto ? undefined : original}
+          photoButton={photoButton} photo={removePhoto ? undefined : original}
           onRemove={original && !removePhoto ? () => {
             update({ ...draft, photo: null });
             setRemovePhoto(true);
+            (photoButton.current ?? saveButton.current)?.focus({ preventScroll: true });
           } : undefined}
           locked={!!original?.seenBy.length && !draft.photo}
           choose={type => {
