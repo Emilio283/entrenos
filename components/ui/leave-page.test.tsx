@@ -27,18 +27,16 @@ it("consumes Escape before the group or workout back button can open a question"
   } finally { vi.unstubAllGlobals(); }
 });
 
-it("leaves Escape to dialogs and dismisses expanded account details before going back", () => {
+it("leaves Escape to an open dialog before going back", () => {
   const window = new EventTarget();
   vi.stubGlobal("window", window);
   let modal = true;
   vi.stubGlobal("document", { querySelector: () => modal ? {} : null });
   const back = vi.fn();
-  const summary = { click: vi.fn(), focus: vi.fn() };
-  let expanded = true;
   function Page() {
     const page = LeavePage({ children: null });
     page.props.children[0].props.ref.current = {
-      querySelector: (selector: string) => selector === "[data-editor-back]" ? { click: back } : expanded ? summary : null,
+      querySelector: (selector: string) => selector === "[data-editor-back]" ? { click: back } : null,
     };
     return null;
   }
@@ -46,13 +44,8 @@ it("leaves Escape to dialogs and dismisses expanded account details before going
   try {
     renderToStaticMarkup(<Page />);
     expect(escape()).toBe(true);
-    expect(summary.click).not.toHaveBeenCalled();
-    modal = false;
-    escape();
-    expect(summary.click).toHaveBeenCalledOnce();
-    expect(summary.focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(back).not.toHaveBeenCalled();
-    expanded = false;
+    modal = false;
     escape();
     expect(back).toHaveBeenCalledOnce();
   } finally { vi.unstubAllGlobals(); }

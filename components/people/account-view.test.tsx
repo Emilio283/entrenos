@@ -5,8 +5,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { FirstPhoto } from "./change-photo";
 import { GroupMenu, ProfileGroups, ProfileSettings } from "./profile-groups";
-import { LeaveContext } from "../ui/leave";
-import { Heading, LoginOptions, Recovery } from "./account-options";
+import { LoginOptions, Recovery } from "./account-options";
 
 import { Account, useProfileFeedback } from "./account";
 
@@ -115,17 +114,4 @@ it("shows the newest profile error and restores the helper after undo clears", (
   }
   render(<Flow />);
   expect(seen).toEqual(["Missing name", "Couldn’t undo.", "Too long", "Couldn’t undo.", "helper"]);
-});
-
-it("routes the settings and history Back button through the same guard as Escape", () => {
-  const back = vi.fn();
-  const leave = vi.fn();
-  function Visit() {
-    const heading = Heading({ title: "Settings", back });
-    heading.props.children[0].props.onClick();
-    return heading;
-  }
-  expect(render(<LeaveContext value={leave}><Visit /></LeaveContext>)).toContain('data-editor-back=""');
-  expect(leave).toHaveBeenCalledWith(back);
-  expect(back).not.toHaveBeenCalled();
 });

@@ -141,12 +141,6 @@ export function LeavePage({ children, onClose }: { children: ReactNode; onClose?
       if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing ||
         document.querySelector("dialog[open]")) return;
       event.preventDefault();
-      const summary = root.current?.querySelector<HTMLElement>("details[open] > summary[data-escape-close]");
-      if (summary) {
-        summary.click();
-        summary.focus({ preventScroll: true });
-        return;
-      }
       if (onClose) guard.leave(onClose);
       else root.current?.querySelector<HTMLButtonElement>("[data-editor-back]")?.click();
     }

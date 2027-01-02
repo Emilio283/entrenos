@@ -7,16 +7,14 @@ import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { useLeave } from "@/components/ui/leave";
 import { Overlay } from "@/components/ui/overlay";
 import { useOverlayBack } from "@/components/ui/track-back";
 import s from "./account.module.css";
 
 export function Heading({ title, back, children }: { title: string; back: () => void; children?: ReactNode }) {
   const { t } = useText();
-  const leave = useLeave();
   return <header className={s.head}>
-    <IconButton data-editor-back="" icon={ArrowLeft} label={t.back} onClick={() => leave(back)} />
+    <IconButton data-editor-back="" icon={ArrowLeft} label={t.back} onClick={back} />
     <h1>{title}</h1>{children}
   </header>;
 }
