@@ -306,6 +306,17 @@ it.each([4, 14])("keeps landscape comment %i above the send error through reopen
     resize();
     expect(detail.getBoundingClientRect().bottom).toBe(98);
   }
+  // Reply pressed on the comment that already stands in place above the error.
+  failed = true;
+  column.clientHeight = 83;
+  resize();
+  column.dispatchEvent(new Event("pointerdown"));
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
+  expect(gap()).toBe(12);
+  failed = false;
+  column.clientHeight = 110;
+  resize();
+  expect(detail.getBoundingClientRect().bottom).toBe(98);
   column.clientHeight = 140;
   resize();
   expect(detail.getBoundingClientRect().bottom).toBe(98);

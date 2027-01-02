@@ -73,7 +73,7 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
       const room = bottom - view.top - (row.bottom - row.top);
       error.style.setProperty("--comment-cover", -Math.min(8, Math.max(0, room)) + "px");
       delta = Math.min(row.top - view.top, row.bottom - bottom + 12);
-      if (delta) errorTarget = target;
+      errorTarget = target;
     } else if (errorTarget) {
       if (target === errorTarget && !error && getComputedStyle(media).position === "absolute")
         delta = Math.min(row.top - view.top, row.bottom - view.bottom + 12);
