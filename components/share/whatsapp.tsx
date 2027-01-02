@@ -151,9 +151,9 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     </section>
     {!expanded && error && <Feedback className={s.error}>{error}</Feedback>}
     <button ref={action} type="button" className={s.action} hidden={expanded} data-send={open}
-      aria-label={open ? t.share.send : t.share.whatsapp}
+      aria-busy={sending} aria-label={open ? t.share.send : t.share.whatsapp}
       disabled={open && (sending || !group || Boolean(attach && !file))} onClick={confirm}>
-      <WhatsAppIcon size={open ? 26 : 27} />
+      {sending ? <Loading size={18} button="icon"><WhatsAppIcon size={26} /></Loading> : <WhatsAppIcon size={open ? 26 : 27} />}
     </button>
   </div>;
 }

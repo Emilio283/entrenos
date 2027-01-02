@@ -29,7 +29,7 @@ export function OpenInvitation({ id, profile }: { id: string; profile: boolean }
     open().catch(() => { if (!controller.signal.aborted) fail(true); });
     return () => controller.abort();
   }, [id, profile]);
-  return <main className="brand-state" data-opening-invitation role="status">
+  return <main className="brand-state" data-opening-invitation>
     {failed ? <Retry retry={() => location.reload()}>{t.failed}</Retry> : <Loading />}
   </main>;
 }

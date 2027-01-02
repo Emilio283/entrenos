@@ -1,3 +1,4 @@
+import Loading from "@/app/loading";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -55,5 +56,5 @@ async function Content({ params }: Props) {
 }
 
 export default function Page(props: Props) {
-  return <UndoProvider><Suspense fallback={null}><Content {...props} /></Suspense></UndoProvider>;
+  return <UndoProvider><Suspense fallback={<Loading />}><Content {...props} /></Suspense></UndoProvider>;
 }

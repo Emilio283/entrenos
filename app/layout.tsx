@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Loading from "@/app/loading";
 import { Suspense } from "react";
 import { BellProvider } from "@/components/bell/bell";
 import { currentAccount } from "@/lib/access";
@@ -43,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html suppressHydrationWarning>
       <body>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <DocumentSettings>{children}</DocumentSettings>
         </Suspense>
       </body>

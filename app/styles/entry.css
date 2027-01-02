@@ -136,11 +136,6 @@
   color: #101010;
   font-weight: bold;
 }
-@keyframes pulse-counter { to { opacity: .25; } }
-@media (prefers-reduced-motion: no-preference) {
-  .brand-state[role="status"] svg { animation: pulse-counter 1.3s infinite alternate; }
-}
-
 @media (min-width: 851px) {
   .landing {
     display: grid;

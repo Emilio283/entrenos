@@ -26,9 +26,10 @@ type Props = {
   photo?: PostPhoto;
   fresh?: boolean;
   compact?: boolean;
+  gallery?: boolean;
 };
 
-export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
+export function Thumbnail({ post, photo, fresh = false, compact, gallery }: Props) {
   const { nameOf, pictureOf } = useTypes();
   const { author, seen, label } = usePhotoInfo(photo);
   const Sign = seen ? EyeClosed : Eye;
@@ -38,7 +39,7 @@ export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
       {photo?.once ? <>
         {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
-      </> : <WorkoutImage fill photo={photo?.id} fallback={pictureOf(post.type)} />}
+      </> : <WorkoutImage fill indicator={!gallery && !compact} photo={photo?.id} fallback={pictureOf(post.type)} />}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { Feedback } from "@/components/ui/feedback";
+import { Feedback, Loading } from "@/components/ui/feedback";
 import { useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -13,6 +13,7 @@ import styles from "./viewer.module.css";
 type Opened = { photo: Blob; note: string | null };
 
 type Props = {
+  loading?: boolean;
   frame: RefCallback<HTMLSpanElement>;
   note?: string;
   slideId: string;
@@ -29,7 +30,7 @@ type Props = {
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ frame, note, slideId, pending, setPending, post, photo, consumed, mark, onReveal, close, move, children, footer }: Props) {
+export function Slide({ frame, loading, note, slideId, pending, setPending, post, photo, consumed, mark, onReveal, close, move, children, footer }: Props) {
   const { t } = useText();
   const group = useGroup();
   const { me } = group;
@@ -69,9 +70,10 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
             mode === "cover" ? (
               <div className={styles.cover}>
                 {failed && <Feedback>{t.post.failed}</Feedback>}
-                <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
+                <Button busyLabel={pending ? t.loading : undefined} onClick={reveal}>{t.post.once}</Button>
               </div>
             ) : <span>{t.post.seen}</span>}
+          {(loading || (opened && pending)) && <Loading overlay size={28} />}
         </Stage>
         {description && <Caption key={slideId} text={description} viewer large={!photo} />}
         {own && <small className={styles.seen}>{t.post.seenBy(seen.map(m => m.name))}</small>}
