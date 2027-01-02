@@ -215,7 +215,7 @@ it("shades recent photos across their full height and gives the name a shadow", 
 });
 
 it("omits the trailing period on Spanish recent dates", () => {
-  const older = { ...post, date: "2026-11-26" };
+  const older = { ...post, date: "2026-11-26", createdAt: "2026-11-26T12:00:00Z" };
   const privatePost = { ...older, id: "private", photos: [{ ...older.photos[0], once: true }] };
   const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
     <Feed list={[]} news={[older, privatePost]} day={group.today} move={vi.fn()} open={vi.fn()} edit={vi.fn()} />

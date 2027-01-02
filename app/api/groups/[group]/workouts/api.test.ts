@@ -580,3 +580,21 @@ test.each(["stored", "rejected", "unreadable"])("checks workout upload after a f
   const file = await readPhoto(write.mock.calls[0][0]);
   expect(file === null).toBe(outcome === "rejected");
 });
+
+test("same-day joins check both dates while explicit attachments still work on older posts", async () => {
+  const { a, b } = await signIn();
+  await submit("save", { type: "gym" });
+  await startSession(b.id);
+  const expectedDate = "2026-01-01";
+  expect((await submit("join", { expectedDate })).status).toBe(200);
+  await submit("leave", {});
+  await updateState(s => ({ ...s, workouts: s.workouts.map(w => ({ ...w, date: "2025-12-31" })) }));
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  for (const date of ["2025-12-31", expectedDate]) {
+    const result = await submit("join", { expectedDate: date }, photo);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "day_changed" });
+  }
+  expect((await readState()).workouts[0]).toMatchObject({ people: [a.id], photos: [], date: "2025-12-31" });
+  expect((await submit("join", {}, photo)).status).toBe(200);
+});

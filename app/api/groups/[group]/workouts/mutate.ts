@@ -49,7 +49,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     let resultId = id;
     if (action === "edit" && data.people !== undefined) fail("invalid");
     if (data.shares && action !== "edit") fail("invalid");
-    const date = action === "save" ? await today() : "";
+    const date = action === "save" || (action === "join" && data.expectedDate !== undefined) ? await today() : "";
     const createdAt = new Date().toISOString();
     const photo = data.bytes ? {
       id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [],
@@ -98,6 +98,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
           workouts = personalType(list, old, by, data.type!, personalId);
         }
       } else if (action === "join") {
+        if (data.expectedDate !== undefined && (data.expectedDate !== date || old.date !== date)) fail("day_changed", 409);
         if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);
         workouts = joinWorkout(list, old.id, [by], photo);
       } else if (action === "edit" && !data.shares && data.note !== undefined && data.type === undefined &&

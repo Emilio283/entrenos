@@ -127,7 +127,7 @@ export function Dashboard({ posts, welcome }: Props) {
       {error && <p role="alert">{error}</p>}
       {empty ? <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
-          <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
+          <Feed latest={posts[0]?.date} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
             <Year posts={posts} compact />
             <Album news={news} dashboard posts={posts} open={open} />
