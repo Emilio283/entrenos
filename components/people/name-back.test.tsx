@@ -172,3 +172,17 @@ it.each(["pagehide", "hidden"])("sends the queued name immediately on %s even af
   await Promise.all(tasks);
   expect(page.fetch).toHaveBeenCalledTimes(2);
 });
+
+it("sends the old name again when it returns while another one is being saved", async () => {
+  const page = settings();
+  const first = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(first.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.type("Ana");
+  page.field.blur();
+  first.resolve(Response.json({}));
+  await Promise.all(tasks);
+  await Promise.all(tasks);
+  expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Ana"]);
+});
