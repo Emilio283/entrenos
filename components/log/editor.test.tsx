@@ -118,6 +118,21 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   expect(onSaved).toHaveBeenCalledWith(saved, null);
 });
 
+test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]] as const)(
+  "a restored one-time draft uses the switch row for the reminder in %s", (language, message) => {
+    const draft = { id: "new", people: ["Me"], type: "gym", once: true, photo: null };
+    const missing = render(language, draft).html;
+    expect(missing).toContain(message);
+    expect(missing).not.toContain('role="switch"');
+    hooks.values = [];
+    const replaced = render(language, { ...draft, photo: new Blob(["photo"]) }).html;
+    expect(replaced).not.toContain(message);
+    expect(replaced).toMatch(/role="switch"[^>]*checked/);
+    const row = missing.match(/<div class="([^"]+)" role="status">/)?.[1];
+    expect(replaced).toContain(`<label class="${row}">`);
+  },
+);
+
 test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
   const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
   const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
