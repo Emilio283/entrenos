@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
@@ -20,13 +20,14 @@ type Props = {
 };
 
 export function Editor({ group, added, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t, person: copy } } = useText();
+  const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const offer = useGroupUndo();
   const initial = rename ?? person?.email ?? "";
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const submitting = useRef(false);
   const title = rename ? t.name : person?.email === null ? t.addEmail : person?.invitation ? t.edit : t.email;
   const list = rename ? [] : addresses(value);
   const duplicate = names.some(n => n !== rename && n.toLowerCase() === value.trim().toLowerCase());
@@ -37,10 +38,11 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || warning) return;
+    if (submitting.current || busy || warning) return;
     if (rename && !value.trim()) return setError(t.missing);
     if (person && list.length !== 1) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
+    submitting.current = true;
     setBusy(true);
     try {
       const path = "/" + group + (person ? "/people/" + person.id : "");
@@ -67,19 +69,27 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
     } catch {
       setError(t.failed);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
 
+  const fields = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const field = fields.current?.querySelector("input");
+    field?.focus({ preventScroll: true });
+    field?.select();
+  }, []);
+
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form data-draft={value !== initial || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+    <form ref={fields} data-draft={value !== initial || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
       <input type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
         placeholder={person ? undefined : t.groupName} autoCapitalize={person && "none"}
         aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
       {message && <p role="alert">{message}</p>}
-      <Button type="submit" disabled={busy || !!warning}>{rename || person?.email ? t.save : t.submit}</Button>
+      <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>
     </form>
   </Sheet>;
 }

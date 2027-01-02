@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, useTransition } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -27,6 +27,21 @@ import { NewGroupLink } from "./wizard";
 import controls from "../ui/controls.module.css";
 import styles from "./groups.module.css";
 
+function Identity({ person, group }: { person: Row; group: string }) {
+  const { t: { groups: t } } = useText();
+  const details = <>
+    <Avatar person={person} size={36} />
+    <span><strong>{person.self ? t.you(person.name) : person.name}</strong>
+      {!person.joined && person.email && <small>{person.email}</small>}
+      <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
+    </span>
+  </>;
+  return person.joined ?
+    <Link data-press="" className={styles.identity} href={"/g/" + encodeURIComponent(group) + "/personas/" + encodeURIComponent(person.id)}>
+      {details}
+    </Link> : <div className={styles.identity}>{details}</div>;
+}
+
 export function Admin({ link, leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
   link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
@@ -40,9 +55,11 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const toEdit = () => people.find(person => person.id === edit && !person.email);
   const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
+  const submitting = useRef(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
+  const trigger = useRef<HTMLButtonElement>(null);
   const href = "/g/" + id;
   const members = people.filter(person => !person.invitation);
   const invited = people.filter(person => person.invitation);
@@ -62,6 +79,8 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   }, [refresh, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
+    if (busy || submitting.current) return;
+    submitting.current = true;
     setError("");
     start(async () => {
       try {
@@ -94,6 +113,8 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         }
       } catch {
         setError(action === "destroy" ? labels.camera.eraseFailed : t.failed);
+      } finally {
+        submitting.current = false;
       }
     });
   }
@@ -105,10 +126,16 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
     else run({ action, person });
   }
 
+  const asked = ({ id, invitation }: Row) => decision?.person?.id === id && decision.person.invitation === invitation;
+  const question = decision && <Confirm key={decision.action + (decision.person?.id ?? "")} decision={decision}
+    name={name} people={people} busy={busy} error={error} returnFocus={trigger}
+    run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />;
   return (
-    <main className={styles.page}>
+    <main className={styles.page + " " + styles.management} onFocus={event => {
+      if (event.target instanceof HTMLButtonElement && event.target.hasAttribute("aria-haspopup")) trigger.current = event.target;
+    }}>
       <div className={styles.row}>
-        <Link href={me ? href : "/?groups=1"} replace aria-label={labels.back} onNavigate={event => {
+        <Link data-press="" href={me ? href : "/?groups=1"} replace aria-label={labels.back} onNavigate={event => {
           if (!canGoBack(window)) return;
           event.preventDefault();
           router.back();
@@ -121,43 +148,51 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         <Link className={controls.button} data-kind="primary" href="/?groups=1&link=1">{labels.home.link}</Link>
       </div>}
       {me && <ForYou id={id} line={line} muted={muted} />}
-      <section>
-        <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
-        {members.map(person => (
-          <div key={person.id} className={styles.person}>
-            <Avatar person={person} size={40} />
-            <span><strong>{person.self ? t.you(person.name) : person.name}</strong>
-              {!person.joined && person.email && <small>{person.email}</small>}
-              <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
-            </span>
-            {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
-            {types && !person.joined && person.email &&
-              <ShareInvitation group={id} email={person.email} name={name}
-                auto={share === person.id} />}
-            {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
-            {types && <PersonMenu person={person} select={action => select(person, action)} />}
-          </div>
-        ))}
-        {types && <Invitations id={id} name={name} items={invited} auto={share}
-          menu={person => <PersonMenu person={person} select={action => select(person, action)} />} />}
-        {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
-        {error && !decision && <p role="alert">{error}</p>}
-      </section>
-      {types && <TypeList group={id} types={types} />}
+      <div className={styles.sections}>
+        <section>
+          <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
+          {members.map(person => (
+            <Fragment key={person.id}>
+              <div className={styles.person}>
+                <Identity person={person} group={id} />
+                {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
+                {types && !person.joined && person.email &&
+                  <ShareInvitation group={id} email={person.email} name={name}
+                    auto={share === person.id} />}
+                {types && <PersonMenu person={person} select={action => select(person, action)} />}
+              </div>
+              {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
+              {asked(person) && decision?.action !== "leave" && question}
+            </Fragment>
+          ))}
+          {types && <Invitations id={id} name={name} items={invited} auto={share}
+            menu={person => <PersonMenu person={person} select={action => select(person, action)} />}
+            below={person => asked(person) && question} />}
+          {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
+          {error && !decision && <p role="alert">{error}</p>}
+        </section>
+        {types && <TypeList group={id} types={types} />}
+      </div>
       <div className={styles.end}>
-          {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
-            <LogOut aria-hidden />{t.leave}
-          </button>}
-          {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
-            <Trash2 aria-hidden />{t.destroy}
-          </button>}
+        {me && <button data-press="" hidden={decision?.action === "leave"} aria-expanded={decision?.action === "leave"}
+          onClick={event => { trigger.current = event.currentTarget; setError(""); setDecision({ action: "leave", person: me }); }}>
+          <LogOut aria-hidden />{t.leave}
+        </button>}
+        {decision?.action === "leave" && question}
+        {types && <button data-press="" hidden={decision?.action === "destroy"} aria-expanded={decision?.action === "destroy"}
+          className={styles.danger} onClick={event => {
+            trigger.current = event.currentTarget;
+            setError("");
+            setDecision({ action: "destroy" });
+          }}>
+          <Trash2 aria-hidden />{t.destroy}
+        </button>}
+        {decision?.action === "destroy" && question}
       </div>
       {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
         close={() => setEditing(undefined)} />}
-      {decision && <Confirm decision={decision} name={name} people={people} busy={busy} error={error}
-        run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />}
     </main>
   );
 }

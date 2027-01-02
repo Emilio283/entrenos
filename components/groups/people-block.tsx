@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Mail, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useText } from "../language";
 import { IconButton } from "../ui/icon-button";
 import { ShareInvitation } from "./share-invitation";
@@ -21,8 +21,8 @@ export function PeopleHeading({ id, count, admin, member = true }: { id: string;
   </div>;
 }
 
-export function Invitations<T extends Invited | Row>({ id, name, items, menu, auto }: {
-  id: string; name: string; items: T[]; menu?: (item: T) => ReactNode; auto?: string;
+export function Invitations<T extends Invited | Row>({ id, name, items, menu, below, auto }: {
+  id: string; name: string; items: T[]; menu?: (item: T) => ReactNode; below?: (item: T) => ReactNode; auto?: string;
 }) {
   const { t } = useText();
   const [chosen, turn] = useState(0);
@@ -40,12 +40,12 @@ export function Invitations<T extends Invited | Row>({ id, name, items, menu, au
     </div>
     {items.slice(page * size, (page + 1) * size).map(item => {
       const invitation = "invitation" in item && item.invitation ? item.invitation : item.id;
-      return <div key={invitation} className={styles.line}>
+      return <Fragment key={invitation}><div className={styles.line}>
         <Mail aria-hidden />
         <span title={item.email ?? undefined}>{item.email}<small>{t.groups.awaiting}</small></span>
         <ShareInvitation group={id} invitation={invitation} email={item.email ?? ""} name={name} auto={auto === invitation} />
         {menu?.(item)}
-      </div>;
+      </div>{below?.(item)}</Fragment>;
     })}
   </div>;
 }

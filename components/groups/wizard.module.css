@@ -73,3 +73,6 @@
 @media (max-width: 440px) { .picker > div { gap: 7px; } }
 @media (min-width: 900px) { .wizard { margin-top: 32px; } }
 .wizard p:is(.problem, .quota)[role]:empty { display: block; }
+.wizard form[data-second] { animation: step var(--surface) var(--arrive); }
+.wizard form[data-second=false] { --step: -18px; }
+@keyframes step { from { transform: translateX(var(--step, 18px)); opacity: 0; } }

@@ -205,7 +205,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   }
 
   return <Frame title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy}>
-    <form key={second ? "people" : "name"} noValidate onSubmit={submit} data-draft={!!name || !!own || !!fields.value || undefined}>
+    <form key={second ? "people" : "name"} data-second={second} noValidate onSubmit={submit} data-draft={!!name || !!own || !!fields.value || undefined}>
       {second ? <>
         <Identity name={title} photo={custom && own ? own.url : `/tipos/${preset}.jpg`} />
         <Emails label={t.optional} fields={fields} error={error} clear={() => setError("")} />
