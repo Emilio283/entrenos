@@ -14,8 +14,9 @@
   transform: translateX(var(--drag, 0px));
   transition: transform var(--surface) var(--arrive);
 }
+/* A scrolling box does not take over the touch-action of what is around it. */
+.track[data-open=true], .track[data-open=true] :is(.scroll, textarea) { touch-action: pan-y pinch-zoom; }
 .track[data-open=true] {
-  touch-action: pan-y pinch-zoom;
   transform: translateX(calc(-100% + var(--drag, 0px)));
 }
 .track[data-open=true][data-returning] { transition-duration: var(--adjust); }
