@@ -1,5 +1,5 @@
 import { photoPrefix } from "@/lib/data";
-import { GroupError } from "@/lib/domain/groups";
+import { administers, GroupError } from "@/lib/domain/groups";
 import type { Group, Photo, State } from "@/lib/domain/types";
 import { readFreshState } from "@/lib/state";
 import { deletePhoto } from "@/lib/storage";
@@ -82,7 +82,7 @@ export function receipt(state: Stored, token: string) {
   return state.groupChanges?.find(c => c.token === token && c.expires > Date.now());
 }
 
-export function reverse(state: Stored, email: string, token: string): Stored {
+export function reverse(state: Stored, email: string, token: string, bootstrap = false): Stored {
   const change = receipt(state, token);
   if (!change || change.email !== email) throw new GroupError("expired");
   const { before } = change;
@@ -91,7 +91,7 @@ export function reverse(state: Stored, email: string, token: string): Stored {
   const actor = state.people.find(p => p.email?.toLowerCase() === email)?.id;
   const active = (list: Group) => list.people.some(p => p.id === actor && !p.left);
   const leaving = active(before) && !active(change.saved);
-  if (!actor || (!leaving && !(active(group) && group.admins.includes(actor)))) throw new GroupError("forbidden", 403);
+  if (!leaving && !administers(state, { ...group, deleted: undefined }, email, bootstrap)) throw new GroupError("forbidden", 403);
   const reverted = revertGroup(group, before, change.saved);
   const added = group.types.filter(t => !before.types.some(old => old.id === t.id));
   const invited = group.people.filter(p => !before.people.some(old => old.id === p.id));

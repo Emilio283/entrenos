@@ -53,3 +53,17 @@ test("only a current admin can undo, except for the own leaving", () => {
   const left = remember(start, updateRole(start, "g", mail("dani"), "dani", "leave"), "g", mail("dani"), "left");
   expect(seen(reverse(left, mail("dani"), "left"))).toEqual(seen(start));
 });
+
+test("the creator can undo in a group that has no admins yet", () => {
+  const empty = { ...start, groups: [{ ...start.groups[0], admins: [] }] };
+  const hidden = remember(empty, hide(empty, "gym"), "g", "creator@example.test", "gym");
+  expect(() => reverse(hidden, "creator@example.test", "gym")).toThrow("forbidden");
+  expect(seen(reverse(hidden, "creator@example.test", "gym", true))).toEqual(seen(empty));
+});
+
+test("a deleted group comes back only for its admin", () => {
+  const deleted = remember(start, { ...start, groups: [{ ...start.groups[0], deleted: true }] }, "g", mail("ana"), "deleted");
+  expect(reverse(deleted, mail("ana"), "deleted").groups).toEqual(start.groups);
+  const demoted = { ...deleted, groups: [{ ...deleted.groups[0], admins: ["caro"] }] };
+  expect(() => reverse(demoted, mail("ana"), "deleted")).toThrow("forbidden");
+});
