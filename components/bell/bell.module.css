@@ -124,6 +124,13 @@
   overflow-wrap: anywhere;
 }
 
+.comment {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 .notice:hover { background: var(--wash); }
 .notice::after {
   content: "";

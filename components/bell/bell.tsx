@@ -346,7 +346,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
               select(row);
             }}>
             <Avatar person={author} size={32} />
-            <span><b>{author.name}</b> {description}
+            <span><span className={note ? styles.comment : undefined}><b>{author.name}</b> {description}</span>
               <small>{list.groups.length > 1 && origin.name + " · "}<time dateTime={at}>{when(at, locale)}</time></small>
             </span>
             {!photo && post.photos.length > 0
