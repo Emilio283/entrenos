@@ -1,8 +1,10 @@
-type Answer = { group?: string; relinked?: boolean; profile?: boolean; inactive?: boolean };
+type Answer = { pending?: boolean; group?: string; relinked?: boolean; profile?: boolean; inactive?: boolean };
 
-export async function answerInvitation(id: string, action: "accept" | "decline" | "defer" | "link",
+type Action = "accept" | "decline" | "defer" | "link";
+const url = "/api/me/invitations";
+
+export async function answerInvitation(id: string, action: Action,
   person?: string, signal?: AbortSignal): Promise<Answer> {
-  const url = "/api/me/invitations";
   try {
     const response = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal,
@@ -14,13 +16,18 @@ export async function answerInvitation(id: string, action: "accept" | "decline" 
     return result;
   } catch (error) {
     if (signal?.aborted) throw error;
-    const check = await fetch(url + "?id=" + encodeURIComponent(id), { cache: "no-store", signal });
-    if (!check.ok) throw error;
-    const status = await check.json();
-    if (action === "accept" && status.group) return { group: status.group, relinked: !!person && status.person !== person };
-    if (action === "link" && status.profile) return { profile: true };
-    if (action === "defer" && status.deferred) return {};
-    if (status.pending !== false) throw error;
-    return { inactive: action !== "decline" };
+    return checkInvitation(id, action, person, signal);
   }
+}
+
+export async function checkInvitation(id: string, action: Action, person?: string, signal?: AbortSignal): Promise<Answer> {
+  const check = await fetch(url + "?id=" + encodeURIComponent(id), { cache: "no-store", signal });
+  if (!check.ok) throw new Error();
+  const status = await check.json();
+  if (action === "accept" && status.group) return { group: status.group, relinked: !!person && status.person !== person };
+  if (action === "link" && status.profile) return { profile: true };
+  if (action === "defer" && status.deferred) return {};
+  if (action === "accept" && status.pending === true) return { pending: true };
+  if (status.pending !== false) throw new Error();
+  return { inactive: action !== "decline" };
 }

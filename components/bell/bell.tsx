@@ -7,7 +7,7 @@ import { useRefresh } from "@/components/ui/use-refresh";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
 import { ArrowLeft, Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
-import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { createContext, useContext, type ReactNode, type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useDesktop } from "../group/phone-only";
 import { Avatar } from "@/components/avatar";
 import { GroupProvider } from "@/components/group/context";
@@ -20,7 +20,7 @@ import { WorkoutImage } from "@/components/post/workout-image";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { inbox, Notice } from "@/lib/domain/responses";
 import styles from "./bell.module.css";
-import { answerInvitation } from "./answer";
+import { answerInvitation, checkInvitation } from "./answer";
 
 type Inbox = ReturnType<typeof inbox>;
 
@@ -105,6 +105,33 @@ export function LinkedInvitation({ id }: { id: string }) {
   return useContext(Controls)?.linked(id) ?? null;
 }
 
+function MissingInvitation({ id, person, joined, reload }: {
+  id: string; person: string; joined: (group: string, relinked?: boolean) => void; reload: () => Promise<Invitations | undefined>;
+}) {
+  const { t } = useText();
+  const [attempt, retry] = useState(0);
+  const [status, setStatus] = useState<"failed" | "inactive">();
+  const accepted = useEffectEvent(joined);
+  const refresh = useEffectEvent(reload);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function check() {
+      const result = await checkInvitation(id, "accept", person, signal);
+      if (signal.aborted) return;
+      if (result.group) return accepted(result.group, result.relinked);
+      if (result.inactive) return setStatus("inactive");
+      const items = await refresh();
+      if (!items?.some(i => i.id === id)) throw new Error();
+    }
+    check().catch(() => { if (!signal.aborted) setStatus("failed"); });
+    return () => controller.abort();
+  }, [id, person, attempt]);
+  if (status === "inactive") return <p>{t.groups.inactive}</p>;
+  if (status === "failed") return <Retry quiet retry={() => { setStatus(undefined); retry(n => n + 1); }} />;
+  return <Loading />;
+}
+
 export function useInvitations() {
   return useContext(Controls);
 }
@@ -147,16 +174,20 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const refreshPage = useRefresh();
   const [items, setInvitations] = useState(initial);
   const [pending, setPending] = useState<Pending>(false);
+  const [confirmed, setConfirmed] = useState<{ id: string; inactive: boolean }>();
   const [navigating, startNavigation] = useTransition();
   const { items: invitations, busy } = invitationStatus(items, pending, navigating);
   if (invitations !== items) {
     setInvitations(invitations);
     setPending(false);
   }
-  const [failure, setError] = useState<AnswerError & { item: Invitations[number]; action: Action; linked: boolean }>();
-  const error = invitationError(failure, invitations);
+  const [failure, setError] = useState<AnswerError & {
+    item: Invitations[number]; action: Action; linked: boolean; check?: "waiting" | "checked";
+  }>();
+  const missing = !!failure?.check && !invitations.some(i => i.id === failure.item.id);
+  const error = failure?.check ? "failed" : invitationError(failure, invitations);
   useEffect(() => {
-    if (!failure) return;
+    if (!failure || failure.check) return;
     const timer = setTimeout(() => setError(undefined), 6000);
     return () => clearTimeout(timer);
   }, [failure]);
@@ -184,11 +215,12 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       if ((response.status === 403 || response.status === 401) && current === version.current) {
         setList(undefined);
         setInvitations([]);
+        setError(undefined);
         setNewEntry(false);
         setCount(0);
         setOpen(false);
         if (mark && response.status === 401) await refreshPage({ keepDraft: true });
-        return [];
+        return;
       }
       if (!response.ok) throw new Error();
       const data: Inbox & { newEntry?: boolean } = await response.json();
@@ -212,18 +244,6 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     }
   }, [refreshPage]);
 
-  useEffect(() => {
-    if (open || busy) return;
-    function refresh() { if (!document.hidden) load(false); }
-    refresh();
-    window.addEventListener("focus", refresh);
-    const timer = window.setInterval(refresh, 60000);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.clearInterval(timer);
-    };
-  }, [open, busy, load, pathname]);
-
   const unread = open ? 0 : count + invitations.length;
   const number = new Intl.NumberFormat(locale);
   const source = list?.groups.find(g => g.id === selected?.group);
@@ -243,7 +263,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     notice.current = null;
     select(undefined);
     setOpen(false);
-    setError(undefined);
+    if (!failure?.check) setError(undefined);
     setList(undefined);
   }
 
@@ -265,7 +285,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     if (open) return close();
     if (busy) return;
     setOpen(true);
-    setError(undefined);
+    if (!failure?.check) setError(undefined);
     setFailed(false);
     setLoading(true);
     const request = load(true);
@@ -282,29 +302,40 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     } else router.push(path);
   }
 
-  async function answer(id: string, action: Action, linked = false) {
-    const item = invitations.find(i => i.id === id);
+  function joined(id: string, group: string, relinked?: boolean) {
+    setConfirmed({ id, inactive: false });
+    setError(undefined);
+    const path = "/g/" + encodeURIComponent(group);
+    if (relinked) return location.replace(path);
+    setPending({ id });
+    startNavigation(() => navigate(path));
+    refreshAfterLeaving(path, router.refresh);
+  }
+
+  async function answer(id: string, action: Action, linked = false, refreshed?: Invitations) {
+    const item = refreshed ? failure?.item : invitations.find(i => i.id === id);
     if (busy || !item) return;
     setPending(true);
-    setError(undefined);
+    if (!refreshed) setError(undefined);
     ++version.current;
     try {
-      const { group, relinked, inactive } = await answerInvitation(id, action, person);
+      const { group, relinked, inactive, pending } = await (refreshed ? checkInvitation : answerInvitation)(id, action, person);
+      if (pending) {
+        const current = refreshed ? [...refreshed, item] : invitations;
+        if (refreshed) setInvitations(current);
+        setError({ item, ids: current.map(i => i.id), inactive: false, action, linked });
+        setPending(false);
+        return;
+      }
       if (inactive) {
-        const remaining = invitations.filter(i => i.id !== id);
+        setConfirmed({ id, inactive: true });
+        const remaining = refreshed ?? invitations.filter(i => i.id !== id);
         setInvitations(remaining);
         setError({ item, ids: remaining.map(i => i.id), inactive: true, action, linked });
         setPending(false);
         return;
       }
-      if (action === "accept" && group) {
-        if (relinked) return location.replace("/g/" + encodeURIComponent(group));
-        setPending({ id });
-        const path = "/g/" + encodeURIComponent(group);
-        startNavigation(() => navigate(path));
-        refreshAfterLeaving(path, router.refresh);
-        return;
-      }
+      if (action === "accept" && group) return joined(id, group, relinked);
       if (action === "defer") {
         setInvitations(items => items.map(i => i.id === id ? { ...i, deferred: true } : i));
         if (linked) router.replace("/?groups=1");
@@ -313,20 +344,41 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         if (invitations.length === 1) close();
       }
     } catch {
-      setError({ item, ids: invitations.map(i => i.id), inactive: false, action, linked });
+      setError({ item, ids: (refreshed ?? invitations).map(i => i.id), inactive: false, action, linked,
+        check: action === "accept" ? (refreshed ? "checked" : "waiting") : undefined });
     }
     setPending(false);
   }
 
-  const retry = failure && <Retry quiet retry={() => answer(failure.item.id, failure.action, failure.linked)}>
-    {t.saveFailed}
+  const recheck = useEffectEvent((current: Invitations) => {
+    if (failure?.check === "waiting" && !current.some(i => i.id === failure.item.id))
+      void answer(failure.item.id, "accept", failure.linked, current);
+  });
+  useEffect(() => {
+    if (busy || (open && (loading || failure?.check !== "waiting"))) return;
+    async function refresh() {
+      if (document.hidden) return;
+      const current = await load(false);
+      if (current) recheck(current);
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [open, busy, loading, load, pathname, failure?.check]);
+
+  const retry = failure && <Retry quiet retry={() => answer(failure.item.id, failure.action, failure.linked, missing ? invitations : undefined)}>
+    {missing && <b>{failure.item.group} · </b>}{t.saveFailed}
   </Retry>;
   function feedback(id?: string) {
     if (!failure || !error) return null;
-    if (error === "inactive") return !id && <Feedback>
-      {!!invitations.length && <b>{failure.item.group} · </b>}{t.groups.inactive}
+    if (error === "inactive") return !id && <Feedback className={styles.withdrawn}>
+      <b>{failure.item.group} · </b>{t.groups.inactive}
     </Feedback>;
-    return failure.item.id === id && retry;
+    return (missing ? !id : failure.item.id === id) && retry;
   }
 
   const dot = !!invitations.length || newEntry;
@@ -336,17 +388,24 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   </button>;
   function linked(id: string) {
     const item = invitations.find(i => i.id === id);
+    function absent() {
+      if (failure?.item.id === id && (missing || error === "inactive")) return feedback();
+      if (confirmed?.id === id) return confirmed.inactive ? <p>{t.groups.inactive}</p> : null;
+      return <MissingInvitation key={id} id={id} person={person} reload={() => load(false)}
+        joined={(group, relinked) => joined(id, group, relinked)} />;
+    }
     return <section className={styles.invite} data-linked-invitation>
       {item ? <InviteRow item={item} inside={false} busy={busy}
-        answer={(id, action) => answer(id, action, true)} /> : <p>{t.groups.inactive}</p>}
+        answer={(id, action) => answer(id, action, true)} /> : absent()}
       {feedback(id)}
     </section>;
   }
 
   const dashboard = sidebar && /^\/g\/[^/]+\/?$/.test(pathname);
   const card = <>
-    {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar}>{feedback()}</section>}
+    {!open && (error === "inactive" || (missing && !showing)) && <section className={styles.card} data-sidebar={sidebar}>{feedback()}</section>}
     {showing && error !== "inactive" && <section className={styles.card} data-sidebar={sidebar} aria-live="polite">
+      {missing && feedback()}
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
         <button data-press="" type="button" className={styles.line} onClick={show}>
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
