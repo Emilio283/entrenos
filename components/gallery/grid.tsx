@@ -1,6 +1,7 @@
 "use client";
 
-import { Empty, Loading } from "@/components/ui/feedback";
+import { GridProgress } from "./progress";
+import { Empty } from "@/components/ui/feedback";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useText } from "@/components/language";
@@ -176,7 +177,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
         <IconButton icon={ChevronRight} label={t.gallery.newer} disabled={!newer} onClick={() => move(newer)} />
       </div>
     </div>
-    <div className={s.grid} style={{ height: size?.height }} onDragStart={e => e.preventDefault()}
+    <div className={s.grid} data-grid={size ? "ready" : "measuring"} style={{ height: size?.height }} onDragStart={e => e.preventDefault()}
       onPointerDown={event => {
         if (event.isPrimary && event.button === 0 && pending.current === null)
           drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -187,7 +188,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
       <div className={s.track} ref={track}>
         {leaf(older, -1)}{leaf(current, 0)}{leaf(newer, 1)}
       </div>
-      <Loading overlay size={26} />
+      <GridProgress />
     </div>
   </>;
 }

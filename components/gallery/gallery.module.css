@@ -63,7 +63,16 @@
   cursor: pointer;
   text-overflow: ellipsis;
 }
-.grid:not(:has(img[data-loading=true]:not([inert] *))) > [role=status] { display: none; }
+.area { position: relative; }
+.progress {
+  position: absolute;
+  top: 50dvh;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
 .album[data-dashboard=true] {
   margin-top: 6px;
   border-top: 1px solid var(--divider);
