@@ -11,7 +11,7 @@ vi.mock("@/components/group/context", () => ({
   useGroup: () => ({ id: "club", today: "2027-01-01", me: { id: "me" } }),
 }));
 vi.mock("@/components/group/phone-only", () => ({
-  GroupHome: () => null,
+  GroupHome: ({ phone }: { phone: React.ReactNode }) => phone,
 }));
 vi.mock("@/components/news/viewer", () => ({ useStories: () => ({ news: [] }) }));
 vi.mock("next/navigation", () => ({

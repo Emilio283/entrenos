@@ -13,7 +13,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   const root = "/g/" + encodeURIComponent(id);
   const rows = annualRanking(members, posts, today.slice(0, 4));
   const links = rows.map(({ person, count }) => (
-    <Link key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}
+    <Link data-press="" key={person.id} href={root + "/personas/" + encodeURIComponent(person.id)}
       aria-label={[person.name, count.toLocaleString(locale)].join(", ")}>
       <Avatar person={person} size={30}/><b>{count.toLocaleString(locale)}</b>
     </Link>

@@ -6,14 +6,35 @@ import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
 import { Bell } from "../bell/bell";
 import { Logo } from "../logo";
-import { Faces } from "../ui/faces";
 import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
 import { Camera, ChevronDown, GalleryVertical, Grid2X2, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
-import { Editor } from "../groups/editor";
-import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
+import type { GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
+
+function useGroupVisit(person: string, group: string) {
+  useEffect(() => {
+    try {
+      localStorage.setItem("visit:" + person + ":" + group, String(Date.now()));
+    } catch {}
+  }, [person, group]);
+}
+
+// Direct links to Activity and Gallery have no group picker to record entry.
+export function GroupTitle({ children }: { children: ReactNode }) {
+  const { id, me } = useGroup();
+  useGroupVisit(me.id, id);
+  const invited = pending(me);
+  useEffect(() => {
+    if (!invited) return;
+    const enter = () => { void enterGroup(id).catch(() => {}); };
+    enter();
+    window.addEventListener("online", enter);
+    return () => window.removeEventListener("online", enter);
+  }, [id, invited]);
+  return <h1>{children}</h1>;
+}
 
 export function useGroupMenu() {
   const { id, me, name } = useGroup();
@@ -21,11 +42,7 @@ export function useGroupMenu() {
   const [menu, setMenu] = useState<GroupMenu | null>();
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("visit:" + me.id + ":" + id, String(Date.now()));
-    } catch {}
-  }, [id, me.id]);
+  useGroupVisit(me.id, id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,35 +67,6 @@ export function useGroupMenu() {
   return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
 }
 
-function GroupName() {
-  const { name, id } = useGroup();
-  const { t } = useText();
-  const { menu, retry } = useGroupMenu();
-  const [open, setOpen] = useState<"menu" | "create" | null>(null);
-  const close = () => setOpen(null);
-  return <>
-    <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
-    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
-    {menu && (menu.creator || menu.groups.length > 1) &&
-      <IconButton icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open !== null}
-        onClick={event => { event.currentTarget.focus(); setOpen("menu"); }} />}
-    {menu && open === "menu" && <Panel menu={menu} close={close} create={() => setOpen("create")} />}
-    {menu && open === "create" && <Editor names={menu.groups.map(item => item.name)} close={close} />}
-  </>;
-}
-
-export function GroupHeader({ children }: { children?: ReactNode }) {
-  const { id, me, members } = useGroup();
-  const { t } = useText();
-  return <header className={styles.header}>
-    <div><GroupName key={me.id + ":" + id} /></div>
-    <Link className={styles.members} aria-label={t.groups.people} href={peopleHref(id)}>
-      <Faces people={members} />
-    </Link>
-    {children}
-  </header>;
-}
-
 export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const { id, name } = useGroup();
   const { t } = useText();
@@ -86,17 +74,17 @@ export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const root = "/g/" + encodeURIComponent(id);
   const Switch = activity ? Camera : GalleryVertical;
   return <header className={styles.phone}>
-    <Link href="/?groups=1" aria-label={name + " · " + t.groups.title}>
+    <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}>
       <Logo size={28} />
       <b>{name}</b>
       <ChevronDown size={17} strokeWidth={1.75} aria-hidden />
     </Link>
     {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
     <Bell />
-    <Link href={activity ? root : root + "/hoy"} aria-label={activity ? t.camera.title : t.day.title}>
+    <Link data-press="" href={activity ? root : root + "/hoy"} aria-label={activity ? t.camera.title : t.day.title}>
       <Switch size={22} strokeWidth={1.75} aria-hidden />
     </Link>
-    <Link href={root + "/galeria"} aria-label={t.gallery.title}>
+    <Link data-press="" href={root + "/galeria"} aria-label={t.gallery.title}>
       <Grid2X2 size={22} strokeWidth={1.75} aria-hidden />
     </Link>
   </header>;

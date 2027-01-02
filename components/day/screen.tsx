@@ -2,10 +2,11 @@
 
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { selectedDay } from "@/lib/data";
 import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
+import { canGoBack } from "../gallery/back";
 import { PhoneHeader } from "@/components/group/header";
 import { GroupHome } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
@@ -20,6 +21,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const { id, today } = useGroup();
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
+  const router = useRouter();
   const date = selectedDay(useSearchParams().get("date"), today);
   function select(day: string) {
     const url = new URL(window.location.href);
@@ -31,7 +33,12 @@ export function Day({ posts }: { posts: Post[] }) {
   return (
     <main aria-label={t.day.title} className={styles.screen}>
       <GroupHome phone={<PhoneHeader activity />} wide={<div className={styles.top}>
-        <Link className={styles.back} href={root} aria-label={t.back}>
+        <Link data-press="" className={styles.back} href={root} replace onNavigate={event => {
+          if (canGoBack(window)) {
+            event.preventDefault();
+            router.back();
+          }
+        }} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
         <PeopleLink />
@@ -46,7 +53,7 @@ export function Day({ posts }: { posts: Post[] }) {
           <Responses post={post} onComments={() => open({ posts: list, start: { post: post.id, comment: "" } })} />
         </DayPost>
       ))}
-      <Link href={root + "/galeria"} className={styles.gallery}>{t.day.gallery}</Link>
+      <Link data-press="" href={root + "/galeria"} className={styles.gallery}>{t.day.gallery}</Link>
       {viewer}
     </main>
   );
