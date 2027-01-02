@@ -58,7 +58,7 @@
   font-size: 15px;
 }
 
-.picture { position: relative; height: max(96px, clamp(140px, 30dvh, 264px) - var(--growth, 0px)); }
+.picture { position: relative; height: clamp(140px, 30svh, 264px); }
 .picture img { object-fit: cover; border-radius: 6px; }
 .picture button {
   position: absolute;

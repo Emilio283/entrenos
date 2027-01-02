@@ -109,10 +109,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
-  function footer(current: Post) {
+  function footer(current: Post, column: HTMLDivElement | null) {
     return <>
       {extra?.(current)}
-      <Responses post={current} full threads={threads} target={cursor?.comment} />
+      <Responses post={current} full column={column} threads={threads} target={cursor?.comment} />
     </>;
   }
 

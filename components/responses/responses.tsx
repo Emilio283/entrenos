@@ -14,7 +14,7 @@ import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
-type Props = { post: Post; full?: boolean; threads?: Threads; target?: string; onComments?: () => void };
+type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -22,7 +22,7 @@ export function Responses(props: Props) {
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
 }
 
-function Controls({ post, full, threads, target, onComments }: Props) {
+function Controls({ post, full, column, threads, target, onComments }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
@@ -71,7 +71,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         </div>;
       })}
     </Sheet>
-    {full && (unlocked || failed === "read") && <Comments thread={thread} notes={data?.comments ?? []} open={open}
+    {full && (unlocked || failed === "read") && <Comments column={column} thread={thread} notes={data?.comments ?? []} open={open}
       target={target} show={() => setOpen(true)}>
       {unlocked && <div className={styles.choices}>
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}

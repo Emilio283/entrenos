@@ -81,18 +81,10 @@
 }
 
 .compose input::placeholder { color: var(--secondary-text); }
-.compose button { border-radius: 50%; background: var(--gold); }
+.compose button { border-radius: 50%; background: var(--gold); color: #121315; }
 .compose button:disabled { opacity: 1; }
 
-.thread {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-}
+.thread { padding-inline: 12px; }
 
 .note {
   align-items: flex-start;
@@ -109,7 +101,7 @@
 .note button { position: absolute; top: 1px; right: 4px; }
 .note p { margin: 3px 0 0; white-space: pre-wrap; }
 .note[data-target=true] { background: var(--wash); border-radius: 8px; }
-.thread > p { margin: 0; padding: 36px 8px; text-align: center; color: var(--secondary-text); }
+.thread > p { margin: 0; padding: 12px 8px; text-align: center; color: var(--secondary-text); }
 .root [role=alert] { color: var(--error); }
 
 .root:has(input:focus) :is(.summary, .choices) { display: none; }

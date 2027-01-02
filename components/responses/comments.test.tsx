@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
-import { Comments } from "./comments";
+import { Comments, scrollToComment } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -43,4 +43,17 @@ test("feed reserves a row while the thread loads", () => {
   expect(html).toContain('aria-busy="true"');
   expect(html).toContain("lucide-heart");
   expect(html).toContain("lucide-message-circle");
+});
+
+test("opens at the photo, seeks a linked comment once and follows an own send", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({ id: String(i), scrollIntoView: vi.fn() }));
+  const list = { children: rows, lastElementChild: rows.at(-1) } as unknown as HTMLElement;
+  expect(scrollToComment(list, "")).toBeUndefined();
+  expect(rows.some(row => row.scrollIntoView.mock.calls.length)).toBe(false);
+  const waiting = scrollToComment({ children: [] as unknown as HTMLCollection, lastElementChild: null }, "20");
+  const done = scrollToComment(list, waiting);
+  scrollToComment(list, done);
+  expect(rows[20].scrollIntoView).toHaveBeenCalledOnce();
+  scrollToComment(list, "last");
+  expect(rows[59].scrollIntoView).toHaveBeenCalledOnce();
 });

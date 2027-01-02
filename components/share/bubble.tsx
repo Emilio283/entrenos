@@ -30,7 +30,6 @@ export function Bubble({ group, draft, link, image, update }: Props) {
         area.style.height = "auto";
         const height = area.scrollHeight;
         area.style.height = height+"px";
-        if (area === line.current) area.parentElement!.parentElement!.style.setProperty("--growth", Math.max(0, height - 44)+"px");
         if (document.activeElement === area) area.scrollIntoView({ block: "nearest" });
       }
       const compact = list.current;
