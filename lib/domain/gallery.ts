@@ -2,8 +2,9 @@ import type { Post } from "./posts";
 import type { Member, WorkoutType } from "./types";
 import { ranking } from "./workouts";
 
-export function album(posts: Post[], month: string, person?: string) {
-  return posts.filter(p => p.date.startsWith(month) && (!person || p.people.includes(person)));
+export function album(posts: Post[], month: string, person?: string, type?: WorkoutType, filterOf?: GroupTypes["filterOf"]) {
+  return posts.filter(p => p.date.startsWith(month) && (!person || p.people.includes(person)) &&
+    (!type || (filterOf ? filterOf(p.type) : p.type) === type));
 }
 
 export function latestMonth(posts: Post[], today: string, person?: string) {
@@ -29,10 +30,6 @@ export function albumMonths(posts: Post[], today: string) {
 export function workoutYears(posts: Post[], today: string) {
   if (!posts.length) return [today.slice(0,4)];
   return [...new Set(posts.map(post => post.date.slice(0,4)))].sort().reverse();
-}
-
-export function page(posts: Post[], pages: number, columns?: number) {
-  return posts.slice(0, columns ? columns * (pages + 1) : pages * 24);
 }
 
 export function annualRanking(members: Member[], posts: Post[], year: string) {
@@ -65,17 +62,54 @@ export function standings(
   return { rows: type ? ranking(all.map(row => row.person), annual, type) : all, totals };
 }
 
-export function tileDate(posts: Post[], locale: string, showMonth: boolean) {
-  const year = posts[0]?.date.slice(0,4);
-  const multiple = showMonth && posts.some(post => !post.date.startsWith(year));
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "UTC", day: "numeric",
-    month: showMonth ? "short" : undefined,
-    year: multiple ? "numeric" : undefined,
-  });
+export function pageSize(width: number, height: number, desktop: boolean, small: boolean) {
+  const columns = small ? 3 : desktop && width >= 720 ? 8 : width > 540 ? 6 : 4;
+  const gap = desktop ? 8 : 4;
+  const between = desktop ? 12 : 11;
+  const overhead = 18 + gap + between;
+  const rows = Math.max(1, Math.min(desktop ? 5 : 6, Math.floor((height + between) / (88 + overhead))));
+  const widthLimit = (width - gap * (columns - 1)) / columns;
+  const limit = small ? Math.min(300, height - overhead) : Math.floor((height + between) / rows) - overhead;
+  const tile = Math.max(88, Math.min(limit, Math.round(widthLimit * (small ? 1.22 : 1.16))));
+  return { columns, rows, tile, gap, between };
 }
 
-export function nextPage(pages: number, visible: number, trigger: "manual" | "automatic" | "focused") {
-  if (trigger === "focused") return;
-  return { pages: pages + 1, focus: trigger === "manual" ? visible : -1 };
+export function galleryPages(posts: Post[], month: string, anchor: string | null, size: {
+  width: number; height: number; desktop: boolean;
+}) {
+  const months = new Map<string, Post[]>([[month, []]]);
+  for (const post of posts) {
+    const key = post.date.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    months.get(key)!.push(post);
+  }
+  const pages = [...months.keys()].sort().reverse().flatMap(key => {
+    const items = months.get(key)!;
+    const layout = pageSize(size.width, size.height, size.desktop, items.length <= 3);
+    const count = layout.columns * layout.rows;
+    return Array.from({ length: Math.max(1, Math.ceil(items.length / count)) }, (_, i) => ({
+      month: key, items, start: i * count, end: Math.min((i + 1) * count, items.length), layout,
+    }));
+  });
+  const offset = Math.max(0, months.get(month)!.findIndex(post => post.id === anchor));
+  const index = pages.findIndex(page => page.month === month && (page.start === offset || (page.start < offset && offset < page.end)));
+  return { older: pages[index + 1], current: pages[index], newer: pages[index - 1] };
+}
+
+export type GalleryPage = ReturnType<typeof galleryPages>["current"];
+
+export function dayRows({ items, start, end, layout }: GalleryPage) {
+  const rows = [];
+  for (let i = start; i < end; i += layout.columns) {
+    const groups: Post[][] = [];
+    for (const post of items.slice(i, Math.min(end, i + layout.columns))) {
+      const last = groups.at(-1);
+      if (last?.[0].date === post.date) last.push(post);
+      else groups.push([post]);
+    }
+    const resumed = items[i - 1]?.date === items[i].date;
+    const continuous = i > start && groups.length === 1 && items[i - layout.columns].date === items[i].date;
+    rows.push({ groups, resumed, continuous });
+  }
+  return rows;
 }
