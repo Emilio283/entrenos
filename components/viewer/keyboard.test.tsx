@@ -16,9 +16,9 @@ const post = {
   photos: members.map(({ id }) => ({ id, by: id, once: false, opened: false, seenBy: [] })),
 };
 
-function viewer(photo: string, inspect: (dialog: React.JSX.Element) => void) {
+function viewer(photo: string, inspect: (dialog: React.JSX.Element) => void, onClose = vi.fn()) {
   function Inspect() {
-    const dialog = PhotoViewer({ posts: [post], start: { post: post.id, photo }, onClose: vi.fn() })!;
+    const dialog = PhotoViewer({ posts: [post], start: { post: post.id, photo }, onClose })!;
     inspect(dialog);
     return null;
   }
@@ -116,4 +116,13 @@ it.each([false, true])("tracks keyboard and error height until the reader takes 
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 80);
   cleanup();
+});
+
+it.each([[true, 1], [false, 0]])("closes on its own cancel only, not on a file window's: own %s", (own, times) => {
+  const onClose = vi.fn();
+  const currentTarget = {};
+  viewer(members[0].id, dialog => dialog.props.onCancel({
+    target: own ? currentTarget : {}, currentTarget, preventDefault: vi.fn(),
+  }), onClose);
+  expect(onClose).toHaveBeenCalledTimes(times);
 });
