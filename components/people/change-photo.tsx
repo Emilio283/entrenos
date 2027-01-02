@@ -151,7 +151,7 @@ function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Cont
     (frame.left !== (image.width - frame.size) / 2 || frame.top !== (image.height - frame.size) / 2));
   return <div className={s.editor} data-draft={dirty || undefined} data-hold={busy}
     data-leave={dirty ? t.gallery.change : undefined}>
-    <Feedback>{error}</Feedback>
+    <Feedback reserve>{error}</Feedback>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
       <Button busyLabel={busy ? t.camera.saving : undefined} disabled={!ready} onClick={() => save()}>{t.save}</Button>

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
+import { Feedback } from "@/components/ui/feedback";
 import { Confirmation } from "@/components/ui/confirmation";
 import { submitOnce } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
@@ -28,16 +29,17 @@ export function keepField(event: Pick<React.MouseEvent, "target" | "preventDefau
 }
 
 export function revealDeleteError(card: HTMLElement) {
-  if (card.querySelector('[role="alert"]')) {
+  if (card.querySelector('[role="alert"]:not(:empty)')) {
     card.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "instant" : "smooth" });
   }
 }
 
-export function Comments({ thread, notes, open, full, target, children, show, question, ask }: {
+export function Comments({ thread, notes, open, full, sendFailed, target, children, show, question, ask }: {
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied">;
   notes: Note[];
   open: boolean;
   full?: boolean;
+  sendFailed?: boolean;
   target?: string;
   children: React.ReactNode;
   show: () => void;
@@ -70,8 +72,8 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     if (!question || !open) return;
     const card = list.current?.querySelector<HTMLElement>('[role="group"]');
     if (!card) return;
-    const observer = new ResizeObserver(() => revealDeleteError(card));
-    observer.observe(card);
+    const observer = new MutationObserver(() => revealDeleteError(card));
+    observer.observe(card, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   }, [question, open]);
 
@@ -144,7 +146,9 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
       </div>}
     </div>}
     {children}
-    {thread.denied?.comment && <Denied {...thread.denied} />}
+    {(draft.text || sendFailed || thread.denied?.comment) && <Feedback reserve>
+      {thread.denied?.comment ? <span data-draft={thread.denied.gone || undefined}>{thread.denied.text}</span> : sendFailed && t.saveFailed}
+    </Feedback>}
     <form data-draft={draft.text ? me.id : undefined} className={styles.compose + " " + field.row} data-no-swipe="" onSubmit={e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);

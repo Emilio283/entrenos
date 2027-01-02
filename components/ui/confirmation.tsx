@@ -58,7 +58,7 @@ export function Confirmation(props: ConfirmationProps) {
       aria-busy={busy} onClick={event => event.stopPropagation()}>
       <strong>{props.title}</strong>
       {props.children}
-      {(props.error || failed) && <Feedback>{props.error || props.failure || t.saveFailed}</Feedback>}
+      <Feedback reserve>{props.error || (failed && (props.failure || t.saveFailed))}</Feedback>
       <div className={styles.actions}>
         <Button kind="quiet" disabled={busy} onClick={cancel}>{props.cancelLabel}</Button>
         <Button kind={props.danger === false ? "primary" : "danger"}

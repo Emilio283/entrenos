@@ -86,7 +86,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
           </label>
           {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
           <Feedback reserve>{error}</Feedback>
-          <Button busyLabel={busy ? t.camera.saving : undefined} onClick={save}>{login ? t.retry : t.save}</Button>
+          <Button className={styles.savePhoto} busyLabel={busy ? t.camera.saving : undefined} onClick={save}>{login ? t.retry : t.save}</Button>
         </>}
       </Sheet>
     </>

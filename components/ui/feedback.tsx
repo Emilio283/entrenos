@@ -20,7 +20,7 @@ export { Loading } from "./loading";
 
 export function Gone({ back }: { back: () => void }) {
   const { t } = useText();
-  return <div className={s.retry}>
+  return <div className={s.retry} data-draft="">
     <Empty>{t.workoutGone}</Empty>
     <Button kind="quiet" onClick={back}>{t.ui.backGroup}</Button>
   </div>;

@@ -242,7 +242,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     </>}
     {busy && (match || pending === "image") && <Loading>{c.saving}</Loading>}
     {!erase && (post ? <div className={s.save}>
-      <PostingError error={error}/>
+      <PostingError reserve error={error}/>
       <Button disabled={!!removing} busyLabel={saving} onClick={() => submit(draft)}>{t.save}</Button>
     </div> : <PostingError error={error}/>)}
   </fieldset>;
