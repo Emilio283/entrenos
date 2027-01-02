@@ -1,5 +1,5 @@
 import { Feedback, Gone } from "@/components/ui/feedback";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ImagePlus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -21,6 +21,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
   const refresh = useRefresh();
   const failure = useFailure();
   const [selection, select] = useState<{ id: string; file: File; preview: string; person: string }>();
+  const ready = useRef<{ file: File; photo: Blob }>(undefined);
   const [login, signIn] = useState(false);
   const [note, write] = useState("");
   const [once, setOnce] = useState(false);
@@ -36,11 +37,12 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
     setBusy(true);
     fail("");
     try {
-      const photo = await shrink(selection.file);
+      // Safari encodes the same photo differently each time, and the server knows a repeat by its bytes.
+      if (ready.current?.file !== selection.file) ready.current = { file: selection.file, photo: await shrink(selection.file) };
       const query = new URLSearchParams({ post: post.id, person: selection.person });
       const body = new FormData();
       body.set("data", JSON.stringify({ id: selection.id, once, note }));
-      body.set("photo", photo);
+      body.set("photo", ready.current.photo);
       const result = await fetch(`/g/${encodeURIComponent(id)}/hoy/attach?${query}`, { method: "POST", body });
       if (!result.ok) throw await requestError(result);
       if (onAdded) {
