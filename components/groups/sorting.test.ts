@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { destination, displacement, edgeSpeed, lift, reorder, settle } from "./sorting";
+import { destination, displacement, edgeSpeed, lift, reorder, settle, position } from "./sorting";
 
 const slots = [{ y: 0, h: 58 }, { y: 58, h: 78 }, { y: 136, h: 58 }];
 
@@ -133,4 +133,10 @@ test("edge frames stop at the last movable slot even with the pointer beyond the
     expect(f.children[0].style.transform).toBe("translateY(0px)");
     f.pointer("pointercancel");
   } finally { vi.unstubAllGlobals(); }
+});
+
+test("an open undo line takes space but no position", () => {
+  const rows = [true, false, true, true];
+  expect([0, 1, 2, 3].map(to => position(rows, 0, to))).toEqual([0, 0, 1, 2]);
+  expect([0, 1, 2, 3].map(to => position(rows, 3, to))).toEqual([0, 1, 1, 2]);
 });

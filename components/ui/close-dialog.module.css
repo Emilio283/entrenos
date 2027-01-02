@@ -1,0 +1,15 @@
+body.pointer :is(dialog[data-kind], [popover]) :focus:not(input, textarea, select, [contenteditable]),
+body.pointer :is(dialog[data-kind], [popover], [aria-haspopup], .returned):focus:not(input, textarea, select, [contenteditable]) {
+  outline: none;
+}
+
+body.keyboard :is(dialog[data-kind], [popover]) :focus,
+body.keyboard :is([aria-haspopup], .returned):focus {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+  scroll-margin: 4px;
+}
+
+.keyboard :is([role="menuitem"], [data-kind="row"]):focus {
+  border-radius: 6px;
+}

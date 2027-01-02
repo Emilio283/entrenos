@@ -7,12 +7,11 @@ import { expect, test, vi } from "vitest";
 import { ConfirmProfile } from "../entry/confirm";
 import { Entry } from "../entry/entry";
 import { Invitation } from "./invitation";
-import { LanguageProvider } from "../language";
-import { useGroupUndo } from "./undo";
 import { Confirm } from "./decision";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
 import { Editor } from "./editor";
+import { SheetSlot } from "../ui/sheet";
 
 vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
@@ -22,30 +21,10 @@ const account = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/access", () => ({ currentAccount: account }));
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
-const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
-vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
 const { back, changeRole } = vi.hoisted(() => ({ back: vi.fn(), changeRole: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), back }) }));
-vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup, changeRole }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup: vi.fn(), changeRole }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
-
-test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
-  "after undoing a correction, explain the replacement link in %s", async (language, message) => {
-    function Offer() {
-      const offer = useGroupUndo();
-      offer("receipt", { restored: true });
-      return null;
-    }
-    toast.mockClear();
-    renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Offer /></LanguageProvider>);
-    const undo = toast.mock.calls[0][1];
-    undoGroup.mockResolvedValueOnce(null);
-    await expect(undo()).rejects.toThrow();
-    expect(toast).toHaveBeenCalledTimes(1);
-    undoGroup.mockResolvedValueOnce("g");
-    await undo();
-    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining(message));
-  });
 
 test.each([true, false])("personal group preferences precede people for admin=%s", admin => {
   const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin };
@@ -157,7 +136,8 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   let form: Control | undefined;
   function Page() {
     const page = Admin({ edit: entry === "Add people" ? "ana" : undefined, id: "home", name: "Home", people: [ana], names: [], types: [] });
-    const editor = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === Editor);
+    const slot = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === SheetSlot);
+    const editor = isValidElement<Control>(slot) && slot.props.children;
     const props = isValidElement<ComponentProps<typeof Editor>>(editor) ? editor.props : undefined;
     const fields = controls(Editor(props ?? { group: "home", close: vi.fn() }));
     if (!props) {

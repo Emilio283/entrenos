@@ -394,17 +394,49 @@ test("only the departing admin can undo a handover, once", async () => {
   expect(await undoGroup(result.undo)).toBeNull();
 });
 
-test.each(["expired", "changed"])("rejects %s group undo", async reason => {
+test("rejects an expired group undo", async () => {
   const result = await deleteGroup("g", "Group");
   if (typeof result === "string") throw new Error(result);
-  if (reason === "changed") state.groups[0].name = "Other";
-  else vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_001);
   try {
     expect(await undoGroup(result.undo)).toBeNull();
     expect(state.groups[0].deleted).toBe(true);
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+async function removed(id: string) {
+  const result = await changeRole("g", id, "remove");
+  if (typeof result === "string") throw new Error(result);
+  return result.undo;
+}
+
+test.each([["b", "c"], ["c", "b"]])("undoes two removals one by one, %s first", async (first, second) => {
+  const [a, b] = state.groups[0].people;
+  state.groups[0].people.push({ id: "c", name: "c" });
+  state.people.push({ ...state.people[1], id: "c", email: "c@example.test" });
+  const before = structuredClone(state.groups);
+  const undo = { b: await removed("b"), c: await removed("c") } as Record<string, string>;
+  expect(await undoGroup(undo[first])).toBe("g");
+  expect(membersOf(state, "g").map(person => person.id).sort()).toEqual([a.id, first].sort());
+  expect(await undoGroup(undo[second])).toBe("g");
+  expect(state.groups).toEqual(before);
+  expect(b.id).toBe("b");
+});
+
+test("an undo keeps later changes and refuses when the same thing changed again", async () => {
+  const undo = await removed("b");
+  state = { ...state, groups: [{ ...state.groups[0], name: "Other" }] };
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Other");
+  expect(membersOf(state, "g")).toHaveLength(2);
+  const again = await removed("b");
+  const [group] = state.groups;
+  state = { ...state, groups: [{ ...group, people: [...group.people.filter(person => person.id !== "b"), { id: "b", name: "Bea" }] }] };
+  const after = structuredClone(state.groups);
+  expect(await undoGroup(again)).toBeNull();
+  expect(state.groups).toEqual(after);
 });
 
 test("invitation and rename receipts reverse only their own change", async () => {
@@ -567,7 +599,7 @@ test.each(["member", "former with workouts", "former without workouts", "expired
     const before = structuredClone(state);
     const deleted = await deleteGroup(other.id, other.name);
     if (typeof deleted === "string") throw new Error(deleted);
-    if (scenario === "expired") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+    if (scenario === "expired") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_001);
     try {
       const fields = { name: "b", originalEmail: "b@example.test", email: "new@example.test" };
       const result = await PATCH(request(fields), { params: Promise.resolve({ group: "g", id: "b" }) });

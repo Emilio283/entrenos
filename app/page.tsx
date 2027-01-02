@@ -22,7 +22,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Entry } from "@/components/entry/entry";
 import { Invitation } from "@/components/groups/invitation";
-import { UndoProvider } from "@/components/ui/undo";
 import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
 import { Adding } from "@/components/groups/adding";
 import { Home } from "@/components/groups/home";
@@ -50,7 +49,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   const account = await currentAccount();
   const change = account && typeof params.undo === "string" ? receipt(account.state, params.undo) : null;
   const notice = change && change.email === account?.email
-    ? <DepartureUndo token={change.token} /> : null;
+    ? <DepartureUndo key={change.token} token={change.token} name={change.before.name} deleted={!!change.saved.deleted} /> : null;
   const linked = params.group ?? params.grupo;
   const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
   const path = typeof params.returnTo === "string"
@@ -134,21 +133,21 @@ async function Start({ searchParams }: PageProps<"/">) {
     return <Invitation group={linked} signedIn wrong={params.tried === "1"}
       title={title} error={params.error === "login"} />;
   }
-  if (!account || choose || linked) return <>{notice}
+  if (!account || choose || linked) return <>
     <Entry email={account?.email} invite={invite} title={linked ? title : undefined} choose={choose}
       error={params.error === "login"} path={path} />
     {!account && !choose && <Recovery />}</>;
   const { state, email, person } = account;
   const year = (await today()).slice(0, 4);
   const link = home && !groups.length ? home : undefined;
-  return <>{notice}<Home person={person?.id} failed={params.error === "login"}
+  return <Home notice={notice} person={person?.id} failed={params.error === "login"}
     viewer={await viewerOf(account, user?.name)}
     groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
     linking={params.link === "1"} link={link && unlinkedGroup(state, link, person, year)}
     manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
-    waiting={home ? undefined : waiting?.name} creation={creation(state, email)} /></>;
+    waiting={home ? undefined : waiting?.name} creation={creation(state, email)} />;
 }
 
 export default function Page(props: PageProps<"/">) {
-  return <Suspense fallback={<Loading />}><UndoProvider><Start {...props} /></UndoProvider></Suspense>;
+  return <Suspense fallback={<Loading />}><Start {...props} /></Suspense>;
 }

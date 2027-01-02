@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "lucide-react";
 import type { Creation } from "@/lib/access";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
 import { InvitationShortcut, useInvitations } from "../bell/bell";
 import { useText } from "../language";
+import { useDesktop } from "../group/phone-only";
 import type { Viewer } from "../people/account-menu";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
@@ -17,6 +18,7 @@ import { HomeHeader } from "./home-header";
 import { Hero, pictures, Shown, type Shot } from "./hero";
 import { NewGroupLink } from "./wizard";
 import controls from "../ui/controls.module.css";
+import { peopleHref } from "./panel";
 import styles from "./home.module.css";
 
 export type Choice = {
@@ -59,9 +61,9 @@ function Step({ title, body, label, back, leave, children }: {
   </section>;
 }
 
-export function Home({ viewer, person, groups, link, linking, waiting, manage, creation, failed }: {
+export function Home({ viewer, person, groups, link, linking, waiting, manage, creation, failed, notice }: {
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; linking?: boolean; waiting?: string;
-  manage?: { id: string; name: string }; creation: Creation; failed: boolean;
+  manage?: { id: string; name: string }; creation: Creation; failed: boolean; notice?: ReactNode;
 }) {
   const { t, locale } = useText();
   const copy = t.home;
@@ -176,28 +178,23 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     if (!groups.length) return <Hero by="Mora" count={1} caption={t.groups.firstOf} title={copy.who} body={waiting && t.groups.askAdmin(waiting)}>
       {creation === "open" ? <Link className={controls.button} data-kind="primary" href="/nuevo">{t.groups.createTitle}<Plus aria-hidden /></Link> : create}
     </Hero>;
-    const times = (visits ?? "").split(",").map(Number);
-    const choices = groups.map((group, i) => {
-      const last = times[i] || 0;
-      return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
-    }).sort((a, b) => b.last - a.last);
     const extra = manage && <Link className={styles.secondary} href={"/?manage=" + manage.id}>{t.groups.manage} · {manage.name}</Link>;
     const [only] = choices;
     const summary = (group: typeof only) => group.news ? t.groups.news(group.news, locale)
       : group.pending ? t.groups.waiting(group.pending) : group.alone ? t.groups.just : copy.upToDate;
-    const notice = inbox?.invitations.map(item => <button type="button" key={item.id} className={styles.notice} onClick={() => go({ invite: item.id })}>
+    const invites = inbox?.invitations.map(item => <button type="button" key={item.id} className={styles.notice} onClick={() => go({ invite: item.id })}>
       <Mail aria-hidden />{[copy.from(first(item.by)), item.group].join(" · ")}<ChevronRight aria-hidden />
     </button>);
     if (choices.length === 1) {
-      return <>{notice}{unanswered}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
+      return <>{invites}{unanswered}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
         caption={copy.mine} tag={copy.yours} title={only.name} body={summary(only)}>
         <Link className={controls.button} data-kind="primary" href={"/g/" + only.id}>{copy.enter}<ArrowRight aria-hidden /></Link>
         {extra}{create}
       </Hero></>;
     }
-    return <>{notice}{unanswered}<section className={styles.entries}>
+    return <>{invites}{unanswered}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
-      {choices.map(group => <Link key={group.id} className={styles.entry} href={"/g/" + group.id}>
+      {choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>
           {(group.started || !group.photo) && pictures(group.photos, 2).slice(0, group.photo ? 1 : 2).map(picture =>
             <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}
@@ -206,18 +203,29 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
         <span className={styles.name}><strong>{group.name}</strong>
           <small>{summary(group)}</small></span>
         <FlipNumber value={group.count} tiles pad />
-        <ChevronRight aria-hidden />
-      </Link>)}
+      </Link>
+      <Link data-press="" className={styles.people} href={peopleHref(group.id)} aria-label={t.groups.people + " · " + group.name}>
+        <Users aria-hidden />
+      </Link></div>)}
       {extra}{create}
     </section></>;
   }
 
+  const desktop = useDesktop();
+  const times = (visits ?? "").split(",").map(Number);
+  const choices = groups.map((group, i) => {
+    const last = times[i] || 0;
+    return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
+  }).sort((a, b) => b.last - a.last);
   const open = step();
-  return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined}>
-    <HomeHeader viewer={viewer} leave={open ? leave : undefined} />
+  const camera = !desktop && !open && choices[0];
+  return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined} onAnimationEnd={event => {
+    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
+  }}>
+    <HomeHeader viewer={viewer} camera={camera ? camera.id : undefined} leave={open ? leave : undefined} />
     {failed && <p role="alert">{t.loginError}</p>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
-      <h1>{t.groups.title}</h1>
+      <div className={styles.title}><h1>{t.groups.title}</h1>{notice}</div>
       {content()}
     </div>}
   </main>;

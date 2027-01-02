@@ -62,6 +62,7 @@
   border: 1px solid var(--divider);
   border-radius: 6px;
 }
+.preferences .row + .field { margin-top: 1.35em; }
 .settings .page:not(.landing,.solo) {
   max-width: 1088px;
   padding: env(safe-area-inset-top) 16px max(32px, env(safe-area-inset-bottom));
@@ -88,9 +89,9 @@
 .settings details > button { margin: 12px 0; }
 .settings details > button[hidden] { display: none; }
 .settings details > [role=group] { margin: 12px 0; }
-.portrait { flex: none; width: 64px; }
-.portrait > button > :first-child { width: 64px; height: 64px; }
-.portrait > button > span > svg { color: var(--secondary-text); }
+.portrait { flex: none; min-width: 64px; }
+:is(.portrait, .portrait > div) > button > :first-child { width: 64px; height: 64px; }
+:is(.portrait, .portrait > div) > button > span > svg { color: var(--secondary-text); }
 .portrait canvas { height: auto; max-width: 340px; border-radius: 50%; }
 .portrait input[type=range] { accent-color: var(--gold); }
 .page .primary {
@@ -167,8 +168,8 @@ dialog[data-kind="menu"]:has(> div > .menu) {
   .settings .page:not(.landing,.solo) { padding: 20px 24px 32px; }
   .settings .head { border-bottom: 1px solid var(--divider); padding-bottom: 14px; margin-bottom: 24px; }
   .settings .head h1 { font-size: 26px; line-height: 1.15; }
-  .portrait { width: 86px; }
-  .portrait > button > :first-child { width: 86px; height: 86px; }
+  .portrait { min-width: 86px; }
+  :is(.portrait, .portrait > div) > button > :first-child { width: 86px; height: 86px; }
 }
 @media (min-width: 768px) {
   .page { padding: 52px 24px 100px; }

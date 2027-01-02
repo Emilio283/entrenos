@@ -9,16 +9,17 @@ import { Logo } from "../logo";
 import { AccountMenu, type Viewer } from "../people/account-menu";
 import styles from "./home.module.css";
 
-export function HomeHeader({ viewer, leave }: { viewer: Viewer; leave?: () => void }) {
+export function HomeHeader({ viewer, leave, camera }: { viewer: Viewer; leave?: () => void; camera?: string }) {
   const { t } = useText();
+  const desktop = useDesktop();
   const inbox = useInvitations();
   const [menu, showMenu] = useState(false);
   return <header>
-    <Link href="/?groups=1" className={styles.brand} onNavigate={event => {
+    <Link href={camera ? "/g/" + encodeURIComponent(camera) : "/?groups=1"} aria-label={t.brand} className={styles.brand} onNavigate={event => {
       if (!leave) return;
       event.preventDefault();
       leave();
-    }}><Logo size={26} />{t.brand}</Link>
+    }}><Logo size={desktop ? 26 : 28} />{desktop && t.brand}</Link>
     {inbox && <Bell />}
     <AccountMenu viewer={viewer} open={menu} show={showMenu} />
   </header>;

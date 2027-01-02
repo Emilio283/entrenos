@@ -1,19 +1,24 @@
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Confirmation } from "@/components/ui/confirmation";
 import { submitOnce } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
 import { reducedMotion } from "@/components/ui/motion";
-import { useUndo } from "@/components/ui/undo";
+import { useGone } from "@/components/ui/undo";
 import type { Note } from "@/lib/domain/responses";
 import type { useThread } from "./use-thread";
 import styles from "./responses.module.css";
 
 type Draft = { id?: string; text: string; replyTo?: string; prefix?: string };
 const drafts = new Map<string, Draft>();
+
+export function Denied({ text, gone }: { text: string; gone: boolean }) {
+  return <p role="alert" data-draft={gone || undefined}>{text}</p>;
+}
 
 export function revealDeleteError(card: HTMLElement) {
   if (card.querySelector('[role="alert"]')) {
@@ -22,7 +27,7 @@ export function revealDeleteError(card: HTMLElement) {
 }
 
 export function Comments({ thread, notes, open, full, target, children, show, question, ask }: {
-  thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data">;
+  thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied">;
   notes: Note[];
   open: boolean;
   full?: boolean;
@@ -35,7 +40,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
   const { me, members } = useGroup();
   const { t } = useText();
   const copy = t.responses;
-  const undo = useUndo();
+  const shown = useGone(notes, note => note.id);
   const { key, write, pending } = thread;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(key) ?? { text: "" });
   const [focus, setFocus] = useState(target);
@@ -44,6 +49,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const height = useRef<number>(undefined);
 
   useLayoutEffect(() => {
     const node = list.current;
@@ -75,20 +81,24 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     destination?.focus({ preventScroll: true });
   }
 
-  async function remove({ id, text }: Note) {
+  async function remove(note: Note) {
+    const { id, text } = note;
     if (!await write("DELETE", { id })) throw new Error();
     finish(list.current);
-    undo(copy.removed, async () => {
+    shown.remove(note, { text: copy.removed, height: height.current, undo: async () => {
       if (!await write("PATCH", { id, text })) throw new Error();
       setFocus(id);
-    });
+    } });
   }
 
   async function send() {
     setSending(true);
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
-        if (full) input.current?.blur();
+        if (full) {
+          if (isDesktop()) input.current?.focus();
+          else input.current?.blur();
+        }
         change({ text: "" });
         setFocus(undefined);
         if (full && !open) show();
@@ -101,14 +111,15 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
   return <>
     {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite">
       {thread.data?.count === 0 && !sending && <p>{copy.empty}</p>}
-      {notes.map(note => {
+      {shown.render(note => {
         const author = members.find(m => m.id === note.by);
-        return author && <div key={note.id} id={note.id} className={styles.note} data-target={focus === note.id}>
+        return author && <div id={note.id} className={styles.note} data-target={focus === note.id}>
           <Avatar person={author} size={32} />
           <p><b>{author.name}</b> {note.text}</p>
           {author.id === me.id
             ? <IconButton label={copy.remove} icon={Trash2} disabled={pending} onClick={event => {
               trigger.current = event.currentTarget;
+              height.current = event.currentTarget.parentElement?.offsetHeight;
               ask(note.id);
             }} />
             : <IconButton label={copy.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
@@ -117,7 +128,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
               input.current?.focus();
             }} />}
           {question === note.id && <Confirmation title={copy.remove} cancelLabel={t.post.cancel}
-            confirmLabel={t.delete} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
+            confirmLabel={t.delete} failure={t.camera.eraseFailed} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
             onCancel={() => finish(trigger.current)} onConfirm={() => remove(note)} />}
         </div>;
       })}
@@ -126,6 +137,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
       </div>}
     </div>}
     {children}
+    {thread.denied?.comment && <Denied {...thread.denied} />}
     <form data-draft={draft.text ? me.id : undefined} className={styles.compose} data-no-swipe="" onSubmit={e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);

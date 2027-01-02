@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil, Users } from "lucide-react";
+import { Pencil, Users } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
@@ -10,8 +10,6 @@ import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
 import type { Creation } from "@/lib/access";
 import { NewGroupLink } from "./wizard";
-import { Avatar } from "../avatar";
-import { IconButton } from "../ui/icon-button";
 import s from "./panel.module.css";
 import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
@@ -32,40 +30,33 @@ export type GroupMenu = {
   creation: Creation;
 };
 
-export function Panel({ menu, close, phone = false, open = true, anchor }: {
-  menu: GroupMenu; close: () => void; phone?: boolean; open?: boolean;
+export function Panel({ menu, close, open = true, anchor }: {
+  menu: GroupMenu; close: () => void; open?: boolean;
   anchor?: RefObject<HTMLButtonElement | null>;
 }) {
-  const { t: copy } = useText();
-  const t = copy.groups;
+  const { t: { groups: t } } = useText();
   const { id } = useGroup();
-  const title = phone ? copy.post.groups : menu.groups.length > 1 ? t.switch : t.group;
+  const title = menu.groups.length > 1 ? t.switch : t.group;
   return (
     <div className={s.host}>
-      <Sheet open={open} anchor={anchor} title={title} kind={phone ? "full" : "panel"}
-        onClose={close}>
-        <div className={phone ? s.groups : styles.menu}>
-          {phone && <header>
-            <IconButton icon={ArrowLeft} label={copy.back} onClick={close} />
-            <h1>{title}</h1>
-          </header>}
+      <Sheet open={open} anchor={anchor} title={title} kind="panel" onClose={close}>
+        <div className={styles.menu}>
           {menu.groups.map(group => (
-            <div className={phone ? undefined : styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
+            <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
               <Link data-press="" href={"/g/" + encodeURIComponent(group.id)} replace onNavigate={event => {
                 if (group.id === id && location.pathname === "/g/" + encodeURIComponent(id)) {
                   event.preventDefault();
                   close();
                 } else closeForLink(close);
-              }} className={phone ? undefined : styles.switchGroup}
+              }} className={styles.switchGroup}
                 aria-current={group.id === id ? "page" : undefined}>
-                {phone && <Avatar person={{ name: group.name, photo: group.photo }} size={40} />}
                 <span>{group.name}</span>
-                {!phone && <span className={styles.faces}><Faces people={group.members} /></span>}
+                <span className={styles.faces}><Faces people={group.members} /></span>
               </Link>
-              <Link data-press="" href={!phone && group.admin ? "/g/" + encodeURIComponent(group.id) + "/admin" : peopleHref(group.id)}
-                replace onNavigate={() => closeForLink(close)} className={phone ? undefined : styles.pencil}
-                aria-label={!phone && group.admin ? t.manageName(group.name) : phone ? t.people + " · " + group.name : t.people}>
-                {!phone && group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
+              <Link data-press="" href={group.admin ? "/g/" + encodeURIComponent(group.id) + "/admin" : peopleHref(group.id)}
+                replace onNavigate={() => closeForLink(close)} className={styles.pencil}
+                aria-label={group.admin ? t.manageName(group.name) : t.people}>
+                {group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
               </Link>
             </div>
           ))}

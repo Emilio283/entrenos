@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
-import { Sheet } from "../ui/sheet";
+import { Sheet, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
-import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
@@ -22,7 +21,7 @@ type Props = {
 export function Editor({ group, added, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
-  const offer = useGroupUndo();
+  const closing = useSheetClosing();
   const initial = rename ?? person?.email ?? "";
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -38,7 +37,7 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (submitting.current || busy || warning) return;
+    if (closing || submitting.current || busy || warning) return;
     if (rename && !value.trim()) return setError(t.missing);
     if (person && list.length !== 1) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
@@ -63,7 +62,6 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
         return;
       }
       if (result.share) added?.(result.share);
-      if (result.undo) offer(result.undo, { restored: !!person?.invitation });
       close();
       refresh();
     } catch {

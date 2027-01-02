@@ -1,23 +1,72 @@
 import { photoPrefix } from "@/lib/data";
-import { createHash } from "node:crypto";
-import { GroupError } from "@/lib/domain/groups";
+import { administers, GroupError } from "@/lib/domain/groups";
 import type { Group, Photo, State } from "@/lib/domain/types";
 import { readFreshState } from "@/lib/state";
 import { deletePhoto } from "@/lib/storage";
 
-export const undoWindow = 6000;
+export const undoWindow = 30_000;
 
-type Change = { correctedInvite?: string; token: string; email: string; expires: number; before: Group; version: string };
+type Change = { correctedInvite?: string; token: string; email: string; expires: number; before: Group; saved: Group };
 type Stored = State & { groupChanges?: Change[] };
 
-function version(group: Group) {
-  return createHash("sha256").update(JSON.stringify(group)).digest("hex");
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function unchanged(now: unknown, saved: unknown) {
+  if (!same(now, saved)) throw new GroupError("conflict");
+}
+
+function revert<T>(now: T[], before: T[], saved: T[], key: (item: T) => string) {
+  const find = (list: T[], id: string) => list.find(item => key(item) === id);
+  const moved = !same(before.map(key), saved.map(key));
+  let result = [...now];
+  for (const id of new Set([...before, ...saved].map(key))) {
+    const old = find(before, id);
+    if (same(old, find(saved, id))) continue;
+    unchanged(find(now, id), find(saved, id));
+    if (old && !moved) {
+      result = result.map(item => key(item) === id ? old : item);
+      continue;
+    }
+    result = result.filter(item => key(item) !== id);
+    if (!old) continue;
+    const ahead = before.slice(0, before.indexOf(old)).filter(item => same(item, find(now, key(item)))).map(key);
+    result.splice(result.findLastIndex(item => ahead.includes(key(item))) + 1, 0, old);
+  }
+  return result;
+}
+
+const byId = ({ id }: { id: string }) => id;
+
+function revertGroup(now: Group, before: Group, saved: Group): Group {
+  const next = { ...now };
+  if (before.name !== saved.name) {
+    unchanged(now.name, saved.name);
+    next.name = before.name;
+  }
+  if (before.deleted !== saved.deleted) next.deleted = before.deleted;
+  next.admins = revert(now.admins, before.admins, saved.admins, String);
+  next.people = revert(now.people, before.people, saved.people, byId);
+  next.types = revert(now.types, before.types, saved.types, byId);
+  if (before.invitations || saved.invitations)
+    next.invitations = revert(now.invitations ?? [], before.invitations ?? [], saved.invitations ?? [], byId);
+  if (before.entries || saved.entries)
+    next.entries = revert(now.entries ?? [], before.entries ?? [], saved.entries ?? [], byId);
+  return next;
+}
+
+function withoutChange(later: Change, undone: Change): Change {
+  const without = (group: Group) => revertGroup(group, undone.before, undone.saved);
+  try {
+    return { ...later, before: without(later.before), saved: without(later.saved) };
+  } catch {
+    return later;
+  }
 }
 
 export function remember(state: State, next: Stored, group: string, email: string, token: string, correctedInvite?: string): Stored {
   const before = state.groups.find(g => g.id === group)!;
   const saved = next.groups.find(g => g.id === group)!;
-  const active = next.groupChanges?.filter(c => c.expires > Date.now() && c.before.id !== group) ?? [];
+  const active = next.groupChanges?.filter(c => c.expires > Date.now()) ?? [];
   const addresses = new Map(next.people.map(p => [p.id, p.email]));
   if (state.people.some(p => addresses.get(p.id) !== p.email)) {
     return { ...next, groupChanges: active };
@@ -25,7 +74,7 @@ export function remember(state: State, next: Stored, group: string, email: strin
   const actor = state.people.find(p => p.email?.toLowerCase() === email);
   const original = !before.admins.length && actor && before.people.some(p => p.id === actor.id && !p.left)
     ? { ...before, admins: [actor.id] } : before;
-  const change = { token, email, correctedInvite, expires: Date.now() + undoWindow, before: original, version: version(saved) };
+  const change = { token, email, correctedInvite, expires: Date.now() + undoWindow, before: original, saved };
   return { ...next, groupChanges: [...active, change] };
 }
 
@@ -33,24 +82,30 @@ export function receipt(state: Stored, token: string) {
   return state.groupChanges?.find(c => c.token === token && c.expires > Date.now());
 }
 
-export function reverse(state: Stored, email: string, token: string): Stored {
+export function reverse(state: Stored, email: string, token: string, bootstrap = false): Stored {
   const change = receipt(state, token);
   if (!change || change.email !== email) throw new GroupError("expired");
   const { before } = change;
   const group = state.groups.find(g => g.id === before.id);
-  if (!group || version(group) !== change.version) throw new GroupError("conflict");
+  if (!group) throw new GroupError("conflict");
+  const actor = state.people.find(p => p.email?.toLowerCase() === email)?.id;
+  const active = (list: Group) => list.people.some(p => p.id === actor && !p.left);
+  const leaving = active(before) && !active(change.saved);
+  if (!leaving && !administers(state, { ...group, deleted: undefined }, email, bootstrap)) throw new GroupError("forbidden", 403);
+  const reverted = revertGroup(group, before, change.saved);
   const added = group.types.filter(t => !before.types.some(old => old.id === t.id));
   const invited = group.people.filter(p => !before.people.some(old => old.id === p.id));
   if (state.workouts.some(w => added.some(t => t.id === w.type) ||
     (w.shares.some(s => s.group === group.id) && invited.some(p => w.people.includes(p.id))))) {
     throw new GroupError("conflict");
   }
-  if (before.invitations?.some(i => !state.people.some(p => p.id === i.person && p.email?.toLowerCase() === i.email)))
+  if (reverted.invitations?.some(i => !state.people.some(p => p.id === i.person && p.email?.toLowerCase() === i.email)))
     throw new GroupError("conflict");
-  const restored = change.correctedInvite ? { ...before, invitations: before.invitations?.map(i =>
-    i.id === change.correctedInvite ? { ...i, id: crypto.randomUUID() } : i) } : before;
+  const restored = change.correctedInvite ? { ...reverted, invitations: reverted.invitations?.map(i =>
+    i.id === change.correctedInvite ? { ...i, id: crypto.randomUUID() } : i) } : reverted;
   return { ...state, groups: state.groups.map(g => g === group ? restored : g),
-    groupChanges: state.groupChanges?.filter(c => c !== change) };
+    groupChanges: state.groupChanges?.flatMap((c, index, all) => c === change ? [] :
+      c.before.id === group.id && index > all.indexOf(change) ? [withoutChange(c, change)] : [c]) };
 }
 
 export async function discardUnused(...photos: string[]) {

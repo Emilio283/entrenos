@@ -12,7 +12,8 @@
   height: 100dvh;
   max-width: 100%;
   max-height: 100dvh;
-  padding: max(8px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  padding: max(5px, env(safe-area-inset-top)) 12px max(5px, env(safe-area-inset-bottom));
+  border-radius: 16px;
   background: var(--paper);
   color: var(--primary-text);
   border: 0;
@@ -26,10 +27,11 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  justify-content: center;
 }
 
 .viewer::backdrop {
-  background: transparent;
+  background: #0009;
 }
 
 .viewer button:focus-visible {
@@ -68,17 +70,10 @@
 .row {
   justify-content: space-between;
   font-size: 13px;
-  margin-bottom: 16px;
+
 }
 
 .row, .byline { height: 44px; }
-
-.row button {
-  width: 44px;
-  height: 44px;
-  background: var(--wash);
-  border-radius: 50%;
-}
 
 .row time, .byline small {
   white-space: nowrap;
@@ -125,7 +120,10 @@
   position: relative;
   flex: 1 1 0;
   min-height: 0;
+  max-height: min(70svh, 620px);
 }
+
+dialog.viewer .media { margin-inline: -12px; }
 
 .seen {
   position: absolute;
@@ -144,21 +142,32 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6px;
   touch-action: none;
   user-select: none;
   background: var(--wash);
-  transition: transform 320ms cubic-bezier(.18, 1.45, .42, 1);
 }
 
-.cover button { border-radius: 6px; }
+.stage:has(img), .viewer:has(> .flight) .stage { background: transparent; }
+.media[data-once=true] .stage:has(img) { background: #101010; }
+.viewer:has(> .flight) .stage img { visibility: hidden; }
+.viewer:has(> .flight) :is(a, button:not([data-viewer-close])) { pointer-events: none; }
 
-.stage img, .strip > button img {
+.flight {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  object-fit: contain;
+  max-width: none;
+  max-height: none;
+}
+
+.stage img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -180,8 +189,8 @@
   cursor: pointer;
 }
 
-.prev { left: 0; width: calc(100% / 3); }
-.next { right: 0; width: calc(200% / 3); }
+.prev { left: 0; width: 28%; }
+.next { right: 0; width: 28%; }
 
 .stage button:is(.prev, .next):focus-visible {
   opacity: 1;
@@ -269,17 +278,15 @@
 
 @media (min-width: 851px) {
   .viewer {
-    width: 420px;
+    width: min(94vw, 480px);
     --responses: min(190px, 54dvh);
     height: min(96dvh, 880px);
     padding-top: 10px;
-    border-radius: 22px;
     box-shadow: 0 14px 60px #0005;
   }
 
-  .viewer::backdrop { background: #0008; }
+  .media { max-height: min(64dvh, 620px); }
 
-  .row button svg, .byline [aria-haspopup=menu] svg { translate: 0 2px; }
 
   .strip { margin-block: -2px 2px; }
   .strip > label:has(input[type=file]) { flex: 0 0 46px; height: 46px; }
@@ -296,10 +303,6 @@
 
 @media (min-width: 851px) and (max-height: 690px) {
   .viewer { padding-top: 6px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stage { transition: none; transform: none !important; }
 }
 
 .viewer[data-inline] {

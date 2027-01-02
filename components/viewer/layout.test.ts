@@ -9,7 +9,7 @@ it("hides thumbnails only for focus inside responses, never the attachment check
 });
 
 it("uses the floating viewer from 851px", () => {
-  expect(css).toMatch(/@media \(min-width: 851px\)\s*\{\s*\.viewer\s*\{[^}]*width: 420px/);
+  expect(css).toMatch(/@media \(min-width: 851px\)\s*\{\s*\.viewer\s*\{[^}]*width: min\(94vw, 480px\)/);
 });
 
 it("reserves the phone and desktop controls and shrinks only with comments open", () => {
@@ -38,6 +38,7 @@ it("stacks the thumbnail strip above the entire photo and caption on both layout
 });
 
 it("covers only the thumbnails, never the preview in the add-photo panel inside the strip", () => {
-  expect(css).toMatch(/\.strip > button img\s*\{[^}]*position: absolute;/);
-  expect(css).not.toMatch(/\.strip img/);
+  const tile = readFileSync(new URL("../news/thumbnail.module.css", import.meta.url), "utf8");
+  expect(tile).toMatch(/\.tile\s*\{[^}]*position: absolute;/);
+  expect(css).not.toMatch(/\.strip[^{},]* img/);
 });

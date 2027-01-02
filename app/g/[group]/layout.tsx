@@ -3,7 +3,6 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import { GroupProvider } from "@/components/group/context";
 import { GroupShell } from "@/components/dashboard/sidebar";
-import { UndoProvider } from "@/components/ui/undo";
 import { creation, currentAccount, markJoined, requireMember } from "@/lib/access";
 import { groupPicture, typesIn } from "@/lib/domain/group-types";
 import { groupsOf, historyOf, membersOf } from "@/lib/domain/visibility";
@@ -32,7 +31,7 @@ async function Group({ params, children }: LayoutProps<"/g/[group]">) {
         timeZone: await requestTimeZone(),
       }}
     >
-      <UndoProvider><GroupShell initial={initial ?? undefined}>{children}</GroupShell></UndoProvider>
+      <GroupShell initial={initial ?? undefined}>{children}</GroupShell>
     </GroupProvider>
   );
 }

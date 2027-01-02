@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "../language";
 import { Navigation } from "./navigation";
-import { GroupTitle } from "../group/header";
+import { GroupHeader, PhoneHeader } from "../group/header";
 
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
@@ -33,20 +33,17 @@ it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as cons
         expect(link?.[2]).toContain(attribute);
       }
     }
-    const css = readFileSync(new URL("../group/header.module.css", import.meta.url), "utf8");
-    expect(css).not.toMatch(/\.camera[^{]*>\s*a\s*\{[^}]*display:\s*none/);
-    expect(css).toContain("text-overflow: ellipsis");
-    expect(css).toContain(".camera.camera > a { flex: none; white-space: nowrap; }");
-    const camera = readFileSync(new URL("./screen.module.css", import.meta.url), "utf8");
-    expect(camera).toMatch(/\.link,[^{]*\{[^}]*display:\s*flex[^}]*min-height: 44px[^}]*min-width: 44px/);
+    const css = readFileSync(new URL("../groups/groups.module.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.phone a\s*\{[^}]*width: 44px;[^}]*min-height: 44px;/);
+    expect(css).toMatch(/\.phone b\s*\{[^}]*text-overflow: ellipsis;/);
   });
 
-it.each(["Actividad", "Galería"])("records the group visit from %s without opening a picker", title => {
+it.each([["camera and activity", PhoneHeader], ["gallery", GroupHeader]])("records the group visit from %s without opening a picker", (_, Header) => {
   const setItem = vi.fn();
   vi.stubGlobal("localStorage", { setItem });
   vi.mocked(useEffect).mockImplementationOnce(run => { run(); });
   try {
-    expect(renderToStaticMarkup(<GroupTitle>{title}</GroupTitle>)).toBe("<h1>" + title + "</h1>");
+    expect(renderToStaticMarkup(<Header />)).not.toContain("<dialog");
     expect(setItem).toHaveBeenCalledWith("visit:me:club", expect.stringMatching(/^\d+$/));
   } finally {
     vi.mocked(useEffect).mockReset();

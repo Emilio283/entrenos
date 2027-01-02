@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -17,6 +17,7 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
+import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
@@ -25,6 +26,7 @@ import { useGroupUndo } from "./undo";
 import type { Creation } from "@/lib/access";
 import { NewGroupLink } from "./wizard";
 import controls from "../ui/controls.module.css";
+import { useGone } from "../ui/undo";
 import styles from "./groups.module.css";
 
 function Identity({ person, group }: { person: Row; group: string }) {
@@ -51,7 +53,11 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const t = labels.groups;
   const refresh = useRefresh();
   const router = useRouter();
-  const offer = useGroupUndo();
+  const undo = useGroupUndo();
+  const members = people.filter(person => !person.invitation);
+  const invited = people.filter(person => person.invitation);
+  const memberRows = useGone(members, person => person.id);
+  const invitedRows = useGone(invited, person => person.invitation!);
   const toEdit = () => people.find(person => person.id === edit && !person.email);
   const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
@@ -61,8 +67,6 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const [share, setShare] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
   const href = "/g/" + id;
-  const members = people.filter(person => !person.invitation);
-  const invited = people.filter(person => person.invitation);
 
   const openEdit = useEffectEvent(() => setEditing(toEdit()));
   useEffect(() => { if (edit) queueMicrotask(openEdit); }, [edit]);
@@ -91,7 +95,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           });
           if (!response.ok) throw new Error();
           const result = await response.json();
-          if (result.undo) offer(result.undo, { message: t.withdrawn });
+          if (result.undo) invitedRows.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
           setDecision(undefined);
           await refresh();
           return;
@@ -107,7 +111,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           closeForLink(() => setDecision(undefined));
           router.replace("/?groups=1&undo=" + code.undo);
         } else {
-          offer(code.undo);
+          if (action === "remove") memberRows.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
           setDecision(undefined);
           await refresh();
         }
@@ -151,8 +155,8 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
       <div className={styles.sections}>
         <section>
           <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
-          {members.map(person => (
-            <Fragment key={person.id}>
+          {memberRows.render(person => (
+            <>
               <div className={styles.person}>
                 <Identity person={person} group={id} />
                 {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
@@ -163,9 +167,9 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
               </div>
               {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
               {asked(person) && decision?.action !== "leave" && question}
-            </Fragment>
-          ))}
-          {types && <Invitations id={id} name={name} items={invited} auto={share}
+            </>
+          ), styles.person)}
+          {types && <Invitations id={id} name={name} items={invited} rows={invitedRows.render} auto={share}
             menu={person => <PersonMenu person={person} select={action => select(person, action)} />}
             below={person => asked(person) && question} />}
           {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
@@ -189,10 +193,10 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         </button>}
         {decision?.action === "destroy" && question}
       </div>
-      {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
-        close={() => setEditing(undefined)} />}
+        close={() => setEditing(undefined)} />}</SheetSlot>
     </main>
   );
 }

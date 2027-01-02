@@ -44,12 +44,18 @@ export function settle(before: Map<HTMLElement, number>) {
   });
 }
 
+export function position(sortable: boolean[], from: number, to: number) {
+  return sortable.filter((_, i) => i !== from).slice(0, to).filter(Boolean).length;
+}
+
 export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   finish: (index: number, before: Map<HTMLElement, number>) => void, pointer?: PointerEvent) {
   const row = grip.parentElement!;
   const list = row.parentElement!;
   const rows = Array.from(list.children).slice(0, -1) as HTMLElement[];
   const from = rows.indexOf(row);
+  const sortable = rows.map(item => !("closing" in item.dataset));
+  const place = (index: number) => position(sortable, from, index);
   rows.forEach(item => item.getAnimations?.().forEach(animation => animation.cancel()));
   const top = list.getBoundingClientRect().top;
   const slots = rows.map(item => ({ y: item.offsetTop, h: item.offsetHeight }));
@@ -64,10 +70,10 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   grip.setAttribute("aria-pressed", "true");
   row.dataset.lifted = "";
   list.dataset.sorting = "";
-  announce(from);
+  announce(place(from));
 
-  function position(index: number, dy?: number) {
-    if (index !== to) announce(index);
+  function show(index: number, dy?: number) {
+    if (index !== to) announce(place(index));
     to = index;
     rows.forEach((item, i) => {
       const shift = i === from && !reduce && dy !== undefined ? dy : displacement(slots, from, to, i);
@@ -81,7 +87,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
 
   function follow() {
     const dy = offset();
-    position(destination(slots, from, dy), Math.max(min, Math.min(max, dy)));
+    show(destination(slots, from, dy), Math.max(min, Math.min(max, dy)));
   }
 
   function scroll() {
@@ -120,7 +126,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
       if (!event.repeat) end(true);
       return;
     }
-    position(Math.max(0, Math.min(rows.length - 1, to + (event.key === "ArrowUp" ? -1 : 1))));
+    show(Math.max(0, Math.min(rows.length - 1, to + (event.key === "ArrowUp" ? -1 : 1))));
     grip.scrollIntoView({ block: "nearest" });
   }
 
@@ -140,7 +146,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
     delete row.dataset.lifted;
     grip.setAttribute("aria-pressed", "false");
     rows.forEach(item => { item.style.transform = ""; });
-    finish(commit ? to : from, before);
+    finish(place(commit ? to : from), before);
   }
 
   const releases = ["pointerup", "pointercancel", "lostpointercapture"] as const;

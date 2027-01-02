@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { useRefusal } from "@/components/post/use-refusal";
-import { useUndo } from "@/components/ui/undo";
+import { refusal, useRefusal } from "@/components/post/use-refusal";
 import { requestError } from "@/lib/client/workouts";
 import { useGroup } from "@/components/group/context";
 import type { Post } from "@/lib/domain/posts";
@@ -57,6 +56,17 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
   return previous;
 }
 
+export async function writeResponse(url: string, method: string, body: object) {
+  const send = (data: object) => fetch(url, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  });
+  const result = await send(body);
+  if (result.status === 400 && method === "POST" && "replyTo" in body && body.replyTo) {
+    return send({ ...body, replyTo: undefined });
+  }
+  return result;
+}
+
 const writes = new Map<string, Promise<boolean>>();
 
 export async function writeInOrder(key: string, save: () => Promise<boolean>) {
@@ -73,12 +83,12 @@ export async function writeInOrder(key: string, save: () => Promise<boolean>) {
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
   const refused = useRefusal();
-  const notify = useUndo();
   const key = JSON.stringify([id, me.id, post.id]);
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
   const [failed, setFailed] = useState<"read" | "write" | "delete">();
+  const [denied, setDenied] = useState<{ text: string; gone: boolean; comment: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
 
@@ -132,11 +142,10 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   async function write(method: string, body: object) {
     const reaction = method === "PUT";
     if (!reaction) setPending(true);
+    setDenied(undefined);
     try {
       return await writeInOrder(key, async () => {
-        const result = await fetch(url + (reaction ? "reaction" : "comments"), {
-          method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-        });
+        const result = await writeResponse(url + (reaction ? "reaction" : "comments"), method, body);
         if (!result.ok) throw await requestError(result);
         const summary = await result.json();
         window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
@@ -144,15 +153,14 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       });
     } catch (error) {
       const message = refused(error);
-      if (message) {
-        notify(message);
-        setAttempt(value => value + 1);
-      }
+      const gone = refusal(error) !== "saveRefused";
+      setDenied(message ? { text: message, gone, comment: !reaction } : undefined);
+      if (message && !gone) setAttempt(value => value + 1);
       setFailed(message ? undefined : method === "DELETE" ? "delete" : "write");
       return false;
     } finally {
       if (!reaction) setPending(false);
     }
   }
-  return { data, failed, pending, write, key, retry: () => setAttempt(n => n + 1) };
+  return { data, failed, denied, forget: () => setDenied(undefined), pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
 }

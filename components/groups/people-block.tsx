@@ -21,13 +21,23 @@ export function PeopleHeading({ id, count, admin, member = true }: { id: string;
   </div>;
 }
 
-export function Invitations<T extends Invited | Row>({ id, name, items, menu, below, auto }: {
-  id: string; name: string; items: T[]; menu?: (item: T) => ReactNode; below?: (item: T) => ReactNode; auto?: string;
+export function Invitations<T extends Invited | Row>({ id, name, items, rows, menu, below, auto }: {
+  id: string; name: string; items: T[]; rows?: (line: (item: T) => ReactNode, className: string) => ReactNode[]; menu?: (item: T) => ReactNode; below?: (item: T) => ReactNode; auto?: string;
 }) {
   const { t } = useText();
   const [chosen, turn] = useState(0);
-  if (!items.length) return null;
-  const pages = Math.ceil(items.length / size);
+  function line(item: T) {
+    const invitation = "invitation" in item && item.invitation ? item.invitation : item.id;
+    return <><div className={styles.line}>
+      <Mail aria-hidden />
+      <span title={item.email ?? undefined}>{item.email}<small>{t.groups.awaiting}</small></span>
+      <ShareInvitation group={id} invitation={invitation} email={item.email ?? ""} name={name} auto={auto === invitation} />
+      {menu?.(item)}
+    </div>{below?.(item)}</>;
+  }
+  const all = rows ? rows(line, styles.line) : items.map(item => <Fragment key={item.id}>{line(item)}</Fragment>);
+  if (!all.length) return null;
+  const pages = Math.ceil(all.length / size);
   const page = Math.min(chosen, pages - 1);
   return <div className={styles.invitations}>
     <div className={styles.heading}>
@@ -38,15 +48,7 @@ export function Invitations<T extends Invited | Row>({ id, name, items, menu, be
         <IconButton icon={ArrowRight} label={t.groups.next} disabled={page === pages - 1} onClick={() => turn(page + 1)} />
       </div>}
     </div>
-    {items.slice(page * size, (page + 1) * size).map(item => {
-      const invitation = "invitation" in item && item.invitation ? item.invitation : item.id;
-      return <Fragment key={invitation}><div className={styles.line}>
-        <Mail aria-hidden />
-        <span title={item.email ?? undefined}>{item.email}<small>{t.groups.awaiting}</small></span>
-        <ShareInvitation group={id} invitation={invitation} email={item.email ?? ""} name={name} auto={auto === invitation} />
-        {menu?.(item)}
-      </div>{below?.(item)}</Fragment>;
-    })}
+    {all.slice(page * size, (page + 1) * size)}
   </div>;
 }
 
