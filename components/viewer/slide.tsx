@@ -2,7 +2,6 @@ import { useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
-import { useRefresh } from "@/components/ui/use-refresh";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access, viewerPeople } from "./story";
@@ -22,17 +21,17 @@ type Props = {
   photo?: PostPhoto;
   consumed: boolean;
   mark: (id: string) => void;
+  onReveal: () => void;
   close: () => void;
   move: (step: number) => void;
   children: ReactNode;
   footer?: (post: Post) => ReactNode;
 };
 
-export function Slide({ frame, note, slideId, pending, setPending, post, photo, consumed, mark, close, move, children, footer }: Props) {
+export function Slide({ frame, note, slideId, pending, setPending, post, photo, consumed, mark, onReveal, close, move, children, footer }: Props) {
   const { t } = useText();
   const group = useGroup();
   const { me } = group;
-  const refresh = useRefresh();
   const [opened, setOpened] = useState<Opened>();
   const [failed, setFailed] = useState(false);
   const mode = photo && access(photo, me.id, consumed);
@@ -51,7 +50,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
       setFailed(true);
       setPending(false);
     } finally {
-      refresh();
+      onReveal();
     }
   }
 

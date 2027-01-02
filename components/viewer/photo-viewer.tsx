@@ -14,6 +14,7 @@ import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { Slide } from "./slide";
@@ -49,6 +50,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
+  const refresh = useRefresh();
+  const revealed = useRef(false);
+  const leave = useEffectEvent(() => { if (revealed.current) refresh(); });
+  useEffect(() => () => leave(), []);
   const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
     ? slide?.post : undefined;
   useEffect(() => {
@@ -138,6 +143,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
+        onReveal={() => { revealed.current = true; }}
         move={move} footer={footer}>
         <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
