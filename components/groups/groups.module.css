@@ -119,7 +119,7 @@ dialog[data-kind="panel"]:has(> div > .menu) > div:first-child { display: none; 
 .management h2 { margin: 12px 0; font-size: 20px; }
 .preferences { border-bottom: 1px solid var(--divider); padding-bottom: 24px; margin: 24px 0; }
 .preferences > label { display: block; margin-top: 16px; font-size: 14px; color: var(--secondary-text); }
-.linkField, .preferences input, .stack input:not([hidden]), .stack textarea {
+.linkField, .preferences textarea, .stack input:not([hidden]), .stack textarea {
   display: block;
   min-width: 0;
   width: 100%;

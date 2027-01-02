@@ -5,12 +5,12 @@ import { es } from "@/lib/text/es";
 import { en } from "@/lib/text/en";
 
 export type TypeChange =
-  | { action: "save"; id?: string; name?: string; originalName?: string | null }
+  | { action: "save"; id?: string; name?: string; originalName?: string | null; originalPhoto?: string | null }
   | { action: "move" | "restore" | "hide"; id: string; index?: number };
 
 export function editTypes(types: GroupType[], change: TypeChange, newId?: string, photo?: string) {
   const { id, action } = change;
-  const other = { id: "otro", name: null, photo: types.find(type => type.id === "otro")?.photo ?? null, shown: true };
+  const other = { photo: null, ...types.find(type => type.id === "otro"), id: "otro", name: null, shown: true };
   const visible = types.filter(type => type.shown && type.id !== "otro");
   const hidden = types.filter(type => !type.shown && type.id !== "otro");
 
@@ -18,6 +18,7 @@ export function editTypes(types: GroupType[], change: TypeChange, newId?: string
   const current = ordered.find(type => type.id === id);
   if (id !== undefined && !current) throw new GroupError("conflict", 409);
   if (action === "save") {
+    if (current && photo && current.photo !== (change.originalPhoto ?? null)) throw new GroupError("conflict", 409);
     if (current && !isBuiltIn(current.id) && current.name !== change.originalName) throw new GroupError("conflict", 409);
     if (id && isBuiltIn(id) && change.name !== undefined) throw new GroupError("invalid");
     const name = id && isBuiltIn(id) ? null :
@@ -27,7 +28,8 @@ export function editTypes(types: GroupType[], change: TypeChange, newId?: string
       [es, en].some(t => typeName(type.id, types, t.types).localeCompare(name, "es", { sensitivity: "base" }) === 0))) {
       throw new GroupError("duplicateType");
     }
-    if (current) return ordered.map(type => type === current ? { ...type, name, photo: photo ?? type.photo } : type);
+    if (current) return ordered.map(type => type === current
+      ? { ...type, name, photo: photo ?? type.photo, lastSave: name === type.name ? type.lastSave : undefined } : type);
     if (!newId) throw new GroupError("invalid");
     visible.push({ id: newId, name, shown: true, photo: photo ?? null });
   } else {

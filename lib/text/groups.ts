@@ -1,4 +1,12 @@
 const es = {
+  reorderHelp: "Espacio para levantar o soltar, flechas para mover, Escape para cancelar.",
+  removeTitle: (name: string) => `¿Sacar a ${name}?`,
+  destroyTitle: "¿Eliminar el grupo?",
+  leaveTitle: "¿Salir del grupo?",
+  keeps: "Cada persona conserva sus entrenos.",
+  typeGroupName: "Escribí el nombre del grupo",
+  successor: "Quién queda como admin",
+  chooseSuccessor: "Elegí una persona",
   forYou: "Para vos",
   addEmail: "Agregar correo", already: "¿Ya está en el grupo?",
   workouts: (count: number) => count === 1 ? "1 entreno" : `${count.toLocaleString("es-UY")} entrenos`,
@@ -51,6 +59,14 @@ const es = {
 };
 
 const en: typeof es = {
+  reorderHelp: "Space to pick up or drop, arrows to move, Escape to cancel.",
+  removeTitle: name => `Remove ${name}?`,
+  destroyTitle: "Delete group?",
+  leaveTitle: "Leave group?",
+  keeps: "Everyone keeps their workouts.",
+  typeGroupName: "Type the group name",
+  successor: "New admin",
+  chooseSuccessor: "Choose someone",
   forYou: "For you",
   addEmail: "Add email", already: "Already in the group?",
   workouts: count => count === 1 ? "1 workout" : `${count.toLocaleString("en-US")} workouts`,

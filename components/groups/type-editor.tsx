@@ -50,7 +50,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
+      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+        name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>

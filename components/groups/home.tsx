@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { limitName } from "@/lib/text/limits";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "lucide-react";
 import type { Creation } from "@/lib/access";
@@ -140,7 +141,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
         join(link, name);
       }}>
         <label className={styles.field}>{copy.name}
-          <input name="name" defaultValue={viewer.name.slice(0, 40)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
+          <input name="name" defaultValue={limitName(viewer.name)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
         {alert}
         <Button type="submit" disabled={busy}>{copy.link}</Button>
       </form>

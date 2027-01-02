@@ -29,10 +29,8 @@ export function typesIn(state: State, group: Group): TypeInGroup[] {
       .filter((type) => used.has(type.id) && !own.has(type.id))
       .map((type) => [type.id, type]),
   );
-  return [
-    ...listed.map((type) => ({ ...type, own: true })),
-    ...[...visiting.values()].map((type) => ({ ...type, own: false })),
-  ];
+  return [...listed, ...visiting.values()].map(({ id, name, photo, shown }) =>
+    ({ id, name, photo, shown, own: own.has(id) }));
 }
 
 export function typeName(

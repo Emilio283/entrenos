@@ -622,3 +622,19 @@ test.each(["join", "tag"])("a later workout %s never reveals earlier private com
   expect(bell).toContain("after");
   expect(bell).not.toContain("before");
 });
+
+test("only the writer can retry a delete during the original undo window", async () => {
+  vi.useFakeTimers();
+  const { comments: [note] } = await (await notes.POST(req({ text: "mine" }), context())).json();
+  const remove = () => notes.DELETE(req({ id: note.id }), context());
+  expect((await remove()).status).toBe(200);
+  const deleted = state;
+  login("c");
+  expect((await remove()).status).toBe(404);
+  login("b");
+  vi.advanceTimersByTime(20_000);
+  expect((await remove()).status).toBe(200);
+  expect(state).toBe(deleted);
+  vi.advanceTimersByTime(10_000);
+  expect((await remove()).status).toBe(404);
+});

@@ -92,6 +92,8 @@ export function respond(state: State, group: string, workout: string, me: string
   const previous = thread(state, group, workout);
   const view = visible(state, previous, post, me, members);
   if (action === "read") return { state, view };
+  if (action === "delete" && previous.deleted?.some(d => d.note.id === body.id && d.note.by === me && d.until > at))
+    return { state, view };
   if (!view.comments && !(action === "delete" && previous.comments.some(c => c.by === me && c.id === body.id)))
     throw new ResponseError(403);
   const next = { ...previous, deleted: previous.deleted?.filter(d => d.until > at) ?? [] };

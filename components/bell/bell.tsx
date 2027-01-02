@@ -169,6 +169,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [arrival, ring] = useState(0);
   const lastUnread = useRef<number>(undefined);
@@ -244,15 +245,16 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   }
 
   useEffect(() => {
-    if (!detail) return;
+    const panel = drawer.current;
+    if (!detail || !panel) return;
     function back(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !(event.target instanceof Element)) return;
       if (!event.target.closest("dialog")?.querySelector("[data-inline]")) return;
       event.preventDefault();
       select(undefined);
     }
-    window.addEventListener("keydown", back, true);
-    return () => window.removeEventListener("keydown", back, true);
+    panel.addEventListener("keydown", back, true);
+    return () => panel.removeEventListener("keydown", back, true);
   }, [detail]);
 
   const showing = !open && invitations.some(i => !i.deferred);
@@ -339,7 +341,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
-    <div className={styles.anchor} data-sidebar={sidebar}>
+    <div ref={drawer} className={styles.anchor} data-sidebar={sidebar}>
     <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>
       <h2 className={styles.heading}>

@@ -8,6 +8,7 @@ import { ConfirmProfile } from "../entry/confirm";
 import { Entry } from "../entry/entry";
 import { Invitation } from "./invitation";
 import { Confirm } from "./decision";
+import { ForYou } from "./for-you";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
 import { Editor } from "./editor";
@@ -213,4 +214,10 @@ test("two presses on the Admin leave confirmation start one request", () => {
   run!();
   run!();
   expect(changeRole).toHaveBeenCalledExactlyOnceWith("g", "me", "leave", undefined);
+});
+
+test("preferences keep a pinned phrase on multiple lines", () => {
+  const html = renderToStaticMarkup(<ForYou id="g" muted={false} line={"Vamos\njuntos"} />);
+  expect(html).toMatch(/<textarea[^>]*>Vamos\njuntos<\/textarea>/);
+  expect(html).not.toMatch(/maxlength/i);
 });

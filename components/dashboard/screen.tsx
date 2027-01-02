@@ -128,9 +128,9 @@ export function Dashboard({ posts, welcome, people }: Props) {
       {error && <p role="alert">{error}</p>}
         <div ref={spread} className={s.spread}>
           {empty ? <section className={s.daily}>
-            <DayNavigation date={day} select={move} compact />
+            <DayNavigation latest={posts[0]?.date} date={day} select={move} compact />
             <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} />
-          </section> : <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />}
+          </section> : <Feed latest={posts[0]?.date} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />}
           <div className={s.annual}>
             <Year posts={posts} compact />
             {empty ? <section className={s.noPhotos}><h2>{t.gallery.title}</h2><small>{t.groups.noPhotos}</small></section> :

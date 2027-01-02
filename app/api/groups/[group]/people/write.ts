@@ -35,7 +35,7 @@ export async function write(request: Request | null, change: (state: State, emai
         const assigned = next.people.find(p => p.email === address && !p.joined);
         if (assigned && state.people.some(p => p.id === assigned.id && p.email === null)) share = assigned.id;
       }
-      return options.group ? remember(state, next, options.group, email, token) : next;
+      return options.group && next !== state ? remember(state, next, options.group, email, token) : next;
     });
     return Response.json({ id: options.create, share, undo: receipt(saved, token)?.token });
   } catch (error) {

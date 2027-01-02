@@ -32,6 +32,7 @@ export type MessageStyle = {
 };
 
 export type GroupType = {
+  lastSave?: string;
   id: string;
   name: string | null;
   photo: string | null;
@@ -50,6 +51,7 @@ export type Invitation = {
 };
 
 export type Group = {
+  nameSave?: string;
   id: string;
   name: string;
   deleted?: true;
@@ -72,6 +74,7 @@ export type Member = {
 };
 
 export type Photo = {
+  replacement?: string;
   id: string;
   by: string;
   once: boolean;

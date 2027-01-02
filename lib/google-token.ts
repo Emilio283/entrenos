@@ -1,3 +1,4 @@
+import { limitName } from "@/lib/text/limits";
 import "server-only";
 import { createPublicKey, verify, type JsonWebKey } from "node:crypto";
 
@@ -39,7 +40,7 @@ export async function verifiedIdentity(token: string, clientId: string, nonce: s
   ) throw new Error("Invalid identity");
   return {
     email: String(claims.email).toLowerCase(),
-    name: typeof claims.name === "string" ? claims.name.slice(0, 40) : undefined,
+    name: typeof claims.name === "string" ? limitName(claims.name) : undefined,
     picture: typeof claims.picture === "string" && claims.picture.startsWith("https://lh3.googleusercontent.com/")
       ? claims.picture.slice(0, 512) : undefined,
   };

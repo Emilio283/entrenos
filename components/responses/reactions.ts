@@ -20,7 +20,7 @@ export function optimistic(reactions: Thread["reactions"], me: string, choice: C
   return next;
 }
 
-export async function choose(key: string, choice: Choice, save: (kind: Choice) => Promise<boolean>) {
+export async function choose(key: string, choice: Choice, save: (kind: Choice) => Promise<unknown>) {
   const saving = choices.has(key);
   choices.set(key, choice);
   listeners.forEach(notify => notify());

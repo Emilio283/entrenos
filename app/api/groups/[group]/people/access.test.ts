@@ -659,3 +659,31 @@ test.each(["member", "left", "deleted member", "deleted former", "admin", "left 
       }
     }
   });
+
+test("only the admin who renamed a group can retry the saved rename", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  const { undo } = await (await save()).json();
+  const saved = structuredClone(state);
+  const retry = await save();
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).not.toHaveProperty("undo");
+  login("b@example.test");
+  expect((await save()).status).toBe(409);
+  expect(state).toEqual(saved);
+  login(email);
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Group");
+  expect(state.groups[0].nameSave).toBeUndefined();
+});
+
+test("the original admin can rename again after another admin restores the old name", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  expect((await save()).status).toBe(200);
+  login("b@example.test");
+  expect((await rename(request({ originalName: "New", name: "Group" }), context)).status).toBe(200);
+  login(email);
+  expect(await (await save()).json()).toHaveProperty("undo");
+  expect(state.groups[0].name).toBe("New");
+});

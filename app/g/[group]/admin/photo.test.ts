@@ -33,22 +33,28 @@ test("only admins can upload, only current members can read and replacements inv
   const upload = new FormData();
   const bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } }).jpeg().toBuffer();
   upload.set("photo", new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }));
-  const save = () => changeType("entrenos", { action: "save", id: "gym" }, upload);
+  const save = (originalPhoto: string | null = null) => changeType("entrenos", { action: "save", id: "gym", originalPhoto }, upload);
   const read = (id: string) => GET(new Request("https://example.test" + groupTypePhoto("entrenos", id)),
     { params: Promise.resolve({ group: "entrenos" }) });
   await startSession(b.id);
   expect((await save()).error).toBe("forbidden");
   await startSession(a.id);
   expect((await save()).id).toBe("gym");
-  const id = (await readState()).groups[0].types[0].photo!;
+  const saved = await readState();
+  const id = saved.groups[0].types[0].photo!;
+  expect(await save()).toEqual({ id: "gym" });
+  expect(await readState()).toEqual(saved);
+  await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g, admins: [a.id, b.id] })) }));
   await startSession(b.id);
   expect((await read(id)).headers.get("content-type")).toBe("image/jpeg");
+  expect((await save()).error).toBe("conflict");
   await updateState(s => ({ ...s, groups: s.groups.map(group => ({ ...group,
-    people: group.people.map(person => person.id === b.id ? { ...person, left: true } : person),
+    admins: [a.id], people: group.people.map(person => person.id === b.id ? { ...person, left: true } : person),
   })) }));
   expect((await read(id)).status).toBe(403);
   await startSession(a.id);
-  expect((await save()).id).toBe("gym");
+  expect((await read(id)).status).toBe(200);
+  expect((await save(id)).id).toBe("gym");
   expect((await read(id)).status).toBe(403);
 });
 
@@ -98,4 +104,41 @@ test("invalid type action payloads return an error", async () => {
   }));
   await startSession(a.id);
   expect(await changeType("entrenos", JSON.parse("null"))).toEqual({ error: "invalid" });
+});
+
+test("only the original admin can retry adding or renaming a type without a picture", async () => {
+  const { people: [a, b] } = await updateState(state => ({
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
+    groups: state.groups.map(group => ({ ...group, admins: state.people.slice(0, 2).map(p => p.id) })),
+  }));
+  await startSession(a.id);
+  const add = () => changeType("entrenos", { action: "save", name: "Climb" });
+  const { id } = await add();
+  expect(id).toBeTruthy();
+  const added = await readState();
+  expect(await add()).toEqual({ id });
+  await startSession(b.id);
+  expect(await add()).toEqual({ error: "duplicateType" });
+  expect(await readState()).toEqual(added);
+  const rename = () => changeType("entrenos", { action: "save", id, originalName: "Climb", name: "Boulder" });
+  expect((await rename()).id).toBe(id);
+  const renamed = await readState();
+  expect(await rename()).toEqual({ id });
+  await startSession(a.id);
+  expect(await rename()).toEqual({ error: "conflict" });
+  expect(await readState()).toEqual(renamed);
+});
+
+test("adding a hidden type again reports the duplicate instead of a successful retry", async () => {
+  const { people: [a] } = await updateState(state => ({
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
+    groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
+  }));
+  await startSession(a.id);
+  const add = () => changeType("entrenos", { action: "save", name: "Yoga" });
+  const { id } = await add();
+  expect((await changeType("entrenos", { action: "hide", id: id! })).id).toBe(id);
+  expect(await add()).toEqual({ error: "duplicateType" });
+  const yoga = (await readState()).groups[0].types.filter(type => type.name === "Yoga");
+  expect(yoga).toMatchObject([{ id, shown: false }]);
 });

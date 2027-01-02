@@ -6,6 +6,14 @@ import { afterBack } from "./track-back";
 
 type Options = { keepDraft?: boolean; afterDraft?: boolean };
 
+export function hasVisibleDraft() {
+  const selector = "[data-draft]";
+  const first = document.querySelector(selector);
+  if (!first) return false;
+  if (first.getClientRects().length) return true;
+  return Array.from(document.querySelectorAll(selector)).some(node => node !== first && node.getClientRects().length > 0);
+}
+
 // When a refresh gets no answer, Next loads the whole page instead: an error page, and what was being written is lost.
 export async function refreshIfReachable(refresh: () => void, options?: Options) {
   try {
@@ -15,16 +23,16 @@ export async function refreshIfReachable(refresh: () => void, options?: Options)
     return;
   }
   await afterBack(() => {
-    if (options?.afterDraft && document.querySelector("[data-draft]")) {
+    if (options?.afterDraft && hasVisibleDraft()) {
       const observer = new MutationObserver(() => {
-        if (document.querySelector("[data-draft]")) return;
+        if (hasVisibleDraft()) return;
         observer.disconnect();
         void refreshIfReachable(refresh, options);
       });
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-draft"] });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-draft", "style", "hidden"] });
       return;
     }
-    if (!options?.keepDraft || !document.querySelector("[data-draft]")) refresh();
+    if (!options?.keepDraft || !hasVisibleDraft()) refresh();
   });
 }
 
