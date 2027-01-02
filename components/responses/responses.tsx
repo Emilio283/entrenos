@@ -17,7 +17,8 @@ import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
-type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void };
+type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void;
+  covered?: boolean; uncover?: () => void };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -25,7 +26,7 @@ export function Responses(props: Props) {
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
 }
 
-function Controls({ post, full, column, threads, target, onComments }: Props) {
+function Controls({ post, full, column, threads, target, onComments, covered, uncover }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
@@ -62,15 +63,19 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
   for (const { kind } of reactions) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const others = [...counts].filter(([kind]) => kind !== primary)
     .sort((a, b) => Number(b[0] === mine) - Number(a[0] === mine) || b[1] - a[1]).slice(0, primary ? 2 : 3);
-  const voters = panel === "voters" && !!reactions.length;
-  if (panel === "voters" && !voters) setPanel(undefined);
+  const voters = panel === "voters" && !!reactions.length && !covered;
+  if (panel === "voters" && !reactions.length) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
-  useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
+  useDisclosure((voters || showing) && !confirming && !covered, root, voters ? totalButton : talk, () => setPanel(undefined), false);
 
   function toggleComments() {
     if (!unlocked) return onComments?.();
+    if (covered) {
+      uncover?.();
+      return show(true);
+    }
     if (showing && column) setPanel("closing");
     else show(!showing);
   }
@@ -96,14 +101,17 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
       </button>}
       {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
         aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
-        onClick={() => setPanel(voters ? undefined : "voters")}>
+        onClick={() => {
+          uncover?.();
+          setPanel(voters ? undefined : "voters");
+        }}>
         {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
         {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
-        aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
+        aria-expanded={showing && !covered} aria-label={full && showing && !covered ? copy.photo : data ? copy.commentCount(count) : copy.comments}
         onClick={toggleComments}>
-        {full && showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
+        {full && showing && !covered ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
     </div>

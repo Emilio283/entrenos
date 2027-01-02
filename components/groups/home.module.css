@@ -209,6 +209,8 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 }
 @media (max-width: 359px) {
   .name strong {
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
     hyphens: auto;
     -webkit-hyphens: auto;
     hyphenate-limit-chars: 6 3 3;

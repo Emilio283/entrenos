@@ -226,7 +226,8 @@
   white-space: pre;
   cursor: pointer;
 }
-.row .details small {
+.details.details small {
+  max-width: none;
   position: absolute;
   inset: auto 0 3px;
   display: flex;
