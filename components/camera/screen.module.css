@@ -17,15 +17,8 @@
 @media (prefers-color-scheme: dark) {
   :global(html:not([data-theme="light"])) .screen { --scene-position: static; }
 }
-.screen > header {
-  z-index: 3;
-  flex: none;
-  gap: 8px;
-  padding: 6px 16px;
-  font-size: 16px;
-}
-.screen > header > div:first-child { margin-right: auto; }
-.link, .row a, .none, .resume > button:first-child {
+.screen > header { z-index: 3; }
+.row a, .none, .resume > button:first-child {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -40,7 +33,6 @@
   text-decoration: none;
   cursor: pointer;
 }
-.link { flex: none; font-weight: 600; }
 .row, .row div, .resume { display: flex; align-items: center; }
 .row {
   box-sizing: border-box;
@@ -188,11 +180,7 @@
 }
 .screen > p { color: var(--error); background: var(--paper); padding-inline: 16px; }
 @media (max-height: 690px) {
-  .screen > header { padding: 0 12px; }
   .row { height: 62px; }
-}
-@media (max-width: 380px) {
-  .screen > header { gap: 4px; font-size: 15px; }
 }
 
 .form[data-keyboard] {

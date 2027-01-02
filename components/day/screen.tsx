@@ -1,13 +1,12 @@
 "use client";
 
-import { Bell } from "@/components/bell/bell";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { selectedDay } from "@/lib/data";
 import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
-import { GroupHeader } from "@/components/group/header";
+import { PhoneHeader } from "@/components/group/header";
 import { GroupHome } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { useText } from "@/components/language";
@@ -31,12 +30,12 @@ export function Day({ posts }: { posts: Post[] }) {
   const root = "/g/" + encodeURIComponent(id);
   return (
     <main aria-label={t.day.title} className={styles.screen}>
-      <div className={styles.top}>
+      <GroupHome phone={<PhoneHeader activity />} wide={<div className={styles.top}>
         <Link className={styles.back} href={root} aria-label={t.back}>
           <ArrowLeft size={22} strokeWidth={1.75} aria-hidden />
         </Link>
-        <GroupHome wide={<PeopleLink />} phone={<GroupHeader><Bell /></GroupHeader>} />
-      </div>
+        <PeopleLink />
+      </div>} />
       <DayNavigation date={date} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
       {list.map(post => (

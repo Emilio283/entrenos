@@ -69,3 +69,10 @@ it("joins names the way each language does and shortens long lists", () => {
   expect(nameList(["Mora", "Teo", "Cata"], "es", more)).toBe("Mora, Teo y Cata");
   expect(nameList(["Mora", "Teo", "Cata", "Luz"], "es", more)).toBe("Mora, Teo y 2 más");
 });
+
+it("links the phone logo back to the group camera without a visible wordmark", () => {
+  const group = groupChoice(state, state.groups[0], "ari", "2027", true);
+  const html = render({ groups: [group] });
+  expect(html).toMatch(/aria-label="Entrenos"[^>]*href="\/g\/g"><svg width="28"[^>]*aria-hidden="true">.*?<\/svg><\/a>/);
+  expect(html).not.toContain(">Entrenos</a>");
+});

@@ -21,6 +21,11 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 .home > header { display: flex; align-items: center; gap: 2px; height: 68px; }
 .brand { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-right: auto; font-size: 21px; font-weight: 700; letter-spacing: -.9px; }
 .brand svg { color: light-dark(var(--primary-text), var(--gold)); }
+@media (max-width: 899px) {
+  .home > header { gap: 8px; }
+  .brand { width: 44px; }
+  .brand svg { color: light-dark(#101010, var(--gold)); }
+}
 .home h1 { margin: 14px 0 22px; font-size: 26px; line-height: 1.15; letter-spacing: -1px; }
 .home h2 { font-size: clamp(26px, 6.9vw, 34px); line-height: 1.12; letter-spacing: -1.1px; text-wrap: balance; }
 .home h2:focus-visible { outline: none; }

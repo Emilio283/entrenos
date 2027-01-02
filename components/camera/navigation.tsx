@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { Grid2X2 } from "lucide-react";
-import { Bell } from "@/components/bell/bell";
-import { GroupHeader } from "@/components/group/header";
+import { PhoneHeader } from "@/components/group/header";
 import { useGroup } from "@/components/group/context";
 import { Avatar } from "@/components/avatar";
 import { useText } from "@/components/language";
@@ -22,13 +20,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   ));
   const others = links.filter(link => link.key !== me.id);
   return <>
-    <GroupHeader>
-      <Link className={s.link} href={root + "/hoy"}>{t.day.title}</Link>
-      <Link className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
-        <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
-      </Link>
-      <Bell />
-    </GroupHeader>
+    <PhoneHeader />
     <nav className={s.row} aria-label={t.standings}>
       {links.find(link => link.key === me.id)}
       {others.length > 4 ? <div>{others}</div> : others}

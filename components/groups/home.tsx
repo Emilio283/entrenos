@@ -7,6 +7,7 @@ import { Avatar } from "../avatar";
 import { Bell, InvitationShortcut, useInvitations } from "../bell/bell";
 import { useCopy } from "../entry/use-copy";
 import { useText } from "../language";
+import { useDesktop } from "../group/phone-only";
 import { Logo } from "../logo";
 import { AccountMenu, type Viewer } from "../people/account-menu";
 import { Button } from "../ui/button";
@@ -184,11 +185,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
       <Button onClick={() => go("help")}>{copy.how}<Mail aria-hidden /></Button>
       {create}
     </Hero>;
-    const times = (visits ?? "").split(",").map(Number);
-    const choices = groups.map((group, i) => {
-      const last = times[i] || 0;
-      return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
-    }).sort((a, b) => b.last - a.last);
     const extra = manage && <Link className={styles.secondary} href={"/?manage=" + manage.id}>{t.groups.manage} · {manage.name}</Link>;
     const [only] = choices;
     if (choices.length === 1) {
@@ -218,14 +214,21 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     </section>;
   }
 
+  const desktop = useDesktop();
+  const times = (visits ?? "").split(",").map(Number);
+  const choices = groups.map((group, i) => {
+    const last = times[i] || 0;
+    return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
+  }).sort((a, b) => b.last - a.last);
   const open = step();
+  const camera = !desktop && !open && choices[0];
   return <main className={styles.home} data-linked-invitation={invitation && true}>
     <header>
-      <Link href="/?groups=1" className={styles.brand} onNavigate={event => {
+      <Link href={camera ? "/g/" + encodeURIComponent(camera.id) : "/?groups=1"} aria-label={t.brand} className={styles.brand} onNavigate={event => {
         if (!open) return;
         event.preventDefault();
         if (!busy) go();
-      }}><Logo size={26} />{t.brand}</Link>
+      }}><Logo size={desktop ? 26 : 28} />{desktop && t.brand}</Link>
       {inbox && <Bell />}
       <AccountMenu viewer={viewer} open={menu} show={showMenu} />
     </header>

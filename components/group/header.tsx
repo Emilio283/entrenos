@@ -4,10 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { enterGroup } from "@/app/g/[group]/admin/actions";
 import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
+import { Bell } from "../bell/bell";
+import { Logo } from "../logo";
 import { Faces } from "../ui/faces";
 import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
-import { ChevronDown, RotateCw } from "lucide-react";
+import { Camera, ChevronDown, GalleryVertical, Grid2X2, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
 import { Editor } from "../groups/editor";
 import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
@@ -74,5 +76,28 @@ export function GroupHeader({ children }: { children?: ReactNode }) {
       <Faces people={members} />
     </Link>
     {children}
+  </header>;
+}
+
+export function PhoneHeader({ activity = false }: { activity?: boolean }) {
+  const { id, name } = useGroup();
+  const { t } = useText();
+  const { menu, retry } = useGroupMenu();
+  const root = "/g/" + encodeURIComponent(id);
+  const Switch = activity ? Camera : GalleryVertical;
+  return <header className={styles.phone}>
+    <Link href="/?groups=1" aria-label={name + " · " + t.groups.title}>
+      <Logo size={28} />
+      <b>{name}</b>
+      <ChevronDown size={17} strokeWidth={1.75} aria-hidden />
+    </Link>
+    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
+    <Bell />
+    <Link href={activity ? root : root + "/hoy"} aria-label={activity ? t.camera.title : t.day.title}>
+      <Switch size={22} strokeWidth={1.75} aria-hidden />
+    </Link>
+    <Link href={root + "/galeria"} aria-label={t.gallery.title}>
+      <Grid2X2 size={22} strokeWidth={1.75} aria-hidden />
+    </Link>
   </header>;
 }
