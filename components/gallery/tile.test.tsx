@@ -8,7 +8,7 @@ import { Tile } from "./tile";
 vi.mock("@/components/group/context", () => ({
   useGroup: () => ({
     id: "club", me: { id: "a" },
-    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true }],
+    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true, photo: "/api/people/photos/lee" }],
   }),
 }));
 vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
@@ -85,4 +85,12 @@ it.each([
   const shared = renderOwn(["b", "c"]);
   expect(shared).toContain(`>${many}</span>`);
   expect(shared).toContain(`${full}"`);
+});
+
+it("defers gallery images including portraits on closed tiles", () => {
+  expect(tile(post)).toContain('loading="lazy"');
+  const closed = tile({ ...post, people: ["c"], photos: [{ ...photo, by: "c" }] });
+  expect(closed).toContain('loading="lazy"');
+  expect(closed).toContain("/api/people/photos/lee");
+  expect(closed).not.toContain("/api/photos/private");
 });

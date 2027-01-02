@@ -6,20 +6,19 @@ import { GET } from "./route";
 
 let state: State;
 let viewer: string | null;
-vi.mock("@/lib/session", () => ({
-  identity: async () => viewer ? { state, email: viewer + "@example.test" } : null,
+vi.mock("@/lib/session", async original => ({
+  ...await original<typeof import("@/lib/session")>(),
+  identity: async () => viewer ? { state, person: state.people.find(p => p.id === viewer), email: viewer + "@example.test" } : null,
 }));
 vi.mock("@/lib/access", () => ({
   bootstrapAdmin: (group: string, email: string) => group === "one" && email === "creator@example.test",
-  currentAccount: async () => viewer && state.people.find(p => p.id === viewer)?.joined !== false
-    ? { state, email: viewer + "@example.test", person: state.people.find(p => p.id === viewer) } : null,
 }));
 
 beforeEach(() => {
   viewer = "member";
   state = {
     people: [...PEOPLE.map(p => p.id), "member", "outsider", "invited"].map(id => ({
-      id, email: id + "@example.test", photo: "/api/people/photos/" + id,
+      id, name: id === "invited" ? undefined : id, email: id + "@example.test", photo: "/api/people/photos/" + id,
       joined: id !== "invited", language: null, theme: null, messages: {},
     })),
     groups: [{
@@ -39,7 +38,8 @@ test("originals are private and leave no public files", async () => {
     expect(existsSync("public/fotos/" + id + ".jpg")).toBe(false);
     const result = await get(id);
     expect(result.status).toBe(200);
-    expect(result.headers.get("cache-control")).toBe("private, no-store");
+    expect(result.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(result.headers.get("vary")).toBe("Cookie");
     expect(result.headers.get("content-type")).toBe("image/jpeg");
     await result.body?.cancel();
   }
@@ -48,6 +48,7 @@ test("originals are private and leave no public files", async () => {
 test("missing, anonymous, outside and invitation-only requests all get the same refusal", async () => {
   const missing = await get("unknown");
   expect(missing.status).toBe(404);
+  expect(missing.headers.get("cache-control")).toContain("no-store");
   for (viewer of [null, "outsider", "invited"]) {
     const result = await get(PEOPLE[0].id);
     expect(result.status).toBe(missing.status);
@@ -67,6 +68,7 @@ test("replacing a bundled portrait revokes its URL", async () => {
 test("a linked person who has not entered yet sees only their own original", async () => {
   viewer = PEOPLE[0].id;
   state.people[0].joined = false;
+  state.people[0].name = undefined;
   const own = await get(PEOPLE[0].id);
   expect(own.status).toBe(200);
   await own.body?.cancel();
