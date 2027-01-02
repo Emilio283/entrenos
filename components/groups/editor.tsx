@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
@@ -173,8 +173,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         onChange={event => setValue(event.target.value)} />}
     {adding && !message && <small aria-live="polite">{info}</small>}
     {message && <p role="alert">{message}</p>}
-    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
-      {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)}>
+      {rename || person?.email ? t.save : naming ? t.next : group ? t.submit : t.create}
     </Button>
   </form>;
   if (page) return <main className={styles.wizard} onKeyDown={event => {
