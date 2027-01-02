@@ -33,7 +33,7 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
 }) {
-  const { id, name, members, me, today, timeZone } = useGroup();
+  const { id, name, members, history, me, today, timeZone } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +63,7 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
   const match = posts.find(post => post.id === matches[0] && post.date === today);
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
-  const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
+  const others = participants(match?.people.filter(id => id !== me.id) ?? [], history);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
   const retry = recovery(busy, run);
   function back() {

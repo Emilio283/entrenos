@@ -23,17 +23,16 @@ export function Confirm({ decision, name, people, close, run, busy, error, retur
   run: (replacement?: string) => void; busy: boolean; error: string;
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t: labels, locale } = useText();
-  const es = locale.startsWith("es");
+  const { t: labels } = useText();
   const t = labels.groups;
   const [value, setValue] = useState("");
   const { action, person } = decision;
   const choices = successors(person, people);
   const destroy = action === "destroy";
-  const title = destroy ? es ? "¿Eliminar el grupo?" : "Delete group?"
-    : action === "leave" ? es ? "¿Salir del grupo?" : "Leave group?"
+  const title = destroy ? t.destroyTitle
+    : action === "leave" ? t.leaveTitle
     : action === "demote" ? t.stepDown : person?.invitation ? t.withdraw
-    : (es ? "¿Sacar a " : "Remove ") + (person?.name || person?.email) + "?";
+    : t.removeTitle(person?.name || person?.email || "");
   return <Confirmation title={title} cancelLabel={labels.camera.cancel} danger={destroy || action === "remove"}
     confirmLabel={destroy ? labels.delete : person?.invitation ? t.revoke : action === "demote" ? t.stepDown :
       action === "leave" ? t.exit : t.remove}
@@ -41,17 +40,17 @@ export function Confirm({ decision, name, people, close, run, busy, error, retur
     busyLabel={busy ? labels.camera.saving : undefined} returnFocus={returnFocus}
     onCancel={close} onConfirm={() => run(choices ? value : undefined)}>
     {destroy && <>
-      <p>{es ? "Cada persona conserva sus entrenos." : "Everyone keeps their workouts."}</p>
-      <label>{es ? "Escribí el nombre del grupo" : "Type the group name"}
+      <p>{t.keeps}</p>
+      <label>{t.typeGroupName}
         <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
           value={value} onChange={event => setValue(event.target.value)} />
       </label>
     </>}
     {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
     {action === "leave" && <p>{t.yours}</p>}
-    {choices && (choices.length ? <label>{es ? "Quién queda como admin" : "New admin"}
+    {choices && (choices.length ? <label>{t.successor}
       <select value={value} onChange={event => setValue(event.target.value)}>
-        <option value="">{es ? "Elegí una persona" : "Choose someone"}</option>
+        <option value="">{t.chooseSuccessor}</option>
         {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     </label> : <p>{t.wait}</p>)}

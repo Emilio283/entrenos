@@ -1,3 +1,4 @@
+import { limitName } from "@/lib/text/limits";
 import { pastGroups } from "./historial/history";
 import { Bell, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
@@ -50,7 +51,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   const notice = change && change.email === account?.email
     ? <DepartureUndo key={change.token} token={change.token} name={change.before.name} deleted={!!change.saved.deleted} /> : null;
   const linked = params.group ?? params.grupo;
-  const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
+  const title = typeof params.title === "string" ? limitName(params.title) : undefined;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
     : typeof linked === "string" ? "/?" + new URLSearchParams({ group: linked, ...(title && { title }), tried: "1" }) : "/";

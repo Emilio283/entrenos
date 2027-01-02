@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { useText } from "@/components/language";
 import type { Draft, Preview } from "./draft";
-import { limitLine } from "@/lib/domain/share";
+import { limitLine } from "@/lib/text/limits";
 import s from "./whatsapp.module.css";
 
 type Props = {
