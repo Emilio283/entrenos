@@ -42,7 +42,7 @@ export function Resume({ draft, resume, discard, className = s.resume }: {
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
   return <div data-draft={me.id} className={className}>
-    <button onClick={resume}>
+    <button data-press="" onClick={resume}>
       {draft.photo && <span><Photo file={draft.photo}/></span>}
       {c.resume}
     </button>

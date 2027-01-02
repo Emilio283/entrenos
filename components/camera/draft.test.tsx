@@ -27,7 +27,9 @@ it.each(["save", "discard", "waiting"])("clears the draft before refreshing afte
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
   function Flow() {
     const screen = Camera({ posts: [] });
-    const view = screen.type(screen.props);
+    const page = screen.type(screen.props);
+    const view = page.type === "main" ? page : Children.toArray(page.props.children)
+      .find((child): child is React.ReactElement<{ children: React.ReactNode }> => isValidElement(child) && child.type === "main") ?? page;
     const row = Children.toArray(view.props.children).find(child =>
       isValidElement(child) && child.type === Resume);
     const editor = view.props.children?.props;

@@ -1,0 +1,54 @@
+@media (width < 900px) {
+  .camera.camera > div:first-child { flex: 1 1 0; min-width: 0; gap: 8px; }
+  .camera.camera > div:first-child > a { flex: 1 1 0; min-width: 0; }
+  .camera.camera > div:first-child > a strong {
+    font-size: 16px;
+    letter-spacing: normal;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .camera.camera > a { flex: none; white-space: nowrap; }
+  .camera.camera svg { color: var(--primary-text); }
+  .screen.screen {
+    padding-top: env(safe-area-inset-top);
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+  .screen .top { min-height: 56px; gap: 8px; }
+  .screen .top > a:first-child { background: transparent; border-radius: 6px; }
+  .screen .top h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+
+  .screen[data-profile=true] dialog[data-kind=full]:not([open]) { transition: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      .screen[data-profile=true] dialog[data-kind=full][open] { transform: translateX(18px); }
+    }
+  }
+  .screen[data-profile=true] dialog[data-kind=full]::backdrop { background: transparent; }
+
+  /* ProfileGroups owns the name and settings action immediately before the album. */
+  header:has(+ .screen[data-profile=true]) {
+    min-height: 56px;
+    padding: env(safe-area-inset-top) 16px 0 68px;
+    height: calc(56px + env(safe-area-inset-top));
+  }
+  header:has(+ .screen[data-profile=true]) > :first-child {
+    font-size: 22px;
+    letter-spacing: -1px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  header:has(+ .screen[data-profile=true]) > button:not([aria-expanded]) { flex: none; }
+  header:has(+ .screen[data-profile=true]) > button:not([aria-expanded]) svg { display: none; }
+  header + .screen[data-profile=true] { padding-top: 0; }
+  header + .screen[data-profile=true] .top { position: relative; justify-content: flex-end; min-height: 0; }
+  header + .screen[data-profile=true] .top > button:first-child { position: absolute; left: 0; top: -50px; }
+}

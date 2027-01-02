@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { workoutTime } from "./dates";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
+import { reducedMotion } from "@/components/ui/motion";
 import { addDays } from "@/lib/data";
 import styles from "./day.module.css";
 
@@ -29,27 +30,125 @@ export function useDates(timeZone?: string) {
   };
 }
 
+export function dayStep(date: string, step: number, today: string) {
+  const next = addDays(date, step);
+  return next < "2026-01-01" || next > today ? date : next;
+}
+
+export function swipeAxis(x: number, y: number) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < 9) return;
+  return Math.abs(y) * 1.25 > Math.abs(x) ? "y" : "x";
+}
+
+export function swipeOffset(x: number, blocked: boolean, reduce = false) {
+  if (reduce) return;
+  return blocked ? x * .16 : x;
+}
+
+export function swipeStep(x: number, width: number) {
+  return Math.abs(x) > Math.min(96, width * .27) ? -Math.sign(x) : 0;
+}
+
 type Props = { date: string; select: (day: string) => void; compact?: boolean };
+
+// Taking over a touch makes the touched element lose it first; that event bubbles up to the page.
+export function endsDrag(event: Pick<Event, "type" | "target">, page: EventTarget) {
+  return event.type !== "lostpointercapture" || event.target === page;
+}
 
 export function DayNavigation({ date, select, compact }: Props) {
   const { today, id } = useGroup();
   const { t, locale } = useText();
+  const bar = useRef<HTMLDivElement>(null);
+  const intended = useRef(date);
+  useLayoutEffect(() => { intended.current = date; }, [date]);
+
+  function move(step: number) {
+    const next = dayStep(intended.current, step, today);
+    if (next === intended.current) return;
+    intended.current = next;
+    bar.current!.dataset.from = step < 0 ? "left" : "right";
+    select(next);
+  }
+
+  const swipe = useEffectEvent(move);
+  useEffect(() => {
+    if (compact) return;
+    const node = bar.current!;
+    const page = node.parentElement!;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let drag: { id: number; x: number; y: number; dx?: number } | undefined;
+    let suppress = false;
+    let reduce = false;
+    function start(event: PointerEvent) {
+      suppress = false;
+      if (event.target instanceof Element && event.target.closest("a, input, textarea, select, dialog, [role=menu], [role=group], [data-no-swipe]")) return;
+      if (!event.isPrimary || event.button || event.clientX < 24 || event.clientX > innerWidth - 24 ||
+        innerWidth >= 900) return;
+      reduce = reducedMotion();
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+    function follow(event: PointerEvent) {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x;
+      if (drag.dx === undefined) {
+        const axis = swipeAxis(dx, event.clientY - drag.y);
+        if (!axis) return;
+        if (axis === "y") { drag = undefined; return; }
+        page.setPointerCapture(event.pointerId);
+        if (!reduce) node.dataset.drag = "";
+      }
+      drag.dx = dx;
+      const blocked = dayStep(date, -Math.sign(dx), today) === date;
+      const offset = swipeOffset(dx, blocked, reduce);
+      if (offset !== undefined) page.style.setProperty("--day-offset", "translateX(" + offset + "px)");
+    }
+    function end(event: PointerEvent) {
+      if (!drag || event.pointerId !== drag.id || !endsDrag(event, page)) return;
+      const dx = drag.dx;
+      drag = undefined;
+      if (dx === undefined) return;
+      suppress = true;
+      const step = swipeStep(dx, page.clientWidth);
+      delete node.dataset.drag;
+      page.style.removeProperty("--day-offset");
+      if (event.type === "pointerup" && step) swipe(step);
+    }
+    function click(event: MouseEvent) {
+      if (!suppress || !event.detail) return;
+      event.stopPropagation();
+      event.preventDefault();
+      suppress = false;
+    }
+    page.addEventListener("pointerdown", start, { signal });
+    page.addEventListener("pointermove", follow, { signal });
+    page.addEventListener("pointerup", end, { signal });
+    page.addEventListener("pointercancel", end, { signal });
+    page.addEventListener("lostpointercapture", end, { signal });
+    page.addEventListener("click", click, { capture: true, signal });
+    return () => {
+      controller.abort();
+      page.style.removeProperty("--day-offset");
+      delete node.dataset.drag;
+    };
+  }, [compact, today, date]);
   const heading = new Intl.DateTimeFormat(locale, {
     day: "numeric", month: "long", timeZone: "UTC",
     year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   }).format(new Date(date));
   const label = <>{date === today && <>{t.today} · </>}{heading}</>;
   return (
-    <div className={styles.date}>
+    <div ref={bar} className={styles.date}>
       <IconButton icon={ChevronLeft} label={t.day.previous} disabled={date <= "2026-01-01"}
-        onClick={() => select(addDays(date, -1))} />
-      <h2 aria-live="polite">
+        onClick={() => move(-1)} />
+      <h2 aria-live="polite"><span key={date}>
         {compact ? <Link href={`/g/${encodeURIComponent(id)}/hoy?date=${date}`}>
           <span className="sr-only">{t.day.title} · </span>{label}
         </Link> : label}
-      </h2>
+      </span></h2>
       <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
-        onClick={() => select(addDays(date, 1))} />
+        onClick={() => move(1)} />
     </div>
   );
 }

@@ -20,16 +20,19 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({}), useSearchParams: () => new URLSearchParams(), useSelectedLayoutSegments: () => [],
 }));
 
-it("links the selected day to Hoy", () => {
+it("links the selected day to Activity", () => {
   const html = renderToStaticMarkup(<DayNavigation date="2026-12-31" select={vi.fn()} compact />);
   expect(html).toContain('href="/g/g/hoy?date=2026-12-31"');
+  expect(html).toContain("Activity");
+  expect(html).not.toContain("Today");
 });
 
-it("uses the same desktop navigation and people link in Hoy", () => {
+it("uses the same desktop navigation and people link in Activity", () => {
   const html = renderToStaticMarkup(<><Sidebar place="people" /><Day posts={[]} /></>);
   expect(html.match(/lucide-bell/g)).toHaveLength(1);
   expect(html.match(/admin\?view=people/g)).toHaveLength(1);
   expect(html).toContain("6 members");
+  expect(html).toContain('aria-label="Activity"');
 });
 
 it.each([["settings", "/ajustes"], ["profile", "/personas/5"]] as const)("marks only %s", (place, path) => {
@@ -234,6 +237,7 @@ it("allows the activity and time to use the remaining byline width without clipp
 it("fills the desktop upload sheet only on Done and removes its close bar", () => {
   expect(css).toMatch(/dialog\[data-kind="bottom"\]:has\(> div > \.receipt\)\s*\{[^}]*padding: 0;[^}]*max-height: 96dvh/);
   expect(css).toContain('dialog > div:has(+ div > .receipt) { display: none; }');
+  expect(css).toMatch(/dialog\[data-kind="bottom"\]:last-child:not\(\[open\]\)\s*\{[^}]*height: min\(90dvh, 800px\)/);
   expect(css).toContain('.receipt > main { height: min(844px, 96dvh); }');
   expect(css).toContain('.receipt [data-size="34"] { --face: 30px; }');
 });
@@ -248,7 +252,7 @@ it("keeps participants and workout type after the last one-time photo was viewed
   for (const id of post.people) expect(html).toContain(`href="/g/g/personas/${id}"`);
 });
 
-it("shows the public caption and leaves a closed participant's photo and note out of Hoy", () => {
+it("shows the public caption and leaves a closed participant's photo and note out of Activity", () => {
   const mixed = {
     ...post,
     photos: [post.photos[0], { ...post.photos[1], once: true }],

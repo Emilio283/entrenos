@@ -21,7 +21,9 @@ test("Back and discard keep the front camera until saving resets the visit", () 
   let step = 0;
   function Flow() {
     const screen = Camera({ posts: [post] });
-    const view = screen.type(screen.props);
+    const page = screen.type(screen.props);
+    const view = page.type === "main" ? page : Children.toArray(page.props.children)
+      .find((child): child is React.ReactElement<{ children: React.ReactNode }> => isValidElement(child) && child.type === "main") ?? page;
     const children = Children.toArray(view.props.children);
     const lens = children.find(child => isValidElement(child) && child.type === Lens);
     const props = isValidElement<Parameters<typeof Lens>[0]>(lens) ? lens.props : undefined;
@@ -51,7 +53,7 @@ test("Back and discard keep the front camera until saving resets the visit", () 
         view.props.children.props.onSaved(post, draft.photo);
         break;
       case 5:
-        view.props.onClose();
+        page.props.children[0].props.onAnimationEnd({});
         break;
       default:
         expect(props?.side.current).toBe("environment");
