@@ -152,7 +152,7 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
       <h2>{copy.reactions + " · " + total}</h2>
       {who}
     </ColumnList>}
-    {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
+    {(showing || (full && (unlocked || (failed === "read" && !locked)))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
       open={panel === "closing" ? "closing" : showing}
       full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}
       onSent={() => layer?.close(false)}>

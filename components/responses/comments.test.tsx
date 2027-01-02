@@ -456,3 +456,20 @@ test.each([["es", "Error al cargar", "Reintentar"], ["en", "Couldn’t load", "R
     }
   },
 );
+
+test("a failed read shows no comment field under a one-time photo that was not opened", () => {
+  const photo = { id: "f", by: "b", once: true, opened: false };
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: undefined, failed: "read", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
+  });
+  const render = (opened: boolean) => renderToStaticMarkup(<GroupProvider group={group}><Responses full post={{
+    id: "p", people: ["b"], mine: false, type: "gym", date: "", createdAt: "", notes: [], photos: [{ ...photo, opened }],
+  } as unknown as React.ComponentProps<typeof Responses>["post"]} /></GroupProvider>);
+  try {
+    expect(render(false)).toContain("data-read-error");
+    expect(render(false)).not.toContain("<form");
+    expect(render(true)).toContain("<form");
+  } finally {
+    read.mockRestore();
+  }
+});
