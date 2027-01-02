@@ -45,6 +45,12 @@ export function groupTypePhoto(group: string, photo: string) {
   return "/api/groups/" + encodeURIComponent(group) + "?photo=" + encodeURIComponent(photo);
 }
 
+export const groupPhotos: BuiltInType[] = ["gym", "cardio", "escalada", "natacion", "otro"];
+
+export function groupPicture({ id, photo }: Pick<Group, "id" | "photo">) {
+  return photo ? isBuiltIn(photo) ? `/tipos/${photo}.jpg` : groupTypePhoto(id, photo) : null;
+}
+
 export function typePicture(id: WorkoutType, types: GroupType[], group: string) {
   const photo = types.find((type) => type.id === id)?.photo;
   return photo ? groupTypePhoto(group, photo) : `/tipos/${isBuiltIn(id) ? id : "otro"}.jpg`;

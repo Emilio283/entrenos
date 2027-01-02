@@ -1,7 +1,7 @@
 "use client";
 
 import { EmailUndo } from "@/components/people/email-undo";
-import { closeForLink } from "@/components/ui/track-back";
+import { closeForLink, refreshAfterLeaving } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
@@ -289,10 +289,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
       });
       if (!result.ok) throw new Error();
-      const { group } = await result.json();
+      const { group, relinked } = await result.json();
       if (action === "accept") {
+        if (relinked) return location.replace("/g/" + encodeURIComponent(group));
         setPending({ id });
-        startNavigation(() => navigate("/g/" + encodeURIComponent(group)));
+        const path = "/g/" + encodeURIComponent(group);
+        startNavigation(() => navigate(path));
+        refreshAfterLeaving(path, router.refresh);
         return;
       }
       if (action === "defer") {

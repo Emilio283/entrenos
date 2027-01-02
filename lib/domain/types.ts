@@ -13,6 +13,7 @@ export type Person = {
   muted?: string[];
   correction?: { id: string; group: string; by: string; old: string; at: string;
     invitations?: { group: string; invite: Invitation }[] };
+  invites?: { day: string; count: number };
   bellReadAt?: string;
   bellDeferred?: Record<string, string>;
   id: string;
@@ -46,6 +47,7 @@ export type Invitation = {
   by?: string;
   at: string;
   deferred?: boolean;
+  claims?: string;
 };
 
 export type Group = {
@@ -53,6 +55,8 @@ export type Group = {
   id: string;
   name: string;
   deleted?: true;
+  creator?: string;
+  photo?: string;
   invitations?: Invitation[];
   entries?: { id: string; person: string; inviter?: string; by?: string; at: string }[];
   admins: string[];

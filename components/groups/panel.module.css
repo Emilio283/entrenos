@@ -1,7 +1,2 @@
 .host { display: contents; }
 .host > dialog[data-kind=panel] { border-radius: 16px; }
-.editor main header h1 { margin: 0; font: 700 22px/1.2 "Helvetica Neue", Arial, sans-serif; letter-spacing: -1px; }
-.editor main { margin-block: 0; }
-.editor main header { min-height: 56px; padding: 0; }
-.editor { animation: enter var(--surface) var(--arrive); }
-@keyframes enter { from { transform: translateX(18px); } }

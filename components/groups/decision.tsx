@@ -46,7 +46,7 @@ export function Confirm({ decision, name, people, close, run, busy, error, retur
           value={value} onChange={event => setValue(event.target.value)} />
       </label>
     </>}
-    {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
+    {action === "remove" && <p>{person?.invitation ? t.revokeInfo(person.email!) : t.warning}</p>}
     {action === "leave" && <p>{t.yours}</p>}
     {choices && (choices.length ? <label>{t.successor}
       <select value={value} onChange={event => setValue(event.target.value)}>

@@ -55,9 +55,10 @@ afterEach(() => {
 test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writes by %s", async address => {
   login(address);
   for (const response of await Promise.all([
-    create(request()), rename(request(), context), POST(request(), context),
+    rename(request(), context), POST(request(), context),
     PATCH(request(), context), DELETE(request(), context),
   ])) expect(response.status).toBe(address ? 403 : 401);
+  expect((await create(request())).status).toBe(address ? 400 : 401);
   if (address !== "b@example.test") {
     expect((await GET()).status).toBe(address ? 403 : 401);
     expect((await preferences(request({ name: "X" }))).status).toBe(address ? 400 : 401);
@@ -156,7 +157,7 @@ test("group menu only includes memberships, faces and per-group permissions", as
   state.groups.push({ ...group, id: "other", admins: ["b"] },
     { ...group, id: "hidden", people: [group.people[1]] });
   const menu = await (await GET()).json();
-  expect(menu.creator).toBe(false);
+  expect(menu.creation).toBe("open");
   expect(menu.groups.map(({ id, admin }: { id: string; admin: boolean }) => [id, admin]))
     .toEqual([["g", true], ["other", false]]);
   expect(menu.groups[0].members).toEqual([
@@ -199,13 +200,12 @@ test("an additional bootstrap option keeps the selector visible", () => {
   expect(soleGroup([home], home)).toBe(home);
 });
 
-test("only joined members can become admins and admin rights do not allow creation", async () => {
+test("only joined members can become admins", async () => {
   state.people[1].joined = false;
   expect(await changeRole("g", "b", "promote")).toBe("not_joined");
   state.people[1].joined = true;
   expect(await changeRole("g", "b", "promote")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a", "b"]);
-  expect((await create(request({ name: "Three" }))).status).toBe(403);
   expect(await changeRole("g", "b", "remove")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(membersOf(state, "g").map(p => p.id)).toEqual(["a"]);
@@ -261,13 +261,13 @@ test("claiming cannot merge an existing admin into a legacy profile", async () =
   expect(state.groups.map(group => group.admins)).toEqual([["a"], []]);
 });
 
-test("only admins can preview returns and the first account needing a link opens once", async () => {
+test("only admins can preview returns and the first new invitation opens its link once", async () => {
   state.groups[0].people.pop();
   state.people[1].name = "Bea";
   const emails = "b@example.test c@example.test d@example.test";
-  expect(await invitationDetails("g", emails)).toMatchObject({ known: true });
+  expect(await invitationDetails("g", emails)).toEqual({ returning: [] });
   const result = await (await POST(request({ emails }), context)).json();
-  expect(result.share).toBe(state.groups[0].invitations![1].id);
+  expect(result.share).toBe(state.groups[0].invitations![0].id);
   expect((await (await POST(request({ emails }), context)).json()).share).toBeUndefined();
   login("b@example.test");
   await expect(invitationDetails("g", emails)).rejects.toMatchObject({ status: 403 });

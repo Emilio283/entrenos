@@ -8,11 +8,11 @@ vi.mock("../group/context", () => ({
 }));
 
 const groups = Array.from({ length: 12 }, (_, i) => ({
-  id: String(i), name: "Club " + i, members: [], admin: true,
+  id: String(i), name: "Club " + i, photo: null, members: [], admin: true,
 }));
 
 it("marks only my own profile or the current group when moving between profiles", () => {
-  const initial = { groups, creator: true };
+  const initial = { groups, creation: "open" as const };
   for (const person of ["me", "friend", "another", "me"]) {
     const place = currentPlace(["personas", person], "me");
     const html = renderToStaticMarkup(<Sidebar initial={initial} place={place} />);
@@ -23,9 +23,10 @@ it("marks only my own profile or the current group when moving between profiles"
   }
 });
 
-it.each([true, false])("uses creator permission independently of admin status (%s)", creator => {
-  const html = renderToStaticMarkup(<GroupList menu={{ groups, creator }} limit={4} place="home" />);
-  expect(html.includes("New group")).toBe(creator);
+it.each(["open", "full", "none"] as const)("offers a new group, or says the limit is reached (%s)", creation => {
+  const html = renderToStaticMarkup(<GroupList menu={{ groups, creation }} limit={4} place="home" />);
+  expect(html.includes("New group")).toBe(creation === "open");
+  expect(html.includes("You’ve created 5 groups.")).toBe(creation === "full");
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   expect(html).toMatch(/aria-current="page"[^>]*>.*Club 11/);
   expect(html).not.toContain('href="/g/11"');
@@ -34,7 +35,7 @@ it.each([true, false])("uses creator permission independently of admin status (%
 });
 
 it.each(["settings", "profile", "create", "bell", "people"] as const)("marks the group only in its own section (%s)", place => {
-  const html = renderToStaticMarkup(<GroupList menu={{ groups, creator: true }} limit={4} place={place} />);
+  const html = renderToStaticMarkup(<GroupList menu={{ groups, creation: "open" }} limit={4} place={place} />);
   expect(html.includes('aria-current="page"')).toBe(place === "people" || place === "create");
   expect(html).toContain('href="/g/11"');
 });
