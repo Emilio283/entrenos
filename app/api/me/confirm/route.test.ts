@@ -97,7 +97,8 @@ test.each([false, true])("a stored confirmation survives a conflict (photo %s)",
   expect(state).toEqual(again);
 });
 
-test("the bell of somebody new starts at zero", async () => {
+test.each([false, true])("the bell of somebody new starts at zero (joined %s)", async joined => {
+  state.people[0].joined = joined;
   await submit({});
   expect(state.people[0].bellReadAt).toEqual(expect.any(String));
 });
