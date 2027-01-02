@@ -64,24 +64,27 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   }
   const editable = post.mine || photo?.by === me.id;
   const Hero = editable ? "button" : "div";
-  return <WhatsApp key={post.id} post={post} source={source}>{open =>
+  return <WhatsApp key={post.id} post={post} source={source}>{(open, whatsapp) =>
     <main className={s.done}>
       <div className={s.bar}><b role="status">{t.camera.saved}</b></div>
-      <Hero className={s.hero} style={{ height: frame?.offset ? `calc(100cqh - ${frame.offset}px)` : undefined }} onClick={editable ? edit : undefined}
-        data-press={editable ? "" : undefined} aria-label={editable ? t.edit : undefined}>
-        {!(open && photo?.once) && <Photo file={file} photo={photo} url={pictureOf(post.type)}/>}
-        {editable && <span className={s.pencil}><Pencil aria-hidden size={22} strokeWidth={1.75}/></span>}
-        {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">1</span>}
-        <span className={s.number}><FlipNumber key={total} previous={source ? undefined : frame?.previous} value={total} tiles/></span>
-      </Hero>
-      <div className={s.result}>
-        <h2>{nameOf(post.type)}</h2>
-        {note && !(open && photo?.once) && <DoneNote text={note}/>}
-        <p>{names}</p>
-        <AlsoShare postId={post.id} onChange={setSource}/>
+      <div className={s.summary}>
+        <Hero className={s.hero} style={{ height: frame?.offset ? `calc(100cqh - ${frame.offset}px)` : undefined }} onClick={editable ? edit : undefined}
+          data-press={editable ? "" : undefined} aria-label={editable ? t.edit : undefined}>
+          {!(open && photo?.once) && <Photo file={file} photo={photo} url={pictureOf(post.type)}/>}
+          {editable && <span className={s.pencil}><Pencil aria-hidden size={22} strokeWidth={1.75}/></span>}
+          {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">1</span>}
+          <span className={s.number}><FlipNumber key={total} previous={source ? undefined : frame?.previous} value={total} tiles/></span>
+        </Hero>
+        <div className={s.result}>
+          <h2>{nameOf(post.type)}</h2>
+          {note && !(open && photo?.once) && <DoneNote text={note}/>}
+          <p>{names}</p>
+          <AlsoShare postId={post.id} onChange={setSource}/>
+        </div>
       </div>
       <div className={s.actions}>
         <Button ref={finish} onClick={() => leave(onClose)}>{t.camera.done}</Button>
+        {whatsapp}
       </div>
     </main>}
   </WhatsApp>;
