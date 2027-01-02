@@ -28,7 +28,8 @@ const status = vi.fn<(url: string) => number>();
 
 beforeEach(() => {
   doc = Object.assign(new EventTarget(), { hidden: false });
-  const browser = Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, clearTimeout });
+  const browser = Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, clearTimeout,
+    matchMedia: () => Object.assign(new EventTarget(), { matches: true }) });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
   vi.stubGlobal("window", browser);
@@ -320,4 +321,58 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
   expect(options()[0].props["aria-pressed"]).toBe(true);
   act(() => section()[0].props.back());
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
+});
+
+it.each([390, 899, 900, 1440])("only phone Back returns from a past workout to the list at %ipx", async width => {
+  Object.assign(window, {
+    matchMedia: (query: string) => Object.assign(new EventTarget(), { matches: query === "(min-width: 900px)" && width >= 900 }),
+    scrollTo: vi.fn(),
+  });
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
+  const stack: unknown[] = [null];
+  const history = {
+    get state() { return stack.at(-1); },
+    pushState: (state: unknown) => stack.push(state),
+    back() { this.go(-1); },
+    go(delta: number) {
+      stack.splice(delta);
+      window.dispatchEvent(new Event("popstate"));
+    },
+  };
+  vi.stubGlobal("history", history);
+  Object.assign(window, { history });
+  const groups = [{ id: "g", name: "Club", types: [], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
+  let page!: ReturnType<typeof Past>;
+  function History() {
+    page = Past({ groups });
+    return null;
+  }
+  const open = () => page.props.children.at(-1).at(-1).props.children.props.onClick();
+  const detail = () => page.props.children.props.children[0].props.children;
+  act(() => root.render(<History />));
+  act(open);
+  expect(stack).toHaveLength(width < 900 ? 2 : 1);
+  act(() => detail()[3].props.onClick());
+  act(() => history.back());
+  expect(detail()[0].props.title).toBe("Club");
+  if (width < 900) act(() => history.back());
+  else await act(async () => detail()[0].props.back());
+  expect(stack).toHaveLength(1);
+  act(open);
+  // A type change refreshes the route and can replace the current history state.
+  stack[stack.length - 1] = null;
+  await act(async () => detail()[0].props.back());
+  expect(stack).toHaveLength(1);
+  expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
+
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  vi.mocked(updatePast).mockResolvedValueOnce({ key: "undo", id: undefined });
+  act(open);
+  act(() => detail()[3].props.onClick());
+  await act(async () => page.props.children.at(-1).props.onClick());
+  expect(stack).toHaveLength(1);
+  await act(async () => page.props.children.at(-1).at(-1).props.undo());
+  expect(updatePast).toHaveBeenLastCalledWith({ undo: "undo" });
+  expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
+  expect(stack).toHaveLength(1);
 });
