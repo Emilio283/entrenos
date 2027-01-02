@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffectEvent, useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
+
+type Layer = { id: number; previous?: number; close?: () => void };
+
+const layers: Layer[] = [];
+let sequence = 0;
+let leaving = false;
+let returning: Promise<void> | undefined;
+
+function back() {
+  const layer = layers.at(-1);
+  const close = layer?.close;
+  if (!layer || !close || history.state?.overlay !== layer.previous) return;
+  flushSync(close);
+  if (layer.close) {
+    history.pushState({ overlay: layer.id }, "");
+    return;
+  }
+  layers.pop();
+  if (!layers.length) window.removeEventListener("popstate", back);
+}
+
+export function trackBack(close: () => void) {
+  const top = layers.at(-1);
+  const reuse = top && !top.close && history.state?.overlay === top.id;
+  if (top?.close && history.state?.overlay !== top.id) {
+    history.replaceState({ ...history.state, overlay: top.id }, "");
+  }
+  const layer = reuse ? top : { id: ++sequence, previous: history.state?.overlay, close };
+  layer.close = close;
+  if (!reuse) {
+    history.pushState({ overlay: layer.id }, "");
+    layers.push(layer);
+    window.addEventListener("popstate", back);
+  }
+
+  return () => {
+    layer.close = undefined;
+    queueMicrotask(() => {
+      const current = layers.at(-1)?.id;
+      let count = 0;
+      while (layers.length && !layers.at(-1)?.close) {
+        layers.pop();
+        count++;
+      }
+      if (!layers.length) window.removeEventListener("popstate", back);
+      if (leaving) {
+        leaving = false;
+        return;
+      }
+      if (history.state?.overlay !== current) return;
+      if (!count) return;
+      returning = new Promise(done => window.addEventListener("popstate", () => {
+        returning = undefined;
+        done();
+      }, { once: true }));
+      if (count === 1) history.back();
+      else history.go(-count);
+    });
+  };
+}
+
+// A refresh under way while history moves back makes Next load the whole page again.
+export async function afterBack(run: () => void) {
+  await new Promise(done => setTimeout(done));
+  await returning;
+  run();
+}
+
+export function closeForLink(close: () => void) {
+  leaving = true;
+  close();
+}
+
+export function useOverlayBack(onClose: () => void, active = true) {
+  const dismiss = useEffectEvent(onClose);
+  useLayoutEffect(() => {
+    if (active) return trackBack(() => dismiss());
+  }, [active]);
+}

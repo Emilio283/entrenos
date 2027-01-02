@@ -1,0 +1,13 @@
+import { Entry } from "../entry/entry";
+import { preferences } from "@/lib/preferences";
+import { text } from "@/lib/text";
+
+export async function Invitation({ group, invite, title, signedIn, wrong, error, inactive }: {
+  group?: string; invite?: string; title?: string; signedIn: boolean; wrong: boolean; error: boolean; inactive?: boolean;
+}) {
+  const { language } = await preferences();
+  const t = text[language].groups;
+  const path = group ? "/?" + new URLSearchParams({ group, ...(title && { title }), tried: "1" }) : "/";
+  return <Entry path={path} title={title} invite={inactive ? undefined : invite} denied={false} choose={false} error={error}
+    explanation={inactive ? t.inactive : signedIn ? wrong ? t.denied : t.wrong : undefined} />;
+}

@@ -1,16 +1,18 @@
+import { es } from "@/lib/text/es";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Entrenos",
-    short_name: "Entrenos",
+    name: es.brand,
+    short_name: es.brand,
     start_url: "/",
     display: "standalone",
-    background_color: "#f0f3ee",
-    theme_color: "#f0f3ee",
+    background_color: "#ffbf50",
+    theme_color: "#ffbf50",
     icons: [
-      { src: "/icon", sizes: "512x512", type: "image/png" },
-      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+      { src: "/android-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/android.png", sizes: "512x512", type: "image/png" },
+      { src: "/maskable.png", sizes: "512x512", purpose: "maskable", type: "image/png" },
     ],
   };
 }

@@ -1,0 +1,316 @@
+:global(html):has(.viewer[open]) {
+  overscroll-behavior: none;
+}
+
+.viewer {
+  --responses: min(140px, 54dvh);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--primary-text);
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font: inherit;
+  line-height: 1.4;
+}
+
+.viewer[open], .viewer[data-inline] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.viewer::backdrop {
+  background: transparent;
+}
+
+.viewer button:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+.row, .byline, .strip, .progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.progress, .seen {
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.progress i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--divider);
+}
+
+.progress i[data-past=true] {
+  background: var(--primary-text);
+}
+
+.row, .byline small, .seen {
+  color: var(--secondary-text);
+}
+
+.row {
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.row, .byline { height: 44px; }
+
+.row button {
+  width: 44px;
+  height: 44px;
+  background: var(--wash);
+  border-radius: 50%;
+}
+
+.row time, .byline small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.byline small { max-width: 40%; font-size: 14px; }
+
+.names {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: .25em;
+  flex: 1;
+  margin-left: -6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.names > * {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  flex: none;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.names > :first-child {
+  box-sizing: border-box;
+  padding-left: 10px;
+  justify-content: flex-end;
+}
+
+.names a:focus-visible { outline-offset: -2px; }
+
+.media {
+  isolation: isolate;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.seen {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  max-width: calc(100% - 12px);
+  max-height: 3em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: auto;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  background: var(--wash);
+  transition: transform 320ms cubic-bezier(.18, 1.45, .42, 1);
+}
+
+.cover button { border-radius: 6px; }
+
+.stage img, .strip img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.cover {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  z-index: 1;
+}
+
+.prev, .next {
+  position: absolute;
+  inset-block: 0;
+  opacity: 0;
+  border: 0;
+  background: #0007;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.prev { left: 0; width: calc(100% / 3); }
+.next { right: 0; width: calc(200% / 3); }
+
+.stage button:is(.prev, .next):focus-visible {
+  opacity: 1;
+  font-weight: 600;
+  outline-offset: -4px;
+}
+
+.error { color: var(--error); font-size: 14px; }
+
+.strip {
+  z-index: 1;
+  padding: 2px;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.strip > button, form.strip > label {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--secondary-text);
+  font: inherit;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--wash);
+  cursor: pointer;
+}
+
+.strip button[aria-current], .strip button.add { width: 46px; height: 46px; }
+.strip button[aria-current=true] { outline: 2px solid var(--gold); }
+.strip button.add { border: 1px dashed var(--secondary-text); background: transparent; }
+.strip > button:not([aria-current], .add), form.strip > label { padding-inline: 8px; }
+.strip > button[type=submit] { background: var(--gold); color: var(--on-gold); }
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  height: var(--responses);
+  flex: none;
+}
+
+.responses {
+  --responses: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.footer:has(.responses :is(input, textarea):focus, .responses [data-full=true] > div[aria-label]) .strip {
+  display: none;
+}
+
+.media:has([data-large=true]) img { filter: brightness(.44); }
+
+.viewer:has(.responses [data-full=true] > div[aria-label]) .media {
+  flex: 0 0 140px;
+  --caption-bottom: 18px;
+}
+
+.viewer:has(.responses [data-full=true] > div[aria-label]) .footer {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 850px) {
+  .footer { position: relative; }
+  .strip {
+    position: absolute;
+    inset: auto 0 100%;
+    padding-bottom: 10px;
+  }
+
+  .strip button.add, .strip > label:has(input[type=file]) { background: var(--paper); }
+  .viewer:has(.strip) .media { --caption-bottom: 64px; }
+}
+
+@media (min-width: 851px) {
+  .viewer {
+    width: 420px;
+    --responses: min(190px, 54dvh);
+    height: min(96dvh, 880px);
+    padding-top: 10px;
+    border-radius: 22px;
+    box-shadow: 0 14px 60px #0005;
+  }
+
+  .viewer::backdrop { background: #0008; }
+
+  .row button svg, .byline [aria-haspopup=menu] svg { translate: 0 2px; }
+
+  .strip { margin-block: -2px 2px; }
+  .strip > label:has(input[type=file]) { flex: 0 0 46px; height: 46px; }
+}
+
+@media (max-height: 690px) {
+  .viewer[open] { gap: 2px; }
+  .viewer:has(.responses [data-full=true] > div[aria-label]) .media { flex-basis: 80px; }
+}
+
+.viewer:has(.responses [data-full=true] > div[aria-label]):has(.responses input:focus) .media {
+  flex-basis: 44px;
+}
+
+@media (min-width: 851px) and (max-height: 690px) {
+  .viewer { padding-top: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage { transition: none; transform: none !important; }
+}
+
+.viewer[data-inline] {
+  position: relative;
+  grid-area: 2 / 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.viewer[data-inline] .row { margin: 0; height: 32px; }

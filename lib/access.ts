@@ -1,0 +1,94 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { PEOPLE } from "./data";
+import { administers, canCreate } from "./domain/groups";
+import type { State } from "./domain/types";
+import { currentMembers, groupsOf, membersOf, workoutsIn } from "./domain/visibility";
+import { getSession } from "./session";
+import { HOME_GROUP, readState } from "./state";
+
+export const currentAccount = cache(async () => {
+  const session = await getSession();
+  if (!session) return null;
+  const state = await readState();
+  const person = state.people.find((profile) => profile.email?.toLowerCase() === session.email);
+  return { email: session.email, state, person };
+});
+
+export function markJoined(state: State, email: string): State {
+  const profile = state.people.find((person) => person.email?.toLowerCase() === email);
+  if (!profile || profile.joined || !groupsOf(state, email).length) return state;
+  const people = state.people.map((person) => person === profile ? { ...person, joined: true } : person);
+  return { ...state, people };
+}
+
+type Mode = "page" | "route";
+
+class AccessError extends Error {
+  constructor(readonly status: 401 | 403) {
+    super(status === 401 ? "signed_out" : "forbidden");
+  }
+}
+
+function refuse(mode: Mode, status: 401 | 403, groupId: string): never {
+  if (mode === "route") throw new AccessError(status);
+  redirect("/?group=" + encodeURIComponent(groupId));
+}
+
+async function access(groupId: string, mode: Mode) {
+  const account = await currentAccount();
+  if (!account) refuse(mode, 401, groupId);
+  const { state, person, email } = account;
+  const group = state.groups.find((item) => item.id === groupId);
+  if (!group || group.deleted) refuse(mode, 403, groupId);
+  return { group, state, person, email };
+}
+
+export async function requireMember(groupId: string, mode: Mode = "page") {
+  const { state, group, person } = await access(groupId, mode);
+  const me = membersOf(state, groupId).find((member) => member.id === person?.id);
+  if (!me) refuse(mode, 403, groupId);
+  return { state, group, me };
+}
+
+export function bootstrapAdmin(group: string, email: string) {
+  return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
+}
+
+export function homeAwaitingLink(state: State, email: string) {
+  if (state.people.some(person => person.email?.toLowerCase() === email)) return;
+  const home = state.groups.find(group => group.id === HOME_GROUP && !group.deleted);
+  if (!home) return;
+  const members = currentMembers(home);
+  const unlinked = PEOPLE.some(({ id }) => members.some(member => member.id === id) &&
+    state.people.some(person => person.id === id && !person.email));
+  if (unlinked && workoutsIn(state, home.id).length) return home;
+}
+
+export async function requireAdmin(groupId: string, mode: Mode = "page") {
+  const { group, state, email } = await access(groupId, mode);
+  const bootstrap = bootstrapAdmin(groupId, email);
+  if (!administers(state, group, email, bootstrap)) refuse(mode, 403, groupId);
+  return { state, group, email };
+}
+
+export function checkMembership(state: State, groupId: string, email: string, id: string) {
+  const person = state.people.find((profile) => profile.id === id);
+  if (
+    person?.email?.toLowerCase() !== email ||
+    !groupsOf(state, email).some((group) => group.id === groupId)
+  ) throw new AccessError(403);
+}
+
+export async function memberRoute(
+  groupId: string,
+  run: (access: Awaited<ReturnType<typeof requireMember>>) => Promise<Response>,
+) {
+  try {
+    return await run(await requireMember(groupId, "route"));
+  } catch (error) {
+    if (!(error instanceof AccessError)) throw error;
+    return Response.json({ error: error.message }, { status: error.status });
+  }
+}

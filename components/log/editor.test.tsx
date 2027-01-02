@@ -1,0 +1,162 @@
+import { Children, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, expect, test, vi } from "vitest";
+import { useSubmit } from "./use-submit";
+import { editWorkout, joinWorkout, RequestError } from "@/lib/client/workouts";
+import { LanguageProvider } from "@/components/language";
+import type { Post } from "@/lib/domain/posts";
+import { Editor } from "./editor";
+import { Picker } from "./picker";
+
+const hooks = vi.hoisted(() => ({ index: 0, values: [] as unknown[] }));
+vi.mock("react", async original => ({
+  ...await original<typeof import("react")>(),
+  useState(initial: unknown) {
+    const i = hooks.index++;
+    if (!(i in hooks.values)) hooks.values[i] = typeof initial === "function" ? initial() : initial;
+    return [hooks.values[i], (next: unknown) => {
+      hooks.values[i] = typeof next === "function" ? next(hooks.values[i]) : next;
+    }];
+  },
+}));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/client/workouts", async original => ({
+  ...await original<typeof import("@/lib/client/workouts")>(), editWorkout: vi.fn(), joinWorkout: vi.fn(),
+}));
+vi.mock("@/components/group/context", () => ({ useGroup: () => ({
+  id: "g", members, me: members[0], types: [], today: post.date,
+}) }));
+
+const members = ["Me", "Ana", "Bea"].map(name => ({ name, id: name, photo: null, joined: true }));
+const post: Post = {
+  id: "w", date: "2027-01-01", createdAt: "", type: "gym", mine: true,
+  people: members.map(p => p.id), notes: [],
+  photos: [{ by: "Ana", id: "photo", once: true, opened: false, seenBy: [] }],
+};
+const onBack = vi.fn();
+const onSaved = vi.fn();
+
+type Action = {
+  children?: ReactNode; label?: string; "aria-label"?: string; "aria-pressed"?: boolean;
+  disabled?: boolean; onClick?: () => void | Promise<void>;
+};
+
+function render(language: "en" | "es" = "en") {
+  hooks.index = 0;
+  const buttons = new Map<string, Action>();
+  function collect(node: ReactNode) {
+    Children.forEach(node, child => {
+      if (!isValidElement<Action>(child)) return;
+      if (child.type === Picker) return collect(Picker(child.props as Parameters<typeof Picker>[0]));
+      const props = child.props;
+      if (props.onClick) buttons.set(props["aria-label"] ?? props.label ?? String(props.children), props);
+      collect(props.children);
+    });
+  }
+  function Form() {
+    const editor = Editor({ post, posts: [post], onBack, onSaved, onDeleted: vi.fn() });
+    collect(editor);
+    return editor;
+  }
+  const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Form /></LanguageProvider>);
+  return { html, button: (name: string) => buttons.get(name)! };
+}
+
+beforeEach(() => {
+  hooks.values = [];
+  vi.clearAllMocks();
+});
+
+test("without a photo removal is immediate and closing discards the edit", () => {
+  render().button("Bea").onClick!();
+  const form = render();
+  expect(form.button("Bea")["aria-pressed"]).toBe(false);
+  expect(form.html).not.toContain("Their photo will be deleted.");
+  form.button("Back").onClick!();
+  expect(onBack).toHaveBeenCalledOnce();
+  expect(editWorkout).not.toHaveBeenCalled();
+  expect(post.people).toContain("Bea");
+});
+
+test("the inline question cancels without changing the selection, and confirmation alone does not save", () => {
+  render("es").button("Ana").onClick!();
+  const question = render("es");
+  expect(question.html).toContain("Se borra su foto.");
+  expect(question.html).not.toContain("<dialog");
+  expect(question.button("Guardar").disabled).toBe(true);
+  question.button("Cancelar").onClick!();
+  expect(render().button("Ana")["aria-pressed"]).toBe(true);
+  render().button("Ana").onClick!();
+  expect(render().html).toContain("Their photo will be deleted.");
+  render().button("Remove").onClick!();
+  expect(render().button("Ana")["aria-pressed"]).toBe(false);
+  render().button("Back").onClick!();
+  expect(editWorkout).not.toHaveBeenCalled();
+  expect(post.photos).toHaveLength(1);
+});
+
+test("a failed save shows the alert next to Save and keeps the confirmed edit for retry", async () => {
+  const saved = { ...post, people: ["Me", "Bea"], photos: [] };
+  vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("network")).mockResolvedValueOnce(saved);
+  render().button("Ana").onClick!();
+  render().button("Remove").onClick!();
+  await render().button("Save").onClick!();
+  const failed = render();
+  expect(failed.html).toMatch(/<p role="alert">Couldn’t save[^<]*<\/p><button[^>]*>Save<\/button>/);
+  expect(failed.button("Ana")["aria-pressed"]).toBe(false);
+  expect(onSaved).not.toHaveBeenCalled();
+  await failed.button("Save").onClick!();
+  expect(editWorkout).toHaveBeenCalledWith("g", "w", expect.objectContaining({
+    remove: ["Ana"], removePhotos: ["photo"],
+  }), "Me");
+  expect(onSaved).toHaveBeenCalledWith(saved, null);
+});
+
+test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
+  const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
+  vi.stubGlobal("document", { querySelector: () => ({}) });
+  vi.stubGlobal("fetch", fetch);
+  const discard = vi.fn();
+  let save: ReturnType<typeof useSubmit>["save"];
+  let click: Action["onClick"];
+  function retry(posts: Post[]) {
+    hooks.index = 0;
+    function Flow() {
+      const submit = useSubmit(posts, onSaved, discard);
+      save = submit.save;
+      const form = submit.recovery(false, action => action());
+      Children.forEach(form?.props.children, child => {
+        if (isValidElement<Action>(child) && child.props.onClick && child.props.onClick !== discard) click = child.props.onClick;
+      });
+      return form;
+    }
+    return renderToStaticMarkup(<Flow/>);
+  }
+  try {
+    retry([]);
+    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("failed"))
+      .mockRejectedValueOnce(new RequestError("already_attached"));
+    await save!(draft, post);
+    expect(retry([])).toContain('data-draft="Me"');
+    await click!();
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me");
+    expect(retry([])).toContain('data-draft="Me"');
+    expect(fetch).not.toHaveBeenCalled();
+    await click!();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    fetch.mockResolvedValueOnce(new Response());
+    await click!();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/me/bell", "/api/me/bell"]);
+    expect(refresh).toHaveBeenCalledOnce();
+    const saved = { ...post, photos: [{ ...post.photos[0], by: "Me" }] };
+    expect(retry([saved])).toContain("View saved workout");
+    await click!();
+    expect(onSaved).toHaveBeenCalledWith(saved, null);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

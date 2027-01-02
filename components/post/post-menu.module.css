@@ -1,0 +1,29 @@
+.leave {
+  display: contents;
+  --danger: var(--primary-text);
+}
+
+dialog[data-kind="bottom"] > div:first-child:has(+ .confirm) { display: none; }
+
+.confirm h2 { font-size: 20px; margin: 0 0 12px; }
+.confirm p { margin: 0 0 8px; }
+.confirm [role="alert"] { color: var(--error); }
+.confirm button { width: 100%; margin: 8px 0; }
+
+@media (min-width: 768px) {
+  dialog[data-kind="bottom"]:has(> .confirm[data-delete=true]) {
+    width: 390px;
+    border-radius: 16px;
+    line-height: 1.4;
+  }
+
+  .confirm[data-delete=true] h2 {
+    margin-top: 16px;
+    font-weight: 600;
+  }
+
+  .confirm[data-delete=true] button[data-kind="quiet"] {
+    font-weight: 400;
+    border-radius: 10px;
+  }
+}

@@ -1,0 +1,88 @@
+import { LanguageProvider } from "@/components/language";
+import { ProfileQuery } from "./profile-link";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import type { Post } from "@/lib/domain/posts";
+import { Tile } from "./tile";
+
+vi.mock("@/components/group/context", () => ({
+  useGroup: () => ({
+    id: "club", me: { id: "a" },
+    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true }],
+  }),
+}));
+vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
+
+const photo = { id: "private", by: "b", once: true, opened: false, seenBy: [] };
+const post: Post = {
+  id: "shared", date: "2026-11-24", createdAt: "", people: ["a", "b"], type: "gym",
+  notes: [], photos: [{ ...photo, by: "a", once: false, id: "public" }, photo], mine: true,
+};
+
+function tile(item: Post, person?: string, profile = false) {
+  return render(<Tile post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
+}
+
+it("uses the selected participant's cover without requesting view-once images", () => {
+  expect(tile(post)).toContain("/api/photos/public");
+  const locked = tile(post, "b");
+  expect(locked).not.toContain("<img");
+  expect(locked).toContain("View once");
+  expect(locked).toContain("/g/club/personas/b");
+  expect(tile({ ...post, photos: [{ ...photo, opened: true }] }, "b")).toContain("Already viewed");
+});
+
+it("keeps the profile caption in the same action and labels missing pictures", () => {
+  const empty = tile({ ...post, photos: [] }, "a", true);
+  expect(empty).toContain("No photo");
+  expect(empty).toContain("Gym · 24");
+  expect(empty).not.toContain("<img");
+  expect(empty).not.toContain("href=");
+});
+
+it("shows former members without a broken profile link", () => {
+  const former = tile({ ...post, people: ["c"], photos: [] });
+  expect(former).toContain("Lee");
+  expect(former).not.toContain("href=");
+});
+
+it("carries the gallery month and return filters into the profile", () => {
+  const html = render(<ProfileQuery value="month=2026-11&gallery=2026-11&person=b">
+    <Tile post={post} person="b" day="24" onOpen={() => {}} />
+  </ProfileQuery>);
+  expect(html).toContain("/g/club/personas/b?month=2026-11&amp;gallery=2026-11&amp;person=b");
+});
+
+it("marks only the unread participant and keeps seen states outside the picture", () => {
+  const fresh = { ...post, photos: [photo] };
+  const cover = (person: string, item = post) => render(
+    <Tile post={item} fresh={fresh} person={person} day="24" onOpen={() => {}} />
+  );
+  expect(cover("a")).toContain('data-fresh="false"');
+  expect(cover("b")).toContain('data-fresh="true"');
+  expect(cover("b")).not.toContain("/api/photos/private");
+  const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
+  expect(viewed).toContain('data-fresh="false"');
+  expect(viewed).toContain("lucide-eye-closed");
+  expect(viewed).toMatch(/>Sam<\/span>.*>24<\/time>.*>Already viewed<\/span>/);
+  expect(cover("a")).not.toContain("lucide-eye");
+  const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
+  expect(own).toContain(">K</text>");
+  expect(own).toContain(">Seen by 2</span>");
+  expect(own).toMatch(/aria-label="[^"]*Seen by Sam and Lee"/);
+});
+
+it.each([
+  ["es", "La vio Sam", "La vieron 2", "La vieron Sam y Lee"],
+  ["en", "Seen by Sam", "Seen by 2", "Seen by Sam and Lee"],
+] as const)("keeps the gallery status short and names all viewers in %s", (language, one, many, full) => {
+  const renderOwn = (seenBy: string[]) => render(
+    <LanguageProvider language={language} theme={null}>
+      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} profile day="24" onOpen={() => {}} />
+    </LanguageProvider>
+  );
+  expect(renderOwn(["b"])).toContain(`>${one}</span>`);
+  const shared = renderOwn(["b", "c"]);
+  expect(shared).toContain(`>${many}</span>`);
+  expect(shared).toContain(`${full}"`);
+});

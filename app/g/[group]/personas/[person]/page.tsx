@@ -1,0 +1,33 @@
+import { ProfileGroups, ProfileSettings } from "@/components/people/profile-groups";
+import { countFor } from "@/lib/domain/workouts";
+import { today } from "@/lib/today";
+import { notFound } from "next/navigation";
+import { Account } from "@/components/people/account";
+import { profileAccount } from "@/components/people/profile-account";
+import { Screen } from "@/components/gallery/screen";
+import { requireMember } from "@/lib/access";
+import { postsIn } from "@/lib/domain/posts";
+import { membersOf, sharedGroups, workoutsIn } from "@/lib/domain/visibility";
+
+type Props = { params: Promise<{ group: string; person: string }> };
+
+export default async function ProfilePage({ params }: Props) {
+  const { group, person } = await params;
+  const { state, me } = await requireMember(group);
+  const member = membersOf(state, group).find(m => m.id === person);
+  if (!member) notFound();
+  const viewer = state.people.find(p => p.id === me.id)!;
+  const account = profileAccount(person, viewer);
+  const shared = sharedGroups(state, viewer.email!, person);
+  const year = (await today()).slice(0, 4);
+  return <ProfileSettings key={group + "/" + person}>
+    <ProfileGroups person={person} groups={shared.map(g => ({
+      ...g,
+      faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 2),
+      count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
+    }))} />
+    <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
+      {account && <Account {...account} originalName={viewer.name} language={viewer.language} />}
+    </Screen>
+  </ProfileSettings>;
+}

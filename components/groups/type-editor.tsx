@@ -1,0 +1,73 @@
+"use client";
+
+import Image from "next/image";
+import { Camera, Image as Gallery } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { shrink } from "@/lib/client/image";
+import { isBuiltIn } from "@/lib/domain/group-types";
+import type { GroupType } from "@/lib/domain/types";
+import type { TypeChange } from "@/app/g/[group]/admin/types";
+import { useText } from "../language";
+import { Button } from "../ui/button";
+import { IconButton } from "../ui/icon-button";
+import { Sheet } from "../ui/sheet";
+import styles from "./groups.module.css";
+
+export function TypeEditor({ type, picture, title, close, run, busy, error }: {
+  type: GroupType | null; picture: string; title: string; close: () => void;
+  run: (change: TypeChange, photo?: Blob) => void; busy: boolean; error: string;
+}) {
+  const { t: { groups: t } } = useText();
+  const [name, setName] = useState(type?.name ?? "");
+  const [sources, setSources] = useState(false);
+  const [image, setImage] = useState<{ url: string; file: Blob }>();
+  const [reading, setReading] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const camera = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const custom = !type || !isBuiltIn(type.id);
+  useEffect(() => () => { if (image) URL.revokeObjectURL(image.url); }, [image]);
+
+  async function select(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const source = input.files?.[0];
+    if (!source) return;
+    input.value = "";
+    setReading(true);
+    setInvalid(false);
+    try {
+      const file = await shrink(source, 960);
+      setImage({ url: URL.createObjectURL(file), file });
+      setSources(false);
+    } catch {
+      setInvalid(true);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return <Sheet open title={title} kind="bottom" onClose={close}>
+    <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
+      event.preventDefault();
+      run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
+    }}>
+      <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
+        onClick={() => setSources(!sources)}>
+        <Image src={image?.url ?? picture} alt="" fill unoptimized />
+        <span><Camera aria-hidden /></span>
+      </button>
+      <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={select} />
+      <input hidden ref={picker} type="file" accept="image/*" onChange={select} />
+      {sources && <div className={styles.sources}>
+        <IconButton disabled={reading} icon={Camera} label={t.take} onClick={() => camera.current?.click()} />
+        <IconButton disabled={reading} icon={Gallery} label={t.choose} onClick={() => picker.current?.click()} />
+      </div>}
+      {custom ? <input aria-label={t.name} placeholder={t.name} maxLength={32}
+        value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
+      {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
+      <Button type="submit" disabled={busy || reading || invalid}>{type ? t.save : t.submit}</Button>
+      {type && type.id !== "otro" && <Button kind="quiet" disabled={busy}
+        onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</Button>}
+    </form>
+  </Sheet>;
+}

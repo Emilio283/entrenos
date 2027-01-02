@@ -1,0 +1,94 @@
+"use client";
+
+import Image from "next/image";
+import { Check, ChevronRight } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
+import { useText } from "@/components/language";
+import { Heading } from "@/components/people/account-options";
+import { Button } from "@/components/ui/button";
+import { useUndo } from "@/components/ui/undo";
+import { updatePast } from "./actions";
+import { typeName, typePicture } from "@/lib/domain/group-types";
+import s from "@/components/people/account.module.css";
+import type { pastGroups } from "./history";
+
+type Groups = ReturnType<typeof pastGroups>;
+type Row = Groups[number]["rows"][number];
+
+function picture(row: Row, group: string) {
+  return row.photo ? "/historial/foto/" + encodeURIComponent(row.photo) : typePicture(row.type, [], group);
+}
+
+export function Past({ groups }: { groups: Groups }) {
+  const { t, locale } = useText();
+  const refresh = useRefresh();
+  const router = useRouter();
+  const undo = useUndo();
+  const [busy, start] = useTransition();
+  const [failed, fail] = useState(false);
+  const [selection, select] = useState<{ group: string; id: string }>();
+  const [removed, mark] = useState("");
+  const [deleting, confirm] = useState(false);
+  const group = groups.find(g => g.id === selection?.group);
+  const row = group?.rows.find(w => w.id === selection?.id);
+  const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
+  const solo = s.page + " " + s.solo;
+  const error = failed && <p role="alert">{t.saveFailed}</p>;
+  if (!group || !row) return <main className={solo}>
+    <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
+    <p>{t.person.retained}</p>
+    {groups.map(g => <section key={g.id}>
+      <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>
+      {g.rows.map(w => <button key={w.id} className={s.row}
+        onClick={() => { select({ group: g.id, id: w.id }); fail(false); }}>
+        <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
+        <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
+      </button>)}
+      {removed === g.id && <p>{t.person.deleted}</p>}
+    </section>)}
+  </main>;
+
+  const change = (type?: string) => start(async () => {
+    fail(false);
+    try {
+      if (type === row.type) return;
+      const key = await updatePast({ group: group.id, id: row.id, type: type ?? null });
+      undo(type ? t.person.saved : t.person.deleted, async () => {
+        await updatePast({ undo: key });
+        mark("");
+        await refresh();
+      });
+      if (!type) {
+        mark(group.id);
+        confirm(false);
+        select(undefined);
+      }
+      await refresh();
+    } catch { fail(true); }
+  });
+
+  if (deleting) return <main className={solo}>
+    <Heading title={t.person.remove} back={() => { confirm(false); fail(false); }} />
+    <p>{t.person.confirm}</p>
+    {error}
+    <Button disabled={busy} className={s.primary} onClick={() => change()}>{t.person.remove}</Button>
+  </main>;
+  const options = new Set([...group.types.filter(o => o.shown).map(o => o.id), "otro", row.type]);
+  return <main className={s.page}>
+    <div className={s.split}>
+      <section>
+        <Heading title={group.name} back={() => select(undefined)} />
+        <p>{date(row.date)}</p>
+        {[...options].map(value => <button key={value} className={s.row} disabled={busy}
+          aria-pressed={value === row.type} onClick={() => change(value)}>
+          {typeName(value, group.types, t.types)}{value === row.type && <Check aria-hidden />}
+        </button>)}
+        <button className={s.row} disabled={busy} onClick={() => { confirm(true); fail(false); }}>{t.person.remove}</button>
+        {error}
+      </section>
+      <section><Image unoptimized src={picture(row, group.id)} className={s.cover} width={840} height={1100} alt={t.day.mine} /></section>
+    </div>
+  </main>;
+}

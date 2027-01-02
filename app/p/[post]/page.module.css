@@ -1,0 +1,21 @@
+.denied {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--primary-text);
+  background: var(--paper);
+  text-align: center;
+}
+
+.denied a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding-inline: 16px;
+  border-radius: 6px;
+  background: var(--wash);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}

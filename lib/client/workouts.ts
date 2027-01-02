@@ -1,0 +1,86 @@
+import type { Post } from "@/lib/domain/posts";
+import type { WorkoutType } from "@/lib/domain/types";
+
+export type Draft = {
+  id: string;
+  type: WorkoutType;
+  people: string[];
+  confirmed?: string[];
+  once: boolean;
+  photo: Blob | null;
+  note?: string;
+};
+
+export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
+  shares?: Record<string, boolean>;
+  add?: string[];
+  remove?: string[];
+  removePhotos?: string[];
+};
+
+export class RequestError extends Error {
+  constructor(readonly code: string, readonly matches: string[] = []) {
+    super(code);
+  }
+}
+
+type Api = {
+  saveWorkout: (groupId: string, draft: Draft & { owner: string }, author?: string) => Promise<Post>;
+  editWorkout: (groupId: string, postId: string, changes: Changes, author?: string) => Promise<Post | null>;
+  removeWorkout: (groupId: string, postId: string, author?: string) => Promise<void>;
+  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, author?: string) => Promise<Post>;
+  leaveWorkout: (groupId: string, postId: string) => Promise<void>;
+  rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
+  openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
+};
+
+async function request(url: string, method: string, body?: FormData, author?: string) {
+  const response = await fetch(url, { method, body, ...(author && { headers: { "X-Author": author } }) }).catch(() => {
+    throw new RequestError("network");
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new RequestError(data?.error ?? (response.status === 413 ? "too_large" : "failed"), data?.matches);
+  }
+  return response;
+}
+
+function fields({ photo, ...data }: Changes & { owner?: string }) {
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  if (photo !== undefined) body.set("photo", photo ?? "");
+  return body;
+}
+
+const workouts = (group: string, id?: string) =>
+  `/api/groups/${encodeURIComponent(group)}/workouts` + (id ? "/" + encodeURIComponent(id) : "");
+
+export const photoUrl = (id: string) => `/api/photos/${encodeURIComponent(id)}`;
+
+export const {
+  saveWorkout, editWorkout, removeWorkout, joinWorkout, leaveWorkout, rejoinWorkout, openOnce,
+}: Api = {
+  saveWorkout: async (group, draft, author) =>
+    (await request(workouts(group), "POST", fields(draft), author)).json(),
+  editWorkout: async (group, id, changes, author) =>
+    (await request(workouts(group, id), "PATCH", fields(changes), author)).json(),
+  removeWorkout: async (group, id, author) => {
+    await request(workouts(group, id), "DELETE", undefined, author);
+  },
+  joinWorkout: async (group, id, photo, once, note, owner) =>
+    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note, owner }), owner)).json(),
+  leaveWorkout: async (group, id) => {
+    await request(workouts(group, id) + "?leave", "POST");
+  },
+  rejoinWorkout: async (group, id) =>
+    (await request(workouts(group, id) + "?rejoin", "POST")).json(),
+  openOnce: async id => {
+    const response = await request(photoUrl(id) + "/open", "POST");
+    const encoded = response.headers.get("X-Workout-Note");
+    const note = encoded && new TextDecoder().decode(Uint8Array.from(
+      atob(encoded.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0),
+    ));
+    const photo = await response.blob();
+    return Object.assign(photo.slice(0, photo.size, photo.type), { photo, note });
+  },
+};

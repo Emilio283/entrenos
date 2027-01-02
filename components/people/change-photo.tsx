@@ -1,0 +1,167 @@
+"use client";
+
+import Image from "next/image";
+import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import { useRefresh } from "@/components/ui/use-refresh";
+import { useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { useGroup } from "@/components/group/context";
+import { useText } from "@/components/language";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Sheet } from "@/components/ui/sheet";
+import { crop, drawCrop } from "./crop";
+import s from "./photo.module.css";
+
+type Subject = { id: string; name: string; photo: string | null };
+export function ChangePhoto() {
+  const { id, me } = useGroup();
+  return <PhotoControl id={id} me={me} />;
+}
+
+export function FirstPhoto({ person }: { person: Subject }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, show] = useState("");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  return <>
+    <PhotoControl id="" me={{ ...person, photo: preview || person.photo }} choose={body => {
+      const files = new DataTransfer();
+      files.items.add(new File([body], "profile.jpg", { type: "image/jpeg" }));
+      input.current!.files = files.files;
+      show(URL.createObjectURL(body));
+    }} />
+    <input ref={input} name="photo" type="file" hidden disabled={!preview} />
+  </>;
+}
+
+type Control = { id: string; me: Subject; choose?: (body: Blob) => void };
+
+function PhotoControl({ id, me, choose }: Control) {
+  const { t } = useText();
+  const [open, show] = useState(false);
+  const [busy, saving] = useState(false);
+  return <>
+    <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
+      {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
+      <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
+    </button>
+    <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
+      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} />}
+    </Sheet>
+  </>;
+}
+
+type Props = { busy: boolean; saving: (value: boolean) => void; close: () => void };
+
+function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
+  const { t } = useText();
+  const refresh = useRefresh();
+  const camera = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [file, pick] = useState<File>();
+  const [image, load] = useState<HTMLImageElement>();
+  const [error, report] = useState("");
+  const [zoom, scale] = useState(1);
+  const [offset, move] = useState({ x:0, y:0 });
+  const drag = useRef<{x:number; y:number} | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const url = file ? URL.createObjectURL(file) : undefined;
+    const src = url ?? (choose && me.photo?.startsWith("https:") ? null : me.photo);
+    if (!src) return;
+    const photo = new window.Image();
+    photo.src = src;
+    photo.decode().then(() => {
+      if (active) load(photo);
+    }).catch(() => active && report(t.gallery.invalid));
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file, me.photo, choose, t]);
+
+  const frame = image && crop(image.width,image.height,zoom,offset.x,offset.y);
+  useEffect(() => {
+    const context = canvas.current?.getContext("2d");
+    if (image && frame && context) drawCrop(context, image, frame);
+  }, [image, frame]);
+
+  function pan(x: number, y: number) {
+    if (!image || !frame || busy) return;
+    move({ x: (image.width-frame.size)/2-frame.left+x*frame.size,
+      y: (image.height-frame.size)/2-frame.top+y*frame.size });
+  }
+
+  function select(input: HTMLInputElement) {
+    const next = input.files?.[0];
+    if (!next) return;
+    input.value = "";
+    if (next.size > 10 * 1024 * 1024) return report(t.camera.large);
+    load(undefined);
+    pick(next);
+    report("");
+    scale(1);
+    move({ x:0, y:0 });
+  }
+
+  async function save(remove = false) {
+    saving(true);
+    try {
+      const body = remove ? null : await new Promise<Blob | null>(resolve =>
+        canvas.current!.toBlob(resolve,"image/jpeg",.92));
+      if (choose && body) {
+        choose(body);
+        close();
+        return;
+      }
+      if (!remove && !body) throw new Error();
+      const params = new URLSearchParams({group:id, person:me.id});
+      const result = await fetch("/api/people/photos?" + params, { method: remove ? "DELETE" : "PUT", body });
+      if (!result.ok) throw new Error();
+      refresh();
+      close();
+    } catch {
+      report(t.saveFailed);
+    } finally {
+      saving(false);
+    }
+  }
+
+  return <div className={s.editor}>
+    <div>
+      {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
+      <Button disabled={!image || busy} onClick={() => save()}>{t.save}</Button>
+    </div>
+    <div className={s.square}>
+      <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
+        onKeyDown={e => {
+          const x = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+          const y = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+          if (x || y) { e.preventDefault(); pan(x/40,y/40); }
+        }}
+        onPointerDown={e => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x:e.clientX, y:e.clientY };
+        }}
+        onPointerMove={e => {
+          if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          const width = e.currentTarget.clientWidth;
+          pan((e.clientX-drag.current.x)/width,(e.clientY-drag.current.y)/width);
+          drag.current = { x:e.clientX, y:e.clientY };
+        }}
+        onLostPointerCapture={() => drag.current = null} />
+      {!image && <Avatar person={{...me, photo:null}} size={64} />}
+    </div>
+    <div>
+      <IconButton label={t.gallery.take} icon={Camera} disabled={busy} onClick={() => camera.current?.click()} />
+      <input hidden type="file" accept="image/*" capture="user" ref={camera} onChange={e => select(e.target)} />
+      <input type="range" aria-label={t.gallery.zoom} disabled={!image || busy} min={1} max={5} step={.01}
+        value={zoom} onChange={e => scale(e.target.valueAsNumber)} />
+      <input hidden type="file" accept="image/*" ref={library} onChange={e => select(e.target)} />
+      <IconButton label={t.gallery.pick} icon={ImagePlus} disabled={busy} onClick={() => library.current?.click()} />
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}

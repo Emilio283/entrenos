@@ -1,0 +1,67 @@
+.tile, .profile {
+  min-width: 0;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--primary-text);
+}
+.tile { padding-inline: 4px; }
+.tile button, .profile button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  height: 86px;
+  overflow: hidden;
+  background: var(--wash);
+  border-radius: 6px;
+  line-height: 1.22;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.state {
+  display: block;
+  grid-column: 1 / -1;
+  color: var(--secondary-text);
+  font-weight: 400;
+}
+.caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: repeat(2, 17px);
+  align-content: center;
+  height: 44px;
+  column-gap: 4px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+}
+.caption time { color: var(--secondary-text); text-align: right; }
+.caption span, .state, .label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile .cover { height: 90px; gap: 4px; }
+.label { display: block; text-align: center; }
+.tile a:hover, .profile button:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .tile :is(a,button):active, .profile button:active { transform: scale(.97); }
+}
+.tile button:focus-visible .cover, .profile button:focus-visible .cover, .tile a:focus-visible {
+  outline: 3px solid var(--primary-text);
+  outline-offset: -3px;
+}

@@ -1,0 +1,163 @@
+.screen {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  background: var(--paper);
+  padding: calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+    calc(32px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+}
+.screen, .post, .date {
+  color: var(--primary-text);
+  line-height: 1.4;
+}
+.top, .row, .names, .media, .date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top > header { flex: 1; min-width: 0; gap: 8px; }
+.top > header > div:first-child { margin-left: auto; }
+.top > header > a { margin-left: 0; }
+.top > header > div:first-child > :is(strong, button) { font-weight: 600; }
+.back, .gallery, .names a, .date a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.back {
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--secondary-text);
+}
+.gallery {
+  margin: 8px 0;
+  background: var(--wash);
+  font-weight: 600;
+  border-radius: 12px;
+}
+.date { justify-content: space-between; margin-top: 16px; }
+.date h2 { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 0; text-align: center; }
+.date:has(a) { margin-top: 12px; }
+.date:has(a) h2 { font-size: 16px; }
+.date button:disabled { opacity: .35; cursor: default; }
+.empty { margin: 0; padding: 12px 0; text-align: center; color: var(--secondary-text); }
+.post {
+  --photo-height: 168px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.post[data-desktop=true] {
+  --photo-height: var(--day-photo-height, 150px);
+  padding: 4px 0;
+}
+.row { min-height: 44px; gap: 6px; }
+.names {
+  flex: 1 0 max-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin-left: -6px;
+  gap: .25em;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.names a { justify-items: start; }
+.names > :first-child {
+  box-sizing: border-box;
+  padding-left: 8px;
+}
+.row small {
+  max-width: 100%;
+  margin-left: auto;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--secondary-text);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: end;
+}
+.media { padding: 2px 0; }
+.photos {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.tile, .privateTile {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tile {
+  flex: 1 1 32%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: var(--photo-height);
+  position: relative;
+  background: var(--wash);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.tile img { object-fit: cover; }
+.privateTile {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.portrait {
+  position: relative;
+  height: 86px;
+}
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.tile[data-default=true] img { filter: brightness(.43); }
+.slot {
+  display: grid;
+  place-items: center;
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 48px;
+  height: 56px;
+  border: 1px dashed color-mix(in srgb, var(--secondary-text) 45%, transparent);
+  border-radius: 6px;
+  color: var(--secondary-text);
+}
+.slot svg { opacity: .75; }
+.slot input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.slot:focus-within, .screen :focus-visible, .post :focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+.preview { width: 100%; height: max(80px, 40dvh - var(--growth, 0px)); object-fit: contain; }
+
+@media (max-width: 365px) {
+  .screen { padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 690px) {
+  .screen { padding-top: calc(8px + env(safe-area-inset-top)); }
+}
+@media (min-width: 900px) {
+  .screen { max-width: 540px; margin: auto; }
+}

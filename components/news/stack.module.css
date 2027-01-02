@@ -1,0 +1,40 @@
+.grid, .stack {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--secondary-text);
+}
+.stack {
+  border: none;
+  padding: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  position: relative;
+  height: 101.6px;
+}
+.cards {
+  position: relative;
+  width: 54px;
+  height: 58px;
+}
+.card {
+  position: absolute;
+  inset: 0;
+}
+.card:nth-last-child(2) { transform: translate(6px,-6px) rotate(9deg); }
+.card:nth-last-child(3) { transform: translate(10px,-11px) rotate(16deg); }
+.stack sup {
+  position: absolute;
+  top: calc(50% - 38px);
+  right: -1px;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 20px;
+  font: bold 12px/18px Arial, sans-serif;
+  color: black;
+  background: var(--gold);
+  box-shadow: 0 0 0 1.5px #111;
+}

@@ -1,0 +1,27 @@
+import { expect, it } from "vitest";
+import type { Post } from "@/lib/domain/posts";
+import { frames } from "@/components/viewer/story";
+
+const photo = { id: "p", by: "a", once: false, opened: false, seenBy: [] };
+const cover = { ...photo, id: "q", by: "b", once: true };
+const post: Post = {
+  id: "w", type: "gym", mine: false, people: ["a", "b"],
+  date: "2026-11-28", createdAt: "2026-11-28T10:00:00Z",
+  photos: [photo, cover], notes: [{ by: "b", text: "private" }, { by: "a", text: " public " }],
+};
+
+it("pairs notes with their own photo and never previews a one-time note", () => {
+  expect(frames(post)[0].note).toBe("public");
+  expect(frames(post)[1].note).toBeUndefined();
+  expect(frames({ ...post, photos: [{ ...cover, opened: true }] })[0].note).toBeUndefined();
+});
+
+it("uses the note on a workout without photos", () => {
+  expect(frames({ ...post, photos: [], notes: post.notes.slice(1) })[0].note).toBe("public");
+  expect(frames({ ...post, photos: [], notes: [] })[0].note).toBeUndefined();
+});
+
+it("keeps a standalone note beside an opened one-time photo", () => {
+  const mixed = { ...post, photos: [{ ...cover, opened: true }] };
+  expect(frames(mixed)[1].note).toBe("public");
+});
