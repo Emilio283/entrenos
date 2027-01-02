@@ -39,7 +39,10 @@ it("replaces the previous workout's names when advancing and returning", () => {
       </GroupProvider>
     );
     expect(html.split(`class="${styles.names}"`)).toHaveLength(2);
-    expect(Array.from(html.matchAll(/<a [^>]*>([^<]+)<\/a>/g), match => match[1])).toEqual(post.people);
+    const [phone, wide] = html.slice(html.indexOf("data-two-line")).split(`class="${styles.names}"`);
+    const linked = (part: string) => Array.from(part.matchAll(/<a [^>]*>([^<]+)<\/a>/g), match => match[1]);
+    expect(linked(phone)).toEqual(post.people);
+    expect(linked(wide)).toEqual(post.people);
   }
   const source = readFileSync(new URL("./photo-viewer.tsx", import.meta.url), "utf8");
   const keys = [...source.matchAll(/(?:styles\.names\}|<PostMenu) key=\{([^}]+)\}/g)].map(match => match[1]);

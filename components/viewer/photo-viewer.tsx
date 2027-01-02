@@ -13,6 +13,7 @@ import { useText } from "@/components/language";
 import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
+import { PhoneHeader } from "@/components/day/phone-header";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
@@ -28,6 +29,7 @@ import { typing } from "./stage";
 import { locate, navigate, refreshOnceLeft, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
+import { Crowd } from "./crowd";
 import styles from "./viewer.module.css";
 
 export type PhotoViewerProps = {
@@ -103,18 +105,45 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     if (index < 0) close();
   }, [index]);
 
+  const [crowd, setCrowd] = useState<{ post: string; top: number; closing?: boolean }>();
+  const crowdButton = useRef<HTMLElement>(null);
+  const restore = useRef<number>(undefined);
+  const columnOf = () => (detail.current ?? dialog.current)?.querySelector(`.${styles.column}`);
+  useLayoutEffect(() => {
+    if (crowd || restore.current === undefined) return;
+    columnOf()?.scrollTo(0, restore.current);
+    restore.current = undefined;
+  }, [crowd]);
+
   const left = useLeft(slide?.post.id);
   if (!slide || !cursor) return null;
-  const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
+  const go = (next: Cursor | null) => {
+    setCrowd(undefined);
+    setCursor(current => navigate(current, cursor, next));
+  };
   const { post, photo } = slide;
   const people = viewerPeople(group, photo ? [photo.by, ...post.people.filter(id => id !== photo.by)] : post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
+  const leave = () => closeForLink(onNavigate ?? onClose);
+  const crowded = crowd?.post === post.id;
+  function closeCrowd() {
+    restore.current = crowd?.top;
+    setCrowd(undefined);
+  }
+  function toggleCrowd(button: HTMLButtonElement) {
+    crowdButton.current = button;
+    if (crowded) setCrowd({ ...crowd, closing: !crowd.closing });
+    else setCrowd({ post: post.id, top: columnOf()?.scrollTop ?? 0 });
+  }
+
   function footer(current: Post, column: HTMLDivElement | null) {
     return <>
+      {crowded && column && <Crowd people={people} column={column} top={crowd.top} closing={crowd.closing} trigger={crowdButton}
+        dismiss={() => setCrowd({ ...crowd, closing: true })} close={closeCrowd} onNavigate={leave} />}
       {extra?.(current)}
-      <Responses post={current} full column={column} threads={threads} target={cursor?.comment} />
+      <Responses post={current} full covered={crowded} uncover={crowded ? closeCrowd : undefined} column={column} threads={threads} target={cursor?.comment} />
     </>;
   }
 
@@ -149,8 +178,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
+        <PhoneHeader key={`phone:${post.id}:${photo?.by}`} people={people} type={nameOf(post.type)}
+          view={{ open: crowded && !crowd.closing, toggle: toggleCrowd, onNavigate: leave }} />
         <div className={styles.names} key={`names:${post.id}:${photo?.by}`}>
-          <ParticipantNames people={people} onNavigate={() => closeForLink(onNavigate ?? onClose)} />
+          <ParticipantNames people={people} onNavigate={leave} />
         </div>
         {left.undo}
         <small>{nameOf(post.type)}</small>
