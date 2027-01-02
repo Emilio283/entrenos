@@ -49,7 +49,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     note: post!.notes.find(n => n.by === me.id)?.text,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
-  function update(next: Draft) {
+  function store(next: Draft) {
     setError("");
     setDraft(next);
     if (!post) onDraft?.(next);
@@ -90,6 +90,9 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const [error, setError] = useState("");
   const attempt = draft.attempt;
   const locked = !!attempt || !!retryEdit;
+  function update(next: Draft) {
+    if (!locked) store(next);
+  }
   const saved = attempt && committed(posts, draft, me.id, attempt.target);
   const message = error || (attempt?.attached ? c.attached : locked ? c.uncertain : "");
   const match = posts.find(post => post.id === matches[0] && (attempt || post.date === today));
@@ -120,8 +123,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     setResume(undefined);
     setPending(image ? "image" : "save");
     if (!request || locked) setError("");
-    const offline = globalThis.navigator?.onLine === false;
     try {
+      if (request && globalThis.navigator?.onLine === false) {
+        if (!locked) setError(t.saveFailed);
+        return;
+      }
       await action();
     } catch (err) {
       const mode = saveRecovery(err);
@@ -130,15 +136,14 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         else setResume(() => action);
         return;
       }
-      const uncertain = mode === "retry" && (!offline || locked);
-      if (request && (uncertain || (mode === "attached" && !post))) {
+      if (request && (mode === "retry" || (mode === "attached" && !post))) {
         if (post) setRetryEdit(() => action);
-        else update({ ...request, attempt: { ...request.attempt, attached: mode === "attached" } });
+        else store({ ...request, attempt: { ...request.attempt, attached: mode === "attached" } });
         return;
       }
       if (request) {
         setRetryEdit(undefined);
-        if (attempt) update({ ...draft, attempt: undefined });
+        if (attempt) store({ ...draft, attempt: undefined });
       }
       if (err instanceof RequestError && err.code === "private_note") {
         setErase("private");
@@ -149,7 +154,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         refresh();
       } else {
         if (err instanceof RequestError && err.code === "type_removed")
-          update({ ...draft, attempt: undefined, type: post?.type ?? "otro" });
+          store({ ...draft, attempt: undefined, type: post?.type ?? "otro" });
         setError(failure(err, image));
       }
     } finally {

@@ -7,11 +7,14 @@ export function submitDraft(group: string, owner: string, { attempt, ...draft }:
     : saveWorkout(group, { ...draft, owner });
 }
 
+const refusals = new Set([
+  "invalid", "invalid_note", "invalid_photo", "too_large", "forbidden", "left_group", "wrong_account",
+  "unavailable", "type_removed", "same_day", "day_changed", "photo_changed", "private_note", "seen", "retry",
+]);
+
 export function saveRecovery(error: unknown) {
-  const code = error instanceof RequestError ? error.code : "network";
-  if (code === "network") return "retry";
-  if (code === "failed") return "failed";
-  if (code === "signed_out") return "login";
-  if (code === "already_attached") return "attached";
-  return "error";
+  if (!(error instanceof RequestError)) return "retry";
+  if (error.code === "signed_out") return "login";
+  if (error.code === "already_attached") return "attached";
+  return refusals.has(error.code) ? "error" : "retry";
 }

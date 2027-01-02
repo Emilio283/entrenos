@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { joinWorkout, RequestError, saveWorkout } from "@/lib/client/workouts";
+import { joinWorkout, RequestError, requestError, saveWorkout } from "@/lib/client/workouts";
 import { saveRecovery, submitDraft } from "./submit";
 
 vi.mock("@/lib/client/workouts", async importOriginal => ({
@@ -37,4 +37,17 @@ test.each(["network", "signed_out", "failed"])("retry after %s sends the same ph
   await submitDraft("g", "me", draft);
   expect(save.mock.lastCall?.[1]).toEqual({ ...draft, owner: "me" });
   expect(save.mock.lastCall?.[1].photo).toBe(draft.photo);
+});
+
+test.each([
+  [400, undefined], [401, undefined], [404, "not_found"], [408, "invalid"], [429, "forbidden"],
+  [422, "platform_error"], [500, "invalid"], [502, "invalid_photo"], [504, "signed_out"],
+] as const)("keeps an ambiguous %i response (%s) locked", async (status, error) => {
+  const response = error ? Response.json({ error }, { status }) : new Response(null, { status });
+  expect(saveRecovery(await requestError(response, true))).toBe("retry");
+});
+
+test("timeouts and unreadable responses never confirm refusal", () => {
+  expect(saveRecovery(new DOMException("Timeout", "TimeoutError"))).toBe("retry");
+  expect(saveRecovery(new SyntaxError("Incomplete response"))).toBe("retry");
 });
