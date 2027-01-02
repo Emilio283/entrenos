@@ -50,3 +50,10 @@ it("takes a failed send's height from the scroll area while keeping the photo an
   expect(css).toContain("height: calc(var(--responses) + var(--send-error))");
   expect(css).toContain("height: calc(48px + var(--send-error))");
 });
+
+it("leaves room for the four-pixel focus outline and gap without shifting the viewer controls", () => {
+  const responses = readFileSync(new URL("../responses/responses.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.responses \{[^}]*margin: 0 -4px -4px;/);
+  expect(responses).toMatch(/\.root\[data-full=true\] \{[^}]*padding: 0 4px 4px;/);
+  expect(responses).toContain(".root[data-full=true] .compose { gap: 8px; }");
+});
