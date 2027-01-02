@@ -33,7 +33,7 @@ const context = { params: Promise.resolve({ group, id: "one" }) };
 const request = new Request("https://example.test/api/groups/entrenos/workouts/one", { method: "DELETE" });
 
 beforeEach(() => {
-  vi.mocked(getSession).mockResolvedValue({ email });
+  vi.mocked(getSession).mockImplementation(async () => ({ email, state: await readState() }));
   vi.mocked(readState).mockResolvedValue(original);
   vi.stubEnv("GROUP_CREATORS", "");
 });

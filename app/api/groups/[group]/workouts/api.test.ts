@@ -565,7 +565,7 @@ test.each(["stored", "rejected", "unreadable"])("checks workout upload after a f
   const error = new Error("lost answer");
   const commit = store.updateState;
   using write = vi.spyOn(storage, "writePhoto");
-  using read = vi.spyOn(store, "readState");
+  using read = vi.spyOn(store, "readFreshState");
   using update = vi.spyOn(store, "updateState").mockImplementationOnce(async change => {
     if (outcome === "stored") await commit(change);
     read.mockClear();

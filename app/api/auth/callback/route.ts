@@ -8,6 +8,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   try {
     const { email, path, change, name, picture, invite } = await finishGoogle(url);
+    let updated;
     if (change) {
       const account = await currentAccount();
       if (account?.person?.id !== change.id || account.email !== change.email) throw new Error("Session changed");
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
         await verifiedChange.write({ id: change.id, email, path, version: account.person.version });
         return Response.redirect(new URL(path + "#verify", url.origin), 303);
       }
-      const updated = await updateState(state => {
+      updated = await updateState(state => {
         const owner = state.people.find(p => p.id === change.id);
         if (owner?.email?.toLowerCase() !== change.email || owner.version !== account.person?.version)
           throw new Error("Session changed");
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
       if (!updated.people.some(p => p.id === change.id && p.email === email))
         return Response.redirect(new URL(path + "#taken", url.origin), 303);
     }
-    return await login(email, path, url.origin, name, picture, invite);
+    return await login(email, path, url.origin, name, picture, invite, updated);
   } catch (error) {
     return loginError(url.origin, error);
   }

@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { PEOPLE } from "./data";
@@ -6,15 +7,25 @@ import { administers, canCreate } from "./domain/groups";
 import type { State } from "./domain/types";
 import { currentMembers, groupsOf, membersOf, workoutsIn } from "./domain/visibility";
 import { getSession } from "./session";
-import { HOME_GROUP, readState } from "./state";
+import { HOME_GROUP } from "./state";
 
-export const currentAccount = cache(async () => {
+const loadAccount = cache(async () => {
   const session = await getSession();
   if (!session) return null;
-  const state = await readState();
+  const { state } = session;
   const person = state.people.find((profile) => profile.email?.toLowerCase() === session.email);
   return { email: session.email, state, person };
 });
+
+const routeAccount = new AsyncLocalStorage<ReturnType<typeof loadAccount>>();
+
+export function currentAccount() {
+  return routeAccount.getStore() ?? loadAccount();
+}
+
+export function withRouteAccount<T>(run: () => Promise<T>) {
+  return routeAccount.run(loadAccount(), run);
+}
 
 export function markJoined(state: State, email: string): State {
   const profile = state.people.find((person) => person.email?.toLowerCase() === email);
