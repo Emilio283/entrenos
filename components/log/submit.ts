@@ -1,8 +1,8 @@
 import { joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 
-export function submitDraft(group: string, owner: string, draft: Draft, target?: string) {
+export function submitDraft(group: string, owner: string, draft: Draft, target?: string, expectedDate?: string) {
   return target
-    ? joinWorkout(group, target, draft.photo, draft.once, draft.note, owner)
+    ? joinWorkout(group, target, draft.photo, draft.once, draft.note, owner, expectedDate)
     : saveWorkout(group, { ...draft, owner });
 }
 

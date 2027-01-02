@@ -133,7 +133,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           slides.map((s, i) => <i key={s.post.id + "/" + s.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
-        <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
+        <time dateTime={post.createdAt}>{stamp(post.createdAt)} · {time(post.createdAt)}</time>
         {!inline && <IconButton label={t.close} icon={X} onClick={onClose} />}
       </div>
       <div className={styles.byline}>

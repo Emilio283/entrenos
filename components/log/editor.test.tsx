@@ -27,7 +27,7 @@ vi.mock("@/lib/client/workouts", async original => ({
 let day = "2027-01-01";
 vi.mock("@/components/group/context", async original => ({
   ...await original<typeof import("@/components/group/context")>(), useGroup: () => ({
-  id: "g", members, me: members[0], types, today: day, timeZone: "America/Montevideo",
+  id: "g", members, history: members, me: members[0], types, today: day, timeZone: "America/Montevideo",
 }) }));
 
 const types = [{ id: "rowing", name: "Rowing", photo: null, own: true, shown: false }];
@@ -163,7 +163,7 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
     await save!(draft, post);
     expect(retry([])).toContain('data-draft="Me"');
     await click!();
-    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me");
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me", post.date);
     expect(retry([])).toContain('data-draft="Me"');
     expect(fetch).not.toHaveBeenCalled();
     await click!();

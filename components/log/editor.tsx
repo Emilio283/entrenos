@@ -92,7 +92,7 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
         setResume(() => action);
       } else if (err instanceof RequestError && err.code === "private_note") {
         setErase("private");
-      } else if (err instanceof RequestError && err.code === "same_day") {
+      } else if (err instanceof RequestError && (err.code === "same_day" || err.code === "day_changed")) {
         setMatches(err.matches);
         refresh();
       } else {
