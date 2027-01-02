@@ -619,3 +619,25 @@ test("same-day joins check both dates while explicit attachments still work on o
   expect((await readState()).workouts[0]).toMatchObject({ people: [a.id], photos: [], date: "2025-12-31" });
   expect((await submit("join", {}, photo)).status).toBe(200);
 });
+
+test("reusing a replacement keeps its viewers but applies intervening note, type and people edits", async () => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "cardio" });
+  const fields = { note: "X", type: "gym", add: [b.id], once: true };
+  const { photos: [photo] } = await (await submit("edit", fields, jpeg)).json();
+  await startSession(b.id);
+  expect((await open(new Request("https://example.test", { method: "POST" }),
+    { params: Promise.resolve({ photo: photo.id }) })).status).toBe(200);
+  await startSession(a.id);
+  expect((await submit("edit", { note: "Y", type: "cardio", remove: [b.id] })).status).toBe(200);
+  expect((await submit("edit", fields, jpeg)).status).toBe(200);
+  expect((await readState()).workouts[0]).toMatchObject({
+    type: "gym", notes: [{ by: a.id, text: "X" }], people: [a.id, b.id],
+    photos: [{ id: photo.id, seenBy: [b.id] }],
+  });
+  expect((await submit("edit", { note: "Z", once: true }, jpeg)).status).toBe(200);
+  expect((await readState()).workouts[0]).toMatchObject({
+    notes: [{ by: a.id, text: "Z" }], photos: [{ id: photo.id, seenBy: [b.id] }],
+  });
+});

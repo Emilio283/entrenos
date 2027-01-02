@@ -53,7 +53,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     const date = action === "save" || (action === "join" && data.expectedDate !== undefined) ? await today() : "";
     const createdAt = new Date().toISOString();
     const replacement = action === "edit" && data.bytes
-      ? createHash("sha256").update(JSON.stringify({ ...data, bytes: undefined })).update(new Uint8Array(data.bytes)).digest("hex")
+      ? createHash("sha256").update(new Uint8Array(data.bytes)).digest("hex")
       : undefined;
     const photo = data.bytes ? {
       id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [], replacement,
@@ -115,7 +115,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
         if (!ownsWorkout(old, by)) fail("forbidden", 403);
-        if (replacement && old.photos.some(p => p.by === by && p.replacement === replacement)) return current;
+        const samePhoto = replacement && old.photos.some(p => p.by === by && p.replacement === replacement &&
+          p.once === (data.once ?? p.once));
         if (action === "edit" && old.photos.some(p => p.by !== by && data.remove?.includes(p.by) &&
           !data.removePhotos?.includes(p.id))) fail("photo_changed", 409);
         if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
@@ -126,7 +127,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
           editWorkout(list, old.id, by, {
             type: data.type, once: data.once,
             add: data.add, remove: data.remove,
-            photo: data.bytes === null ? null : photo,
+            photo: data.bytes === null ? null : samePhoto ? undefined : photo,
           });
       }
       if (data.note !== undefined && (action === "edit" || action === "join")) {
@@ -143,7 +144,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     }
 
     const preview = change(state);
-    if (photo && data.bytes && preview !== state) {
+    if (photo && data.bytes && preview.workouts.some(w => w.photos.some(p => p.id === photo.id))) {
       uploaded = photo;
       await writePhoto(path(photo), data.bytes);
     }

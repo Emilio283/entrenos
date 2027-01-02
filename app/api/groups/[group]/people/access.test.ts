@@ -659,3 +659,20 @@ test.each(["member", "left", "deleted member", "deleted former", "admin", "left 
       }
     }
   });
+
+test("only the admin who renamed a group can retry the saved rename", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  const { undo } = await (await save()).json();
+  const saved = structuredClone(state);
+  const retry = await save();
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).not.toHaveProperty("undo");
+  login("b@example.test");
+  expect((await save()).status).toBe(409);
+  expect(state).toEqual(saved);
+  login(email);
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Group");
+  expect(state.groups[0].nameSave).toBeUndefined();
+});

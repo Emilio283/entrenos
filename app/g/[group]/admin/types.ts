@@ -10,7 +10,7 @@ export type TypeChange =
 
 export function editTypes(types: GroupType[], change: TypeChange, newId?: string, photo?: string) {
   const { id, action } = change;
-  const other = { id: "otro", name: null, photo: types.find(type => type.id === "otro")?.photo ?? null, shown: true };
+  const other = { photo: null, ...types.find(type => type.id === "otro"), id: "otro", name: null, shown: true };
   const visible = types.filter(type => type.shown && type.id !== "otro");
   const hidden = types.filter(type => !type.shown && type.id !== "otro");
 
@@ -28,7 +28,8 @@ export function editTypes(types: GroupType[], change: TypeChange, newId?: string
       [es, en].some(t => typeName(type.id, types, t.types).localeCompare(name, "es", { sensitivity: "base" }) === 0))) {
       throw new GroupError("duplicateType");
     }
-    if (current) return ordered.map(type => type === current ? { ...type, name, photo: photo ?? type.photo } : type);
+    if (current) return ordered.map(type => type === current
+      ? { ...type, name, photo: photo ?? type.photo, lastSave: name === type.name ? type.lastSave : undefined } : type);
     if (!newId) throw new GroupError("invalid");
     visible.push({ id: newId, name, shown: true, photo: photo ?? null });
   } else {
