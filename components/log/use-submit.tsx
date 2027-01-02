@@ -18,7 +18,7 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
 
   async function save(draft: Draft, target?: Post) {
     try {
-      const saved = await submitDraft(id, me.id, draft, target?.id);
+      const saved = await submitDraft(id, me.id, draft, target?.id, target?.date);
       onSaved(saved, retry ? null : draft.photo);
     } catch (err) {
       const mode = saveRecovery(err);

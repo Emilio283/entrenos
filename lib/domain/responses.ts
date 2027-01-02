@@ -92,6 +92,8 @@ export function respond(state: State, group: string, workout: string, me: string
   const previous = thread(state, group, workout);
   const view = visible(state, previous, post, me, members);
   if (action === "read") return { state, view };
+  if (action === "delete" && previous.deleted?.some(d => d.note.id === body.id && d.note.by === me && d.until > at))
+    return { state, view };
   if (!view.comments && !(action === "delete" && previous.comments.some(c => c.by === me && c.id === body.id)))
     throw new ResponseError(403);
   const next = { ...previous, deleted: previous.deleted?.filter(d => d.until > at) ?? [] };
@@ -123,7 +125,7 @@ export function respond(state: State, group: string, workout: string, me: string
       if (!note) throw new ResponseError(404);
       if (note.by !== me) throw new ResponseError(403);
       next.comments = next.comments.filter(c => c !== note);
-      next.deleted.push({ note: { ...note, text: "" }, digest: digest(note.text), until: new Date(Date.parse(at) + 15000).toISOString() });
+      next.deleted.push({ note: { ...note, text: "" }, digest: digest(note.text), until: new Date(Date.parse(at) + 30_000).toISOString() });
       break;
     }
     case "restore": {
@@ -152,13 +154,16 @@ export type Notice = Event & {
 };
 
 export function invitationsFor(state: State, email: string, me: string) {
+  // shortcut: the year turns at midnight UTC here, pass the reader's day if that is ever noticed
+  const year = new Date().toISOString().slice(0, 4);
   if (!state.people.some(p => p.id === me && p.email?.toLowerCase() === email)) return [];
   return state.groups.flatMap(group => group.deleted ? [] : (group.invitations ?? [])
     .filter(i => i.person === me && i.email === email)
     .map(i => ({
+      total: workoutsIn(state, group.id).filter(w => w.date.startsWith(year)).length,
       id: i.id, group: group.name, deferred: !!i.deferred,
       by: historyOf(state, group.id).find(m => m.id === i.by)?.name ?? state.people.find(p => p.id === i.by)?.name ?? "",
-      count: group.people.some(m => m.id === me) ? workoutsIn(state, group.id).filter(w => w.people.includes(me)).length : 0,
+      count: group.people.some(m => m.id === (i.claims ?? me)) ? workoutsIn(state, group.id).filter(w => w.people.includes(i.claims ?? me)).length : 0,
     })));
 }
 

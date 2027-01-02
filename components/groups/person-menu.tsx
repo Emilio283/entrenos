@@ -5,7 +5,7 @@ import type { Member } from "@/lib/domain/types";
 import { useText } from "../language";
 import { Menu, type MenuItem } from "../ui/menu";
 
-export type Row = Member & { count?: number; invitation?: string; undo?: string; email: string | null; admin: boolean; self: boolean };
+export type Row = Member & { count?: number; invitation?: string; undo?: string; fixed?: boolean; email: string | null; admin: boolean; self: boolean };
 export type PersonAction = "edit" | "remove" | "promote" | "demote";
 
 export function PersonMenu({ person, select }: { person: Row; select: (action: PersonAction) => void }) {
@@ -17,7 +17,7 @@ export function PersonMenu({ person, select }: { person: Row; select: (action: P
     label: !person.email ? t.addEmail : person.self ? t.stepDown : t[action],
     icon: action === "edit" ? Pencil : Shield, onSelect: () => select(action),
   }];
-  if (person.email && !person.invitation && person.joined && !person.self && !person.admin) {
+  if (person.email && !person.invitation && person.joined && !person.self && !person.admin && !person.fixed) {
     items.push({ label: labels.person.change, icon: Pencil, onSelect: () => select("edit") });
   }
   if (!person.self) {

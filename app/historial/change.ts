@@ -18,7 +18,7 @@ export function changePast(state: HistoryState, by: string, group: string, id: s
   const origin = formerGroups(state, by).find(g => g.id === group);
   const old = state.workouts.find(w => w.id === id);
   if (!origin || !old || !workoutsIn(state, group).some(w => w.id === id && w.people.includes(by)) || (type !== null && !canLog(origin, type))) throw new Error("forbidden");
-  const change: Change = { key, by, group, id, created: old.createdAt, expires: now + 10000, previous: old.type, type };
+  const change: Change = { key, by, group, id, created: old.createdAt, expires: now + 30_000, previous: old.type, type };
   const pastChanges = [...(state.pastChanges ?? []).filter(c => c.expires > now && c.id !== id), change];
   if (type !== null) {
     if (type === old.type) throw new Error("unchanged");

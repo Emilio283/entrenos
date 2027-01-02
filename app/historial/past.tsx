@@ -4,15 +4,16 @@ import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
 import { Heading } from "@/components/people/account-options";
 import { Button } from "@/components/ui/button";
-import { useUndo } from "@/components/ui/undo";
+import { useGone } from "@/components/ui/undo";
 import { updatePast } from "./actions";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import s from "@/components/people/account.module.css";
-import type { pastGroups } from "./history";
+import { historyDate, type pastGroups } from "./history";
 
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
@@ -25,29 +26,32 @@ export function Past({ groups }: { groups: Groups }) {
   const { t, locale } = useText();
   const refresh = useRefresh();
   const router = useRouter();
-  const undo = useUndo();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const [selection, select] = useState<{ group: string; id: string }>();
-  const [removed, mark] = useState("");
+  const entries: { group: Groups[number]; row?: Row }[] = groups.flatMap(group =>
+    [{ group }, ...group.rows.map(row => ({ group, row }))]);
+  const list = useGone(entries, entry => entry.group.id + ":" + (entry.row?.id ?? ""));
   const [deleting, confirm] = useState(false);
   const group = groups.find(g => g.id === selection?.group);
   const row = group?.rows.find(w => w.id === selection?.id);
-  const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
+  const date = (value: string) => historyDate(value, locale);
+  function cancelDelete() {
+    if (busy) return;
+    confirm(false);
+    fail(false);
+  }
+  useOverlayBack(cancelDelete, deleting && !!row);
   const solo = s.page + " " + s.solo;
   const error = failed && <p role="alert">{t.saveFailed}</p>;
   if (!group || !row) return <main className={solo}>
     <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
     <p>{t.person.retained}</p>
-    {groups.map(g => <section key={g.id}>
-      <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>
-      {g.rows.map(w => <button key={w.id} className={s.row}
-        onClick={() => { select({ group: g.id, id: w.id }); fail(false); }}>
-        <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
-        <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
-      </button>)}
-      {removed === g.id && <p>{t.person.deleted}</p>}
-    </section>)}
+    {list.render(({ group: g, row: w }) => w ? <button className={s.row}
+      onClick={() => { confirm(false); select({ group: g.id, id: w.id }); fail(false); }}>
+      <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
+      <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
+    </button> : <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>, s.row)}
   </main>;
 
   const change = (type?: string) => start(async () => {
@@ -55,13 +59,15 @@ export function Past({ groups }: { groups: Groups }) {
     try {
       if (type === row.type) return;
       const key = await updatePast({ group: group.id, id: row.id, type: type ?? null });
-      undo(type ? t.person.saved : t.person.deleted, async () => {
-        await updatePast({ undo: key });
-        mark("");
-        await refresh();
-      });
       if (!type) {
-        mark(group.id);
+        const entry = entries.find(item => item.group === group && item.row === row)!;
+        list.remove(entry, {
+          text: t.person.deletedPast(typeName(row.type, group.types, t.types), date(row.date)),
+          undo: async () => {
+            await updatePast({ undo: key });
+            await refresh();
+          },
+        });
         confirm(false);
         select(undefined);
       }
@@ -70,7 +76,7 @@ export function Past({ groups }: { groups: Groups }) {
   });
 
   if (deleting) return <main className={solo}>
-    <Heading title={t.person.remove} back={() => { confirm(false); fail(false); }} />
+    <Heading title={t.person.remove} back={cancelDelete} />
     <p>{t.person.confirm}</p>
     {error}
     <Button disabled={busy} className={s.primary} onClick={() => change()}>{t.person.remove}</Button>

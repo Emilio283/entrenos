@@ -1,4 +1,5 @@
 import { addPeople, administers, GroupError, replaceGroup } from "./groups";
+import { canTakeName, takeName } from "./people";
 import type { State } from "./types";
 import { currentMembers } from "./visibility";
 
@@ -30,11 +31,16 @@ export function respond(state: State, id: string, email: string, action: string)
     throw new GroupError("forbidden", 403);
   }
   const { group, invite, person } = found;
+  const old = invite.claims !== person.id && state.people.find(p => p.id === invite.claims);
+  if (action === "accept" && old) {
+    if (!canTakeName(state, person, old)) throw new GroupError("forbidden", 403);
+    return respond(takeName(state, person, old), id, email, action);
+  }
   if (action === "defer") return replaceGroup(state, { ...group,
     invitations: group.invitations!.map(i => i === invite ? { ...i, deferred: true } : i) });
   const invitations = group.invitations!.filter(i => i !== invite);
   if (action === "decline") return replaceGroup(state, { ...group, invitations });
-  if (action !== "accept" || !person.joined || currentMembers(group).some(m => m.id === person.id))
+  if (action !== "accept" || !person.joined || (invite.claims !== person.id && currentMembers(group).some(m => m.id === person.id)))
     throw new GroupError("forbidden", 403);
   const previous = group.people.find(m => m.id === person.id);
   const member = { id: person.id, name: previous?.name ?? invite.name, accepted: id };

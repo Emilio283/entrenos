@@ -55,9 +55,10 @@ afterEach(() => {
 test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writes by %s", async address => {
   login(address);
   for (const response of await Promise.all([
-    create(request()), rename(request(), context), POST(request(), context),
+    rename(request(), context), POST(request(), context),
     PATCH(request(), context), DELETE(request(), context),
   ])) expect(response.status).toBe(address ? 403 : 401);
+  expect((await create(request())).status).toBe(address ? 400 : 401);
   if (address !== "b@example.test") {
     expect((await GET()).status).toBe(address ? 403 : 401);
     expect((await preferences(request({ name: "X" }))).status).toBe(address ? 400 : 401);
@@ -156,7 +157,7 @@ test("group menu only includes memberships, faces and per-group permissions", as
   state.groups.push({ ...group, id: "other", admins: ["b"] },
     { ...group, id: "hidden", people: [group.people[1]] });
   const menu = await (await GET()).json();
-  expect(menu.creator).toBe(false);
+  expect(menu.creation).toBe("open");
   expect(menu.groups.map(({ id, admin }: { id: string; admin: boolean }) => [id, admin]))
     .toEqual([["g", true], ["other", false]]);
   expect(menu.groups[0].members).toEqual([
@@ -199,13 +200,12 @@ test("an additional bootstrap option keeps the selector visible", () => {
   expect(soleGroup([home], home)).toBe(home);
 });
 
-test("only joined members can become admins and admin rights do not allow creation", async () => {
+test("only joined members can become admins", async () => {
   state.people[1].joined = false;
   expect(await changeRole("g", "b", "promote")).toBe("not_joined");
   state.people[1].joined = true;
   expect(await changeRole("g", "b", "promote")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a", "b"]);
-  expect((await create(request({ name: "Three" }))).status).toBe(403);
   expect(await changeRole("g", "b", "remove")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(membersOf(state, "g").map(p => p.id)).toEqual(["a"]);
@@ -261,13 +261,13 @@ test("claiming cannot merge an existing admin into a legacy profile", async () =
   expect(state.groups.map(group => group.admins)).toEqual([["a"], []]);
 });
 
-test("only admins can preview returns and the first account needing a link opens once", async () => {
+test("only admins can preview returns and the first new invitation opens its link once", async () => {
   state.groups[0].people.pop();
   state.people[1].name = "Bea";
   const emails = "b@example.test c@example.test d@example.test";
-  expect(await invitationDetails("g", emails)).toMatchObject({ known: true });
+  expect(await invitationDetails("g", emails)).toEqual({ returning: [] });
   const result = await (await POST(request({ emails }), context)).json();
-  expect(result.share).toBe(state.groups[0].invitations![1].id);
+  expect(result.share).toBe(state.groups[0].invitations![0].id);
   expect((await (await POST(request({ emails }), context)).json()).share).toBeUndefined();
   login("b@example.test");
   await expect(invitationDetails("g", emails)).rejects.toMatchObject({ status: 403 });
@@ -394,17 +394,49 @@ test("only the departing admin can undo a handover, once", async () => {
   expect(await undoGroup(result.undo)).toBeNull();
 });
 
-test.each(["expired", "changed"])("rejects %s group undo", async reason => {
+test("rejects an expired group undo", async () => {
   const result = await deleteGroup("g", "Group");
   if (typeof result === "string") throw new Error(result);
-  if (reason === "changed") state.groups[0].name = "Other";
-  else vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_001);
   try {
     expect(await undoGroup(result.undo)).toBeNull();
     expect(state.groups[0].deleted).toBe(true);
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+async function removed(id: string) {
+  const result = await changeRole("g", id, "remove");
+  if (typeof result === "string") throw new Error(result);
+  return result.undo;
+}
+
+test.each([["b", "c"], ["c", "b"]])("undoes two removals one by one, %s first", async (first, second) => {
+  const [a, b] = state.groups[0].people;
+  state.groups[0].people.push({ id: "c", name: "c" });
+  state.people.push({ ...state.people[1], id: "c", email: "c@example.test" });
+  const before = structuredClone(state.groups);
+  const undo = { b: await removed("b"), c: await removed("c") } as Record<string, string>;
+  expect(await undoGroup(undo[first])).toBe("g");
+  expect(membersOf(state, "g").map(person => person.id).sort()).toEqual([a.id, first].sort());
+  expect(await undoGroup(undo[second])).toBe("g");
+  expect(state.groups).toEqual(before);
+  expect(b.id).toBe("b");
+});
+
+test("an undo keeps later changes and refuses when the same thing changed again", async () => {
+  const undo = await removed("b");
+  state = { ...state, groups: [{ ...state.groups[0], name: "Other" }] };
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Other");
+  expect(membersOf(state, "g")).toHaveLength(2);
+  const again = await removed("b");
+  const [group] = state.groups;
+  state = { ...state, groups: [{ ...group, people: [...group.people.filter(person => person.id !== "b"), { id: "b", name: "Bea" }] }] };
+  const after = structuredClone(state.groups);
+  expect(await undoGroup(again)).toBeNull();
+  expect(state.groups).toEqual(after);
 });
 
 test("invitation and rename receipts reverse only their own change", async () => {
@@ -567,7 +599,7 @@ test.each(["member", "former with workouts", "former without workouts", "expired
     const before = structuredClone(state);
     const deleted = await deleteGroup(other.id, other.name);
     if (typeof deleted === "string") throw new Error(deleted);
-    if (scenario === "expired") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6001);
+    if (scenario === "expired") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_001);
     try {
       const fields = { name: "b", originalEmail: "b@example.test", email: "new@example.test" };
       const result = await PATCH(request(fields), { params: Promise.resolve({ group: "g", id: "b" }) });
@@ -627,3 +659,31 @@ test.each(["member", "left", "deleted member", "deleted former", "admin", "left 
       }
     }
   });
+
+test("only the admin who renamed a group can retry the saved rename", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  const { undo } = await (await save()).json();
+  const saved = structuredClone(state);
+  const retry = await save();
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).not.toHaveProperty("undo");
+  login("b@example.test");
+  expect((await save()).status).toBe(409);
+  expect(state).toEqual(saved);
+  login(email);
+  expect(await undoGroup(undo)).toBe("g");
+  expect(state.groups[0].name).toBe("Group");
+  expect(state.groups[0].nameSave).toBeUndefined();
+});
+
+test("the original admin can rename again after another admin restores the old name", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  expect((await save()).status).toBe(200);
+  login("b@example.test");
+  expect((await rename(request({ originalName: "New", name: "Group" }), context)).status).toBe(200);
+  login(email);
+  expect(await (await save()).json()).toHaveProperty("undo");
+  expect(state.groups[0].name).toBe("New");
+});

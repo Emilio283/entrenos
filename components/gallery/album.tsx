@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { useGroup } from "@/components/group/context";
+import { useTypes } from "@/components/group/types";
 import { useText } from "@/components/language";
 import { album, albumMonths, latestMonth } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import type { OpenStory } from "@/components/news/viewer";
+import { setAlbumMonth } from "./back";
 import { Grid } from "./grid";
 import s from "./gallery.module.css";
 
@@ -19,40 +22,59 @@ type Props = {
   month?: string;
   months?: string[];
   person?: string;
-  onFilter?: (month: string, person: string) => void;
 };
 
-export function Album({ posts, news = [], profile, open, dashboard, onFilter, ...filters }: Props) {
-  const { id, history, members, today } = useGroup();
+function Picker({ label, options, value, choose }: {
+  label: string; options: [string, string][]; value: string; choose: (value: string) => void;
+}) {
+  return <label className={s.picker}>
+    <span aria-hidden>{options.find(([key]) => key === value)?.[1]}</span>
+    <ChevronDown aria-hidden size={16} strokeWidth={1.75} />
+    <select aria-label={label} value={value} onChange={event => choose(event.target.value)}>
+      {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </select>
+  </label>;
+}
+
+export function Album({ posts, news = [], profile, open, dashboard, ...filters }: Props) {
+  const { id, history, today } = useGroup();
+  const types = useTypes();
   const { t, locale } = useText();
-  const [local, setLocal] = useState<{ month: string; person: string }>();
-  const person = profile ?? filters.person ?? local?.person ?? "";
-  const month = filters.month ?? local?.month ?? latestMonth(posts, today, person);
+  const query = useSearchParams();
   const months = filters.months ?? albumMonths(posts, today);
-  const select = onFilter ?? ((month: string, person: string) => setLocal({ month, person }));
-  const format = new Intl.DateTimeFormat(locale.startsWith("es") ? "es" : locale, { month: "long", timeZone: "UTC",
+  const selected = query.get("month");
+  const month = filters.month ?? (selected && months.includes(selected) ? selected : latestMonth(posts, today, profile));
+  const person = profile ?? filters.person ?? history.find(m => m.id === query.get("person"))?.id;
+  const type = types.filters.find(item => item.id === query.get("type"))?.id;
+  const filter = type ? "t" + type : !profile && person ? "p" + person : "";
+  const choices: [string, string][] = [["", t.gallery.all]];
+  for (const item of types.filters) choices.push(["t" + item.id, types.nameOf(item.id)]);
+  if (!profile) for (const m of history) choices.push(["p" + m.id, m.name]);
+  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
     year: months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
-  const monthName = (month: string) => {
-    const name = format.format(new Date(month + "-01"));
-    return name[0].toLocaleUpperCase(locale) + name.slice(1);
-  };
+  const dates = months.map<[string, string]>(date => {
+    const name = format.format(new Date(date + "-01"));
+    return [date, name[0].toLocaleUpperCase(locale) + name.slice(1)];
+  });
+  function select(date: string, choice: string, at?: string) {
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    params.delete("type");
+    if (!profile) params.delete("person");
+    if (choice) params.set(choice.startsWith("t") ? "type" : "person", choice.slice(1));
+    setAlbumMonth(url, date, at);
+  }
+  const visible = album(posts, "", person, type, types.filterOf);
   const Heading = profile || dashboard ? "h2" : "h1";
-  return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard} data-large={members.length > 4}>
-    <div className={s.row}>
+  return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard}>
+    <Grid news={news} openStory={open} posts={visible} person={person} profile={!!profile}
+      month={month} anchor={query.get("at")} turn={(date, at) => select(date, filter, at)}>
       <Heading>{dashboard
         ? <Link href={`/g/${encodeURIComponent(id)}/galeria`}>{t.gallery.title}</Link>
         : t.gallery.title}</Heading>
-      {!profile && <select aria-label={t.gallery.person} value={person} onChange={e => select(month, e.target.value)}>
-        <option value="">{t.gallery.all}</option>
-        {history.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select>}
-      <select aria-label={t.gallery.month} value={month} onChange={e => select(e.target.value, person)}>
-        {dashboard && <option value="">{t.gallery.months}</option>}
-        {months.map(date => <option key={date} value={date}>
-          {monthName(date)}
-        </option>)}
-      </select>
-    </div>
-    <Grid news={news} dashboard={dashboard} openStory={open} showMonth={!month} key={month + person} posts={album(posts,month,person)} person={person} profile={!!profile} />
+      <Picker label={t.gallery.month} options={dates} value={month} choose={date => select(date, filter)} />
+      <Picker label={profile ? t.gallery.type : t.gallery.person} options={choices} value={filter}
+        choose={choice => select(month, choice)} />
+    </Grid>
   </section>;
 }

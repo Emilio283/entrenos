@@ -1,3 +1,4 @@
+import { initial } from "@/lib/text/limits";
 import styles from "./avatar.module.css";
 import Image from "next/image";
 import type { Member } from "@/lib/domain/types";
@@ -8,7 +9,7 @@ export function Avatar({ person, size, loading = "eager" }: { person: Pick<Membe
       <Image
         className={`avatar ${styles.avatar}`}
         src={person.photo}
-        unoptimized={person.photo.startsWith("/api/people/photos/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
+        unoptimized={person.photo.startsWith("/api/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
         alt=""
         width={size}
         height={size}
@@ -20,7 +21,7 @@ export function Avatar({ person, size, loading = "eager" }: { person: Pick<Membe
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => word[0])
+    .map(initial)
     .join("")
     .toUpperCase();
   return (

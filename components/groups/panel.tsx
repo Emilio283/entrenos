@@ -1,14 +1,15 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import type { RefObject } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Users } from "lucide-react";
+import { Pencil, Users } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
 import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
-import { Editor } from "./editor";
+import type { Creation } from "@/lib/access";
+import { NewGroupLink } from "./wizard";
 import s from "./panel.module.css";
 import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
@@ -17,34 +18,29 @@ export function peopleHref(id: string) {
   return "/g/" + encodeURIComponent(id) + "/admin?view=people";
 }
 
+export function groupPath(id: string, member: boolean, action?: "edit" | "add", person = "1") {
+  const query = new URLSearchParams(action && { [action]: person });
+  if (!member) return "/?" + new URLSearchParams([["manage", id], ...query]);
+  const root = "/g/" + encodeURIComponent(id);
+  return action === "add" ? root + "/agregar" : action ? root + "/admin?" + query : root;
+}
+
 export type GroupMenu = {
-  groups: { name: string; id: string; admin: boolean; members: Member[] }[];
-  creator: boolean;
+  groups: { name: string; id: string; photo: string | null; admin: boolean; members: Member[] }[];
+  creation: Creation;
 };
 
-export function Panel({ menu, close, create, open = true, anchor }: {
-  menu: GroupMenu; close: () => void; create?: () => void; open?: boolean;
+export function Panel({ menu, close, open = true, anchor }: {
+  menu: GroupMenu; close: () => void; open?: boolean;
   anchor?: RefObject<HTMLButtonElement | null>;
 }) {
   const { t: { groups: t } } = useText();
   const { id } = useGroup();
-  const [creating, setCreating] = useState(false);
-  // Keep the selector's history entry while editing. Editor owns the email step.
-  const createButton = useRef<HTMLButtonElement>(null);
-  const back = () => {
-    setCreating(false);
-    queueMicrotask(() => createButton.current?.focus({ preventScroll: true }));
-  };
   const title = menu.groups.length > 1 ? t.switch : t.group;
   return (
     <div className={s.host}>
-      <Sheet open={open} anchor={anchor} title={creating ? t.create : title} kind="panel"
-        onClose={creating ? back : close}>
-        {creating ? <div className={s.editor} onKeyDown={event => {
-          if (event.key === "Escape") event.preventDefault();
-        }}>
-          <Editor page names={menu.groups.map(item => item.name)} close={back} />
-        </div> : <div className={styles.menu}>
+      <Sheet open={open} anchor={anchor} title={title} kind="panel" onClose={close}>
+        <div className={styles.menu}>
           {menu.groups.map(group => (
             <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
               <Link data-press="" href={"/g/" + encodeURIComponent(group.id)} replace onNavigate={event => {
@@ -64,8 +60,8 @@ export function Panel({ menu, close, create, open = true, anchor }: {
               </Link>
             </div>
           ))}
-          {menu.creator && <button ref={createButton} data-press="" className={styles.create} onClick={create ?? (() => setCreating(true))}><Plus aria-hidden />{t.create}</button>}
-        </div>}
+          <NewGroupLink creation={menu.creation} className={styles.create} href={"/g/" + encodeURIComponent(id) + "/nuevo"} close={close} />
+        </div>
       </Sheet>
     </div>
   );

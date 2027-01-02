@@ -4,10 +4,12 @@ import { X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
+import { closeDialog } from "./close-dialog";
 import { motion } from "./motion";
 import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
 import { pressedOutside, startPress } from "./press-outside";
+import { isDesktop } from "@/components/group/phone-only";
 import { useOverlayBack } from "./track-back";
 import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
@@ -22,10 +24,7 @@ type Props = {
   anchor?: RefObject<HTMLButtonElement | null>;
 };
 
-export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: Pick<HTMLElement, "focus" | "isConnected"> | null) {
-  dialog.close();
-  if (anchor?.isConnected) anchor.focus({ preventScroll: true });
-}
+export { closeDialog };
 
 export function finishExit(node: HTMLDialogElement, clear: () => void) {
   const { duration } = motion("surface");
@@ -69,6 +68,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
     const button = trigger ?? document.activeElement;
     node.showModal();
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    else if (isDesktop()) node.querySelector<HTMLElement>("[data-write-first]")?.focus();
     const stop = (kind === "menu" || kind === "panel") && button && button !== document.body
       ? followAnchor(node, button, kind) : undefined;
     return () => {

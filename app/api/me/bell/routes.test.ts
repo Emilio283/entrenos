@@ -60,7 +60,7 @@ test("a pending account can only see its invitation and cannot interact with pos
   for (const handler of [GET, POST]) {
     const result = await (await handler()).json();
     expect(JSON.stringify(result)).not.toMatch(/heart|secret|joinedAt/);
-    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, deferred: false }]);
+    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, total: expect.any(Number), deferred: false }]);
     if (handler === GET) expect(result).toEqual({ unread: 0, invitations: result.invitations });
     else expect(result).toMatchObject({ groups: [], rows: [], entries: [], unread: 0 });
   }
@@ -624,4 +624,20 @@ test.each(["join", "tag"])("a later workout %s never reveals earlier private com
   const bell = await (await POST()).text();
   expect(bell).toContain("after");
   expect(bell).not.toContain("before");
+});
+
+test("only the writer can retry a delete during the original undo window", async () => {
+  vi.useFakeTimers();
+  const { comments: [note] } = await (await notes.POST(req({ text: "mine" }), context())).json();
+  const remove = () => notes.DELETE(req({ id: note.id }), context());
+  expect((await remove()).status).toBe(200);
+  const deleted = state;
+  login("c");
+  expect((await remove()).status).toBe(404);
+  login("b");
+  vi.advanceTimersByTime(20_000);
+  expect((await remove()).status).toBe(200);
+  expect(state).toBe(deleted);
+  vi.advanceTimersByTime(10_000);
+  expect((await remove()).status).toBe(404);
 });

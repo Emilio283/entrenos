@@ -50,7 +50,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
+      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+        name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>
@@ -63,7 +64,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
         <IconButton disabled={reading} icon={Camera} label={t.take} onClick={() => camera.current?.click()} />
         <IconButton disabled={reading} icon={Gallery} label={t.choose} onClick={() => picker.current?.click()} />
       </div>}
-      {custom ? <input aria-label={t.name} placeholder={t.name} maxLength={32}
+      {custom ? <input data-write-first={!type || undefined} aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
       {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
       <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading || invalid}>{type ? t.save : t.submit}</Button>

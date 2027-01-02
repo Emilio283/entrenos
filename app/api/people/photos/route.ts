@@ -18,7 +18,8 @@ async function update(request: Request) {
       if (!bytes) return new Response(null, { status: 400 });
     }
     try {
-      return Response.json({ photo: await changePhoto(email, me.id, bytes, group.id) });
+      return Response.json({ photo: await changePhoto(email, me.id, bytes, group.id, false,
+        request.headers.get("if-none-match") === "*") });
     } catch (error) {
       return new Response(null, { status: error instanceof Forbidden ? 403 : 500 });
     }

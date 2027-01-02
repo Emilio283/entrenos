@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useDisclosure } from "@/components/ui/disclosure";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
-import { Comments } from "./comments";
+import { Comments, Denied } from "./comments";
 import { choose, optimistic, useChoice } from "./reactions";
 import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
@@ -36,7 +36,14 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const names = useId();
   const open = panel === "comments";
   const thread = useThread(post, !!full || open, threads);
-  const { data, write, failed, key } = thread;
+  const { data, write, failed, key, denied, forget } = thread;
+  const [held, hold] = useState(false);
+  const expire = useEffectEvent(forget);
+  useEffect(() => {
+    if (!denied || full || open || held) return;
+    const timer = setTimeout(expire, 8000);
+    return () => clearTimeout(timer);
+  }, [denied, full, open, held]);
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
@@ -63,14 +70,17 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     void choose(key, drop ? null : kind, next => write("PUT", { kind: next }));
   }
   const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
-  return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
+  return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}
+    onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
+    onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
+    {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
-        aria-pressed={!!mine} disabled={loading} onClick={() => react(mine ?? "heart")}>
+        aria-pressed={!!mine} disabled={loading || denied?.gone} onClick={() => react(mine ?? "heart")}>
         <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
       </button>}
       {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
@@ -98,9 +108,10 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     </div>
     {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
       full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
+      {full && denied && !denied.comment && <Denied {...denied} />}
       {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
-          aria-pressed={mine === kind} disabled={loading} onClick={() => react(kind)}>
+          aria-pressed={mine === kind} disabled={loading || denied?.gone} onClick={() => react(kind)}>
           <span className={pulse?.kind === kind ? effect : undefined}>{emoji[kind]}</span>
         </Button>)}
       </div>}

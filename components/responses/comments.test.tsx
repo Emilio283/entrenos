@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
 import { LanguageProvider } from "@/components/language";
-import { Comments, revealDeleteError } from "./comments";
+import { Comments, Denied, keepField, revealDeleteError } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -15,7 +15,7 @@ const me = { id: "a", name: "Ada", photo: null, joined: true };
 const group = { id: "g", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
 
 test("comment markup is rendered as plain text", () => {
-  const thread = { key: "test", data: undefined, failed: false, pending: false, write: async () => true };
+  const thread = { key: "test", data: undefined, failed: false, denied: undefined, pending: false, write: async () => true };
   const note = { id: "n", by: me.id, text: "<em>hello</em>", at: "", replyTo: null };
   const html = renderToStaticMarkup(
     <GroupProvider group={group}>
@@ -73,7 +73,7 @@ test("cancel returns focus to the delete button and the list can take focus afte
   const focus = vi.fn();
   const card = vi.spyOn(confirmation, "Confirmation").mockReturnValue(<div />);
   try {
-    const thread = { key: "test", data: undefined, pending: false, write: async () => true };
+    const thread = { key: "test", data: undefined, denied: undefined, pending: false, write: async () => true };
     const note = { id: "n", by: me.id, text: "hello", at: "", replyTo: null };
     const html = renderToStaticMarkup(
       <GroupProvider group={group}>
@@ -82,6 +82,7 @@ test("cancel returns focus to the delete button and the list can take focus afte
     );
     expect(html).toMatch(/<div[^>]+tabindex="-1"[^>]+aria-live="polite"/i);
     const props = card.mock.calls[0][0];
+    expect(props.failure).toContain("Couldn’t delete");
     Object.assign(props.returnFocus!, { current: { focus } });
     props.onCancel();
     expect(ask).toHaveBeenCalledWith();
@@ -96,10 +97,11 @@ test("a failed delete leaves the error to its confirmation unless the thread nee
   const read = vi.spyOn(threads, "useThread");
   try {
     for (const data of [{ count: 1, comments: [] }, undefined]) {
-      read.mockReturnValue({ key: "p", data, failed: "delete", pending: false, retry: vi.fn(), write: async () => false });
+      read.mockReturnValue({ key: "p", data, failed: "delete", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false });
       const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
       expect(html.includes('role="alert"')).toBe(!data);
       expect(/Reintentar|Try again/.test(html)).toBe(!data);
+      expect(html.includes("Couldn’t delete")).toBe(!data);
     }
   } finally {
     read.mockRestore();
@@ -126,7 +128,7 @@ test("feed and viewer show at most three ranked kinds with an accessible total, 
       const reactions = others.map((kind, i) => ({ kind, by: String(i), at: "" }));
       if (mine) reactions.push({ kind: mine, by: me.id, at: "" });
       read.mockReturnValue({ key: "p", data: { count: 12, comments: [], reactions },
-        failed: undefined, pending: false, retry: vi.fn(), write: async () => true });
+        failed: undefined, denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => true });
       for (const full of [false, true]) {
         const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} /></GroupProvider>);
         const buttons = html.match(/<button[^>]*>.*?<\/button>/g)!;
@@ -165,7 +167,7 @@ test("a growing delete question reveals its error and buttons with reduced motio
 test("a failed read names comments in both languages", () => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
   const read = vi.spyOn(threads, "useThread").mockReturnValue({
-    key: "p", data: undefined, failed: "read", pending: false, retry: vi.fn(), write: async () => false,
+    key: "p", data: undefined, failed: "read", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
   });
   try {
     for (const language of ["es", "en"] as const) {
@@ -179,4 +181,88 @@ test("a failed read names comments in both languages", () => {
   } finally {
     read.mockRestore();
   }
+});
+
+test("holds the page back only while a vanished workout is named", () => {
+  const html = renderToStaticMarkup(<Denied text="Este entreno ya no existe." gone />);
+  expect(html).toBe('<p role="alert" data-draft="true">Este entreno ya no existe.</p>');
+  expect(renderToStaticMarkup(<Denied text="No se pudo guardar." gone={false} />)).not.toContain("data-draft");
+});
+
+test("a late success leaves a newer draft in the same thread intact", async () => {
+  let finish!: (ok: boolean) => void;
+  const saved = new Promise<boolean>(resolve => { finish = resolve; });
+  const thread = { key: "late", data: { count: 0 }, denied: undefined, pending: false, write: () => saved };
+  function form() {
+    let result!: React.JSX.Element;
+    function Capture() {
+      const content = Comments({ thread, notes: [], open: true, ask: vi.fn(), show: vi.fn(), children: null });
+      result = content.props.children.at(-1);
+      return null;
+    }
+    renderToStaticMarkup(<GroupProvider group={group}><Capture /></GroupProvider>);
+    return result.props;
+  }
+  form().children[0].props.onChange({ target: { value: "First" } });
+  form().onSubmit({ preventDefault: vi.fn() });
+  form().children[0].props.onChange({ target: { value: "Second" } });
+  finish(true);
+  await saved;
+  expect(form().children[0].props.value).toBe("Second");
+});
+
+test("a stale reply retries as a comment with the same id and all the typed text", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({ count: 1 }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const note = { id: "n", text: "@Ada I’m on my way" };
+    const reply = { ...note, replyTo: "a" };
+    expect((await threads.writeResponse("/comments", "POST", reply)).ok).toBe(true);
+    expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([reply, note]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([true, false])("after posting in the viewer, focus follows desktop=%s", async desktop => {
+  const field = { focus: vi.fn(), blur: vi.fn() };
+  const thread = { key: "focus-" + desktop, data: { count: 0, comments: [] }, denied: undefined, pending: false, write: vi.fn(async () => true) };
+  let submit: () => void;
+  function Form() {
+    const view = Comments({ thread, notes: [], full: true, open: true, ask: vi.fn(), show: vi.fn(), children: null });
+    const form = view.props.children.at(-1);
+    const input = form.props.children[0].props;
+    input.ref.current = field;
+    if (!input.value) input.onChange({ target: { value: "Hello" } });
+    submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
+    return null;
+  }
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: desktop }) });
+  try {
+    renderToStaticMarkup(<GroupProvider group={group}><Form /></GroupProvider>);
+    submit!();
+    await vi.waitFor(() => expect(desktop ? field.focus : field.blur).toHaveBeenCalledOnce());
+    expect(desktop ? field.blur : field.focus).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a refused reply is never retried as an ordinary comment after losing access", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const reply = { id: "n", text: "@Ada hello", replyTo: "a" };
+    expect((await threads.writeResponse("/comments", "POST", reply)).status).toBe(403);
+    expect(fetch).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([true, false])("pressing in the list keeps the field's focus only for buttons: %s", button => {
+  const preventDefault = vi.fn();
+  keepField({ target: { closest: () => button ? {} : null } as unknown as EventTarget, preventDefault });
+  expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });

@@ -34,3 +34,15 @@ it("never follows a supplied URL or an unknown month and ignores stale filters",
   expect(route.month).toBeUndefined();
   expect(route.profileQuery).not.toContain("gone");
 });
+
+it("keeps the group's page and type when a profile changes both", () => {
+  const months = ["2027-01", "2026-12"];
+  const query = new URLSearchParams("month=2026-12&type=gym&at=workout42");
+  const profile = new URLSearchParams(albumRoute("club", query, months, []).profileQuery);
+  expect(profile.get("type")).toBe("gym");
+  expect(profile.has("at")).toBe(false);
+  profile.set("month", "2027-01");
+  profile.set("type", "rowing");
+  profile.set("at", "workout7");
+  expect(albumRoute("club", profile, months, [], "a").back).toBe("/g/club/galeria?" + query);
+});

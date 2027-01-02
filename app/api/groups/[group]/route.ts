@@ -1,3 +1,4 @@
+import { saveKey } from "@/app/g/[group]/admin/changes";
 import { noStore, photoHeaders } from "@/lib/photo-headers";
 import { bootstrapAdmin, currentAccount } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
@@ -7,7 +8,8 @@ import { readPhoto } from "@/lib/storage";
 import { manage, type Context } from "./people/write";
 
 export function PATCH(request: Request, context: Context) {
-  return manage(request, context, renameGroup);
+  return manage(request, context, (state, group, fields, email) =>
+    renameGroup(state, group, fields, email, saveKey([email, fields.originalName, fields.name])));
 }
 
 export async function GET(request: Request, context: Context) {
@@ -19,7 +21,7 @@ export async function GET(request: Request, context: Context) {
   const target = state.groups.find(item => item.id === group);
   const bootstrap = bootstrapAdmin(group, email);
   if (!photo || !target || (!groupsOf(state, email).includes(target) && !administers(state, target, email, bootstrap)) ||
-      !typesIn(state, target).some(type => type.photo === photo)) {
+      (target.photo !== photo && !typesIn(state, target).some(type => type.photo === photo))) {
     return new Response(null, { status: 403, headers: noStore });
   }
   const bytes = await readPhoto("photos/" + photo + ".jpg");
