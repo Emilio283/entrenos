@@ -46,6 +46,5 @@
 }
 
 .list button + button { margin-top: 2px; }
-.slot button:focus-visible, .list button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .trigger svg { transition: transform var(--adjust) var(--arrive); }
 @keyframes enter { from { opacity: .45; transform: translateX(18px); } }

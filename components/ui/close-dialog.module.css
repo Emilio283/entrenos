@@ -3,13 +3,11 @@ body.pointer :is(dialog[data-kind], [popover], [aria-haspopup], .returned):focus
   outline: none;
 }
 
-body.keyboard :is(dialog[data-kind], [popover]) :focus,
-body.keyboard :is([aria-haspopup], .returned):focus {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 2px;
+body.keyboard :is(dialog[data-kind], [popover]) :focus-visible,
+body.keyboard :is([aria-haspopup], .returned):focus-visible {
   scroll-margin: 4px;
 }
 
-.keyboard :is([role="menuitem"], [data-kind="row"]):focus {
+.keyboard :is([role="menuitem"], [data-kind="row"]):focus-visible {
   border-radius: 6px;
 }
