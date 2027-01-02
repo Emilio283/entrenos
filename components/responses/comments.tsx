@@ -48,6 +48,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const height = useRef<number>(undefined);
 
   useLayoutEffect(() => {
     const node = list.current;
@@ -81,10 +82,9 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
 
   async function remove(note: Note) {
     const { id, text } = note;
-    const height = document.getElementById(id)?.offsetHeight;
     if (!await write("DELETE", { id })) throw new Error();
     finish(list.current);
-    shown.remove(note, { text: copy.removed, height, undo: async () => {
+    shown.remove(note, { text: copy.removed, height: height.current, undo: async () => {
       if (!await write("PATCH", { id, text })) throw new Error();
       setFocus(id);
     } });
@@ -115,6 +115,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
           {author.id === me.id
             ? <IconButton label={copy.remove} icon={Trash2} disabled={pending} onClick={event => {
               trigger.current = event.currentTarget;
+              height.current = event.currentTarget.parentElement?.offsetHeight;
               ask(note.id);
             }} />
             : <IconButton label={copy.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
