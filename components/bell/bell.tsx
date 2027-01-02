@@ -2,6 +2,7 @@
 
 import { EmailUndo } from "@/components/people/email-undo";
 import { closeForLink } from "@/components/ui/track-back";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
 import { ArrowLeft, Bell as BellIcon, ChevronRight, Eye } from "lucide-react";
@@ -140,6 +141,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const refreshPage = useRefresh();
   const [items, setInvitations] = useState(initial);
   const [pending, setPending] = useState<Pending>(false);
   const [navigating, startNavigation] = useTransition();
@@ -181,6 +183,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         setNewEntry(false);
         setCount(0);
         setOpen(false);
+        if (mark && response.status === 401) await refreshPage({ keepDraft: true });
         return [];
       }
       if (!response.ok) throw new Error();
@@ -203,7 +206,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         setFailed(true);
       }
     }
-  }, []);
+  }, [refreshPage]);
 
   useEffect(() => {
     if (open || busy) return;

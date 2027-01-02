@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { afterBack, closeForLink, trackBack } from "./track-back";
 
 beforeEach(() => {
-  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollX: 0, scrollY: 0, scrollTo: vi.fn() }));
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => { setTimeout(run); });
   vi.stubGlobal("history", {
     state: null,
     pushState: vi.fn(function (this: History, state) { Object.assign(this, { state }); }),
@@ -112,4 +113,25 @@ it("refreshes when Back itself closed the panel, or nothing was open", async () 
   expect(history.back).not.toHaveBeenCalled();
   await afterBack(refresh);
   expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it.each(["our own step back", "the Back button"])("keeps the page where it was scrolled to after %s", async way => {
+  const release = trackBack(() => release());
+  Object.assign(window, { scrollY: 1500 });
+  if (way === "our own step back") {
+    release();
+    await Promise.resolve();
+  }
+  pop(null);
+  Object.assign(window, { scrollY: 500 });
+  await new Promise(done => setTimeout(done, 5));
+  expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 1500, behavior: "instant" });
+});
+
+it("leaves the scroll to the browser when a link closes the menu", async () => {
+  closeForLink(trackBack(vi.fn()));
+  await Promise.resolve();
+  pop(null);
+  await new Promise(done => setTimeout(done, 5));
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });

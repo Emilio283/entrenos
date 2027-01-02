@@ -1,5 +1,7 @@
 "use client";
 
+import "@/lib/client/drafts";
+
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import type { Language, Theme } from "@/lib/domain/types";
 import { text } from "@/lib/text";

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
@@ -23,11 +23,12 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ page = false, posts, post, initial, onDraft, onBack, onSaved, onDeleted }: {
   posts: Post[];
   post?: Post;
   page?: boolean;
   initial?: Draft;
+  onDraft?: (draft: Draft) => void;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
@@ -35,14 +36,19 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
+  const input = useRef<HTMLInputElement>(null);
   const failure = useFailure();
   const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
-  const [draft, update] = useState<Draft>(() => initial ?? {
+  const [draft, setDraft] = useState<Draft>(() => initial ?? {
     note: post!.notes.find(n => n.by === me.id)?.text,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
+  function update(next: Draft) {
+    setDraft(next);
+    if (!post) onDraft?.(next);
+  }
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
   const [shares, setShares] = useState<Record<string, boolean>>({});
@@ -91,7 +97,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         refresh();
       } else {
         if (err instanceof RequestError && err.code === "type_removed")
-          update(current => ({ ...current, type: post?.type ?? "otro" }));
+          update({ ...draft, type: post?.type ?? "otro" });
         setError(failure(err, image));
       }
     } finally {
@@ -136,7 +142,8 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   if (retry) return retry;
 
   const editing = post && !erase && !match;
-  return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  const photoForm = !post && !match && !!draft.photo;
+  return <fieldset data-draft={me.id} className={s.editor} data-photo-form={photoForm || undefined} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
@@ -144,6 +151,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         <PostingError error={error} />
         <Button disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
       </> : <b>{name}</b>}
+      {photoForm && <IconButton label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
     {post && !post.mine ? <>
       <div className={s.preview}><Photo photo={original}/></div>
@@ -178,7 +186,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         if (matches.length === 1 && !(attach && draft.photo)) void submit(next);
       }}>{c.different}</Button>
     </> : <>
-      <Picker draft={draft} update={update} original={post?.type}
+      <Picker input={input} draft={draft} update={update} original={post?.type}
         removing={removing?.by} cancel={() => ask(undefined)}
         toggle={togglePerson}
         photo={removePhoto ? undefined : original}
