@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
@@ -55,7 +55,7 @@ type Props = { busy: boolean; saving: (value: boolean) => void; close: () => voi
 
 function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   const { t } = useText();
-  const router = useRouter();
+  const refresh = useRefresh();
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -120,7 +120,7 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
       const params = new URLSearchParams({group:id, person:me.id});
       const result = await fetch("/api/people/photos?" + params, { method: remove ? "DELETE" : "PUT", body });
       if (!result.ok) throw new Error();
-      router.refresh();
+      refresh();
       close();
     } catch {
       report(t.saveFailed);
