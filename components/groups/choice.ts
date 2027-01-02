@@ -28,6 +28,6 @@ export function unlinkedGroup(state: State, group: Group, owner: Person | undefi
   return {
     id: group.id, name: group.name, count: workouts.filter(item => item.date.startsWith(year)).length,
     people: owner?.name || owner?.joined ? [] : membersOf(state, group.id).filter(member => free.has(member.id))
-      .map(member => ({ id: member.id, name: member.name, count: countFor(workouts, member.id) })),
+      .map(member => ({ id: member.id, name: member.name, photo: member.photo, count: countFor(workouts, member.id) })),
   };
 }
