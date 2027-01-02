@@ -116,7 +116,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const copy = t.share;
   return (
     <section className={styles.groups} aria-busy={busy} data-hold={busy} aria-label={copy.also}>
-      <List names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
+      <List page={!stage} names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
         const locked = shared && (active.length === 1 || !keepsAccess(required, new Set(active.filter(group => group !== id))));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
         const Icon = shared ? Minus : Plus;

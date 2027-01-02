@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "../language";
+import styles from "./list.module.css";
 import { List, matches, Search } from "./list";
 import { Empty, Feedback, Gone, Loading, Retry } from "./feedback";
 
@@ -28,6 +29,7 @@ it.each([20, 30, 37, 60])("previews four of %i people and gives search its own r
   const all = people(count, true);
   expect(all.match(/<b>/g)).toHaveLength(count);
   expect(all).toContain('type="search"');
+  expect(all).toContain(styles.scroll);
   expect(all).toContain("Ver selección · 2");
   expect(people(count, true, 0)).toMatch(/<button[^>]*disabled[^>]*>Ver selección · 0/);
 });
@@ -110,4 +112,12 @@ it("brings phone search to the top for results without moving desktop search", (
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("keeps expanded page results searchable without a scroll box", () => {
+  const names = Array.from({ length: 30 }, (_, i) => "Group " + i);
+  const html = render(<List page expanded names={names}>{names.map(name => <b key={name}>{name}</b>)}</List>);
+  expect(html).toContain('type="search"');
+  expect(html.match(/<b>/g)).toHaveLength(names.length);
+  expect(html).not.toContain(styles.scroll);
 });

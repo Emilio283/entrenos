@@ -57,9 +57,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   const sortable = rows.map(item => !("closing" in item.dataset));
   const place = (index: number) => position(sortable, from, index);
   rows.forEach(item => item.getAnimations?.().forEach(animation => animation.cancel()));
-  const scrollable = list.scrollHeight > list.clientHeight;
   const top = list.getBoundingClientRect().top;
-  const startScroll = list.scrollTop;
   const slots = rows.map(item => ({ y: item.offsetTop, h: item.offsetHeight }));
   const min = slots[0].y - slots[from].y;
   const max = displacement(slots, from, slots.length - 1, from);
@@ -84,8 +82,7 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   }
 
   function offset() {
-    const scrolled = scrollable ? list.scrollTop - startScroll : 0;
-    return y - pointer!.clientY + top - list.getBoundingClientRect().top + scrolled;
+    return y - pointer!.clientY + top - list.getBoundingClientRect().top;
   }
 
   function follow() {
@@ -94,16 +91,12 @@ export function lift(grip: HTMLButtonElement, announce: (index: number) => void,
   }
 
   function scroll() {
-    const height = window.visualViewport?.height ?? innerHeight;
-    const bounds = scrollable && list.getBoundingClientRect();
-    const start = bounds ? Math.max(0, bounds.top) : 0;
-    const bottom = bounds ? Math.min(height, bounds.bottom) : height;
-    const speed = edgeSpeed(y - start, bottom - start);
+    const speed = edgeSpeed(y, window.visualViewport?.height ?? innerHeight);
     if (speed) {
       const dy = offset();
       const step = speed > 0 ? Math.min(speed, max - dy) : Math.max(speed, min - dy);
       if (step * speed > 0) {
-        (scrollable ? list : window).scrollBy(0, step);
+        window.scrollBy(0, step);
         follow();
       }
     }

@@ -27,7 +27,7 @@ export function focusParticipant(previous: { current?: string }, removing: strin
   previous.current = removing;
 }
 
-export function Picker({ input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ page, input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   input: RefObject<HTMLInputElement | null>;
   saving: boolean;
   draft: Draft;
@@ -40,6 +40,7 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
   photo?: PostPhoto;
   onRemove?: () => void;
   locked: boolean;
+  page?: boolean;
   original?: WorkoutType;
 }) {
   const { options, nameOf, pictureOf } = useTypes();
@@ -107,7 +108,7 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
     <div onPointerDown={event => {
       if (document.activeElement instanceof HTMLTextAreaElement && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     }}>
-      <List names={types.map(type => nameOf(type))} preview={8} className={s.types}>{types.map(type =>
+      <List page={page} names={types.map(type => nameOf(type))} preview={8} className={s.types}>{types.map(type =>
         <button data-press="" aria-busy={saving && type === draft.type} key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
           <Image unoptimized src={pictureOf(type)} alt="" width={selectedPhoto ? 34 : 32} height={selectedPhoto ? 34 : 32}/>

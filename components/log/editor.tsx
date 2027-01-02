@@ -225,7 +225,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         if (matches.length === 1 && (asked || !(attach && draft.photo))) void submit(next);
       }}>{c.different}</Button>
     </> : <>
-      <Picker input={input} saving={!post && !!saving} draft={draft} update={update} original={post?.type}
+      <Picker page={page} input={input} saving={!post && !!saving} draft={draft} update={update} original={post?.type}
         removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
         photo={removePhoto ? undefined : original}
         onRemove={original && !removePhoto ? () => {

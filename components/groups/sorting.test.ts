@@ -113,14 +113,14 @@ test("moving focus away cancels a keyboard lift", () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("edge frames stop at the last movable slot even with the pointer beyond the window", () => {
+test("dragging scrolls the page and stops at the last movable slot even with the pointer beyond the window", () => {
   const f = dragFixture(false);
   let top = 0;
   let tick = () => {};
   vi.stubGlobal("requestAnimationFrame", (next: () => void) => { tick = next; return 42; });
   vi.stubGlobal("innerHeight", 800);
   Object.assign(f.root, { scrollBy: (_: number, dy: number) => { top -= dy; } });
-  f.list.getBoundingClientRect = () => ({ top });
+  Object.assign(f.list, { clientHeight: 300, scrollHeight: 640, getBoundingClientRect: () => ({ top }) });
   try {
     f.start({ clientY: 790, pointerId: 2 } as PointerEvent);
     for (let i = 0; i < 20; i++) tick();
@@ -132,26 +132,6 @@ test("edge frames stop at the last movable slot even with the pointer beyond the
     f.pointer("pointermove", -100);
     expect(f.children[0].style.transform).toBe("translateY(0px)");
     f.pointer("pointercancel");
-  } finally { vi.unstubAllGlobals(); }
-});
-
-test("long type lists scroll inside their own edges and keep the lifted type under the pointer", () => {
-  const f = dragFixture(false);
-  let tick = () => {};
-  vi.stubGlobal("requestAnimationFrame", (next: () => void) => { tick = next; return 42; });
-  vi.stubGlobal("innerHeight", 800);
-  const list = Object.assign(f.list, {
-    getBoundingClientRect: () => ({ top: 200, bottom: 500 }),
-    scrollTop: 10, clientHeight: 300, scrollHeight: 640,
-    scrollBy: (_: number, dy: number) => { list.scrollTop += dy; },
-  });
-  try {
-    f.start({ clientY: 490, pointerId: 2 } as PointerEvent);
-    for (let i = 0; i < 20; i++) tick();
-    expect(list.scrollTop).toBe(126);
-    expect(f.children[0].style.transform).toBe("translateY(116px)");
-    f.pointer("pointerup", 490);
-    expect(f.finish).toHaveBeenCalledExactlyOnceWith(2, expect.any(Map));
   } finally { vi.unstubAllGlobals(); }
 });
 
