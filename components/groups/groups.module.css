@@ -104,8 +104,8 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .faces { display: flex; }
 .pencil, .sources { justify-content: center; min-height: 44px; }
 .create { gap: 6px; }
-dialog[data-kind="panel"]:has(> .menu) { padding: 6px 6px max(6px, env(safe-area-inset-bottom)); }
-dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
+dialog[data-kind="panel"]:has(> div > .menu) { padding: 6px 6px max(6px, env(safe-area-inset-bottom)); }
+dialog[data-kind="panel"]:has(> div > .menu) > div:first-child { display: none; }
 
 .page .row { gap: 8px; margin-bottom: 20px; }
 .page .row h1 { font-size: 24px; }
@@ -189,10 +189,10 @@ dialog[data-kind]:has(> :is(.menu, .personMenu, .stack)) {
 dialog[data-kind]:has(> :is(.menu, .personMenu, .stack))::backdrop {
   background: color-mix(in srgb, var(--on-gold) 40%, transparent);
 }
-dialog[data-kind="menu"]:has(> .personMenu) { padding: 12px 18px max(12px, env(safe-area-inset-bottom)); }
-dialog[data-kind="bottom"]:has(> .stack) { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
-dialog[data-kind="bottom"]:has(> .stack) > div:first-child { position: static; justify-content: flex-end; }
-dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { display: none; }
+dialog[data-kind="menu"]:has(> div > .personMenu) { padding: 12px 18px max(12px, env(safe-area-inset-bottom)); }
+dialog[data-kind="bottom"]:has(> div > .stack) { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
+dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child { position: static; justify-content: flex-end; }
+dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before { display: none; }
 .stack { display: flex; flex-direction: column; }
 .wizard { max-width: 520px; margin: clamp(10px, 6vh, 64px) auto; padding-inline: 16px; }
 .wizard header { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
@@ -267,14 +267,14 @@ dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { displ
   background: var(--primary-text);
 }
 
-dialog[data-kind="bottom"]:has(> .typeForm) {
+dialog[data-kind="bottom"]:has(> div > .typeForm) {
   max-width: 390px;
   padding: 16px 20px max(24px, env(safe-area-inset-bottom));
 }
-dialog[data-kind="bottom"]:has(> .typeForm) > div:first-child { flex-direction: row-reverse; }
+dialog[data-kind="bottom"]:has(> div > .typeForm) > div:first-child { flex-direction: row-reverse; }
 button.cover {
   position: relative;
-  width: min(180px, 26dvh);
+  width: clamp(72px, var(--visible-height, 100dvh) - 250px, min(180px, 26dvh));
   aspect-ratio: 1;
   border-radius: 18px;
   background: var(--wash);
@@ -325,9 +325,9 @@ button.cover {
   .page { margin-inline: auto; padding: max(24px, env(safe-area-inset-top)) 32px max(100px, env(safe-area-inset-bottom)); }
   .mobile { display: none; }
   .personMenu [role=menuitem] { min-height: 48px; font-size: 15px; }
-  dialog[data-kind="bottom"]:has(> .stack) { inset: 0; margin: auto; width: 420px; border-radius: 20px; }
-  dialog[data-kind="bottom"]:has(> .typeForm) { max-width: 390px; border-radius: 22px; }
-  dialog[data-kind="panel"]:has(> .menu), dialog[data-kind="menu"]:has(> .personMenu) {
+  dialog[data-kind="bottom"]:has(> div > .stack) { inset: 0; margin: auto; width: 420px; border-radius: 20px; }
+  dialog[data-kind="bottom"]:has(> div > .typeForm) { max-width: 390px; border-radius: 22px; }
+  dialog[data-kind="panel"]:has(> div > .menu), dialog[data-kind="menu"]:has(> div > .personMenu) {
     position: fixed;
     inset: var(--top) auto auto var(--left);
     margin: 0;
@@ -337,16 +337,27 @@ button.cover {
     box-shadow: 0 8px 40px color-mix(in srgb, var(--on-gold) 13%, transparent);
     animation: none;
   }
-  dialog[data-kind="panel"]:has(> .menu) {
+  dialog[data-kind="panel"]:has(> div > .menu) {
     left: clamp(8px, var(--group-left, var(--left)), calc(100vw - 430px));
     max-height: min(85dvh, calc(100dvh - var(--top) - 14px));
     overflow-y: auto;
   }
-  dialog[data-kind="menu"]:has(> .personMenu) {
+  dialog[data-kind="menu"]:has(> div > .personMenu) {
     width: 258px;
     padding: 4px 14px;
     border-radius: 14px;
     box-shadow: 0 8px 36px color-mix(in srgb, var(--on-gold) 13%, transparent);
   }
-  dialog[data-kind="panel"]:has(> .menu)::backdrop, dialog[data-kind="menu"]:has(> .personMenu)::backdrop { background: transparent; }
+  dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
+}
+
+.page[data-keyboard] {
+  position: fixed;
+  inset: var(--visible-top) 0 auto;
+  width: 100%;
+  min-height: 0;
+  height: var(--visible-height);
+  overflow: auto;
+  padding-bottom: 12px;
+  scroll-padding-bottom: 130px;
 }

@@ -96,8 +96,8 @@
 }
 .cover { width: 100%; height: auto; max-height: 520px; object-fit: cover; border-radius: 14px; }
 .pic { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
-dialog[data-kind="full"]:has(> .page) > :first-child:not(.page) { display: none; }
-dialog[data-kind="menu"]:has(> .menu) {
+dialog[data-kind="full"]:has(> div > .page) > :first-child:not(.page) { display: none; }
+dialog[data-kind="menu"]:has(> div > .menu) {
   max-width: none;
   border-radius: 22px 22px 0 0;
   padding: 10px 10px calc(14px + env(safe-area-inset-bottom));
@@ -170,7 +170,7 @@ dialog[data-kind="menu"]:has(> .menu) {
   .mosaic::before, .mosaic::after { grid-column: 1 / 3; grid-row: 1; }
   .mosaic img:first-child { grid-row: auto; grid-column: span 2; }
   .identity { display: none; }
-  dialog[data-kind="menu"]:has(> .menu) {
+  dialog[data-kind="menu"]:has(> div > .menu) {
     inset: var(--top) auto auto var(--left);
     width: 320px;
     margin: 0;
@@ -179,7 +179,7 @@ dialog[data-kind="menu"]:has(> .menu) {
     border-radius: 15px;
     box-shadow: 0 10px 36px #0002;
   }
-  dialog[data-kind="menu"]:has(> .menu)::backdrop { background: transparent; }
+  dialog[data-kind="menu"]:has(> div > .menu)::backdrop { background: transparent; }
   .menu :is(a,button) { min-height: 50px; }
 }
 .profile, .profile :is(a,button), .recovery {
