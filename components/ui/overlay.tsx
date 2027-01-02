@@ -91,6 +91,8 @@ export function Overlay({ active = true, onExited, kind, title, heading, onClose
       onClickCapture={active ? undefined : block}
       onCancel={event => {
         event.stopPropagation();
+        // Closing a file window without a choice sends its own cancel up to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         close();
       }}
