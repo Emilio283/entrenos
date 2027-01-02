@@ -187,6 +187,8 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
       const response = await fetch("/api/groups", { method: "POST", body });
       const result = await response.json();
       const code: string | undefined = result.error;
+      // Saved the first time, but a new account has to confirm its name before it can go on.
+      if (repeated && response.status === 401) return location.replace("/?groups=1");
       const id: string | undefined = repeated && code === "duplicateName" ? await findGroup(title) : result.id;
       unanswered.current = "";
       if (!id) {
