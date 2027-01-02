@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { refreshIfReachable } from "./use-refresh";
 
 vi.mock("next/navigation", () => ({ useRouter: vi.fn() }));
-const querySelector = vi.fn();
+const querySelectorAll = vi.fn();
 beforeEach(() => {
-  querySelector.mockReturnValue(null);
-  vi.stubGlobal("document", { querySelector });
+  querySelectorAll.mockReturnValue([]);
+  vi.stubGlobal("document", { querySelectorAll });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -41,16 +41,16 @@ it("leaves unsaved work alone when it refreshes by itself, also work begun while
   const refresh = vi.fn();
   const pending = refreshIfReachable(refresh, { keepDraft: true });
   await Promise.resolve();
-  querySelector.mockReturnValue({});
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [{}] }]);
   await vi.runAllTimersAsync();
   await pending;
-  expect(querySelector).toHaveBeenCalledWith("[data-draft]");
+  expect(querySelectorAll).toHaveBeenCalledWith("[data-draft]");
   expect(refresh).not.toHaveBeenCalled();
 });
 
 it("shows the result of an action while another workout waits unsaved", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
-  querySelector.mockReturnValue({});
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [{}] }]);
   const refresh = vi.fn();
   await refreshIfReachable(refresh);
   expect(refresh).toHaveBeenCalledOnce();
@@ -66,12 +66,20 @@ it("waits for the user to finish with their text before removing a refused post"
     disconnect = disconnect;
   });
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
-  querySelector.mockReturnValue({});
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [{}] }]);
   await refreshIfReachable(refresh, { afterDraft: true });
   check();
   expect(refresh).not.toHaveBeenCalled();
-  querySelector.mockReturnValue(null);
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [] }]);
   check();
   expect(disconnect).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});
+
+it("ignores a draft in a hidden Activity", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [] }]);
+  const refresh = vi.fn();
+  await refreshIfReachable(refresh, { keepDraft: true });
+  expect(refresh).toHaveBeenCalledOnce();
 });

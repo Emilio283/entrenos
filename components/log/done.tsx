@@ -9,6 +9,7 @@ import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
 import { useGroup } from "@/components/group/context";
+import { closeForLink } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
 import { Faces } from "@/components/ui/faces";
@@ -17,6 +18,18 @@ import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
 import s from "./log.module.css";
+
+export function editMoved(group: string, post: string, panel: boolean, close: () => void,
+  router: Pick<ReturnType<typeof useRouter>, "push" | "replace">) {
+  const path = "/g/"+encodeURIComponent(group)+"?edit="+encodeURIComponent(post);
+  if (panel) {
+    closeForLink(close);
+    router.replace(path);
+  } else {
+    close();
+    router.push(path);
+  }
+}
 
 export function Done({ post, file, posts, onEdit, onClose }: {
   post: Post;
@@ -38,8 +51,8 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = source?.count ?? countFor([...others, post], me.id);
-  function edit() {
-    if (moved) router.push("/g/"+encodeURIComponent(source.id)+"?edit="+encodeURIComponent(post.id));
+  function edit(event: React.MouseEvent<HTMLElement>) {
+    if (moved) editMoved(source.id, post.id, !!event.currentTarget.closest("dialog"), onClose, router);
     else onEdit();
   }
   const editable = post.mine || photo?.by === me.id;
