@@ -26,6 +26,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   const [invalid, setInvalid] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const requestId = useRef<string>(undefined);
   const custom = !type || !isBuiltIn(type.id);
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.url); }, [image]);
 
@@ -50,7 +51,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+      if (!type) requestId.current ??= crypto.randomUUID();
+      run({ action: "save", id: type?.id, requestId: requestId.current, originalName: type?.name, originalPhoto: type?.photo,
         name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
