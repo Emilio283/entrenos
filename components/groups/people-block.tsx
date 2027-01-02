@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { ArrowLeft, ArrowRight, Mail, Plus } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useText } from "../language";
@@ -17,7 +17,7 @@ export function PeopleHeading({ id, count, admin, member = true }: { id: string;
   const { t: { groups: t }, locale } = useText();
   return <div className={styles.heading}>
     <h2>{t.people} · {count.toLocaleString(locale)}</h2>
-    {admin && <Link data-press="" href={groupPath(id, member, "add")}><Plus aria-hidden />{t.add}</Link>}
+    {admin && <ReturnLink data-press="" href={groupPath(id, member, "add")}><Plus aria-hidden />{t.add}</ReturnLink>}
   </div>;
 }
 

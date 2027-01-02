@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { List } from "@/components/ui/list";
 import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { closeForLink } from "@/components/ui/track-back";
@@ -41,7 +42,7 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
       e.currentTarget.focus();
       show(true);
     }}>{label}<ChevronDown aria-hidden /></Button> : <span>{label}</span>}
-    {mine && <Link data-press="" href={"/g/" + encodeURIComponent(id) + "/ajustes"}>{t.person.settings}</Link>}
+    {mine && <ReturnLink data-press="" href={"/g/" + encodeURIComponent(id) + "/ajustes"}>{t.person.settings}</ReturnLink>}
     {open && <GroupMenu title={title} person={person} groups={groups} close={() => show(false)} />}
   </header>;
 }
