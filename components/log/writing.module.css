@@ -13,3 +13,7 @@
   outline-offset: -2px;
 }
 .row small { font-size: 13px; }
+[data-keyboard] .row > textarea.field {
+  max-height: max(66px, var(--visible-height) - 232px);
+  overflow: auto;
+}
