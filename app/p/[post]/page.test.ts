@@ -17,6 +17,7 @@ it("keeps undo available only for tagged participants who can leave", () => {
   expect(canLeave({ ...post, mine: true }, "me")).toBe(false);
 });
 
+vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 vi.mock("@/lib/access", () => ({ currentAccount: vi.fn() }));
 vi.mock("@/lib/preferences", () => ({ preferences: vi.fn() }));
 
@@ -51,8 +52,10 @@ it("renders identical group navigation for deleted, invented and inaccessible wo
   }
 });
 
-it("keeps the original answer for someone with no current groups", async () => {
+it("offers an account switch without revealing whether the workout exists", async () => {
   const html = await unavailable("private", "es", false);
   expect(html).toContain("No estás en este grupo");
-  expect(html).not.toContain("href=");
+  expect(html).toContain('href="/api/auth/google?returnTo=%2Fp%2Fprivate">Cambiar cuenta</a>');
+  expect(html).not.toMatch(/Author|Other|gym/);
+  expect(await unavailable("missing", "es", false)).toBe(html.replace("%2Fprivate", "%2Fmissing"));
 });

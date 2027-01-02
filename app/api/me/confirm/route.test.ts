@@ -92,7 +92,14 @@ test.each([false, true])("a stored confirmation survives a conflict (photo %s)",
   expect(result.status).toBe(303);
   expect(deletePhoto).toHaveBeenCalledTimes(upload ? 1 : 0);
   if (upload) expect(deletePhoto).toHaveBeenCalledWith("photos/old.jpg");
-  expect((await submit({})).status).toBe(403);
+  const again = { ...state };
+  expect((await submit({ name: "Otra" })).headers.get("location")).toBe(origin + "/");
+  expect(state).toEqual(again);
+});
+
+test("the bell of somebody new starts at zero", async () => {
+  await submit({});
+  expect(state.people[0].bellReadAt).toEqual(expect.any(String));
 });
 
 test("a failed answer never deletes the saved confirmation photo", async () => {
@@ -105,13 +112,14 @@ test("a failed answer never deletes the saved confirmation photo", async () => {
   expect(deletePhoto).not.toHaveBeenCalled();
 });
 
-test("a concurrent different photo is not our confirmation", async () => {
+test("a concurrent different photo stays and ours is removed", async () => {
   vi.mocked(updateState).mockImplementationOnce(async change => {
     change(state);
     Object.assign(state.people[0], { name: "Ana", joined: true, photo: "/api/people/photos/other" });
     return state = change(state);
   });
-  expect((await submit({ photo: await crop() })).status).toBe(403);
+  expect((await submit({ photo: await crop() })).status).toBe(303);
+  expect(state.people[0].photo).toBe("/api/people/photos/other");
   expect(deletePhoto).toHaveBeenCalledOnce();
 });
 
@@ -127,6 +135,5 @@ test.each([true, false])("a linked retry requires the invitation to have been ac
     return state = change(state);
   });
   const result = await submit({});
-  expect(result.status).toBe(accepted ? 303 : 403);
-  if (accepted) expect(result.headers.get("location")).toBe(origin + "/g/g?welcome=1");
+  expect(result.headers.get("location")).toBe(origin + (accepted ? "/g/g?welcome=1" : "/?invite=link"));
 });
