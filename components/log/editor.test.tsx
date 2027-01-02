@@ -8,12 +8,17 @@ import { standardTypes } from "@/lib/domain/group-types";
 import type { State } from "@/lib/domain/types";
 import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
+import { Confirmation, type ConfirmationProps } from "@/components/ui/confirmation";
 import { Editor } from "./editor";
 import { Picker } from "./picker";
 
 const hooks = vi.hoisted(() => ({ index: 0, values: [] as unknown[] }));
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
+  useRef(initial: unknown) {
+    const i = hooks.index++;
+    return hooks.values[i] ??= { current: initial };
+  },
   useState(initial: unknown) {
     const i = hooks.index++;
     if (!(i in hooks.values)) hooks.values[i] = typeof initial === "function" ? initial() : initial;
@@ -52,12 +57,14 @@ const onDraft = vi.fn<(value: Draft) => void>();
 const onSaved = vi.fn();
 
 type Action = {
+  ref?: React.RefObject<HTMLButtonElement | null>;
   children?: ReactNode; label?: string; "aria-label"?: string; "aria-pressed"?: boolean;
   type?: string; onChange?: (event: { target: { files: File[]; value: string } }) => Promise<void>;
   disabled?: boolean; onClick?: () => void | Promise<void>;
 };
 
 function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = initial ? [] : [post], editing = post) {
+  let question!: ConfirmationProps;
   let picker!: Parameters<typeof Picker>[0];
   let select!: (file: File) => Promise<void>;
   hooks.index = 0;
@@ -72,6 +79,7 @@ function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = i
           await change!({ target: { files: [file], value: "" } });
         };
       }
+      if (child.type === Confirmation) question = child.props as ConfirmationProps;
       if (child.type === Picker) {
         picker = child.props as typeof picker;
         return collect(Picker(picker));
@@ -88,12 +96,36 @@ function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = i
     return editor;
   }
   const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Form /></LanguageProvider>);
-  return { html, picker, select, button: (name: string) => buttons.get(name)! };
+  return { html, picker, select, question, button: (name: string) => buttons.get(name)! };
 }
 
 beforeEach(() => {
   hooks.values = [];
   vi.clearAllMocks();
+});
+
+test("the private photo question opens with Cancel enabled and returns focus to Save", async () => {
+  const own = { ...post, photos: [{ ...post.photos[0], by: "Me" }], notes: [{ by: "Me", text: "Private" }] };
+  const form = () => render("en", undefined, [own], own);
+  form().picker.onRemove!();
+  const save = form().button("Save");
+  save.onClick!();
+  const { question, html } = form();
+  expect(html).not.toMatch(/<fieldset[^>]*disabled/);
+  expect(question.busyLabel).toBeUndefined();
+  expect(html).toMatch(/<button[^>]*data-kind="quiet"[^>]*>Cancel<\/button>/);
+  expect(question.returnFocus).toBeDefined();
+  expect(question.returnFocus).toBe(save.ref);
+  question.onCancel();
+  expect(form().button("Save").ref).toBe(question.returnFocus);
+  expect(editWorkout).not.toHaveBeenCalled();
+
+  form().picker.onRemove!();
+  form().button("Save").onClick!();
+  const { onConfirm } = form().question;
+  vi.mocked(editWorkout).mockResolvedValueOnce({ ...own, notes: [], photos: [] });
+  await Promise.all([onConfirm(), onConfirm()]);
+  expect(editWorkout).toHaveBeenCalledOnce();
 });
 
 test("only changes to existing workouts need the leave question", () => {

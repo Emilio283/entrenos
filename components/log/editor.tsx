@@ -65,7 +65,8 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const [confirmedPhotos, setConfirmedPhotos] = useState<PostPhoto[]>([]);
   const [removePhoto, setRemovePhoto] = useState(false);
   const form = useRef<HTMLFieldSetElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
   useLayoutEffect(() => {
     const node = form.current;
@@ -178,6 +179,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
 
   function submit(next: Draft, target?: Post) {
     if (retryEdit) return run(retryEdit, false, next);
+    const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
+    if (post && removal === "photo" && privateNote(post, me.id, next)) {
+      if (!lock.current) setErase("private");
+      return;
+    }
     const request = target && !next.attempt ? { ...next, attempt: { target: target.id, date: target.date } } : next;
     return run(async () => {
       if (!attempt && target && target.date !== currentDay(today, timeZone)) {
@@ -189,11 +195,6 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         onDraft?.({ ...request, attempt: request.attempt ?? {} });
         const saved = await submitDraft(id, me.id, request);
         return finish(saved, attempt ? null : next.photo);
-      }
-      const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
-      if (removal === "photo" && privateNote(post, me.id, next)) {
-        setErase("private");
-        return;
       }
       const saved = await editWorkout(id, post.id, !post.mine ? { note: next.note ?? "" } : {
         ...changes(post, me.id, next, removal),
@@ -235,7 +236,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
 
   const submitButton = <div className={s.save}>
     <PostingError reserve error={message}/>
-    <Button disabled={!!removing} busyLabel={saving} onClick={primary}>
+    <Button ref={saveButton} disabled={!!removing} busyLabel={saving} onClick={primary}>
       {saved ? c.viewSaved : chooseAgain ? c.choose : retry ? t.retry : action}
     </Button>
   </div>;
@@ -244,7 +245,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     <div className={s.bar}>
       <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={back}/>
       <b>{name}</b>
-      {post?.mine && <IconButton disabled={locked} ref={trigger} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
+      {post?.mine && <IconButton disabled={locked} ref={deleteButton} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
       {photoForm && <IconButton disabled={locked} label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
     <input type="file" ref={input} hidden accept="image/*" disabled={locked && !chooseAgain} onChange={event => {
@@ -261,7 +262,8 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     <div className={s.fields} inert={locked && !erase && !(chooseAgain && !match)}>
       {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
         cancelLabel={c.cancel} confirmLabel={erase === "private" ? retry ? t.retry : c.removeBoth : t.delete}
-        returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : message}
+        returnFocus={erase === "private" ? saveButton : deleteButton} onCancel={back} busyLabel={saving}
+        error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : message}
         onConfirm={() => erase === "private" ? submit(draft) : run(async () => {
           await removeWorkout(id, post.id, me.id);
           onDeleted();
