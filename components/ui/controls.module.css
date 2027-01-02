@@ -10,7 +10,7 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
   border: none;
-  border-radius: 12px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -18,63 +18,127 @@
 }
 
 .button {
-  padding: 12px 20px;
+  padding: 8px 16px;
   font-weight: 600;
   color: var(--primary-text);
-  background: var(--wash);
+  background: var(--paper);
 }
 
-.button:where([data-kind="primary"]) {
-  font-weight: 700;
-  border-radius: 6px;
+.button:where([data-kind="primary"], [data-kind="danger"]) {
+  min-height: 48px;
+  padding: 12px 20px;
   color: var(--on-gold);
   background: var(--gold);
+  --hover-wash: color-mix(in srgb, var(--gold) 90%, var(--wash));
 }
 
+.button:where([data-kind="danger"]) {
+  color: var(--on-destructive);
+  background: var(--destructive);
+  --hover-wash: var(--destructive);
+}
+
+.button:where([data-kind="choice"]) {
+  display: inline-grid;
+  padding: 0 8px;
+  font-weight: 400;
+  white-space: nowrap;
+  background: transparent;
+}
+
+.button[data-label]::before {
+  content: attr(data-label);
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.button[data-label]::before, .button[data-label] > span { grid-area: 1 / 1; }
+
+.button[data-kind="choice"][aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--primary-text);
+  --hover-wash: var(--primary-text);
+}
+
+.button:has(.progress) { position: relative; }
+.reserve { display: contents; visibility: hidden; }
+.progress {
+  position: absolute;
+  inset-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  margin-left: auto;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--mark);
+  transition: background-color var(--adjust) var(--arrive);
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto auto 2px;
+  width: 20px;
+  height: 20px;
+  background: var(--paper);
+  border-radius: 50%;
+  transition: transform var(--adjust) var(--arrive);
+}
+
+[aria-checked="true"] > .track { background: var(--primary-text); }
+[aria-checked="true"] > .track::before { transform: translateX(16px); }
+
 .icon {
+  width: 44px;
+  height: 44px;
   flex: none;
   color: var(--secondary-text);
 }
 
 .icon > svg { translate: 0 2px; }
 
-@media (max-width: 850px) {
-  main > :first-child > .icon:first-child:has(> :global(.lucide-arrow-left), > :global(.lucide-x)) {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--wash);
-  }
-}
-
-.item {
+.button:where([data-kind="row"]), .item {
   width: 100%;
   justify-content: flex-start;
-  padding: 12px;
+  padding: 8px 12px;
   gap: 12px;
   text-align: start;
   overflow-wrap: anywhere;
-  border-radius: 10px;
+  font-weight: 400;
+  border-radius: 0;
+  background: transparent;
 }
 
-.item svg {
-  flex: none;
-  color: var(--item-icon, var(--secondary-text));
+.button:where([data-kind="row"]) { border-bottom: 1px solid var(--divider); }
+
+.item {
+  position: relative;
+  width: auto;
+  min-height: 48px;
+  margin-inline: -10px;
+  padding: 8px 10px;
 }
 
-.item:has(:global(.lucide-trash-2), :global(.lucide-trash), :global(.lucide-user-minus)) {
-  color: var(--danger);
-  --item-icon: currentColor;
+.item + .item::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px auto;
+  border-top: 1px solid var(--divider);
 }
+.item svg { flex: none; }
+.item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 
 :is(.button, .icon, .item, .undo):focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: 2px;
-}
-
-:is(.button, .icon, .item, .undo):disabled {
-  cursor: default;
-  opacity: .35;
 }
 
 .button:disabled { opacity: 1; }
@@ -82,11 +146,6 @@
 .button[data-kind]:disabled { color: var(--secondary-text); }
 
 .button[data-kind="primary"]:disabled { background: var(--wash); }
-
-@media (hover: hover) {
-  .icon:enabled:hover { opacity: .76; }
-  .item:enabled:hover { background: var(--wash); }
-}
 
 .item:enabled:focus-visible {
   background: var(--wash);
@@ -176,8 +235,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.button, .icon, .undo):enabled:active { transform: scale(.97); }
-  .number[data-flip] { animation: flip .55s ease-out; }
+  .number[data-flip] { animation: flip var(--hinge) var(--arrive); }
 }
 
 @keyframes flip {
@@ -209,18 +267,65 @@ dialog:not([data-kind]) > .queue {
   gap: 12px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--primary-text);
+  animation: notify var(--adjust) var(--arrive);
   color: var(--paper);
   font: 16px/1.4 "Helvetica Neue", Arial, sans-serif;
   overflow-wrap: anywhere;
 }
 
+@keyframes notify {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
 .undo {
+  --hover-wash: color-mix(in srgb, var(--primary-text) 85%, var(--paper));
   padding: 8px;
   border: 1px solid currentColor;
   border-radius: 6px;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .toast .undo:focus-visible { outline-color: currentColor; }
+
+.menu {
+  position: fixed;
+  inset: var(--top, 8px) auto auto var(--left, 8px);
+  margin: 0;
+  border: none;
+  padding: 0;
+  width: min(270px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: 0 8px 36px #0002;
+  z-index: 999;
+  text-align: start;
+  transform-origin: var(--origin, top right);
+  transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
+    overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
+}
+
+.menu[inert] {
+  display: none;
+  transform: scale(.62, .28);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@starting-style {
+  .menu:not([inert]) { transform: scale(.62, .28); opacity: 0; }
+}
+
+.actions {
+  display: grid;
+  padding: 4px 14px;
+  border: 1px solid var(--divider);
+  border-radius: inherit;
+  background: var(--paper);
+  color: var(--primary-text);
+  font: 400 15px/1.4 "Helvetica Neue", Arial, sans-serif;
+}

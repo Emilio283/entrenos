@@ -1,5 +1,13 @@
 :root {
   color-scheme: light dark;
+  --touch: 80ms;
+  --adjust: 160ms;
+  --surface: 240ms;
+  --hinge: 280ms;
+  --press: cubic-bezier(.4,0,.7,1);
+  --arrive: cubic-bezier(.2,.8,.2,1);
+  --destructive: #b3322b;
+  --on-destructive: #fff;
   --paper: light-dark(#fafaf7, #121315);
   --primary-text: light-dark(#17202b, #f7f7f5);
   --secondary-text: light-dark(#505862, #b8bbc0);
@@ -20,4 +28,40 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --touch: 0ms;
+    --adjust: 0ms;
+    --surface: 0ms;
+    --hinge: 0ms;
+  }
+}
+
+[data-press] {
+  transition: opacity var(--adjust) var(--arrive),
+    color var(--adjust) var(--arrive),
+    background-color var(--adjust) var(--arrive);
+}
+
+[data-press]:is(:disabled, [aria-disabled="true"]) {
+  opacity: .45;
+  cursor: default;
+}
+
+[data-press]:not(:disabled, [aria-disabled="true"]):active {
+  opacity: .73;
+  transition: opacity var(--touch) var(--press);
+}
+
+[data-press="shutter"]:not(:disabled, [aria-disabled="true"]):active {
+  opacity: .70;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-press]:not(:disabled, [aria-disabled="true"]):hover:not(:active) {
+    background-color: var(--hover-wash, var(--wash));
+    transition-duration: var(--adjust), var(--adjust), var(--touch);
+  }
 }

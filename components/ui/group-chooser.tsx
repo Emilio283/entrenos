@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Button } from "./button";
 import s from "./group-chooser.module.css";
 
 type Props = {
@@ -57,27 +58,35 @@ export function GroupChooser({ groups, selected, choose, expanded, onExpand, bef
     event.preventDefault();
     const next = (current + groups.length + (event.key === "ArrowRight" ? 1 : -1)) % groups.length;
     pick(groups[next].id);
-    row.current?.querySelectorAll("button")[next]?.focus({ preventScroll: true });
+    if (!folded) row.current?.querySelectorAll("button")[next]?.focus({ preventScroll: true });
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    if (expanded && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onExpand(false);
+    } else navigate(event);
   }
 
   const options = groups.map(({ id, name }) => (
-    <button key={id} type="button" data-label={name} aria-pressed={id === selected} onClick={() => pick(id)}>
-      <span>{name}</span>
-    </button>
+    <Button key={id} kind="choice" aria-pressed={id === selected} onClick={() => pick(id)}>
+      {name}
+    </Button>
   ));
   return <>
     <div className={s.toolbar}>
       {before}
-      <div className={s.slot} onKeyDown={navigate}>
+      <div className={s.slot} onKeyDown={keyDown}>
         {groups.length === 1 && <b title={name}>{name}</b>}
         {groups.length > 1 && groups.length <= 3 &&
           <div ref={row} className={s.row} inert={folded}>{options}</div>}
-        {folded && <button ref={trigger} type="button" className={s.trigger}
+        {folded && <button data-press="" ref={trigger} type="button" className={s.trigger}
           aria-controls={listId} aria-expanded={expanded} onClick={() => onExpand(!expanded)}>
           <span>{name}</span><ChevronDown size={22} strokeWidth={1.75} aria-hidden />
         </button>}
       </div>
     </div>
-    {folded && expanded && <div ref={list} id={listId} className={s.list} onKeyDown={navigate}>{options}</div>}
+    {folded && expanded && <div ref={list} id={listId} className={s.list} onKeyDown={keyDown}>{options}</div>}
   </>;
 }
