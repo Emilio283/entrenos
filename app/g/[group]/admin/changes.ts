@@ -54,6 +54,15 @@ function revertGroup(now: Group, before: Group, saved: Group): Group {
   return next;
 }
 
+function withoutChange(later: Change, undone: Change): Change {
+  const without = (group: Group) => revertGroup(group, undone.before, undone.saved);
+  try {
+    return { ...later, before: without(later.before), saved: without(later.saved) };
+  } catch {
+    return later;
+  }
+}
+
 export function remember(state: State, next: Stored, group: string, email: string, token: string, correctedInvite?: string): Stored {
   const before = state.groups.find(g => g.id === group)!;
   const saved = next.groups.find(g => g.id === group)!;
@@ -79,6 +88,10 @@ export function reverse(state: Stored, email: string, token: string): Stored {
   const { before } = change;
   const group = state.groups.find(g => g.id === before.id);
   if (!group) throw new GroupError("conflict");
+  const actor = state.people.find(p => p.email?.toLowerCase() === email)?.id;
+  const active = (list: Group) => list.people.some(p => p.id === actor && !p.left);
+  const leaving = active(before) && !active(change.saved);
+  if (!actor || (!leaving && !(active(group) && group.admins.includes(actor)))) throw new GroupError("forbidden", 403);
   const reverted = revertGroup(group, before, change.saved);
   const added = group.types.filter(t => !before.types.some(old => old.id === t.id));
   const invited = group.people.filter(p => !before.people.some(old => old.id === p.id));
@@ -91,7 +104,8 @@ export function reverse(state: Stored, email: string, token: string): Stored {
   const restored = change.correctedInvite ? { ...reverted, invitations: reverted.invitations?.map(i =>
     i.id === change.correctedInvite ? { ...i, id: crypto.randomUUID() } : i) } : reverted;
   return { ...state, groups: state.groups.map(g => g === group ? restored : g),
-    groupChanges: state.groupChanges?.filter(c => c !== change) };
+    groupChanges: state.groupChanges?.flatMap((c, index, all) => c === change ? [] :
+      c.before.id === group.id && index > all.indexOf(change) ? [withoutChange(c, change)] : [c]) };
 }
 
 export async function discardUnused(...photos: string[]) {

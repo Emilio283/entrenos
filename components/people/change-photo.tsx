@@ -37,9 +37,9 @@ export function FirstPhoto({ person }: { person: Subject }) {
 
 type Control = { id: string; me: Subject; choose?: (body: Blob) => void };
 
-function changePhoto(group: string, person: string, body: Blob | null) {
+function changePhoto(group: string, person: string, body: Blob | null, headers?: HeadersInit) {
   const params = new URLSearchParams({ group, person });
-  return fetch("/api/people/photos?" + params, { method: body ? "PUT" : "DELETE", body }).then(result => {
+  return fetch("/api/people/photos?" + params, { method: body ? "PUT" : "DELETE", body, headers }).then(result => {
     if (!result.ok) throw new Error();
   });
 }
@@ -134,7 +134,7 @@ function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Cont
       }) : null;
       await changePhoto(id, me.id, body);
       if (old) onRemoved(async () => {
-        await changePhoto(id, me.id, new Blob([old], { type: "image/jpeg" }));
+        await changePhoto(id, me.id, new Blob([old], { type: "image/jpeg" }), { "If-None-Match": "*" });
         await refresh();
       });
       refresh();
