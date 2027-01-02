@@ -17,6 +17,7 @@ export async function Invitation({ group, invite, title, signedIn, wrong, error,
     }
   }
   const path = group ? "/?" + new URLSearchParams({ group, ...(title && { title }), tried: "1" }) : "/";
+  const explanation = group ? t.noInvitation : wrong ? t.denied : t.wrong;
   return <Entry path={path} title={title} invite={inactive ? undefined : invite} choose={false} error={error}
-    explanation={inactive ? t.inactive : signedIn ? wrong ? t.denied : t.wrong : undefined} />;
+    explanation={inactive ? t.inactive : signedIn ? explanation : undefined} />;
 }
