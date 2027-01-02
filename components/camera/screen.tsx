@@ -3,16 +3,13 @@
 import { useRef, useState } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
 import { EmptyGroup } from "@/components/empty-group";
-import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
-import { IconButton } from "@/components/ui/icon-button";
 import { editable } from "@/components/news/rules";
 import { Editor } from "@/components/log/editor";
 import { Done } from "@/components/log/done";
-import { Photo, useCapture } from "@/components/log/photo";
-import type { Draft } from "@/lib/client/workouts";
+import { Resume, useWorkoutDraft } from "@/components/log/draft";
+import { useCapture } from "@/components/log/photo";
 import type { Post } from "@/lib/domain/posts";
 import { captureOnce } from "./capture";
 import type { Facing } from "./session";
@@ -32,14 +29,13 @@ export function Camera(props: Props) {
 function Screen({ posts, welcome }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
-  const { t: { camera: c } } = useText();
   const side = useRef<Facing>("environment");
   const [started, start] = useState(false);
-  const [draft, setDraft] = useState<Draft>();
   const editId = useSearchParams().get("edit");
   const [selected, setEditing] = useState<Post>();
   const editing = selected ?? editable(posts, me.id, editId);
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useWorkoutDraft(posts, open);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
   const { capture: prepare, busy, error } = useCapture(next => {
     setDraft(next);
@@ -74,8 +70,7 @@ function Screen({ posts, welcome }: Props) {
 
   if (editing || open) return <main ref={form} className={s.form}>
     <Editor page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
-      onBack={next => {
-        if (!editing) setDraft(next);
+      onDraft={setDraft} onBack={() => {
         finishEditing();
         setOpen(false);
       }}
@@ -95,13 +90,7 @@ function Screen({ posts, welcome }: Props) {
   return <main className={s.screen}>
     <Navigation posts={posts}/>
     {welcome}
-    {draft && <div data-draft={me.id} className={s.resume}>
-      <button onClick={() => setOpen(true)}>
-        {draft.photo && <span><Photo file={draft.photo}/></span>}
-        {c.resume}
-      </button>
-      <IconButton icon={X} label={c.discard} onClick={discard}/>
-    </div>}
+    {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
     {error && <p role="alert">{error}</p>}
     {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>

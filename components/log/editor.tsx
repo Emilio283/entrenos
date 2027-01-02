@@ -23,11 +23,12 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ page = false, posts, post, initial, onDraft, onBack, onSaved, onDeleted }: {
   posts: Post[];
   post?: Post;
   page?: boolean;
   initial?: Draft;
+  onDraft?: (draft: Draft) => void;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
@@ -40,10 +41,14 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
-  const [draft, update] = useState<Draft>(() => initial ?? {
+  const [draft, setDraft] = useState<Draft>(() => initial ?? {
     note: post!.notes.find(n => n.by === me.id)?.text,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
+  function update(next: Draft) {
+    setDraft(next);
+    if (!post) onDraft?.(next);
+  }
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
   const [shares, setShares] = useState<Record<string, boolean>>({});
@@ -92,7 +97,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         refresh();
       } else {
         if (err instanceof RequestError && err.code === "type_removed")
-          update(current => ({ ...current, type: post?.type ?? "otro" }));
+          update({ ...draft, type: post?.type ?? "otro" });
         setError(failure(err, image));
       }
     } finally {
