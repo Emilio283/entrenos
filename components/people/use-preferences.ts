@@ -45,5 +45,7 @@ export function usePreferences(group?: string) {
       }
     });
   }
-  return { busy, start, failed, fail, save, flushName };
+  // The name on its way to the server, which the page does not show yet.
+  const latestName = () => (queued.current ?? savingName.current)?.name;
+  return { busy, start, failed, fail, save, flushName, latestName };
 }
