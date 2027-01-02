@@ -4,7 +4,8 @@ import field from "@/components/ui/field.module.css";
 import { Feedback } from "@/components/ui/feedback";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { addresses, validEmail } from "@/lib/domain/groups";
+import { addresses } from "@/lib/domain/groups";
+import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
 import { Sheet, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
@@ -16,7 +17,7 @@ type Props = {
   rename?: string;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
-  people?: { email: string | null; invitation?: string }[];
+  people?: Recipient[];
   close: () => void;
 };
 
@@ -33,13 +34,7 @@ export function Editor({ group, added, names = [], rename, person, people = [], 
   const title = rename ? t.name : person?.email === null ? t.addEmail : person?.invitation ? t.edit : t.email;
   const list = rename ? [] : addresses(value);
   const duplicate = names.some(n => n !== rename && n.toLowerCase() === value.trim().toLowerCase());
-  function check(address: string) {
-    const matches = people.filter(p => p.email?.toLowerCase() === address);
-    if (matches.some(p => !p.invitation)) return t.duplicate(address);
-    if (matches.length) return t.alreadyInvited(address);
-    if (!validEmail(address)) return t.check(address);
-  }
-  const warning = rename ? duplicate && t.duplicateName : list.map(check).find(Boolean);
+  const warning = rename ? duplicate && t.duplicateName : emailWarning(list, people, t);
   const message = warning || error;
 
   async function submit(event: FormEvent) {

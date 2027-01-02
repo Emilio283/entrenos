@@ -9,10 +9,11 @@ import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import type { Creation } from "@/lib/access";
 import { shrink } from "@/lib/client/image";
 import { groupPhotos } from "@/lib/domain/group-types";
-import { addresses, GROUP_LIMIT, validEmail } from "@/lib/domain/groups";
+import { addresses, GROUP_LIMIT } from "@/lib/domain/groups";
 import { typePhoto } from "@/lib/photo-size";
 import { Avatar } from "../avatar";
 import { canGoBack } from "../gallery/back";
+import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
 import { Feedback } from "../ui/feedback";
 import field from "../ui/field.module.css";
@@ -70,13 +71,11 @@ function Frame({ title, step, back, busy, children, sample, finish }: Finish & {
   </section>;
 }
 
-function useEmails(emails: string[], left: number) {
+function useEmails(people: Recipient[], left: number) {
   const { t: { groups: t } } = useText();
   const [value, setValue] = useState("");
   const list = addresses(value);
-  const bad = list.find(address => !validEmail(address));
-  const warning = list.length > left ? t.inviteLimit : bad ? t.check(bad)
-    : list.some(address => emails.includes(address)) ? t.alreadyIn : "";
+  const warning = list.length > left ? t.inviteLimit : emailWarning(list, people, t);
   return { value, setValue, list, warning, hint: left <= 0 ? t.inviteLimit : "" };
 }
 
@@ -152,7 +151,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const fields = useEmails([email], left);
+  const fields = useEmails([{ email }], left);
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const unanswered = useRef("");
@@ -266,7 +265,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
 }
 
 type Adding = {
-  id: string; member: boolean; name: string; photo: string | null; emails: string[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
+  id: string; member: boolean; name: string; photo: string | null; people: Recipient[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
 };
 
 export function AddPeople(props: Adding) {
@@ -274,13 +273,13 @@ export function AddPeople(props: Adding) {
   return exit ? null : <LeavePage key={key}><AddForm finish={finish} {...props} /></LeavePage>;
 }
 
-function AddForm({ id, member, name, photo, emails, missing, left, finish }: Adding & Finish) {
+function AddForm({ id, member, name, photo, people, missing, left, finish }: Adding & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, describe] = useState<{ key: string; text: string }>();
-  const fields = useEmails(emails, left);
+  const fields = useEmails(people, left);
   const key = fields.warning ? "" : fields.list.join(" ");
 
   useEffect(() => {
