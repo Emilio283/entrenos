@@ -66,7 +66,7 @@ function leave(media: HTMLElement, target?: HTMLElement | null) {
     return;
   }
   if (reducedMotion()) return;
-  const opening = media.parentElement?.querySelector<HTMLImageElement>(`.${styles.flight}`);
+  const opening = media.closest("dialog")?.querySelector<HTMLImageElement>(`.${styles.flight}`);
   const image = media.querySelector<HTMLImageElement>('span[role="status"] > img') ?? opening;
   if (!image || !returnPhoto(false, image.src)) return;
   const stage = media.querySelector<HTMLElement>(`.${styles.stage}`)!;

@@ -15,21 +15,16 @@ export function Writing({ value = "", change, disabled }: {
   useLayoutEffect(() => {
     const input = field.current!;
     const row = input.parentElement!;
-    const parent = row.parentElement!;
     function fit() {
       input.style.height = "auto";
       const height = input.scrollHeight;
       input.style.height = height + "px";
-      parent.style.setProperty("--growth", Math.max(0, height - 44) + "px");
       if (document.activeElement === input) input.scrollIntoView({ block: "nearest" });
     }
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(row);
-    return () => {
-      observer.disconnect();
-      parent.style.removeProperty("--growth");
-    };
+    return () => observer.disconnect();
   }, [text]);
 
   function write(input: HTMLTextAreaElement, composing = false) {
