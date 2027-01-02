@@ -6,6 +6,7 @@ import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
+import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { typeName, typePicture } from "@/lib/domain/group-types";
@@ -59,7 +60,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   async function apply(change: TypeChange, file?: Blob) {
     const data = file ? new FormData() : undefined;
     if (file && data) data.set("photo", file);
-    const result = await changeType(group, change, data);
+    const result = await sendSave(() => changeType(group, change, data));
     if (result.error) throw new Error(result.error);
     const type = change.action === "hide" && visible.find(item => item.id === change.id);
     const height = list.current?.querySelector<HTMLElement>(":scope > ." + styles.type)?.offsetHeight;
@@ -77,6 +78,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
         if (change.action !== "move") edit();
         await refresh();
       } catch (reason) {
+        if (change.action === "save" && lostAnswer(reason)) return setError(labels.camera.uncertain);
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||
           key === "conflict" ? t[key] : t.failed);

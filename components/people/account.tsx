@@ -129,7 +129,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
               }} />
           </label>
         </div>
-        <Feedback reserve id={feedback}>{invalid || (failed && t.saveFailed)}</Feedback>
+        <Feedback reserve id={feedback}>{invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed)}</Feedback>
         <p>{copy.applies}</p>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-press="">{email}<ChevronRight aria-hidden /></summary>

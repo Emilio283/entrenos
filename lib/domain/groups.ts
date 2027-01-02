@@ -314,6 +314,7 @@ export function savePreferences(state: State, email: string, fields: Fields) {
   const { language, theme, group, line, muted } = fields;
   const name = fields.name === undefined ? undefined : nameOf(fields.name);
   if (name && name.length > 40) throw new GroupError("invalid");
+  if (name && Object.keys(fields).length === 1 && state.people.some(p => p.email?.toLowerCase() === email && p.name === name)) return state;
   if (line !== undefined || muted !== undefined) {
     if (typeof group !== "string" || !groupsOf(state, email).some(g => g.id === group) ||
       (line !== undefined && (typeof line !== "string" || limitLine(line) !== line)) ||
