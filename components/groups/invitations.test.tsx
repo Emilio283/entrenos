@@ -13,6 +13,8 @@ import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
 import { additions, Editor } from "./editor";
 
+const account = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/access", () => ({ currentAccount: account }));
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
@@ -211,4 +213,19 @@ test("a new profile has a name and optional photo without a group or invitation 
   expect(html).toContain('name="name"');
   expect(html).toContain('type="file"');
   expect(html).not.toContain('name="invite"');
+});
+
+test("only a former member gets a departure explanation and a link to their groups", async () => {
+  const props = { group: "club", signedIn: true, wrong: false, error: false };
+  const group = { id: "club", people: [{ id: "a", left: true }] };
+  account.mockResolvedValueOnce({ person: { id: "a" }, state: { groups: [group] } });
+  const page = await Invitation(props);
+  const former = renderToStaticMarkup(await Entry(page.props));
+  expect(former).toContain("Ya no estás en este grupo.");
+  expect(former).toContain('href="/?groups=1"');
+  expect(former).not.toContain("Cambiar cuenta");
+  for (const groups of [[group], []]) {
+    account.mockResolvedValueOnce({ person: { id: "b" }, state: { groups } });
+    expect((await Invitation(props)).props.explanation).toContain("Usaste otra cuenta");
+  }
 });

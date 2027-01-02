@@ -23,12 +23,13 @@ type Props = {
   invite?: string;
   title?: string;
   explanation?: string;
+  action?: { href: string; label: string };
   choose: boolean;
   error: boolean;
   path: string;
 };
 
-export async function Entry({ email, invite, title, explanation, choose, error, path }: Props) {
+export async function Entry({ email, invite, title, explanation, action, choose, error, path }: Props) {
   const { language } = await preferences();
   const t = text[language];
   const accounts = localAccounts();
@@ -84,7 +85,7 @@ export async function Entry({ email, invite, title, explanation, choose, error, 
         {title && <strong>{title}</strong>}
         <p>{explanation || t.intro}</p>
         {error && <p role="alert">{t.loginError}</p>}
-        <a className="entry-action" href={href}>{explanation ? t.groups.switchAccount : t.login}</a>
+        <a className="entry-action" href={action?.href ?? href}>{action?.label ?? (explanation ? t.groups.switchAccount : t.login)}</a>
         <Link className="entry-privacy" href="/privacidad">{privacy[language].title}</Link>
       </section>
     </main>
