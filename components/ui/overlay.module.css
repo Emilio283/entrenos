@@ -161,6 +161,10 @@
 
 .body { display: contents; }
 
+@media (min-width: 900px) {
+  .dialog[data-kind="menu"][data-align="start"] { max-height: calc(100dvh - var(--top, 8px) - 8px); }
+}
+
 .dialog[data-keyboard]:not([data-kind="menu"]) {
   display: flex;
   flex-direction: column;
