@@ -85,7 +85,7 @@
 .replace { position: absolute; inset: 0; display: grid; place-items: center; background: none; border: none; color: inherit; }
 .preview .remove { position: absolute; right: 8px; top: 8px; background: var(--paper); border-radius: 50%; }
 .editor[data-editing=false] .replace:has(svg) img { filter: brightness(.43); }
-.replace > svg { position: relative; color-scheme: dark; color: var(--primary-text); }
+.replace > svg { position: relative; color: white; }
 .editor[data-editing=true] {
   padding: 12px 16px 24px;
   gap: 12px;
@@ -326,3 +326,85 @@ dialog[data-kind=bottom] .editor[data-editing=true] .bar { top: 44px; }
 
 [data-keyboard] .editor[data-editing] .bar { position: static; }
 [data-keyboard] .editor .preview { flex: none; height: 96px; min-height: 0; }
+
+.editor[data-photo-form] {
+  --row-height: 52px;
+  --divider: light-dark(#ced1d1, #35383c);
+  gap: 0;
+  padding-block: 0 18px;
+  font: 16px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.editor[data-photo-form] .bar { min-height: var(--row-height); margin-inline: -10px; gap: 8px; }
+.editor[data-photo-form] .bar b { flex: 1; text-align: center; }
+.editor[data-photo-form] .bar button { color: inherit; border-radius: 6px; }
+.editor[data-photo-form] .bar svg { translate: none; }
+.editor[data-photo-form] .preview {
+  flex: none;
+  height: clamp(210px, 100svh - 500px, 416px);
+  max-height: none;
+  border-radius: 8px;
+  background: light-dark(#f1f2ee, #191a1c);
+}
+.editor[data-photo-form] .write textarea { min-height: 47px; padding-block: 12px; line-height: 1.4; }
+.editor[data-photo-form] .once { min-height: var(--row-height); padding-right: 3px; }
+.editor[data-photo-form] .once input:not(:checked) { background: var(--secondary-text); }
+.editor[data-photo-form] .once input:checked { background: var(--gold); }
+.editor[data-photo-form] .once input:checked::before { background: #121315; }
+.editor[data-photo-form] .people {
+  margin: 0;
+  padding: 0 0 14px;
+  min-height: var(--row-height);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--divider);
+  gap: 4px;
+}
+.editor[data-photo-form] .people button[aria-pressed=true] { box-shadow: none; }
+.editor[data-photo-form] .people button[aria-pressed=true] > :first-child {
+  outline: 2px solid light-dark(#17202b, var(--gold));
+  outline-offset: 2px;
+}
+.editor[data-photo-form] h3 { margin: 17px 0 10px; font-size: 16px; letter-spacing: -.25px; }
+.editor[data-photo-form] .types button { min-height: 48px; padding: 6px; gap: 9px; border-radius: 6px; }
+.editor[data-photo-form] .types img { border-radius: 5px; }
+@media (max-height: 740px) {
+  .editor[data-photo-form] { --row-height: 48px; }
+  .editor[data-photo-form] .bar { min-height: 46px; }
+  .editor[data-photo-form] .people { padding-bottom: 10px; }
+  .editor[data-photo-form] h3 { margin: 13px 0 8px; }
+  .editor[data-photo-form] .types button { min-height: 46px; }
+}
+[data-keyboard] .editor[data-photo-form] .preview { height: 96px; }
+
+.zoom {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #090a0b;
+}
+.zoom button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-out;
+}
+.zoom svg {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: max(8px, env(safe-area-inset-top));
+  padding: 11px;
+  box-sizing: content-box;
+  border-radius: 6px;
+  background: #101114b8;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zoom { animation: enter 240ms cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes enter { from { opacity: .35; transform: translateY(6px); } }

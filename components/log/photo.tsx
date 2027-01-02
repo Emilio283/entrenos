@@ -57,8 +57,8 @@ export function PostingError({ error }: { error: string }) {
     ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</p>;
 }
 
-export function Photo({ file, photo, url: fallback }: {
-  file?: Blob | null; photo?: PostPhoto; url?: string;
+export function Photo({ file, photo, url: fallback, contain }: {
+  file?: Blob | null; photo?: PostPhoto; url?: string; contain?: boolean;
 }) {
   const { t } = useText();
   const layer = useRef<HTMLSpanElement>(null);
@@ -69,9 +69,9 @@ export function Photo({ file, photo, url: fallback }: {
     return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
   if (file) return <span ref={layer} aria-hidden style={{
-    position: "absolute", inset: 0, backgroundSize: "cover", backgroundPosition: "center",
+    position: "absolute", inset: 0, backgroundSize: contain ? "contain" : "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center",
   }}/>;
   if (photo?.once) return <span>{t.camera.once}</span>;
   const url = photo ? photoUrl(photo.id) : fallback;
-  return url ? <Image unoptimized fill src={url} alt="" style={{ objectFit: "cover" }}/> : null;
+  return url ? <Image unoptimized fill src={url} alt="" style={{ objectFit: contain ? "contain" : "cover" }}/> : null;
 }
