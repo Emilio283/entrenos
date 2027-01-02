@@ -11,8 +11,9 @@ import { useKeyboard } from "./use-keyboard";
 import s from "./leave.module.css";
 
 type Action = () => void;
-type Question = { sample: string; run: Action };
-export const LeaveContext = createContext<(run: Action, step?: boolean) => void>(run => run());
+type Question = { sample: string; run: Action; resume?: Action };
+type Step = boolean | Action;
+export const LeaveContext = createContext<(run: Action, step?: Step) => void>(run => run());
 export const useLeave = () => useContext(LeaveContext);
 
 export function LeaveButton({ onClick, ...props }: Omit<ComponentProps<typeof Button>, "onClick"> & { onClick: Action }) {
@@ -50,24 +51,36 @@ export function useLeaveGuard(root: RefObject<HTMLElement | null>) {
   const [question, ask] = useReducer((_: Question | undefined, next: Question | undefined) => next, undefined);
   const field = useRef<HTMLElement | null>(null);
   const restore = useRef<Action | null>(null);
+  const previous = useRef<{ editor: HTMLElement; resume: Action; restore: Action } | null>(null);
   useLayoutEffect(() => () => {
     field.current = null;
+    previous.current = null;
     restore.current = null;
     ask(undefined);
   }, []);
   function focus(event: FocusEvent) {
     if (event.target instanceof HTMLElement && event.target.matches("textarea,input")) field.current = event.target;
   }
-  function stay() { ask(undefined); }
-  function leave(run: Action, step = false) {
+  function stay() {
+    question?.resume?.();
+    ask(undefined);
+  }
+  function leave(run: Action, step: Step = false) {
     if (question) return stay();
     const node = root.current;
     if (!node) return;
     const sample = pendingWork(node);
     if (sample === null) return;
-    if (step || sample === undefined) return run();
-    restore.current = remember(node, field.current);
-    ask({ sample, run });
+    const editor = node.querySelector<HTMLElement>("[data-leave]");
+    if (step || sample === undefined) {
+      previous.current = editor && typeof step === "function"
+        ? { editor, resume: step, restore: remember(node, field.current) } : null;
+      return run();
+    }
+    const saved = previous.current?.editor === editor ? previous.current : null;
+    previous.current = null;
+    restore.current = saved?.restore ?? remember(node, field.current);
+    ask({ sample, run, resume: saved?.resume });
   }
   useLayoutEffect(() => {
     if (!question && restore.current) {

@@ -8,7 +8,7 @@ import { useText } from "@/components/language";
 import { WorkoutImage } from "@/components/post/workout-image";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
-export function usePhotoInfo(photo?: PostPhoto) {
+export function usePhotoInfo(photo?: PostPhoto, gallery = false) {
   const { history, me } = useGroup();
   const { t } = useText();
   const author = history.find(member => member.id === photo?.by);
@@ -17,7 +17,7 @@ export function usePhotoInfo(photo?: PostPhoto) {
   const seen = photo?.once && (own ? photo.seenBy.length > 0 : photo.opened || consumed);
   const state = !photo?.once ? "" : own
     ? t.post.seenBy(history.filter(person => photo.seenBy.includes(person.id)).map(person => person.name))
-    : seen ? t.post.seen : t.post.once;
+    : seen ? (gallery ? t.post.tileSeen : t.post.seen) : t.post.once;
   const label = photo ? [t.post.photo(author?.name ?? ""), photo.once && t.post.once,
     state !== t.post.once && state].filter(Boolean).join(", ") : undefined;
   return { author, own, seen, state, label };
@@ -33,7 +33,7 @@ type Props = {
 
 export function Thumbnail({ post, photo, fresh = false, compact, gallery }: Props) {
   const { nameOf, pictureOf } = useTypes();
-  const { author, own, seen, label } = usePhotoInfo(photo);
+  const { author, own, seen, label } = usePhotoInfo(photo, gallery);
   const Sign = seen ? EyeClosed : Eye;
   return (
     <span className={styles.tile} data-story-post={post.id} data-story-by={photo?.by}

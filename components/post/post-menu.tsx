@@ -1,7 +1,8 @@
 "use client";
 
-import { Feedback, Retry } from "@/components/ui/feedback";
-import { useState } from "react";
+import { ActivityRetry, LeaveNetworkError } from "./activity-retry";
+import { Feedback } from "@/components/ui/feedback";
+import { useContext, useState } from "react";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canEdit } from "@/components/news/rules";
@@ -11,7 +12,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Undo, type Revert } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
+import { lostAnswer, leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { useDeleteConfirmation } from "./remove-sheet";
 import { useRefusal } from "./use-refusal";
@@ -37,12 +38,14 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
   const refused = useRefusal();
   const [refusal, setRefusal] = useState<string>();
   const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
+  const activity = useContext(LeaveNetworkError);
   const busy = status === "busy";
 
   const confirm = useDeleteConfirmation(busy, refusal);
 
   async function remove() {
     if (busy) return false;
+    activity?.[1](false);
     setStatus("busy");
     try {
       if (post.mine) {
@@ -58,6 +61,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
       setStatus("idle");
       refresh();
     } catch (error) {
+      if (!post.mine) activity?.[1](lostAnswer(error));
       setRefusal(refused(error));
       setStatus("failed");
       if (post.mine) throw error;
@@ -80,7 +84,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
       {!post.mine && status === "failed" && (
         <div className={styles.error} data-draft={!!refusal || undefined}>
           {refusal ? <><Feedback>{refusal}</Feedback><Button kind="quiet" onClick={() => setStatus("idle")}>{t.close}</Button></>
-            : <Retry retry={remove}>{t.saveFailed}</Retry>}
+            : <ActivityRetry action="leave" retry={remove} />}
         </div>
       )}
     </div>

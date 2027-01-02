@@ -1,5 +1,6 @@
 "use client";
 
+import { ActivityRetry } from "../post/activity-retry";
 import { Feedback, Retry, useOffline } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
 import { ColumnList, type Layer } from "./column-list";
@@ -122,8 +123,10 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && !readError && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
-      ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
+    {!full && (failed === "read" || failed === "readServer")
+      ? <ActivityRetry action="comments" retry={thread.retry} server={failed === "readServer"} />
+      : failed && !readError && !sendError && (failed !== "delete" || !data) && (!data
+      ? <Retry quiet={canComment} retry={thread.retry}>{failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
     {readError ? <ReadFailure retry={thread.retry} /> : <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}

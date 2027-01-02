@@ -34,7 +34,7 @@ it("uses the selected participant's cover without requesting view-once images", 
   expect(locked).not.toContain("<img");
   expect(locked).toContain("View once");
   expect(locked).toContain("/g/club/personas/b");
-  expect(tile({ ...post, photos: [{ ...photo, opened: true }] }, "b")).toContain("Already viewed");
+  expect(tile({ ...post, photos: [{ ...photo, opened: true }] }, "b")).toContain("Viewed");
 });
 
 it("keeps the profile caption in the same action and shows the type picture without a photo", () => {
@@ -71,7 +71,7 @@ it("marks only the unread participant and keeps seen states outside the picture"
   const viewed = cover("b", { ...post, photos: [{ ...photo, opened: true }] });
   expect(viewed).toContain('data-fresh="false"');
   expect(viewed).toContain("lucide-eye-closed");
-  expect(viewed).toMatch(/>Sam<\/span>.*>Already viewed<\/span>/);
+  expect(viewed).toMatch(/>Sam<\/span>.*>Viewed<\/span>/);
   expect(cover("a")).not.toContain("lucide-eye");
   const own = cover("a", { ...post, photos: [{ ...photo, by: "a", seenBy: ["b", "c"] }] });
   expect(own).toContain(">K</text>");
@@ -190,3 +190,15 @@ it("keeps the opening position until photos arrive and only picks rows on later 
   expect(opening([first, next])).toBeUndefined();
   expect(openingProgress()([])).toBe(false);
 });
+
+it.each([["es", "Ver una vez", "Ya la viste"], ["en", "View once", "Viewed"]] as const)(
+  "keeps complete one-time captions on gallery tiles in %s", (language, once, seen) => {
+    for (const opened of [false, true]) {
+      const html = render(<LanguageProvider language={language} theme={null}>
+        <Tile post={{ ...post, photos: [{ ...photo, opened }] }} person="b" profile day="24" onOpen={vi.fn()} />
+      </LanguageProvider>);
+      expect(html).toContain(">" + (opened ? seen : once) + "</span>");
+      expect(html).not.toContain("Already viewed");
+    }
+  },
+);
