@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { today } from "./today";
+import { requestTimeZone, today } from "./today";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ io: async () => {} }));
@@ -19,4 +19,5 @@ test.each([
   vi.stubEnv("LOCAL_DATA_DIR", directory);
   vi.stubEnv("SAMPLE_DATE", "2026-11-28");
   expect(await today()).toBe(expected);
+  expect(await requestTimeZone()).toBe(expected === "2026-11-28" ? undefined : "America/Montevideo");
 });

@@ -12,7 +12,7 @@ import { useGone } from "@/components/ui/undo";
 import { updatePast } from "./actions";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import s from "@/components/people/account.module.css";
-import type { pastGroups } from "./history";
+import { historyDate, type pastGroups } from "./history";
 
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
@@ -34,7 +34,7 @@ export function Past({ groups }: { groups: Groups }) {
   const [deleting, confirm] = useState(false);
   const group = groups.find(g => g.id === selection?.group);
   const row = group?.rows.find(w => w.id === selection?.id);
-  const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
+  const date = (value: string) => historyDate(value, locale);
   const solo = s.page + " " + s.solo;
   const error = failed && <p role="alert">{t.saveFailed}</p>;
   if (!group || !row) return <main className={solo}>

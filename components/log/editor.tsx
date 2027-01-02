@@ -7,7 +7,7 @@ import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
-import { useGroup } from "@/components/group/context";
+import { currentDay, useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
@@ -33,7 +33,7 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
 }) {
-  const { id, name, members, me, today } = useGroup();
+  const { id, name, members, me, today, timeZone } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
   const input = useRef<HTMLInputElement>(null);
@@ -60,7 +60,7 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
   const [resume, setResume] = useState<() => Promise<void>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const match = posts.find(post => post.id === matches[0]);
+  const match = posts.find(post => post.id === matches[0] && post.date === today);
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
@@ -117,6 +117,10 @@ export function Editor({ page = false, posts, post, initial, onDraft, onBack, on
 
   function submit(next: Draft, target?: Post) {
     return run(async () => {
+      if (target && target.date !== currentDay(today, timeZone)) {
+        setMatches([]);
+        return refresh({ keepDraft: true });
+      }
       if (!post) return save(next, target);
       const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
       if (removal === "photo" && privateNote(post, me.id, next)) {

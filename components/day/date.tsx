@@ -2,11 +2,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStor
 import { workoutTime } from "./dates";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useGroup } from "@/components/group/context";
+import { useGroup, watchDay } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { reducedMotion } from "@/components/ui/motion";
-import { addDays } from "@/lib/data";
+import { addDays, selectedDay } from "@/lib/data";
 import styles from "./day.module.css";
 
 export function FreshDot() {
@@ -22,17 +22,32 @@ export function useDates(timeZone?: string) {
   const { t, locale } = useText();
   const zone = useSyncExternalStore(subscribe, browserZone, () => timeZone ?? groupZone);
   const clock = workoutTime(locale, zone);
+  const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
+  const localClock = groupZone && zone !== groupZone;
+  const localToday = useSyncExternalStore(localClock ? watchDay : subscribe,
+    () => localClock ? calendar.format(Date.now()) : today, () => today);
   const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return {
     time: (at: string) => clock.format(new Date(at)),
-    stamp: (day: string) => day === today ? t.today : day === addDays(today, -1) ? t.yesterday
-      : short.format(new Date(day)),
+    stamp(at: string) {
+      const day = at.length === 10 ? at : calendar.format(new Date(at));
+      return day === localToday ? t.today : day === addDays(localToday, -1) ? t.yesterday
+        : short.format(new Date(day));
+    },
   };
 }
 
-export function dayStep(date: string, step: number, today: string) {
+function lastDay(today: string, latest?: string) {
+  return latest && latest > today ? latest : today;
+}
+
+export function feedDay(value: string | null, today: string, latest?: string) {
+  return selectedDay(value, lastDay(today, latest)) === value ? value : today;
+}
+
+export function dayStep(date: string, step: number, today: string, latest?: string) {
   const next = addDays(date, step);
-  return next < "2026-01-01" || next > today ? date : next;
+  return next < "2026-01-01" || next > lastDay(today, latest) ? date : next;
 }
 
 export function swipeAxis(x: number, y: number) {
@@ -49,9 +64,9 @@ export function swipeStep(x: number, width: number) {
   return Math.abs(x) > Math.min(96, width * .27) ? -Math.sign(x) : 0;
 }
 
-type Props = { date: string; select: (day: string) => void; compact?: boolean };
+type Props = { date: string; latest?: string; select: (day: string) => void; compact?: boolean };
 
-export function DayNavigation({ date, select, compact }: Props) {
+export function DayNavigation({ date, latest, select, compact }: Props) {
   const { today, id } = useGroup();
   const { t, locale } = useText();
   const bar = useRef<HTMLDivElement>(null);
@@ -59,7 +74,7 @@ export function DayNavigation({ date, select, compact }: Props) {
   useLayoutEffect(() => { intended.current = date; }, [date]);
 
   function move(step: number) {
-    const next = dayStep(intended.current, step, today);
+    const next = dayStep(intended.current, step, today, latest);
     if (next === intended.current) return;
     intended.current = next;
     bar.current!.dataset.from = step < 0 ? "left" : "right";
@@ -95,7 +110,7 @@ export function DayNavigation({ date, select, compact }: Props) {
         if (!reduce) node.dataset.drag = "";
       }
       drag.dx = dx;
-      const blocked = dayStep(date, -Math.sign(dx), today) === date;
+      const blocked = dayStep(date, -Math.sign(dx), today, latest) === date;
       const offset = swipeOffset(dx, blocked, reduce);
       if (offset !== undefined) page.style.setProperty("--day-offset", "translateX(" + offset + "px)");
     }
@@ -127,7 +142,7 @@ export function DayNavigation({ date, select, compact }: Props) {
       page.style.removeProperty("--day-offset");
       delete node.dataset.drag;
     };
-  }, [compact, today, date]);
+  }, [compact, today, date, latest]);
   const heading = new Intl.DateTimeFormat(locale, {
     day: "numeric", month: "long", timeZone: "UTC",
     year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
@@ -142,7 +157,7 @@ export function DayNavigation({ date, select, compact }: Props) {
           <span className="sr-only">{t.day.title} · </span>{label}
         </Link> : label}
       </span></h2>
-      <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= today}
+      <IconButton icon={ChevronRight} label={t.day.next} disabled={date >= lastDay(today, latest)}
         onClick={() => move(1)} />
     </div>
   );
