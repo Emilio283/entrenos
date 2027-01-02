@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useState } from "react";
+import { useImageRetry } from "../image-retry";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -13,6 +14,7 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
   const group = useGroup();
   const { t } = useText();
   const [load] = useState(() => imageLoader(decodeImage));
+  const [attempt, retry] = useState(0);
   const [ready, setReady] = useState<Ready>();
   const [previous, current, next] = imageWindow(slides.map(s => s.photo), target).map((id, i) => {
     const slide = slides[target + i - 1];
@@ -22,6 +24,8 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
   const post = slides[target]?.post.id;
   const photo = slides[target]?.id;
 
+  useImageRetry(!!current && ready?.image === null && ready.post === post && ready.photo === photo, () => retry(n => n + 1));
+
   useLayoutEffect(() => {
     let active = true;
     void load([previous, current, next], image => {
@@ -30,7 +34,7 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
       if (active && !current) setReady(undefined);
     });
     return () => { active = false; };
-  }, [load, previous, current, next, post, photo]);
+  }, [load, previous, current, next, post, photo, attempt]);
 
   const index = displayedIndex(slides, target, ready);
   const slide = slides[index];
