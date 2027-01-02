@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { photoUrl } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
 import { FlipNumber } from "../ui/flip-number";
 import { useText } from "../language";
 import styles from "./groups.module.css";
@@ -40,9 +39,9 @@ export function Choices({ groups, year, person }: { groups: Choice[]; year: stri
     {choices.sort((a, b) => b.last - a.last).map(group => {
       const news = group.last && group.activity.filter(time => time > group.last).length;
       return <Link className={styles.choice} key={group.id} href={"/g/" + group.id}>
-        <span className={styles.tile}>{group.photo
-          ? <Image unoptimized width={56} height={56} alt="" src={photoUrl(group.photo)} />
-          : <Users aria-hidden />}</span>
+        <span className={styles.tile}><WorkoutImage width={56} height={56} photo={group.photo}>
+          <Users aria-hidden />
+        </WorkoutImage></span>
         <span><strong>{group.name}</strong>
           <small>{news ? t.news(news, locale) : t.mine(year)}</small>
         </span>

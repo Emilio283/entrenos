@@ -4,7 +4,7 @@ import { cache } from "react";
 import { PEOPLE } from "./data";
 import { administers, canCreate } from "./domain/groups";
 import type { State } from "./domain/types";
-import { currentMembers, groupsOf, membersOf, workoutsIn } from "./domain/visibility";
+import { currentMembers, groupsOf, leftGroup, membersOf, workoutsIn } from "./domain/visibility";
 import { getSession } from "./session";
 import { HOME_GROUP, readState } from "./state";
 
@@ -26,13 +26,13 @@ export function markJoined(state: State, email: string): State {
 type Mode = "page" | "route";
 
 class AccessError extends Error {
-  constructor(readonly status: 401 | 403) {
-    super(status === 401 ? "signed_out" : "forbidden");
+  constructor(readonly status: 401 | 403, left = false) {
+    super(left ? "left_group" : status === 401 ? "signed_out" : "forbidden");
   }
 }
 
-function refuse(mode: Mode, status: 401 | 403, groupId: string): never {
-  if (mode === "route") throw new AccessError(status);
+function refuse(mode: Mode, status: 401 | 403, groupId: string, left = false): never {
+  if (mode === "route") throw new AccessError(status, left);
   redirect("/?group=" + encodeURIComponent(groupId));
 }
 
@@ -48,7 +48,7 @@ async function access(groupId: string, mode: Mode) {
 export async function requireMember(groupId: string, mode: Mode = "page") {
   const { state, group, person } = await access(groupId, mode);
   const me = membersOf(state, groupId).find((member) => member.id === person?.id);
-  if (!me) refuse(mode, 403, groupId);
+  if (!me) refuse(mode, 403, groupId, leftGroup(group, person?.id));
   return { state, group, me };
 }
 
@@ -75,10 +75,9 @@ export async function requireAdmin(groupId: string, mode: Mode = "page") {
 
 export function checkMembership(state: State, groupId: string, email: string, id: string) {
   const person = state.people.find((profile) => profile.id === id);
-  if (
-    person?.email?.toLowerCase() !== email ||
-    !groupsOf(state, email).some((group) => group.id === groupId)
-  ) throw new AccessError(403);
+  if (person?.email?.toLowerCase() !== email) throw new AccessError(403);
+  if (!groupsOf(state, email).some(group => group.id === groupId))
+    throw new AccessError(403, leftGroup(state.groups.find(g => g.id === groupId), id));
 }
 
 export async function memberRoute(

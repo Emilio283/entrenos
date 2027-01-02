@@ -66,7 +66,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
       })}
     </div>}
     {children}
-    <form className={styles.compose} onSubmit={async e => {
+    <form data-draft={draft.text ? me.id : undefined} className={styles.compose} onSubmit={async e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim() && await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
         input.current?.blur();
@@ -75,7 +75,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
         show();
       }
     }}>
-      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data} readOnly={pending}
+      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
         aria-label={t.comment} placeholder={t.compose} value={draft.text}
         onChange={e => {
           const text = e.target.value;
