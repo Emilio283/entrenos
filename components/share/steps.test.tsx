@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { useSteps, savedChanges } from "./steps";
-import { travel } from "./motion";
-import { WhatsApp } from "./whatsapp";
+import { axis, complete, distance, settle, resetSwipe } from "./motion";
+import { repeatTap, WhatsApp } from "./whatsapp";
 import { trackBack } from "@/components/ui/track-back";
 
 vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "a" }) }));
@@ -50,7 +50,8 @@ it("does not replace a saved line when typing or changing message options", () =
 });
 
 it("Back leaves the desktop Done step mounted", async () => {
-  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
   vi.stubGlobal("history", { state: null, back: vi.fn(), pushState(state: unknown) { Object.assign(this, { state }); } });
   try {
     const done = vi.fn();
@@ -81,12 +82,46 @@ it("renders one WhatsApp control and no nested dialog on Done", () => {
 });
 
 it("does not start an animation in either direction with reduced motion", () => {
-  vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   try {
-    const shell = { animate: vi.fn() };
-    for (const entering of [true, false]) travel(shell as unknown as HTMLElement, entering);
-    expect(shell.animate).not.toHaveBeenCalled();
+    for (const dx of [120, -120]) expect(distance(dx)).toBe(0);
+    expect(complete(120, 390)).toBe(true);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("ignores small and vertical gestures and resists moving past the message", () => {
+  expect(axis(8, 2)).toBeUndefined();
+  expect(axis(10, 9)).toBe("vertical");
+  expect(axis(10, 8)).toBe("horizontal");
+  expect(distance(-100, false)).toBe(-16);
+  expect(distance(100, false)).toBe(100);
+});
+
+it("returns one step only after a right swipe beyond the capped threshold", () => {
+  expect(complete(-120, 390)).toBe(false);
+  expect(complete(96, 390)).toBe(false);
+  expect(complete(97, 390)).toBe(true);
+  expect(complete(82, 300)).toBe(true);
+});
+
+it("holds the release position until the receipt takes over and resets cancelled drags immediately", () => {
+  const removeProperty = vi.fn();
+  const node = { style: { removeProperty }, dataset: { dragging: "" } } as unknown as HTMLElement;
+  settle(node, true);
+  expect(removeProperty).not.toHaveBeenCalled();
+  resetSwipe(node);
+  expect(removeProperty).toHaveBeenCalledWith("--drag");
+  settle(node, false);
+  expect(removeProperty).toHaveBeenCalledTimes(2);
+  expect(node.dataset.returning).toBe("");
+});
+
+it("ignores a repeated tap in the WhatsApp trigger area but allows keyboard and deliberate sends", () => {
+  const tap = { clientX: 40, clientY: 804, detail: 1, timeStamp: 100 };
+  expect(repeatTap(tap, { ...tap, clientX: 42, timeStamp: 390 })).toBe(true);
+  expect(repeatTap(tap, { ...tap, clientX: 190 })).toBe(false);
+  expect(repeatTap(tap, { ...tap, timeStamp: 650 })).toBe(false);
+  expect(repeatTap(tap, { ...tap, detail: 0 })).toBe(false);
 });

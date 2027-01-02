@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { selectedDay } from "@/lib/data";
-import { dayStep, swipeAxis, swipeOffset, swipeStep } from "./date";
+import { dayStep, endsDrag, swipeAxis, swipeOffset, swipeStep } from "./date";
 import { workoutTime } from "./dates";
 
 it("opens a valid past date, rejecting future and invalid date links", () => {
@@ -38,4 +38,11 @@ it("keeps swipe navigation without moving the page under reduced motion", () => 
   expect(swipeOffset(100, false, true)).toBeUndefined();
   expect(swipeOffset(100, true, true)).toBeUndefined();
   expect(swipeStep(100, 390)).toBe(-1);
+});
+
+it("keeps a finger's drag when the touched element gives the pointer to the page", () => {
+  const page = new EventTarget();
+  expect(endsDrag({ type: "lostpointercapture", target: new EventTarget() }, page)).toBe(false);
+  expect(endsDrag({ type: "lostpointercapture", target: page }, page)).toBe(true);
+  expect(endsDrag({ type: "pointerup", target: new EventTarget() }, page)).toBe(true);
 });

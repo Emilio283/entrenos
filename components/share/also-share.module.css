@@ -1,61 +1,31 @@
-.groups {
-  border-bottom: 1px solid var(--divider);
-  color: var(--primary-text);
-  font-size: 16px;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
+.groups { overflow-wrap: anywhere; }
 .row {
   display: flex;
   align-items: center;
-  min-height: 66px;
-  gap: 10px;
-  padding: 7px 4px;
-  border-top: 1px solid var(--divider);
+  min-height: 58px;
+  gap: 12px;
+  border-bottom: 1px solid var(--divider);
 }
 .row > div { flex: 1; min-width: 0; }
-.row > div b { display: block; font-weight: 600; }
-.row small {
-  display: block;
-  margin-top: 3px;
-  font-size: 14px;
-  color: var(--secondary-text);
+.row > div b { font-weight: 400; }
+.row small { display: block; color: var(--secondary-text); }
+.row > b { font-variant-numeric: tabular-nums; }
+.row > b span { display: block; }
+@starting-style {
+  .row > b span { opacity: 0; transform: translateY(6px); }
 }
-.row > b {
-  min-width: 3ch;
-  text-align: right;
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
-}
-.row:has([aria-pressed="false"]) > b { color: var(--secondary-text); }
+.row > b span { transition: opacity var(--adjust) var(--arrive), transform var(--adjust) var(--arrive); }
 .action {
   display: grid;
   place-items: center;
   border: 0;
-  padding: 4px;
-  min-width: 46px;
-  min-height: 46px;
-  border-radius: 8px;
-  color: var(--secondary-text);
-  background: var(--wash);
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
   cursor: pointer;
 }
-.action:disabled { opacity: 1; cursor: default; }
-.groups .row .action[aria-pressed="true"] { background: transparent; }
-.groups .row .action[aria-pressed] svg { color: var(--secondary-text); }
-.action:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+.action[aria-pressed=true] { --hover-wash: var(--primary-text); background: var(--primary-text); color: var(--paper); }
 .groups [role="alert"] { color: var(--error); }
-@media (max-height: 740px) and (width < 900px) {
-  .groups { font-size: 14px; }
-  .row { min-height: 55px; gap: 8px; padding: 4px 3px; }
-  .row small { font-size: 13px; margin-top: 2px; }
-}
-@media (min-width: 900px) {
-  .row { min-height: 63px; gap: 14px; padding: 8px 0; }
-  .row > div b { font-weight: 700; }
-  .row > b { color: var(--secondary-text); }
-  .action { border-radius: 10px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .action:enabled:active { transform: scale(.97); }
-}
