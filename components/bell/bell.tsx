@@ -350,7 +350,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         </>}
       </h2>
       <div className={styles.list} inert={detail}>
-        {failed && <Retry retry={() => load(true)} />}
+        {failed && <Retry quiet={invitations.length > 0} retry={() => load(true)} />}
         {loading && !list && <Loading />}
         {error && <Feedback>{error === "inactive" ? t.groups.inactive : t.saveFailed}</Feedback>}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
