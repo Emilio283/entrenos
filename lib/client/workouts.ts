@@ -1,3 +1,4 @@
+import "./drafts";
 import type { Post } from "@/lib/domain/posts";
 import type { WorkoutType } from "@/lib/domain/types";
 
