@@ -72,7 +72,7 @@ test("the first save moves everything and seals Blob", async () => {
   expect(google.files.size).toBe(0);
   expect(await add("new")).toEqual({ names: ["old", "used", "new"] });
   expect(await read()).toEqual({ names: ["old", "used", "new"] });
-  expect(JSON.parse(blobs.get("state.json")!.body)).toEqual({ moved: expect.any(String), state: before });
+  expect(JSON.parse(blobs.get("state.json")!.body)).toEqual({ moved: expect.any(String), imported: expect.any(String), state: before });
   expect([...google.files.keys()].sort()).toEqual(["moved.txt", "state.json"]);
   expect(google.kept.filter(path => !path.startsWith("test-"))).toEqual(["state.json"]);
 });
@@ -221,6 +221,9 @@ test("a move that Google keeps refusing can be cancelled, but never once Google 
   google.signIn = true;
   await add("new");
   await expect(cancelMove()).rejects.toThrow("Google has the data");
+  google.signIn = false;
+  await expect(cancelMove()).rejects.toThrow("perhaps newer");
+  expect(JSON.parse(blobs.get("state.json")!.body).moved).toBeTruthy();
 });
 
 test("a photo deleted after the copy does not come back from Blob", async () => {
@@ -229,4 +232,17 @@ test("a photo deleted after the copy does not come back from Blob", async () => 
   await copyPhotos();
   await deletePhoto("photos/used.jpg");
   expect(await readPhoto("photos/used.jpg")).toBeNull();
+});
+
+test("nothing newer is saved in Google until Blob says that it is out of date", async () => {
+  const { put } = await import("@vercel/blob");
+  const real = vi.mocked(put).getMockImplementation()!;
+  vi.mocked(put).mockImplementation(async (...call) => {
+    if (String(call[1]).includes('"imported"')) throw new Error("closed");
+    return real(...call);
+  });
+  await expect(add("new")).rejects.toThrow("closed");
+  expect(await read()).toEqual(before);
+  vi.mocked(put).mockImplementation(real);
+  expect((await add("new")).names).toEqual(["old", "used", "new"]);
 });

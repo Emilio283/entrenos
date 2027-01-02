@@ -1,11 +1,11 @@
 import "server-only";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { checkGoogle } from "./google-check";
-import { createObject, listObjects, pause, readObject, replaceObject } from "./google-storage";
+import { createObject, deleteObject, listObjects, pause, readObject, replaceObject } from "./google-storage";
 
 // Temporary, for the move from Vercel Blob. Remove it with app/api/storage once the copy is checked.
 // The first save marks Blob's state as moved, so that an older deployment fails instead of saving there.
-type Moved = { moved: string; state: unknown };
+type Moved = { moved: string; imported?: string; state: unknown };
 // Exists in Google once the state was imported. From then on a missing state is a loss to repair by hand.
 // To allow the import again, delete this file in the bucket.
 const marker = "moved.txt";
@@ -65,14 +65,33 @@ export async function moveState() {
 
 let finished = false;
 
-// Runs whenever the state was found in Google: the answer to the import itself may have been lost.
+// Runs whenever the state was found in Google, and must succeed before anything newer is saved there:
+// Blob then says itself that it is out of date, also while Google cannot be asked.
 export async function finishMove() {
   if (finished) return;
-  try {
+  if (!await readObject(marker)) {
+    await markImported();
     await createObject(marker, now(), "text/plain");
-    finished = true;
-  } catch (error) {
-    console.error("moved.txt could not be written", error);
+  }
+  finished = true;
+}
+
+async function markImported() {
+  for (let attempt = 0; ; attempt++) {
+    const blob = await readBlob("state.json");
+    const value = blob && decode(blob.bytes);
+    if (!value || value.moved === undefined) throw new Error("Blob is open, so nothing is saved in Google");
+    if (value.imported) return;
+    try {
+      await put("state.json", encode({ ...value, imported: now() }), {
+        access: "private", contentType: "application/json", allowOverwrite: true, ifMatch: blob.etag,
+      });
+      return;
+    } catch (error) {
+      // Stored without an answer, or marked by somebody else: the next look tells.
+      if (attempt >= 2) throw error;
+      await pause(attempt);
+    }
   }
 }
 
@@ -133,6 +152,8 @@ export async function moveBack() {
       && !(await readObject("state.json"))?.writes.includes(write))
       throw new Error("Google did not confirm, or somebody saved in between. Try again");
   }
+  // Photos may be added in Blob from now on. A later move has to look there again.
+  await deleteObject(photosMarker);
   await openBlob(state);
 }
 
@@ -142,6 +163,11 @@ async function openBlob(state?: unknown) {
   const value = decode(blob.bytes);
   // Already open: an earlier try was stored although its answer never came.
   if (value.moved === undefined) return;
+  if (state === undefined) {
+    if (value.imported) throw new Error("Google has the data, perhaps newer. Use Go back, or the steps by hand");
+    if (Date.now() - Date.parse(value.moved) > 60 * 60 * 1000)
+      throw new Error("The move began more than an hour ago. See the steps by hand");
+  }
   try {
     await put("state.json", encode(state ?? value.state), {
       access: "private", contentType: "application/json", allowOverwrite: true, ifMatch: blob.etag,
@@ -152,15 +178,10 @@ async function openBlob(state?: unknown) {
   }
 }
 
-// Only for a move that Google refused half way: Blob has the whole state, Google never had one.
+// Only for a move that Google refused half way: nothing newer than Blob's state was ever saved.
 export async function cancelMove() {
   const stored = await readObject("state.json").catch(() => null);
   if (stored) throw new Error("Google has the data. Use Go back instead");
-  const blob = await readBlob("state.json");
-  const { moved } = blob ? decode(blob.bytes) : {};
-  // Google may be refusing just now and still have newer data. An hour later that is likely.
-  if (moved && Date.now() - Date.parse(moved) > 60 * 60 * 1000)
-    throw new Error("The move began more than an hour ago. Google may have newer data, see the steps by hand");
   await openBlob();
 }
 

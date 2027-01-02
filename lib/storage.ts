@@ -37,7 +37,8 @@ export async function readDocument<T>(path: string, empty: T): Promise<T> {
   const stored = await readObject(path);
   if (!stored) return await readOldState() as T;
   const value = parse<T>(stored.bytes);
-  await finishMove();
+  // Reading goes on without it; the next save insists.
+  await finishMove().catch(error => console.error("The end of the move could not be noted", error));
   return value;
 }
 
