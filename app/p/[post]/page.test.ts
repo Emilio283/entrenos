@@ -35,7 +35,7 @@ async function unavailable(post: string, language: "en" | "es", active = true) {
       createdAt: "", date: "2026-01-01", photos: [], notes: [], shares: [{ group: "other", by: "author" }] }],
   };
   vi.mocked(currentAccount).mockResolvedValue({ state, person, email: person.email });
-  vi.mocked(preferences).mockResolvedValue({ language, theme: null });
+  vi.mocked(preferences).mockResolvedValue({ language, theme: null, chosen: null });
   const stream = await renderToReadableStream(Page({ params: Promise.resolve({ post }) }));
   await stream.allReady;
   return new Response(stream).text();

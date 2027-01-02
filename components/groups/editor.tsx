@@ -186,11 +186,11 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   return <Sheet open title={title} kind="bottom" onClose={back}>{form}</Sheet>;
 }
 
-export function CreateGroup({ names }: { names: string[] }) {
+export function CreateGroup({ names, className }: { names: string[]; className?: string }) {
   const [open, setOpen] = useState(false);
   const { t } = useText();
   return <>
-    <Button kind="quiet" onClick={() => setOpen(true)}>{t.groups.create}</Button>
+    <Button kind="quiet" className={className} onClick={() => setOpen(true)}>{t.groups.create}</Button>
     {open && <Editor names={names} close={() => setOpen(false)} />}
   </>;
 }

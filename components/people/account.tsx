@@ -18,6 +18,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { canGoBack } from "@/components/gallery/back";
 import { isDesktop, useDesktop } from "@/components/group/phone-only";
+import { PreferenceRows } from "./preference-rows";
 import { usePreferences } from "./use-preferences";
 import type { Language, Theme } from "@/lib/domain/types";
 import { ChangePhoto } from "./change-photo";
@@ -119,22 +120,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
       {(invalid || failed) && <p role="alert">{invalid || t.saveFailed}</p>}
       <p>{copy.applies}</p>
       <button className={s.row} onClick={() => switchAccount(true)}><span>{email}</span><ChevronRight aria-hidden /></button>
-      <label className={s.row}>{t.gallery.language}
-        <select disabled={busy} value={language ?? ""} onChange={e =>
-          save({ language: e.target.value as Language || null }, { language })}>
-          <option value="">{copy.device}</option>
-          <option lang="es" value="es">{t.gallery.spanish}</option>
-          <option lang="en" value="en">{t.gallery.english}</option>
-        </select>
-      </label>
-      <label className={s.row}>{t.gallery.theme}
-        <select disabled={busy} value={theme ?? ""} onChange={e =>
-          save({ theme: e.target.value as Theme || null }, { theme })}>
-          <option value="">{copy.device}</option>
-          <option value="light">{t.gallery.light}</option>
-          <option value="dark">{t.gallery.dark}</option>
-        </select>
-      </label>
+      <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
       {data?.past && <Link className={s.row} href="/historial">{copy.past}<ChevronRight aria-hidden /></Link>}
     </section>
   </div>;
