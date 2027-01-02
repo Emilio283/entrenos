@@ -238,3 +238,6 @@
   .zoom { animation: zoom var(--surface) var(--arrive); }
 }
 @keyframes zoom { from { opacity: .35; transform: translateY(6px); } }
+
+.number strong { gap: 4px; line-height: 1.2; }
+.number strong > span[aria-hidden] { width: calc(1ch + 20px); border-radius: 12px; }

@@ -100,7 +100,8 @@ function Screen({ posts, welcome, people }: Props) {
   </div>;
 
   const empty = !posts.length && !started;
-  return <>{receipt}{(!done || leaving) && <><main key="camera" className={s.screen} data-empty={empty || undefined}>
+  const shown = !done || leaving;
+  return <>{receipt}{shown && <main key="camera" className={s.screen} data-empty={empty || undefined}>
     <Navigation posts={posts}/>
     {welcome}
     {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
@@ -109,5 +110,5 @@ function Screen({ posts, welcome, people }: Props) {
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
     {empty && people}
-  </main>{!empty && people}</>}</>;
+  </main>}{shown && !empty && people}</>;
 }
