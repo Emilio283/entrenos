@@ -1,7 +1,7 @@
 "use client";
 
 import { namesOf } from "@/lib/text/names";
-import { Check, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -71,11 +71,11 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     }
   }
 
-  if (!data) return failed ? <button type="button" className={styles.action} onClick={() => {
+  if (!data) return failed ? <button data-press="" type="button" className={styles.action} onClick={() => {
     setFailed(false);
     setAttempt(value => value + 1);
   }}>{t.retry}</button> : null;
-  if (data.rows.length < 2) return null;
+  if (stage && data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
     return { ...row, shared, count: row.count + Number(shared) - Number(row.shared) };
@@ -85,17 +85,17 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   return (
     <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
       {rows.map(({ id, name, others, showNames, count, shared, required }) => {
-        const locked = shared && !keepsAccess(required, new Set(active.filter(group => group !== id)));
+        const locked = shared && (active.length === 1 || !keepsAccess(required, new Set(active.filter(group => group !== id))));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
-        const Icon = shared ? Check : Plus;
+        const Icon = shared ? Minus : Plus;
         return (
           <div key={id} className={styles.row}>
             <div>
               <b>{name}</b>
               {showNames && <small>{namesOf(others.map(name => ({ name })), locale)}</small>}
             </div>
-            <b aria-live="polite">{count.toLocaleString(locale)}</b>
-            <button type="button" className={styles.action} disabled={busy || locked}
+            <b aria-live="polite"><span key={count}>{count.toLocaleString(locale)}</span></b>
+            <button data-press="" type="button" className={styles.action} disabled={locked} aria-disabled={busy || locked} title={label}
               aria-label={label+" · "+name} aria-pressed={shared} onClick={() => toggle(id, !shared)}>
               <Icon size={22} strokeWidth={1.75} aria-hidden />
             </button>

@@ -16,6 +16,7 @@ import type { Facing } from "./session";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
+import { reducedMotion } from "@/components/ui/motion";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
@@ -37,6 +38,7 @@ function Screen({ posts, welcome }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useWorkoutDraft(posts, open);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
+  const [leaving, setLeaving] = useState(false);
   const { capture: prepare, busy, error } = useCapture(next => {
     setDraft(next);
     setOpen(true);
@@ -44,8 +46,12 @@ function Screen({ posts, welcome }: Props) {
   const form = useRef<HTMLElement>(null);
   useKeyboard(form, !!editing || open);
   const lock = useRef(false);
-  const capture = (getFile: () => Promise<Blob | null>) =>
-    captureOnce(lock, !!draft, () => prepare(getFile));
+  const [origin, setOrigin] = useState<DOMRect>();
+  const capture = (getFile: () => Promise<Blob | null>, box?: DOMRect) =>
+    captureOnce(lock, !!draft, () => {
+      setOrigin(box);
+      return prepare(getFile);
+    });
 
   function finishEditing() {
     setEditing(undefined);
@@ -58,6 +64,7 @@ function Screen({ posts, welcome }: Props) {
 
   function close() {
     setDone(undefined);
+    setLeaving(false);
     finishEditing();
     refresh();
   }
@@ -69,8 +76,9 @@ function Screen({ posts, welcome }: Props) {
   }
 
   if (editing || open) return <main ref={form} className={s.form}>
-    <Editor page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
+    <Editor origin={editing ? undefined : origin} page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
       onDraft={setDraft} onBack={() => {
+        setOrigin(undefined);
         finishEditing();
         setOpen(false);
       }}
@@ -85,9 +93,13 @@ function Screen({ posts, welcome }: Props) {
       }}/>
   </main>;
 
-  if (done) return <Done {...done} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>;
+  const receipt = done && <div key="done" className={s.receipt} data-leaving={leaving || undefined} inert={leaving}
+    onAnimationEnd={event => { if (event.target === event.currentTarget) close(); }}>
+    <Done {...done} posts={posts} onEdit={() => setEditing(done.post)}
+      onClose={() => reducedMotion() ? close() : setLeaving(true)}/>
+  </div>;
 
-  return <main className={s.screen}>
+  return <>{receipt}{(!done || leaving) && <main key="camera" className={s.screen}>
     <Navigation posts={posts}/>
     {welcome}
     {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
@@ -95,5 +107,5 @@ function Screen({ posts, welcome }: Props) {
     {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
-  </main>;
+  </main>}</>;
 }

@@ -207,18 +207,18 @@
 .score {
   display: inline-flex;
   justify-content: center;
-  gap: .035em;
+  gap: 4px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 
 .score .number {
   position: relative;
-  width: .78em;
+  width: calc(1ch + 20px);
   text-align: center;
   background: var(--gold);
   color: var(--on-gold);
-  border-radius: .045em;
+  border-radius: 12px;
 }
 
 .score .number::after {
@@ -229,18 +229,36 @@
   background: rgb(0 0 0 / 73.33%);
 }
 
+.number i { display: none; }
+
 .number {
   display: inline-block;
   font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .number[data-flip] { animation: flip var(--hinge) var(--arrive); }
+  .number i {
+    position: absolute;
+    inset: 0;
+    display: block;
+    font-style: normal;
+    background: var(--gold);
+    border-radius: inherit;
+    backface-visibility: hidden;
+    clip-path: inset(50% 0 0);
+  }
+  .number i:nth-child(2) { clip-path: inset(0 0 50%); animation: fold var(--hinge) var(--press) both; }
+  .number i:nth-child(3) { animation: flip var(--hinge) var(--arrive) both; }
+}
+
+@keyframes fold {
+  from { transform: perspective(300px) rotateX(0); }
+  50%, to { transform: perspective(300px) rotateX(-90deg); }
 }
 
 @keyframes flip {
-  from { transform: perspective(320px) rotateX(-92deg); }
-  to { transform: perspective(320px) rotateX(0); }
+  from, 50% { transform: perspective(300px) rotateX(90deg); }
+  to { transform: perspective(300px) rotateX(0); }
 }
 
 .queue {
