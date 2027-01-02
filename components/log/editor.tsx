@@ -241,10 +241,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   if (base && conflict !== undefined) {
     const deleting = erase === "private" || (removePhoto && !draft.note?.trim());
     const title = deleting ? c.deleteBoth : c.noteChanged;
-    const destructive = deleting || removePhoto || !draft.note?.trim();
+    const deletingPhoto = deleting || removePhoto;
+    const destructive = deletingPhoto || !draft.note?.trim();
     function cancel() {
       setConflict(undefined);
-      if (deleting) {
+      if (deletingPhoto) {
         setRemovePhoto(false);
         setErase(undefined);
       }
@@ -255,16 +256,16 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
           <h2 role="alert">{title}</h2>
           {deleting ? <p>{c.changedBeforeDelete}</p> : <>
             <strong>{c.yourText}</strong>
-            <p>{draft.note?.trim() ? draft.note : t.ui.removedCaption}</p>
+            <p>{draft.note?.trim() ? draft.note : c.noText}</p>
           </>}
           <strong>{c.savedText}</strong>
-          <p>{conflict || (deleting ? "—" : t.ui.removedCaption)}</p>
+          <p>{conflict || c.noText}</p>
         </div>
-        <Button kind="quiet" ref={firstChoice} onClick={deleting ? cancel : () => {
+        <Button kind="quiet" ref={firstChoice} onClick={deletingPhoto ? cancel : () => {
           setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
           store({ ...draft, note: conflict });
           setConflict(undefined);
-        }}>{deleting ? c.cancel : c.useSaved}</Button>
+        }}>{deletingPhoto ? c.cancel : c.useSaved}</Button>
         <Button kind={destructive ? "danger" : "primary"} onClick={() => {
           setConflict(undefined);
           return submit(draft, undefined, conflict);

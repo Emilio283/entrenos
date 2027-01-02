@@ -728,6 +728,8 @@ test("using the saved text accepts its deletion and keeps unrelated edits", asyn
   await form().button("Save").onClick!();
   expect(form("es").html).toContain("El texto cambió en otra ventana.");
   expect(form("es").html).toContain("Guardar mi texto");
+  expect(form("es").html).toMatch(/Texto guardado.*Sin texto/);
+  expect(form().html).toMatch(/Saved text.*No text/);
   form("es").button("Usar texto guardado").onClick!();
   expect(form().picker.draft).toMatchObject({ note: "", type: "otro" });
   await write("Latest");
@@ -797,6 +799,10 @@ test.each(["Newer", ""])("a further change to '%s' requires another deliberate d
   await form().button("Delete photo and text").onClick!();
   expect(form().html).toContain("Delete photo and text?");
   expect(form().html).not.toContain("Other window");
+  if (!text) {
+    expect(form().html).toMatch(/Saved text.*No text/);
+    expect(form("es").html).toMatch(/Texto guardado.*Sin texto/);
+  }
   expect(deletePhoto).not.toHaveBeenCalled();
   expect(state.workouts[0].photos).toHaveLength(1);
   expect(onSaved).not.toHaveBeenCalled();
@@ -815,7 +821,8 @@ test("an empty draft offers deletion of text only, never Save my text", async ()
   form().picker.update({ ...form().picker.draft, note: "" });
   await write("Other window");
   await form().button("Save").onClick!();
-  expect(form().html).toMatch(/Your text.*Caption removed.*Saved text.*Other window/);
+  expect(form().html).toMatch(/Your text.*No text.*Saved text.*Other window/);
+  expect(form("es").html).toMatch(/Tu texto.*Sin texto.*Texto guardado.*Other window/);
   expect(form().html).not.toMatch(/Save my text|data-kind="primary"/);
   form().button("Use saved text").onClick!();
   expect(form().picker.draft.note).toBe("Other window");
@@ -830,8 +837,17 @@ test("a pending public photo removal is explicit even when saving new text", asy
   form().button("Remove photo").onClick!();
   await write("Other window");
   await form().button("Save").onClick!();
-  expect(form().html).toMatch(/data-kind="danger"[^>]*>Delete photo and save my text</);
-  expect(form().button("Save my text")).toBeUndefined();
+  const view = form();
+  expect(view.html).toMatch(/data-kind="quiet"[^>]*>Cancel<.*data-kind="danger"[^>]*>Delete photo and save my text</);
+  expect(form("es").html).toMatch(/Cancelar<.*Borrar foto y guardar mi texto</);
+  expect(view.html).not.toMatch(/Use saved text|Save my text/);
+  expect(view.button("Cancel").ref).toBeDefined();
+  expect(view.dismiss).toBe(view.button("Cancel").onClick);
+  view.button("Cancel").onClick!();
+  expect(form().picker.draft.note).toBe("My draft");
+  expect(form().button("Remove photo")).toBeDefined();
+  expect(editWorkout).toHaveBeenCalledOnce();
+  expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("Other window");
   expect(state.workouts[0].photos).toHaveLength(1);
   expect(deletePhoto).not.toHaveBeenCalled();
 });
