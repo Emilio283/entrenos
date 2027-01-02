@@ -15,7 +15,7 @@
   background: #303030;
   fill: white;
 }
-.tile:is([data-compact], [data-fresh=true], [data-seen=true]) {
+.tile:is([data-compact], [data-pending=true], [data-fresh=true], [data-seen=true]) {
   border-width: 2px;
   box-shadow: 0 0 0 1px #0004, 0 2px 5px #0003;
 }
@@ -24,8 +24,7 @@
   filter: grayscale(1);
   opacity: .72;
 }
-.tile[data-compact] { border-color: white; }
-.tile[data-fresh=true] { border-color: var(--gold); }
+.tile:is([data-pending=true], [data-fresh=true]) { border-color: var(--gold); }
 .eye {
   position: absolute;
   display: grid;
