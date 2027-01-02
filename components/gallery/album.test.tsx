@@ -7,10 +7,10 @@ vi.mock("@/components/group/context", () => ({
   useGroup: () => ({ id: "g", history: [], members: [], today: "2026-11-01" }),
 }));
 
-it("uses lowercase Spanish month names and keeps English capitalization", () => {
+it("starts month names with a capital in Spanish and English", () => {
   const album = (language: "es" | "en") => render(<LanguageProvider language={language} theme={null}>
     <Album posts={[]} open={() => {}} />
   </LanguageProvider>);
-  expect(album("es")).toContain(">noviembre</option>");
+  expect(album("es")).toContain(">Noviembre</option>");
   expect(album("en")).toContain(">November</option>");
 });

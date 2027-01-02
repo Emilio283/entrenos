@@ -30,7 +30,7 @@ export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit?: (post: Po
   const count = news.length ? cards.length : 0;
   return (
     <>
-      {!first ? fallback : <button className={styles.stack} aria-label={[count ? t.day.count(count) : t.day.mine, label].join(", ")}
+      {!first ? fallback : <button className={styles.stack} aria-label={[count ? t.day.count(count) : t.day.mine, label].filter(Boolean).join(", ")}
         onClick={() => open({ posts: items, start: { post: first.id, photo: news.length ? firstAvailable(first)?.id : mine?.id } })}>
         <span className={styles.cards}>
           {cards.slice(0, 3).reverse().map(({ post, photo }) => (

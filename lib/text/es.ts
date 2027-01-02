@@ -13,8 +13,6 @@ export const es = {
   denied: "Tu cuenta no está en la lista",
   ask: "Pedile a quien administra el grupo que agregue este correo.",
   retryAccount: "Probar con otra cuenta",
-  empty: "Todavía no tenés un grupo",
-  invite: "Pasale tu correo a quien administra el grupo para que te agregue.",
   copy: "Copiar mi correo",
   copied: "Correo copiado",
   copyError: "No se pudo copiar. Seleccioná el correo para copiarlo.",

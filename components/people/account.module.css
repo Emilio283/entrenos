@@ -198,3 +198,11 @@ dialog[data-kind="menu"]:has(> div > .menu) {
 .profile svg, .recovery svg { width: 22px; height: 22px; stroke-width: 1.75; color: var(--secondary-text); }
 :global(.entry):has(+ .recovery) { min-height: calc(100dvh - 68px); }
 .recovery { margin: 0 auto 24px; }
+
+.me { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.me > * { border-radius: 50%; background: var(--wash); object-fit: cover; fill: currentColor; text-anchor: middle; font-weight: 600; }
+.address { display: grid; gap: 2px; padding: 10px 12px; }
+.address span { color: var(--secondary-text); font-size: 14px; user-select: all; }
+.menu label { min-height: 46px; padding-inline: 12px; justify-content: space-between; font-weight: 500; }
+.menu a:has(> svg:last-child:not(:first-child)) { justify-content: space-between; }
+.menu [role=alert] { padding: 4px 12px; color: var(--error); font-size: 14px; }

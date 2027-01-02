@@ -74,7 +74,5 @@ export function Photo({ file, photo, url: fallback }: {
     position: "absolute", inset: 0, backgroundSize: "cover", backgroundPosition: "center",
   }}/>;
   if (photo?.once) return <span>{t.camera.once}</span>;
-  return <WorkoutImage fill photo={photo?.id} fallback={fallback} style={{ objectFit: "cover" }}>
-    <span>{t.post.empty}</span>
-  </WorkoutImage>;
+  return <WorkoutImage fill photo={photo?.id} fallback={fallback} style={{ objectFit: "cover" }} />;
 }

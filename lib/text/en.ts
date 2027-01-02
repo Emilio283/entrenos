@@ -15,8 +15,6 @@ export const en: typeof es = {
   denied: "Your account isn’t on the list",
   ask: "Ask the group admin to add this email address.",
   retryAccount: "Try another account",
-  empty: "You don’t have a group yet",
-  invite: "Send your email address to the group admin so they can add you.",
   copy: "Copy my email",
   copied: "Email copied",
   copyError: "Couldn’t copy. Select your email address to copy it.",

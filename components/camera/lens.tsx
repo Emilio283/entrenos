@@ -6,6 +6,19 @@ import { Button } from "@/components/ui/button";
 import { crop } from "./crop";
 import s from "./screen.module.css";
 
+const key = "entrenos:camera";
+
+function remembered() {
+  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+}
+
+function remember(allowed: boolean) {
+  try {
+    if (allowed) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {}
+}
+
 export function Lens({ onPhoto, busy, children }: {
   onPhoto: (file: () => Promise<Blob | null>) => void;
   busy: boolean;
@@ -34,7 +47,7 @@ export function Lens({ onPhoto, busy, children }: {
       const current = generation;
       try {
         if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
-        if (!enabled) {
+        if (!enabled && !remembered()) {
           const permission = await navigator.permissions.query({ name: "camera" });
           if (!active || generation !== current) return;
           if (permission.state !== "granted") {
@@ -48,13 +61,19 @@ export function Lens({ onPhoto, busy, children }: {
         });
         if (generation !== current) return source.getTracks().forEach(track => track.stop());
         stream = source;
+        source.getVideoTracks().forEach(track => track.addEventListener("ended", () => {
+          if (generation === current) void start();
+        }));
         element.srcObject = source;
         await element.play();
-        if (generation === current) setMode("live");
+        if (generation !== current) return;
+        remember(true);
+        setMode("live");
       } catch {
         if (generation !== current) return;
         stop();
-        setMode(enabled || stream ? "blocked" : "first");
+        remember(false);
+        setMode(enabled ? "blocked" : "first");
       }
     }
     void start();
