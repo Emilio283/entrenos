@@ -89,8 +89,6 @@ it.each(["normal", "manual", "rotate", "sideways"])("tracks keyboard and error h
   vi.stubGlobal("getComputedStyle", () => ({ position: sideways ? "absolute" : "relative" }));
   let keyboard = false;
   let bottom = 600;
-  const viewport = { height: 400 };
-  vi.stubGlobal("visualViewport", viewport);
   const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
   const column = Object.assign(new EventTarget(), {
     style, clientHeight: 500, scrollTop: 80, contains: () => true,
@@ -122,13 +120,12 @@ it.each(["normal", "manual", "rotate", "sideways"])("tracks keyboard and error h
   if (sideways) expect(style.removeProperty).toHaveBeenCalledWith("--photo-height");
   else expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--photo-height", "500px");
   if (manual) column.dispatchEvent(new Event("pointerdown"));
-  viewport.height -= 32;
   bottom -= 32;
   resize();
-  expect(column.scrollTop).toBe(252);
-  viewport.height += 32;
+  expect(column.scrollTop).toBe(manual ? 252 : 284);
   bottom += 32;
   resize();
+  expect(column.scrollTop).toBe(manual ? 252 : 284);
   bottom -= 38;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 290);
@@ -234,8 +231,10 @@ it("anchors the last fully visible landscape comment before the list shrinks on 
     column.scrollTop = scroll;
     const detail = keyboardTarget(column.getBoundingClientRect(), rows, reply);
     column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
-    column.clientHeight = 110;
-    resize();
+    for (const height of [170, 150, 130, 110]) {
+      column.clientHeight = height;
+      resize();
+    }
     expect(detail).toBe(rows[wanted - 1]);
     expect(detail?.getBoundingClientRect().bottom).toBe(reply ? 88 : 98);
     column.clientHeight = 176;
