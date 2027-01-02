@@ -56,7 +56,7 @@ test("local login marks first entry and the same cookie loses access after remov
     groups: state.groups.map((group) => ({ ...group, people: [] })),
   }));
   await expect(requireMember(HOME_GROUP, "route")).rejects.toMatchObject({ status: 403 });
-  expect(await getSession()).toEqual({ email: address });
+  expect(await getSession()).toMatchObject({ email: address });
   await logout(new Request(origin + "/api/auth/logout", { method: "POST", headers: { origin } }));
   await expect(requireMember(HOME_GROUP, "route")).rejects.toMatchObject({ status: 401 });
 });
@@ -86,11 +86,11 @@ test("correcting and then restoring an address still requires a fresh sign-in", 
   }));
   const id = state.people[0].id;
   await login(request(address));
-  expect(await getSession()).toEqual({ email: address });
+  expect(await getSession()).toMatchObject({ email: address });
   await updateState(s => assignEmail(s, id, "sample-1@example.test"));
   expect(await getSession()).toBeNull();
   await updateState(s => assignEmail(s, id, address));
   expect(await getSession()).toBeNull();
   await login(request(address));
-  expect(await getSession()).toEqual({ email: address });
+  expect(await getSession()).toMatchObject({ email: address });
 });

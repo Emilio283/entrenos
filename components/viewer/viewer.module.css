@@ -314,3 +314,9 @@
   box-shadow: none;
 }
 .viewer[data-inline] .row { margin: 0; height: 32px; }
+
+.viewer[data-keyboard] {
+  inset: var(--visible-top) 0 var(--visible-bottom);
+  height: var(--visible-height);
+  padding-bottom: 12px;
+}

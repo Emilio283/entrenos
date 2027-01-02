@@ -18,6 +18,7 @@ import { captureOnce } from "./capture";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
+import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
 type Props = { posts: Post[]; welcome?: React.ReactNode };
@@ -42,6 +43,8 @@ function Screen({ posts, welcome }: Props) {
     setDraft(next);
     setOpen(true);
   });
+  const form = useRef<HTMLElement>(null);
+  useKeyboard(form, !!editing || open);
   const lock = useRef(false);
   const capture = (getFile: () => Promise<Blob | null>) =>
     captureOnce(lock, !!draft, () => prepare(getFile));
@@ -67,7 +70,7 @@ function Screen({ posts, welcome }: Props) {
     close();
   }
 
-  if (editing || open) return <main className={s.form}>
+  if (editing || open) return <main ref={form} className={s.form}>
     <Editor posts={posts} post={editing} initial={editing ? undefined : draft}
       onBack={next => {
         if (!editing) setDraft(next);

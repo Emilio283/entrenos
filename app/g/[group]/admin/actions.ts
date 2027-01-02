@@ -69,7 +69,7 @@ export async function undoGroup(token: string) {
         t.photo && !before.types.some(old => old.photo === t.photo) ? [t.photo] : []);
       return next;
     });
-    await Promise.all(photos.map(discardUnused));
+    await discardUnused(...photos);
     return id;
   } catch (error) {
     if (error instanceof GroupError) return null;

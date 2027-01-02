@@ -232,8 +232,8 @@ it("allows the activity and time to use the remaining byline width without clipp
 });
 
 it("fills the desktop upload sheet only on Done and removes its close bar", () => {
-  expect(css).toMatch(/dialog\[data-kind="bottom"\]:has\(> \.receipt\)\s*\{[^}]*padding: 0;[^}]*max-height: 96dvh/);
-  expect(css).toContain('dialog > div:has(+ .receipt) { display: none; }');
+  expect(css).toMatch(/dialog\[data-kind="bottom"\]:has\(> div > \.receipt\)\s*\{[^}]*padding: 0;[^}]*max-height: 96dvh/);
+  expect(css).toContain('dialog > div:has(+ div > .receipt) { display: none; }');
   expect(css).toContain('.receipt > main { height: min(844px, 96dvh); }');
   expect(css).toContain('.receipt [data-size="34"] { --face: 30px; }');
 });
