@@ -14,6 +14,7 @@ import { FirstPhoto } from "@/components/people/change-photo";
 import { ArrowLeft } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
+import field from "@/components/ui/field.module.css";
 import Loading from "@/app/loading";
 import { pageTitle } from "@/lib/page-title";
 import { linkMetadata } from "@/lib/preview";
@@ -100,7 +101,7 @@ async function Start({ searchParams }: PageProps<"/">) {
         <input type="hidden" name="returnTo" value={path} />
         {history && <p>{member.name} · {group.name}</p>}
         <div className={personal.portrait}><FirstPhoto person={{ id: owner.id, name: user.name || member.name, photo }} /></div>
-        <label className={personal.field}>{t.name}<input name="name" required pattern=".*\S.*" maxLength={40}
+        <label className={personal.field}>{t.name}<input className={field.field} name="name" required pattern=".*\S.*" maxLength={40}
           defaultValue={user.name || member.name} /></label>
         <p>{t.applies}</p>
         <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
