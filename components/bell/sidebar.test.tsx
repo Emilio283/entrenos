@@ -50,3 +50,8 @@ it("lets document disclosures consume Escape before the bell handles it inside t
   expect(source).toContain('panel.addEventListener("keydown", back, true)');
   expect(source).toContain('panel.removeEventListener("keydown", back, true)');
 });
+
+it("aligns only the withdrawn notice with the list and clears the next divider", () => {
+  const css = readFileSync(new URL("./bell.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.list > \.withdrawn\[role=alert\]\s*\{[^}]*text-align: left;[^}]*margin-bottom: 16px;/);
+});

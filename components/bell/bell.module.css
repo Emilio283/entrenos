@@ -112,6 +112,7 @@
 [data-kind="panel"] > div > .list { margin-inline: -16px; }
 [data-kind="full"] > div > .list { padding-bottom: 12px; }
 
+.list > .withdrawn[role=alert] { text-align: left; margin-bottom: 16px; }
 .list > p { margin: 0; padding: 36px 8px; }
 
 .list {
