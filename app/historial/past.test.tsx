@@ -40,6 +40,11 @@ it("Back cancels a history deletion and leaves the workout selected", () => {
     step++;
     return page;
   }
-  expect(renderToStaticMarkup(<Flow />)).toContain("Club");
+  vi.stubGlobal("window", { scrollY: 200, location: new URL("https://example.test/historial") });
+  try {
+    expect(renderToStaticMarkup(<Flow />)).toContain("Club");
+  } finally {
+    vi.unstubAllGlobals();
+  }
   expect(step).toBe(4);
 });
