@@ -6,6 +6,7 @@ import { ColumnList, type Layer } from "./column-list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { useAllConsumed } from "@/components/news/consumed";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
   }, [denied, full, open, held]);
   const loading = !data && !failed;
   const readError = full && failed === "read";
-  const locked = post.photos.some(p => p.once && p.by !== me.id && !p.opened);
+  const locked = !useAllConsumed(me.id, post.photos.filter(p => p.once && p.by !== me.id && !p.opened).map(p => p.id));
   const unlocked = !!data?.comments || (loading && !locked);
   const showing = open && unlocked;
   const canComment = showing || !!full && unlocked;

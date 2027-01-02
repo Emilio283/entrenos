@@ -4,6 +4,7 @@ import * as confirmation from "@/components/ui/confirmation";
 import * as threads from "./use-thread";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
+import { markConsumed } from "@/components/news/consumed";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
 import { LanguageProvider } from "@/components/language";
@@ -457,18 +458,28 @@ test.each([["es", "Error al cargar", "Reintentar"], ["en", "Couldn’t load", "R
   },
 );
 
-test("a failed read shows no comment field under a one-time photo that was not opened", () => {
-  const photo = { id: "f", by: "b", once: true, opened: false };
-  const read = vi.spyOn(threads, "useThread").mockReturnValue({
-    key: "p", data: undefined, failed: "read", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
-  });
-  const render = (opened: boolean) => renderToStaticMarkup(<GroupProvider group={group}><Responses full post={{
-    id: "p", people: ["b"], mine: false, type: "gym", date: "", createdAt: "", notes: [], photos: [{ ...photo, opened }],
-  } as unknown as React.ComponentProps<typeof Responses>["post"]} /></GroupProvider>);
+test.each([
+  ["normal", { by: "b", once: false }, true],
+  ["one-time, not opened", { by: "b", once: true }, false],
+  ["one-time, opened in this session", { by: "b", once: true, id: "session" }, true],
+  ["one-time, opened earlier", { by: "b", once: true, opened: true }, true],
+  ["own one-time", { by: "a", once: true }, true],
+] as const)("the row and field stand as they did online when reading fails: %s", (_, photo, field) => {
+  markConsumed("a", "session");
+  const read = vi.spyOn(threads, "useThread");
+  const thread = { key: "p", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false };
+  const post = {
+    id: "p", people: ["b"], mine: false, type: "gym", date: "", createdAt: "", notes: [],
+    photos: [{ id: "f", opened: false, seenBy: [], ...photo }],
+  } as unknown as React.ComponentProps<typeof Responses>["post"];
+  const parts = (html: string) => [html.includes("<form"), html.match(/data-kind="choice"/g)?.length ?? 0];
+  const render = () => renderToStaticMarkup(<GroupProvider group={group}><Responses full post={post} /></GroupProvider>);
   try {
-    expect(render(false)).toContain("data-read-error");
-    expect(render(false)).not.toContain("<form");
-    expect(render(true)).toContain("<form");
+    read.mockReturnValue({ ...thread, data: { count: 0, ...(field && { comments: [], reactions: [] }) }, failed: undefined });
+    const online = parts(render());
+    read.mockReturnValue({ ...thread, data: undefined, failed: "read" });
+    expect(parts(render())).toEqual(online);
+    expect(online).toEqual(field ? [true, 5] : [false, 0]);
   } finally {
     read.mockRestore();
   }

@@ -16,3 +16,8 @@ export function markConsumed(me: string, id: string) {
 export function useConsumed(me: string, id?: string) {
   return useSyncExternalStore(subscribe, () => !!id && consumed.has(JSON.stringify([me, id])), () => false);
 }
+
+export function useAllConsumed(me: string, ids: string[]) {
+  const all = () => ids.every(id => consumed.has(JSON.stringify([me, id])));
+  return useSyncExternalStore(subscribe, all, all);
+}
