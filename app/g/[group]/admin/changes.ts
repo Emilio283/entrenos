@@ -1,7 +1,14 @@
+import { photoPrefix } from "@/lib/data";
 import { createHash } from "node:crypto";
 import { GroupError } from "@/lib/domain/groups";
-import type { Group, State } from "@/lib/domain/types";
-import { readFreshState } from "@/lib/state";
+  await Promise.all(photos.map(async photo => {
+    const attached = (entry: { photos: Photo[] }) => entry.photos.some(p => p.id === photo);
+    const used = (group: Group) => group.types.some(t => t.photo === photo);
+    if (state.people.some(p => p.photo === photoPrefix + photo) ||
+        state.workouts.some(attached) || state.departures?.some(attached) ||
+        state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;
+    await deletePhoto("photos/" + photo + ".jpg").catch(() => {});
+  }));
 import { deletePhoto } from "@/lib/storage";
 
 export const undoWindow = 6000;
@@ -56,9 +63,19 @@ export async function discardUnused(...photos: string[]) {
   if (!photos.length) return;
   const state: Stored | null = await readFreshState().catch(() => null);
   if (!state) return;
+<<<<<<< HEAD
   await Promise.all(photos.map(async photo => {
     const used = (group: Group) => group.types.some(t => t.photo === photo);
     if (state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;
     await deletePhoto("photos/" + photo + ".jpg").catch(() => {});
   }));
+=======
+  const attached = (entry: { photos: Photo[] }) =>
+    entry.photos.some(p => p.id === photo);
+  if (state.people.some(p => p.photo === photoPrefix + photo) ||
+      state.workouts.some(attached) || state.departures?.some(attached)) return;
+  const used = (group: Group) => group.types.some(t => t.photo === photo);
+  if (state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;
+  await deletePhoto("photos/" + photo + ".jpg").catch(() => {});
+>>>>>>> origin/main
 }
