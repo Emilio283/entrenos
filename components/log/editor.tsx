@@ -144,13 +144,17 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
+      <PostingError error={error === t.saveFailed ? c.eraseFailed : error} />
       <Button onClick={() => run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : match ? <>
-      {preview && <div className={s.preview}><Photo photo={preview}/></div>}
+      {(preview || draft.photo) && <div className={s.preview}>
+        {preview && <Photo photo={preview}/>}
+        {draft.photo && <div className={preview && s.chosen} role="img" aria-label={c.photo}><Photo file={draft.photo}/></div>}
+      </div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
       <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
@@ -188,6 +192,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    {!editing && <PostingError error={error} />}
+    {!editing && erase !== "workout" && <PostingError error={error} />}
   </fieldset>;
 }

@@ -1,4 +1,9 @@
-import { expect, test } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, vi } from "vitest";
 import { fixtures } from "./sample-fixtures.mjs";
 
 const today = "2026-11-28";
@@ -70,4 +75,21 @@ test("reference screens start on the expected groups and post", () => {
   expect(fixtures("phone-gallery", "12").state.groups).toHaveLength(2);
   expect(fixtures("groups").state.groups[0].types[5].name).toBe("Vela");
   expect(fixtures("text").state.workouts[0].notes[0].text).toBe("Volví a levantar lo de antes 💪");
+});
+
+test("the command writes where the app reads", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "sample-"));
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("LOCAL_DATA_DIR", folder);
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL("./sample-data.mjs", import.meta.url)), "4"]);
+    const { readDocument, readPhoto } = await import("../lib/storage");
+    const state = await readDocument("state.json", null);
+    expect(state.groups[0].people).toHaveLength(4);
+    const photo = state.workouts.flatMap(workout => workout.photos)[0];
+    expect(await readPhoto(`photos/${photo.id}.jpg`)).not.toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(folder, { recursive: true });
+  }
 });
