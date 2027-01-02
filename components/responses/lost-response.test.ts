@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { saveResponse } from "./use-thread";
+import { saveResponse, writeFailure } from "./use-thread";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,4 +51,14 @@ it("does not mask a permission refusal with a second request", async () => {
   const fetch = replies(new Response(null, { status: 403 }), { comments: [] });
   await expect(saveResponse(url, "DELETE", { id: "mine" }, "me", vi.fn())).rejects.toThrow();
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("uses the short offline line only for a comment sent without a connection", () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  expect(writeFailure("POST", new TypeError("Failed to fetch"))).toBe("offline");
+  expect(writeFailure("POST", new Error("server"))).toBe("comment");
+  vi.stubGlobal("navigator", { onLine: false });
+  expect(writeFailure("POST", new Error())).toBe("offline");
+  expect(writeFailure("PUT", new TypeError())).toBe("write");
+  expect(writeFailure("DELETE", new TypeError())).toBe("delete");
 });

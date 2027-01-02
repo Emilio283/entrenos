@@ -51,7 +51,9 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
   const canComment = showing || !!full && unlocked;
-  const sendFailed = failed === "comment" && !!data && canComment;
+  const sendError = data && canComment && (failed === "comment" || failed === "offline")
+    ? failed === "offline" ? copy.offline : t.saveFailed
+    : undefined;
   const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
   if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
@@ -85,7 +87,7 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && !sendFailed && (failed !== "delete" || !data) && (failed === "read" || !data
+    {failed && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
       ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
@@ -119,7 +121,7 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
     </div>
     {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
       open={panel === "closing" ? "closing" : showing}
-      full={full} sendFailed={sendFailed} question={question} ask={ask} target={target} show={show}>
+      full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}>
       {full && denied && !denied.comment && <Denied {...denied} />}
       {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
