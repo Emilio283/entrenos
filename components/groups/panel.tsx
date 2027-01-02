@@ -1,13 +1,17 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Users } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Users } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
 import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
+import { Avatar } from "../avatar";
+import { IconButton } from "../ui/icon-button";
+import { Editor } from "./editor";
+import s from "./panel.module.css";
 import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
 
@@ -20,38 +24,57 @@ export type GroupMenu = {
   creator: boolean;
 };
 
-export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => void; create: () => void }) {
-  const { t: { groups: t } } = useText();
+export function Panel({ menu, close, create, phone = false, open = true, anchor }: {
+  menu: GroupMenu; close: () => void; create?: () => void; phone?: boolean; open?: boolean;
+  anchor?: RefObject<HTMLButtonElement | null>;
+}) {
+  const { t: copy } = useText();
+  const t = copy.groups;
   const { id } = useGroup();
-  const panel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const dialog = panel.current?.closest("dialog");
-    const button = dialog?.previousElementSibling;
-    if (!dialog || !button) return;
-    const align = () => dialog.style.setProperty("--group-left", button.getBoundingClientRect().left + "px");
-    align();
-    window.addEventListener("resize", align);
-    return () => window.removeEventListener("resize", align);
-  }, []);
+  const [creating, setCreating] = useState(false);
+  // Keep the selector's history entry while editing. Editor owns the email step.
+  const createButton = useRef<HTMLButtonElement>(null);
+  const back = () => {
+    setCreating(false);
+    queueMicrotask(() => createButton.current?.focus({ preventScroll: true }));
+  };
+  const title = phone ? copy.post.groups : menu.groups.length > 1 ? t.switch : t.group;
   return (
-    <Sheet open title={menu.groups.length > 1 ? t.switch : t.group} kind="panel" onClose={close}>
-      <div ref={panel} className={styles.menu}>
-        {menu.groups.map(group => (
-          <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
-            <Link href={"/g/" + group.id} replace onClick={() => closeForLink(close)} className={styles.switchGroup}
-              aria-current={group.id === id ? "page" : undefined}>
-              <span>{group.name}</span>
-              <span className={styles.faces}><Faces people={group.members} /></span>
-            </Link>
-            <Link href={group.admin ? "/g/" + group.id + "/admin" : peopleHref(group.id)}
-              replace onClick={() => closeForLink(close)} className={styles.pencil}
-              aria-label={group.admin ? t.manageName(group.name) : t.people}>
-              {group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
-            </Link>
-          </div>
-        ))}
-        {menu.creator && <button className={styles.create} onClick={create}><Plus aria-hidden />{t.create}</button>}
-      </div>
-    </Sheet>
+    <div className={s.host}>
+      <Sheet open={open} anchor={anchor} title={creating ? t.create : title} kind={phone ? "full" : "panel"}
+        onClose={creating ? back : close}>
+        {creating ? <div className={s.editor} onKeyDown={event => {
+          if (event.key === "Escape") event.preventDefault();
+        }}>
+          <Editor page names={menu.groups.map(item => item.name)} close={back} />
+        </div> : <div className={phone ? s.groups : styles.menu}>
+          {phone && <header>
+            <IconButton icon={ArrowLeft} label={copy.back} onClick={close} />
+            <h1>{title}</h1>
+          </header>}
+          {menu.groups.map(group => (
+            <div className={phone ? undefined : styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
+              <Link data-press="" href={"/g/" + encodeURIComponent(group.id)} replace onNavigate={event => {
+                if (group.id === id && location.pathname === "/g/" + encodeURIComponent(id)) {
+                  event.preventDefault();
+                  close();
+                } else closeForLink(close);
+              }} className={phone ? undefined : styles.switchGroup}
+                aria-current={group.id === id ? "page" : undefined}>
+                {phone && <Avatar person={{ name: group.name, photo: null }} size={40} />}
+                <span>{group.name}</span>
+                {!phone && <span className={styles.faces}><Faces people={group.members} /></span>}
+              </Link>
+              <Link data-press="" href={!phone && group.admin ? "/g/" + encodeURIComponent(group.id) + "/admin" : peopleHref(group.id)}
+                replace onNavigate={() => closeForLink(close)} className={phone ? undefined : styles.pencil}
+                aria-label={!phone && group.admin ? t.manageName(group.name) : phone ? t.people + " · " + group.name : t.people}>
+                {!phone && group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
+              </Link>
+            </div>
+          ))}
+          {menu.creator && <button ref={createButton} data-press="" className={styles.create} onClick={create ?? (() => setCreating(true))}><Plus aria-hidden />{t.create}</button>}
+        </div>}
+      </Sheet>
+    </div>
   );
 }
