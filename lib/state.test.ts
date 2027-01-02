@@ -154,6 +154,25 @@ test("Blob retries concurrent creates and stale updates", async () => {
   ]);
 });
 
+test("Blob saves after a compressed read answers a weak ETag", async () => {
+  vi.stubEnv("LOCAL_DATA_DIR", "");
+  await updateState((state) => ({ ...state }));
+  const { json } = blobs.get("dev/state.json")!;
+  blobs.set("dev/state.json", { json, etag: '"strong"' });
+  vi.mocked(get).mockResolvedValueOnce({
+    statusCode: 200,
+    stream: new Response(json).body,
+    blob: { etag: 'W/"strong"' },
+  } as Awaited<ReturnType<typeof get>>);
+  await updateState((state) => ({ ...state }));
+  expect(put).toHaveBeenLastCalledWith(
+    "dev/state.json",
+    expect.any(String),
+    expect.objectContaining({ allowOverwrite: true, ifMatch: '"strong"' }),
+  );
+  expect(conflicts).toEqual([]);
+});
+
 test("production reads legacy data only as fallback and writes only state", async () => {
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("VERCEL_ENV", "production");
