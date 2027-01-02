@@ -1,0 +1,136 @@
+import { Children, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, expect, it, vi } from "vitest";
+import { Account } from "./account";
+
+const refresh = vi.fn();
+const tasks: Promise<void>[] = [];
+const effects: (() => void | (() => void))[] = [];
+const cleanups: (() => void)[] = [];
+vi.mock("react", async original => ({
+  ...await original<typeof import("react")>(),
+  useLayoutEffect: (effect: () => void) => effects.push(effect),
+  useEffectEvent: (callback: () => void) => callback,
+  useTransition: () => [false, (work: () => Promise<void>) => tasks.push(work())],
+}));
+vi.mock("@/components/ui/track-back", () => ({ useOverlayBack: vi.fn() }));
+vi.mock("@/components/ui/use-refresh", () => ({ useRefresh: () => refresh }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("./account-sessions", () => ({}));
+vi.mock("./settings-groups", () => ({}));
+vi.mock("./profile-groups", () => ({ useProfileSettings: () => ({}) }));
+vi.mock("../group/phone-only", () => ({ useDesktop: () => false }));
+vi.mock("../group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "a", name: "Ana" } }) }));
+
+afterEach(() => {
+  cleanups.splice(0).forEach(cleanup => cleanup());
+  tasks.length = 0;
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+function settings() {
+  const browser = new EventTarget();
+  const fetch = vi.fn().mockResolvedValue(Response.json({}));
+  vi.stubGlobal("window", browser);
+  vi.stubGlobal("fetch", fetch);
+  let input!: React.ComponentProps<"input">;
+  let logout!: React.ComponentProps<"form">;
+  let switchAccount!: () => void;
+  function collect(node: ReactNode) {
+    Children.forEach(node, child => {
+      if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) return;
+      if (child.type === "input") input = child.props;
+      if (child.type === "form") logout = child.props;
+      if (child.props.children === "Switch account") switchAccount = child.props.onClick!;
+      collect(child.props.children);
+    });
+  }
+  function Form() {
+    collect(Account({ page: true, email: "a@example.test", theme: null, language: null }));
+    return null;
+  }
+  renderToStaticMarkup(<Form />);
+  const field = { value: "Ana", defaultValue: "Ana", required: true, blur() { input.onBlur?.(event); } };
+  const event = { target: field, currentTarget: field } as unknown as React.FocusEvent<HTMLInputElement> & React.ChangeEvent<HTMLInputElement>;
+  for (const effect of effects.splice(0)) {
+    const cleanup = effect();
+    if (cleanup) cleanups.push(cleanup);
+  }
+  function type(value: string, focus = true) {
+    if (focus) input.onFocus?.(event);
+    field.value = value;
+    input.onChange?.(event);
+  }
+  return {
+    type, field, fetch, leave: (name: string) => browser.dispatchEvent(new Event(name)),
+    escape: () => input.onKeyDown?.({ ...event, key: "Escape", nativeEvent: {}, preventDefault() {}, stopPropagation() {} } as unknown as React.KeyboardEvent<HTMLInputElement>),
+    logout: () => logout.onSubmit?.({} as React.SubmitEvent<HTMLFormElement>), switchAccount,
+  };
+}
+
+it.each(["popstate", "pagehide", "blur"])("saves a changed name once on %s and refreshes after success", async action => {
+  const page = settings();
+  page.type("  Ada  ");
+  if (action === "blur") page.field.blur();
+  else page.leave(action);
+  expect(page.fetch).toHaveBeenCalledExactlyOnceWith("/api/me/preferences", expect.objectContaining({
+    method: "PATCH", keepalive: true, body: JSON.stringify({ name: "Ada" }),
+  }));
+  page.field.blur();
+  page.leave("popstate");
+  page.leave("pagehide");
+  await Promise.all(tasks);
+  expect(page.fetch).toHaveBeenCalledOnce();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it.each(["", "   ", " Ana ", "x".repeat(41), "escape", "logout", "switch"])("does not save on Back after %s", action => {
+  const page = settings();
+  page.type(action);
+  if (action === "escape") page.escape();
+  if (action === "logout") page.logout();
+  if (action === "switch") page.switchAccount();
+  page.leave("popstate");
+  page.leave("pagehide");
+  expect(page.fetch).not.toHaveBeenCalled();
+});
+
+it("does not send a second copy when the field regains focus during a save", async () => {
+  const page = settings();
+  const pending = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(pending.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.type("Ada");
+  page.leave("popstate");
+  expect(page.fetch).toHaveBeenCalledOnce();
+  expect(refresh).not.toHaveBeenCalled();
+  pending.resolve(Response.json({}));
+  await Promise.all(tasks);
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("a failed Back save leaves the same name available to retry on blur", async () => {
+  const page = settings();
+  page.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
+  page.type("Ada");
+  page.leave("popstate");
+  await Promise.all(tasks);
+  expect(refresh).not.toHaveBeenCalled();
+  page.type("Ada");
+  page.field.blur();
+  await Promise.all(tasks);
+  expect(page.fetch).toHaveBeenCalledTimes(2);
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("still saves on blur when typing went on after a Back that kept the page", async () => {
+  const page = settings();
+  page.type("Ana");
+  page.leave("popstate");
+  page.type("Ada", false);
+  page.field.blur();
+  await Promise.all(tasks);
+  expect(page.fetch).toHaveBeenCalledOnce();
+});
