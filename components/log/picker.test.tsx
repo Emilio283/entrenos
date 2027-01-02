@@ -32,7 +32,7 @@ it("selects one type without saving while editing", () => {
   expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
 });
 
-it("uses the large one-time switch for a new photo only", () => {
+it("uses the large one-time switch for new and saved workouts", () => {
   expect(picker(false)).toContain("data-large");
-  expect(picker(true)).not.toContain("data-large");
+  expect(picker(true)).toContain("data-large");
 });

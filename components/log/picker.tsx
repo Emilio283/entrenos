@@ -77,7 +77,7 @@ export function Picker({ page, input, saving, draft, update, removing, cancel, t
       if (file) replace(file);
     }}/>
     {!editing && draft.once && !draft.photo ? <div className={s.once} role="status">{t.camera.chooseAgain}</div>
-      : (photo || draft.photo) && <Once large={!!selectedPhoto} draft={draft} update={update} locked={locked}/>}
+      : (photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
     {person ? <div className={s.confirm} role="group" aria-label={person.name}>
       <Avatar person={person} size={34}/>
       <div><b>{person.name}</b><small role="status">{t.camera.theirPhoto}</small></div>
@@ -118,12 +118,12 @@ export function Picker({ page, input, saving, draft, update, removing, cancel, t
   </>;
 }
 
-export function Once({ draft, update, locked, large }: {
-  draft: Draft; update: (draft: Draft) => void; locked?: boolean; large?: boolean;
+export function Once({ draft, update, locked }: {
+  draft: Draft; update: (draft: Draft) => void; locked?: boolean;
 }) {
   const { t: { camera: c } } = useText();
   return <>
-    <Switch large={large} label={c.once} checked={draft.once} disabled={locked}
+    <Switch large label={c.once} checked={draft.once} disabled={locked}
       onChange={once => update({ ...draft, once })}/>
     {locked && <small>{c.locked}</small>}
   </>;
