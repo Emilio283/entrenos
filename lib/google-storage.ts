@@ -27,7 +27,7 @@ async function accessToken() {
       subjectToken: await getVercelOidcToken({ audience: "https:" + provider }),
     }),
   });
-  if (!response.ok) throw new Error("Google token exchange failed: " + response.status);
+  if (!response.ok) throw new Error(`Google sign-in failed: ${response.status} ${(await response.text()).slice(0, 300)}`);
   const { access_token, expires_in } = await response.json();
   token = { value: access_token, expires: Date.now() + (expires_in - 300) * 1000 };
   return token.value;

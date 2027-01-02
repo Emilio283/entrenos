@@ -9,11 +9,12 @@ export function fakeGoogle() {
   const kept: string[] = [];
   const faults: Fault[] = [];
   const calls: string[] = [];
-  const google = { files, kept, faults, calls, down: false, bucket: true, delay: 0,
+  const google = { files, kept, faults, calls, down: false, bucket: true, signIn: true, delay: 0,
     json: (path: string) => JSON.parse(new TextDecoder().decode(files.get(path)?.body)) };
   let last = 1000;
 
   async function answer(method: string, url: URL, init: RequestInit) {
+    if (!google.signIn) return Response.json({ error: "invalid_grant" }, { status: 400 });
     if (url.hostname === "sts.googleapis.com") return Response.json({ access_token: "token", expires_in: 3600 });
     const headers = new Headers(init.headers);
     const path = decodeURIComponent(url.pathname.split("/").slice(2).join("/"));

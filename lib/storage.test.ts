@@ -91,6 +91,16 @@ test("Blob stays as it is when Google cannot store", async () => {
   expect(await read()).toEqual(before);
 });
 
+test("a failed Google sign-in is named and nothing is saved anywhere", async () => {
+  vi.resetModules();
+  const fresh = await import("./storage");
+  google.signIn = false;
+  await expect(fresh.readDocument("state.json", null)).rejects.toThrow("Google sign-in failed: 400 {\"error\":\"invalid_grant\"}");
+  await expect(fresh.updateDocument<Data>("state.json", async () => before, s => ({ ...s }))).rejects.toThrow("Google sign-in failed");
+  expect(JSON.parse(blobs.get("state.json")!.body)).toEqual(before);
+  expect(google.files.size).toBe(0);
+});
+
 test("the move ends whenever Google is back, however long it was away after the seal", async () => {
   google.faults.push({ method: "PUT", path: "state.json", status: 403 });
   await expect(add("lost")).rejects.toThrow("403");
