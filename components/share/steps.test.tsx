@@ -50,7 +50,8 @@ it("does not replace a saved line when typing or changing message options", () =
 });
 
 it("Back leaves the desktop Done step mounted", async () => {
-  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
   vi.stubGlobal("history", { state: null, back: vi.fn(), pushState(state: unknown) { Object.assign(this, { state }); } });
   try {
     const done = vi.fn();
