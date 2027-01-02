@@ -69,6 +69,9 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
+  const viewingComments = full && showing;
+  const commentLabel = data ? copy.commentCount(count) : copy.comments;
+  const bubble = <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>;
   useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
 
   function toggleComments() {
@@ -102,10 +105,11 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
         {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
         {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
+      {viewingComments && <span className={styles.readout} role="img" aria-label={commentLabel}>{bubble}</span>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
-        aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
+        aria-expanded={showing} aria-label={viewingComments ? copy.photo : commentLabel}
         onClick={toggleComments}>
-        {full && showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
+        {viewingComments ? <PhotoIcon aria-hidden /> : bubble}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
     </div>

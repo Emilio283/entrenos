@@ -43,6 +43,31 @@ test("the first frame reserves the full response slot and keeps private posts lo
   expect(render(true)).not.toContain("<input");
 });
 
+test("the open viewer keeps the count beside the photo button without adding another control", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const reactions = (["heart", "fire", "clap"] as const).flatMap(kind =>
+    Array.from({ length: 12 }, (_, i) => ({ kind, by: kind + i, at: "" })));
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: { count: 99, reactions, comments: [] }, failed: undefined, denied: undefined,
+    forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
+  });
+  const render = (full: boolean, target?: string) => renderToStaticMarkup(
+    <GroupProvider group={group}><Responses post={post} full={full} target={target} /></GroupProvider>
+  );
+  try {
+    const open = render(true, "");
+    expect(open.match(/<b>12<\/b>/g)).toHaveLength(3);
+    expect(open).toMatch(/<span [^>]*role="img" aria-label="Comments, 99"><svg[^>]*lucide-message-circle.*?<b>99<\/b><\/span><button [^>]*aria-label="View photo"/);
+    expect(open.match(/lucide-message-circle/g)).toHaveLength(1);
+    for (const html of [render(true), render(false, "")]) {
+      expect(html).toMatch(/<button [^>]*aria-label="Comments, 99"/);
+      expect(html).not.toContain('aria-label="View photo"');
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
 test("feed reserves a row while the thread loads", () => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
   const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);

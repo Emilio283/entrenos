@@ -52,7 +52,15 @@
 .summary .heart { width: 44px; font-size: 21px; line-height: 1; }
 .summary .total { flex: none; padding: 0; justify-content: flex-start; }
 .summary .total:disabled { visibility: hidden; }
-.root[data-full=true] .summary .talk { margin-left: auto; }
+.root[data-full=true] .talk[aria-expanded=false], .readout { margin-left: auto; }
+.readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+.readout + .talk { flex: 0 0 44px; }
 .total .first { width: 44px; text-align: start; }
 .total > span { display: inline-flex; align-items: center; gap: 6px; width: 54px; }
 .summary { white-space: nowrap; }
