@@ -41,3 +41,10 @@ export function albumRoute(
   if (month) filters.set("month", month);
   return { month, person, back, profileQuery: filters.toString() };
 }
+
+export function setAlbumMonth(url: URL, month: string, anchor?: string) {
+  url.searchParams.set("month", month);
+  if (anchor) url.searchParams.set("at", anchor);
+  else url.searchParams.delete("at");
+  window.history.replaceState(null, "", url);
+}

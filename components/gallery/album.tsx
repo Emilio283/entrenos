@@ -9,6 +9,7 @@ import { useText } from "@/components/language";
 import { album, albumMonths, latestMonth } from "@/lib/domain/gallery";
 import type { Post } from "@/lib/domain/posts";
 import type { OpenStory } from "@/components/news/viewer";
+import { setAlbumMonth } from "./back";
 import { Grid } from "./grid";
 import s from "./gallery.module.css";
 
@@ -58,13 +59,10 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   function select(date: string, choice: string, at?: string) {
     const url = new URL(window.location.href);
     const params = url.searchParams;
-    params.set("month", date);
     params.delete("type");
     if (!profile) params.delete("person");
     if (choice) params.set(choice.startsWith("t") ? "type" : "person", choice.slice(1));
-    if (at) params.set("at", at);
-    else params.delete("at");
-    window.history.replaceState(null, "", url);
+    setAlbumMonth(url, date, at);
   }
   const visible = album(posts, "", person, type, types.filterOf);
   const Heading = profile || dashboard ? "h2" : "h1";

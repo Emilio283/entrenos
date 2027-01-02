@@ -4,21 +4,22 @@ import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import profile from "../people/profile.module.css";
 import { Profile } from "@/components/people/profile";
-import { YearSelection } from "@/components/year/selection";
+import { YearPicker } from "@/components/year/selection";
 import { useStories } from "@/components/news/viewer";
 import header from "../group/header.module.css";
 import { GroupHeader } from "@/components/group/header";
 import { GroupHome } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { Year } from "@/components/year/year";
-import { albumMonths, latestMonth } from "@/lib/domain/gallery";
+import { album, albumMonths, latestMonth, workoutYears } from "@/lib/domain/gallery";
 import { ProfileQuery } from "./profile-link";
-import { albumRoute, canGoBack } from "./back";
+import { albumRoute, canGoBack, setAlbumMonth } from "./back";
 import { Album } from "./album";
 import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
@@ -26,18 +27,23 @@ import s from "./gallery.module.css";
 
 type Props = { posts: Post[]; member?: Member; title?: ReactNode; children?: ReactNode };
 
-export function Screen(props: Props) {
-  if (!props.member) return <Content {...props} />;
-  return <YearSelection posts={props.posts}>
-    {(year, heading) => <Content {...props} year={year} heading={heading} />}
-  </YearSelection>;
-}
-
-function Content({ posts, member, title, children, year, heading }: Props & { year?: string; heading?: ReactNode }) {
+export function Screen({ posts, member, title, children }: Props) {
   const { id, today, history } = useGroup();
   const query = useSearchParams();
   const months = albumMonths(posts, today);
-  const route = albumRoute(id, query, months, history, member?.id, latestMonth(posts, today, member?.id));
+  const types = useTypes();
+  const years = workoutYears(posts, today);
+  const type = types.filters.find(item => item.id === query.get("type"))?.id;
+  function monthFor(year: string) {
+    const annual = album(posts, year);
+    return latestMonth(album(annual, "", member?.id, type, types.filterOf), annual[0]?.date ?? today);
+  }
+  const initial = member ? monthFor(years[0]) : latestMonth(posts, today);
+  const route = albumRoute(id, query, months, history, member?.id, initial);
+  const year = (route.month ?? initial).slice(0, 4);
+  if (!years.includes(year)) years.push(year);
+  const heading = <YearPicker year={year} years={years.sort().reverse()}
+    select={value => setAlbumMonth(new URL(window.location.href), monthFor(value))} />;
   const { t } = useText();
   const router = useRouter();
   const { news, open, viewer } = useStories(posts);
@@ -50,7 +56,7 @@ function Content({ posts, member, title, children, year, heading }: Props & { ye
       {member ? title : <GroupHome wide={<PeopleLink />} phone={<GroupHeader />} />}
     </div>
     <div className={member ? profile.columns : undefined}>
-      {member && year && <Profile member={member} posts={posts} year={year} heading={heading}>{children}</Profile>}
+      {member && <Profile member={member} posts={posts} year={year} heading={heading}>{children}</Profile>}
       <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person} />
       {!member && <Year posts={posts} />}
     </div>
