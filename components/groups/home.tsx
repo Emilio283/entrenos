@@ -10,6 +10,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "l
 import type { Creation } from "@/lib/access";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
+import { useArrival } from "../dashboard/travel";
+import arrival from "../dashboard/travel.module.css";
 import { InvitationShortcut, useInvitations } from "../bell/bell";
 import { useText } from "../language";
 import { useDesktop } from "../group/phone-only";
@@ -69,6 +71,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; linking?: boolean; waiting?: string;
   manage?: { id: string; name: string }; creation: Creation; failed: boolean; notice?: ReactNode;
 }) {
+  const page = useArrival<HTMLElement>("/");
   const { t, locale } = useText();
   const copy = t.home;
   const inbox = useInvitations();
@@ -224,9 +227,8 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
   }).sort((a, b) => b.last - a.last);
   const open = step();
   const camera = !desktop && !open && choices[0];
-  return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined} onAnimationEnd={event => {
-    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
-  }}>
+  return <main ref={page} className={desktop ? styles.home : styles.home + " " + arrival.page}
+    data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined}>
     <HomeHeader viewer={viewer} camera={camera ? camera.id : undefined} leave={open ? leave : undefined} />
     {failed && <Feedback>{t.loginError}</Feedback>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>

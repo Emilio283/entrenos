@@ -165,6 +165,7 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .content, .panel { animation: enter .24s cubic-bezier(.2, .8, .2, 1); }
+  @media (max-width: 899px) { .content { animation: none; } }
   .content[data-pending] { animation: none; }
   .shot {
     transition: top .24s, left .24s, width .24s, height .24s, rotate .24s, opacity .24s, border-color .24s;
@@ -223,7 +224,3 @@ html:has(.home), body:has(.home) { background: var(--paper); }
     -webkit-hyphenate-limit-after: 3;
   }
 }
-@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-  html[data-to-groups] .home { animation: slide var(--surface) var(--arrive); }
-}
-@keyframes slide { from { transform: translateX(18px); } }

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { currentPlace, GroupList, positionMark, Sidebar, travelDirection } from "./sidebar";
+import { currentPlace, GroupList, positionMark, Sidebar } from "./sidebar";
+import { travelDirection } from "./travel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("../group/context", () => ({
@@ -49,8 +50,13 @@ it.each([
   ["/g/one/galeria", "/g/one/hoy", 3, 2, -1],
   ["/g/one/ajustes", "/g/one/personas/me", 4, 2, -1],
   ["/g/one/hoy", "/g/one", 1, 2, 1],
-] as const)("moves from %s to %s at history indices %s and %s", (from, to, start, end, expected) => {
-  expect(travelDirection(from, to, start, end)).toBe(expected);
+  ["/g/one/hoy", "/g/one", 1, 2, -1, true],
+  ["/", "/g/one", 1, 2, -1, true],
+  ["/", "/g/one/admin", 1, 2, 1, true],
+  ["/g/one", "/", 1, 2, 1, true],
+  ["/g/one/admin", "/", 2, 2, -1, true],
+] as const)("moves from %s to %s at history indices %s and %s", (from, to, start, end, expected, phone?: true) => {
+  expect(travelDirection(from, to, start, end, phone)).toBe(expected);
 });
 
 it("reveals a positioned marker, follows scrolling without lag and clips both list edges", () => {
