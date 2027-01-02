@@ -57,8 +57,9 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
   const copy = t.person;
 
+  const nameField = useRef<HTMLInputElement>(null);
   function finish(event: React.KeyboardEvent<HTMLInputElement>) {
-    finishField(event, () => warn(""));
+    if (event.key === "Enter") finishField(event, () => warn(""));
   }
 
   const [account, switchAccount] = useState(false);
@@ -111,6 +112,11 @@ export function Account({ originalName, email, theme, language, page = false }: 
 
   function close() {
     setStatus("");
+    if (nameField.current) {
+      nameField.current.value = profileName;
+      delete nameField.current.dataset.leave;
+      warn("");
+    }
     if (account) switchAccount(false);
     else if (canGoBack(window)) router.back();
     else router.replace("/g/" + encodeURIComponent(id));
@@ -132,12 +138,15 @@ export function Account({ originalName, email, theme, language, page = false }: 
         <div className={s.profileEdit}>
           <div className={s.portrait}><ChangePhoto onUndoFailure={onUndoFailure} /></div>
           <label className={s.field}>{copy.name}
-            <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+            <input ref={nameField} data-hold={busy} className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
               onChange={e => {
                 const value = e.target.value.trim();
+                if (value === profileName) delete e.target.dataset.leave;
+                else e.target.dataset.leave = value || copy.name;
                 fail(false);
                 warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
               }} onBlur={e => {
+                if (document.querySelector("dialog[open]") || e.relatedTarget?.closest?.("[data-editor-back]")) return;
                 const value = e.target.value.trim();
                 if (!invalid && value !== profileName) save({ name: value });
               }} />
@@ -148,7 +157,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
           <Feedback>{message}</Feedback>
         </div>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
-          <summary data-press="">{email}<ChevronRight aria-hidden /></summary>
+          <summary data-escape-close="" data-press="">{email}<ChevronRight aria-hidden /></summary>
           <Button kind="quiet" disabled={closing} onClick={() => switchAccount(true)}>{copy.switch}</Button>
           <Button kind="quiet" ref={trigger} hidden={confirm} aria-expanded={confirm} onClick={() => { setNotice(""); ask(true); }}>
             {copy.signOutOthers}

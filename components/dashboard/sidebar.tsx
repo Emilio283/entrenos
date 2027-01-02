@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { Layers, RotateCw, Settings } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GalleryRoute } from "../gallery/progress";
@@ -179,15 +180,15 @@ export function Sidebar({ place = "home", initial }: { place?: Place; initial?: 
     {menu && <Panel open={open} anchor={trigger} menu={menu} close={close} />}
     <hr />
     <Bell label className={s.row} />
-    <Link data-press="" href={home + "/ajustes"} className={s.row} aria-label={t.person.settings}
+    <ReturnLink focusKey="sidebar:settings" data-press="" href={home + "/ajustes"} className={s.row} aria-label={t.person.settings}
       aria-current={active === "settings" ? "page" : undefined}>
       <Settings size={22} strokeWidth={1.75} aria-hidden /><span>{t.person.settings}</span>
-    </Link>
+    </ReturnLink>
     <div className={s.account}>
-      <Link data-press="" href={profile} className={s.row} aria-label={me.name} title={me.name}
+      <ReturnLink focusKey="sidebar:profile" data-press="" href={profile} className={s.row} aria-label={me.name} title={me.name}
         aria-current={active === "profile" ? "page" : undefined}>
         <Avatar person={me} size={30} /><span>{me.name}</span>
-      </Link>
+      </ReturnLink>
     </div>
   </nav>;
 }

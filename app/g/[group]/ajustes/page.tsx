@@ -1,3 +1,4 @@
+import { LeavePage } from "@/components/ui/leave";
 import { notFound } from "next/navigation";
 import { Account } from "@/components/people/account";
 import { ProfileSettings } from "@/components/people/profile-groups";
@@ -16,6 +17,8 @@ export default async function SettingsPage({ params }: PageProps<"/g/[group]/aju
   const account = profileAccount(me.id, viewer);
   if (!viewer || !account) notFound();
   return <ProfileSettings key={group}>
-    <Account page {...account} originalName={viewer.name} language={viewer.language} />
+    <LeavePage>
+      <Account page {...account} originalName={viewer.name} language={viewer.language} />
+    </LeavePage>
   </ProfileSettings>;
 }
