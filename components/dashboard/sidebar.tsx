@@ -54,7 +54,7 @@ export function GroupList({ menu, limit, place }: {
   if (current && !visible.includes(current)) visible[visible.length - 1] = current;
 
   return <>
-    <small>{t.post.groups}</small>
+    <small>{t.groups.title}</small>
     <div className={s.list}>
       {visible.map(group => {
         const content = <>
