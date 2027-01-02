@@ -1,6 +1,6 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import { PhoneHeader } from "../group/header";
+import { GroupHeader, PhoneHeader } from "../group/header";
 import { LanguageProvider } from "../language";
 import { Panel } from "./panel";
 
@@ -29,4 +29,8 @@ test.each([false, true])("the phone header links the logo and name together, act
   expect(html).toContain(activity ? 'aria-label="Camera" href="/g/one"' : 'aria-label="Activity" href="/g/one/hoy"');
   expect(html).toContain('href="/g/one/galeria"');
   expect(html).toContain("lucide-bell");
+});
+
+test("the gallery's header leads to the group's people on the phone", () => {
+  expect(render(<GroupHeader />)).toMatch(/<a [^>]*href="\/g\/one\/admin\?view=people"[^>]*><strong[^>]*>Gym<\/strong><\/a>/);
 });

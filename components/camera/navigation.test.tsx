@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "../language";
 import { Navigation } from "./navigation";
-import { GroupTitle } from "../group/header";
+import { GroupHeader, PhoneHeader } from "../group/header";
 
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
@@ -38,12 +38,12 @@ it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as cons
     expect(css).toMatch(/\.phone b\s*\{[^}]*text-overflow: ellipsis;/);
   });
 
-it.each(["Actividad", "Galería"])("records the group visit from %s without opening a picker", title => {
+it.each([["camera and activity", PhoneHeader], ["gallery", GroupHeader]])("records the group visit from %s without opening a picker", (_, Header) => {
   const setItem = vi.fn();
   vi.stubGlobal("localStorage", { setItem });
   vi.mocked(useEffect).mockImplementationOnce(run => { run(); });
   try {
-    expect(renderToStaticMarkup(<GroupTitle>{title}</GroupTitle>)).toBe("<h1>" + title + "</h1>");
+    expect(renderToStaticMarkup(<Header />)).not.toContain("<dialog");
     expect(setItem).toHaveBeenCalledWith("visit:me:club", expect.stringMatching(/^\d+$/));
   } finally {
     vi.mocked(useEffect).mockReset();
