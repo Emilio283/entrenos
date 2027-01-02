@@ -22,7 +22,7 @@ import { nextIndex } from "./movement";
 import { arrive, openViewer } from "./transition";
 import { Slide } from "./slide";
 import { typing } from "./stage";
-import { locate, navigate, slidesFor, type Cursor, viewerPeople } from "./story";
+import { locate, navigate, refreshOnceLeft, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
 import styles from "./viewer.module.css";
@@ -61,9 +61,11 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const slide = slides[index];
   const close = useEffectEvent(onClose);
   const refresh = useRefresh();
-  const revealed = useRef(false);
-  const leave = useEffectEvent(() => { if (revealed.current) refresh(); });
-  useEffect(() => () => leave(), []);
+  const [visit] = useState(() => refreshOnceLeft(refresh));
+  useEffect(() => {
+    visit.enter();
+    return visit.leave;
+  }, [visit]);
   const consumed = useConsumed(me.id, slide?.photo?.id);
   const visiblePost = visibleSlide(slide?.photo) || consumed
     ? slide?.post : undefined;
@@ -161,7 +163,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           markConsumed(me.id, photoId);
           markRead(id, me.id, photoKey(photoId));
         }}
-        onReveal={() => { revealed.current = true; }}
+        onReveal={visit.reveal}
         move={slides.length > 1 ? move : undefined} footer={footer}>
         <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => {
           if (cursor.opening) return;
