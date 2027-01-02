@@ -273,6 +273,10 @@
   overflow-wrap: anywhere;
 }
 
+.versions[data-more] {
+  mask-image: linear-gradient(black calc(100% - 16px), transparent);
+}
+
 .versions h2 { margin: 0 0 12px; font-size: 20px; }
 .versions strong { font-size: 14px; color: var(--secondary-text); }
 .versions p { margin: 4px 0 12px; white-space: pre-wrap; }
