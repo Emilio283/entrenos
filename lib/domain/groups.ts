@@ -1,3 +1,4 @@
+import { limitLine, limitName } from "@/lib/text/limits";
 import { standardTypes } from "./group-types";
 import { syncResponses } from "./responses";
 import { assignEmail, canUndoEmail } from "./people";
@@ -172,7 +173,7 @@ export function addPeople(state: State, group: Group, actor: string, value: unkn
   if (!list.length) throw new GroupError("invalidEmail");
   return list.reduce((next, email, index) => {
     const target = next.groups.find(item => item.id === group.id)!;
-    return changeMember(next, target, actor, { name: email.split("@")[0].slice(0, 40), email }, seed + "-" + index);
+    return changeMember(next, target, actor, { name: limitName(email.split("@")[0]), email }, seed + "-" + index);
   }, state);
 }
 
@@ -220,9 +221,9 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     }
     const next = assignEmail(state, current.id, email);
     if (!address || !by) return next;
-    const corrected = !current.name && !hasEntered(state, group, current.id) && name === address.split("@")[0].slice(0, 40)
+    const corrected = !current.name && !hasEntered(state, group, current.id) && name === limitName(address.split("@")[0])
       ? replaceGroup(next, { ...group, people: group.people.map(p => p.id === id
-          ? { ...p, name: email.split("@")[0].slice(0, 40) } : p) }) : next;
+          ? { ...p, name: limitName(email.split("@")[0]) } : p) }) : next;
     const invitations = state.groups.flatMap(g => (g.invitations ?? [])
       .filter(i => i.person === id && i.email === address).map(invite => ({ group: g.id, invite })));
     const correction = { id: crypto.randomUUID(), group: group.id, by, old: address, at: new Date().toISOString(),
@@ -277,7 +278,7 @@ export function savePreferences(state: State, email: string, fields: Fields) {
   if (name && name.length > 40) throw new GroupError("invalid");
   if (line !== undefined || muted !== undefined) {
     if (typeof group !== "string" || !groupsOf(state, email).some(g => g.id === group) ||
-      (line !== undefined && (typeof line !== "string" || line.length > 280)) ||
+      (line !== undefined && (typeof line !== "string" || limitLine(line) !== line)) ||
       (muted !== undefined && typeof muted !== "boolean")) throw new GroupError("invalid");
   }
   if ((language != null && language !== "es" && language !== "en") ||

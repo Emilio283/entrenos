@@ -1,3 +1,4 @@
+import { initial } from "@/lib/text/limits";
 import styles from "./avatar.module.css";
 import Image from "next/image";
 import type { Member } from "@/lib/domain/types";
@@ -20,7 +21,7 @@ export function Avatar({ person, size, loading = "eager" }: { person: Pick<Membe
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => word[0])
+    .map(initial)
     .join("")
     .toUpperCase();
   return (

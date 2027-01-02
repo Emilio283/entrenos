@@ -1,5 +1,12 @@
 export const person = {
   es: {
+    confirmSignOut: "Cerrar sesiones",
+    signedOut: "Otras sesiones cerradas",
+    accountTitle: "Mi cuenta",
+    signOutOthers: "Cerrar otras sesiones",
+    signOutTitle: "¿Cerrar las otras sesiones?",
+    signingOut: "Cerrando…",
+    staySignedIn: "Vas a seguir conectado en este dispositivo.",
     verifyNew: "Confirmá la nueva cuenta con Google. Conservás tus entrenos y grupos.",
     changedMine: (by: string, email: string) => by + " cambió tu correo a " + email + ".",
     undoWindow: "Podés deshacerlo durante 7 días.",
@@ -28,6 +35,13 @@ export const person = {
     resume: "Volvé a entrar con la misma cuenta y regresá acá para publicar.",
   },
   en: {
+    confirmSignOut: "Sign out",
+    signedOut: "Other devices signed out",
+    accountTitle: "My account",
+    signOutOthers: "Sign out other devices",
+    signOutTitle: "Sign out other devices?",
+    signingOut: "Signing out…",
+    staySignedIn: "You’ll stay signed in here.",
     verifyNew: "Confirm your new Google account. You keep your groups and history.",
     changedMine: (by: string, email: string) => by + " changed your email to " + email + ".",
     undoWindow: "You can undo this for 7 days.",

@@ -116,9 +116,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
           }} />}
       </div>, styles.type)}
     </div>
-    <span className="sr-only" id={help}>{locale.startsWith("es")
-      ? "Espacio para levantar o soltar, flechas para mover, Escape para cancelar."
-      : "Space to pick up or drop, arrows to move, Escape to cancel."}</span>
+    <span className="sr-only" id={help}>{t.reorderHelp}</span>
     <span className="sr-only" role="status">{status}</span>
     <button data-press="" className={styles.add} onClick={() => edit(null)}><Plus aria-hidden />{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}
