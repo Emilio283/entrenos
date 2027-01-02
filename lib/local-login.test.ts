@@ -11,7 +11,6 @@ import { requireMember } from "./access";
 import { getSession } from "./session";
 import { HOME_GROUP, readState, updateState } from "./state";
 
-vi.mock("@vercel/blob", () => ({}));
 
 const origin = "https://example.test";
 const address = "sample-0@example.test";
