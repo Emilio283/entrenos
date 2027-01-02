@@ -5,6 +5,25 @@ import { Editor } from "./editor";
 import { TypeEditor } from "./type-editor";
 
 const refresh = vi.fn();
+
+it("reuses a type request only while retrying in the same editor", () => {
+  const run = vi.fn();
+  let submit!: () => void;
+  function Form() {
+    const form = TypeEditor({ type: null, picture: "/example.jpg", title: "Add", close: vi.fn(), run, busy: false, error: "" }).props.children;
+    submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
+    return null;
+  }
+  renderToStaticMarkup(<Form />);
+  submit();
+  submit();
+  renderToStaticMarkup(<Form />);
+  submit();
+  const [first, retry, next] = run.mock.calls.map(([change]) => change.requestId);
+  expect(first).toBeTruthy();
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({}));
 

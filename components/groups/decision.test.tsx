@@ -1,12 +1,25 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { claim, submitOnce } from "../ui/disclosure";
-import { Confirm, canConfirm, successors } from "./decision";
+import { Confirm, canConfirm, destination, successors } from "./decision";
 
 const me = { id: "a", name: "Ana", admin: true, self: true, joined: true, email: null, photo: null };
 const other = { ...me, id: "b", name: "Bea", admin: false, self: false };
 const pending = { ...other, id: "c", joined: false };
 const invited = { ...other, id: "d", invitation: "token" };
+
+test("stepping down keeps membership and never offers to undo a departure", () => {
+  expect(destination("demote", true, "/g/gym", "token")).toBe("/g/gym/admin?view=people");
+  expect(destination("demote", false, "/g/gym", "token")).toBeUndefined();
+  expect(destination("leave", true, "/g/gym", "token")).toBe("/?groups=1&undo=token");
+  expect(destination("destroy", false, "/g/gym", "token")).toBe("/?groups=1&undo=token");
+});
+
+test("the successor question starts on its own line below the title", () => {
+  const html = render(<Confirm decision={{ action: "demote", person: me }} people={[me, other]}
+    name="Gym" busy={false} error="" run={vi.fn()} close={vi.fn()} />);
+  expect(html).toContain("</strong><p><label>Who’ll be the new admin?");
+});
 
 test("only a last admin must choose a current member who entered", () => {
   const choices = successors(me, [me, other, pending, invited]);
