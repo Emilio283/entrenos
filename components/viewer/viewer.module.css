@@ -327,7 +327,7 @@ dialog.viewer .column { margin-inline: -12px; }
   dialog.viewer[open] {
     display: grid;
     width: min(100%, 960px);
-    height: var(--visible-height, 100dvh);
+    height: 100dvh;
     --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
     --bottom: max(5px, env(safe-area-inset-bottom));
     padding: 5px var(--side) var(--bottom);
@@ -376,12 +376,15 @@ dialog.viewer .column { margin-inline: -12px; }
   dialog.viewer .responses > [data-full] { overflow: visible; }
 
   dialog.viewer[data-keyboard] {
+    inset: 0;
     grid-template-rows: 0 0 minmax(0, 1fr) auto;
-    padding-block: 4px;
+    padding-block: calc(var(--visible-top) + 4px) calc(var(--visible-bottom) + 4px);
   }
 
-  dialog.viewer[data-keyboard] .column .media { inset-block: 4px; }
-  dialog.viewer[data-keyboard] :is(.progress, .byline) { display: none; }
-  dialog.viewer[data-keyboard] .row { grid-area: 3 / 1 / -1 / 2; align-self: start; z-index: 1; }
-  dialog.viewer[data-keyboard] .row time { visibility: hidden; }
+  dialog.viewer[data-keyboard]::backdrop { background: var(--paper); }
+  dialog.viewer[data-keyboard] .progress { position: absolute; inset: 5px calc(50% + 8px) auto var(--side); height: 16px; }
+  dialog.viewer[data-keyboard] .byline { position: absolute; inset: 21px calc(50% + 52px) auto var(--side); }
+  dialog.viewer[data-keyboard] .row { position: absolute; inset: 21px calc(50% + 8px) auto auto; }
+  dialog.viewer[data-keyboard] :is(.progress, .byline, .row) { grid-area: auto; }
+  dialog.viewer[data-keyboard] .row time { display: none; }
 }

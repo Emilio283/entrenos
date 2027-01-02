@@ -1,4 +1,4 @@
-import { glide } from "@/components/responses/comments";
+import { type commentFocus, glide } from "@/components/responses/comments";
 import { Feedback, Loading } from "@/components/ui/feedback";
 import { useLayoutEffect, useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
@@ -40,18 +40,21 @@ export function keyboardOffset(view: Bounds, row: Bounds) {
 }
 
 export function watchColumn(column: HTMLElement, media: HTMLElement) {
-  let target: Element | undefined;
+  type Focus = Element | ReturnType<typeof commentFocus>;
+  let focusTarget: Focus | undefined;
   let home: number | undefined;
   let cancel: (() => void) | undefined;
 
   function release() {
     cancel?.();
-    cancel = target = home = undefined;
+    cancel = focusTarget = home = undefined;
   }
   function resize() {
     if (!column.clientHeight) return;
+    const sideways = getComputedStyle(media).position === "absolute";
     if (!column.closest("[data-keyboard]")) {
-      column.style.setProperty("--photo-height", media.offsetHeight + "px");
+      if (sideways) column.style.removeProperty("--photo-height");
+      else column.style.setProperty("--photo-height", media.offsetHeight + "px");
       if (home !== undefined) {
         const to = home;
         release();
@@ -59,6 +62,7 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
       }
       return;
     }
+    const target = typeof focusTarget === "function" ? focusTarget(sideways) : focusTarget;
     if (!target || !column.contains(target) || !target.getClientRects().length) return;
     home ??= column.scrollTop;
     cancel?.();
@@ -66,8 +70,8 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
     cancel = glide(column, column.scrollTop + delta, undefined, "adjust");
   }
   function focus(event: Event) {
-    target = (event as CustomEvent<Element>).detail;
-    if (!target) release();
+    focusTarget = (event as CustomEvent<Focus>).detail;
+    if (!focusTarget) release();
     else if (column.closest("[data-keyboard]")) resize();
   }
   const observer = new ResizeObserver(resize);
