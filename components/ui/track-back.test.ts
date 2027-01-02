@@ -136,6 +136,22 @@ it("leaves the scroll to the browser when a link closes the menu", async () => {
   expect(window.scrollTo).not.toHaveBeenCalled();
 });
 
+it("keeps the background still when Back opens the discard question or returns to editing", async () => {
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
+  Object.assign(window, { scrollY: 622 });
+  const release = trackBack(vi.fn());
+  for (const top of [622, 740]) {
+    Object.assign(window, { scrollY: top });
+    window.dispatchEvent(new Event("scroll"));
+    Object.assign(window, { scrollY: 0 });
+    pop(null);
+    expect(window.scrollTo).toHaveBeenLastCalledWith({ left: 0, top, behavior: "instant" });
+  }
+  release();
+  await Promise.resolve();
+  pop(null);
+});
+
 it("keeps the viewer when its sheet closes after the page was reloaded with the viewer open", async () => {
   Object.assign(history, { state: { overlay: 1 } });
   vi.resetModules();

@@ -57,7 +57,7 @@
   background: var(--wash);
   cursor: default;
 }
-.preview { flex: 1 0 96px; }
+.preview { flex: none; height: clamp(96px, 30svh, 300px); }
 .replace { position: absolute; inset: 0; }
 .replace > svg { position: absolute; bottom: 8px; right: 8px; color: white; }
 .preview .remove, .pencil, .badge {
@@ -74,12 +74,12 @@
 .confirm button { padding: 8px; font-size: 15px; }
 .confirm .danger { color: var(--error); }
 .save { display: grid; gap: 8px; }
-.save:has([role=alert]) { position: sticky; bottom: 0; background: var(--paper); }
+.save:has([role=alert]:not(:empty)) { position: sticky; bottom: 0; background: var(--paper); }
 .save [role=alert] { margin: 0; padding-top: 8px; overflow-wrap: anywhere; }
 .people { overflow-x: auto; scrollbar-width: none; }
 .people b { margin-right: auto; white-space: nowrap; }
 .people button { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 50%; }
-.people [aria-pressed=true] > * { outline: 2px solid currentColor; outline-offset: 2px; }
+.people [aria-pressed=true]:not(:focus-visible) > * { outline: 2px solid currentColor; outline-offset: 2px; }
 .match { display: flex; align-items: center; gap: 12px; }
 .match span { position: relative; flex: none; overflow: hidden; width: 44px; height: 44px; border-radius: 6px; }
 .types { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
@@ -151,9 +151,6 @@
   line-height: 1.22;
 }
 
-[data-keyboard] .editor[data-editing] .bar { position: static; }
-[data-keyboard] .editor .preview { flex: none; height: 96px; min-height: 0; }
-
 .editor[data-photo-form] {
   --row-height: 52px;
   --divider: light-dark(#ced1d1, #35383c);
@@ -164,7 +161,6 @@
 .editor[data-photo-form] .bar { min-height: var(--row-height); margin-inline: -10px; gap: 8px; }
 .editor[data-photo-form] .bar b { flex: 1; text-align: center; }
 .editor[data-photo-form] .bar button { color: inherit; border-radius: 6px; }
-.editor[data-photo-form] .bar svg { translate: none; }
 .editor[data-photo-form] .preview {
   flex: none;
   height: clamp(210px, 100svh - 500px, 416px);
@@ -183,7 +179,7 @@
   gap: 4px;
 }
 .editor[data-photo-form] .people button[aria-pressed=true] { box-shadow: none; }
-.editor[data-photo-form] .people button[aria-pressed=true] > :first-child {
+.editor[data-photo-form] .people button[aria-pressed=true]:not(:focus-visible) > :first-child {
   outline: 2px solid light-dark(#17202b, var(--gold));
   outline-offset: 2px;
 }
@@ -200,7 +196,6 @@
 @media (min-width: 851px) {
   .editor[data-photo-form] .preview { height: clamp(160px, 100svh - 700px, 416px); }
 }
-[data-keyboard] .editor[data-photo-form] .preview { height: 96px; }
 
 .zoom {
   position: fixed;
@@ -220,7 +215,6 @@
   width: 100%;
   height: 100%;
   cursor: zoom-out;
-  outline: none;
 }
 .zoom svg {
   position: absolute;

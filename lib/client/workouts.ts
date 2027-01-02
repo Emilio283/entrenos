@@ -25,6 +25,18 @@ export class RequestError extends Error {
   }
 }
 
+export async function sendSave<T>(send: () => Promise<T>) {
+  const offline = globalThis.navigator?.onLine === false;
+  return send().catch(error => {
+    if (!offline && error instanceof TypeError) throw new RequestError("network");
+    throw error;
+  });
+}
+
+export function lostAnswer(error: unknown) {
+  return error instanceof RequestError && error.code === "network";
+}
+
 type Api = {
   saveWorkout: (groupId: string, draft: Draft & { owner: string }, author?: string) => Promise<Post>;
   editWorkout: (groupId: string, postId: string, changes: Changes, author?: string) => Promise<Post | null>;

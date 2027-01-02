@@ -104,6 +104,12 @@ export async function writeInOrder<T>(key: string, save: () => Promise<T>) {
   }
 }
 
+export function writeFailure(method: string, error: unknown) {
+  if (method === "DELETE") return "delete";
+  if (method !== "POST") return "write";
+  return error instanceof TypeError || navigator.onLine === false ? "offline" : "comment";
+}
+
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
   const refused = useRefusal();
@@ -111,7 +117,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
-  const [failed, setFailed] = useState<"read" | "write" | "delete">();
+  const [failed, setFailed] = useState<"read" | "write" | "delete" | "comment" | "offline">();
   const [denied, setDenied] = useState<{ text: string; gone: boolean; comment: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
@@ -176,11 +182,15 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       const gone = refusal(error) !== "saveRefused";
       setDenied(message ? { text: message, gone, comment: !reaction } : undefined);
       if (message && !gone) setAttempt(value => value + 1);
-      setFailed(message ? undefined : method === "DELETE" ? "delete" : "write");
+      setFailed(message ? undefined : writeFailure(method, error));
       return false;
     } finally {
       if (!reaction) setPending(false);
     }
   }
-  return { data, failed, denied, forget: () => setDenied(undefined), pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
+  function forget() {
+    setDenied(undefined);
+    if (failed === "comment" || failed === "offline") setFailed(undefined);
+  }
+  return { data, failed, denied, forget, pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
 }

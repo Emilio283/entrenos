@@ -26,10 +26,16 @@
 
 .button:where([data-kind="primary"], [data-kind="danger"]) {
   min-height: 48px;
-  padding: 12px 20px;
+  padding: 10px 16px;
+  min-width: min(100%, 124px);
   color: var(--on-gold);
   background: var(--gold);
-  --hover-wash: color-mix(in srgb, var(--gold) 90%, var(--wash));
+  --hover-wash: #ffca70;
+}
+
+.button:where([data-kind="quiet"]) {
+  min-height: 48px;
+  background: var(--wash);
 }
 
 .button:where([data-kind="danger"]) {
@@ -59,16 +65,6 @@
   color: var(--paper);
   background: var(--primary-text);
   --hover-wash: var(--primary-text);
-}
-
-.button:has(.progress) { position: relative; }
-.reserve { display: contents; visibility: hidden; }
-.progress {
-  position: absolute;
-  inset-inline: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .track {
@@ -109,7 +105,6 @@
   color: var(--secondary-text);
 }
 
-.icon > svg { translate: 0 2px; }
 
 .button:where([data-kind="row"]), .item {
   width: 100%;
@@ -124,6 +119,9 @@
 }
 
 .button:where([data-kind="row"]) { border-bottom: 1px solid var(--divider); }
+.button[data-kind="row"][aria-pressed] { min-height: 60px; font-size: 15px; font-weight: 600; }
+.button[data-kind="row"] > :global(.avatar) { flex: none; border-radius: 50%; }
+.button[data-kind="row"] > :global(.lucide-check) { margin-left: auto; flex: none; color: var(--my-mark); }
 
 .item {
   position: relative;
@@ -142,20 +140,29 @@
 .item svg { flex: none; }
 .item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 
-:is(.button, .icon, .item):focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 2px;
+
+:is(.button, .icon)[data-press][aria-busy=true] { opacity: 1; cursor: wait; }
+.button[aria-busy=true] { position: relative; }
+.reserve { display: contents; visibility: hidden; }
+.button[data-kind=primary][data-press]:disabled:not([aria-busy=true]) {
+  opacity: 1;
+  color: var(--secondary-text);
+  background: var(--wash);
+  cursor: default;
 }
 
-.button:disabled { opacity: 1; }
-
-.button[data-kind]:disabled { color: var(--secondary-text); }
-
-.button[data-kind="primary"]:disabled { background: var(--wash); }
+.feedback[role=alert] {
+  color: var(--error);
+  font: 500 14px/19px "Helvetica Neue", Arial, sans-serif;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.feedback[data-reserve] { display: grid; align-content: center; min-height: 54px; }
+.retry { display: grid; gap: 10px; padding-block: 10px; }
+.empty { padding: 30px 0; color: var(--secondary-text); text-align: center; font-size: 15px; }
 
 .item:enabled:focus-visible {
   background: var(--wash);
-  outline-offset: -3px;
 }
 
 .faces {

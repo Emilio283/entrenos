@@ -1,7 +1,10 @@
 "use client";
 
+import { Feedback, Retry } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
+import { ColumnList, type Layer } from "./column-list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -15,7 +18,8 @@ import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
-type Props = { post: Post; full?: boolean; threads?: Threads; target?: string; onComments?: () => void };
+type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void;
+  layer?: Layer };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -23,11 +27,11 @@ export function Responses(props: Props) {
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
 }
 
-function Controls({ post, full, threads, target, onComments }: Props) {
+function Controls({ post, full, column, threads, target, onComments, layer }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
-  const [panel, setPanel] = useState<"comments" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
+  const [panel, setPanel] = useState<"comments" | "closing" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
   const [question, ask] = useState<string>();
   const [pulse, setPulse] = useState<{ kind: Kind; drop: boolean }>();
   const root = useRef<HTMLDivElement>(null);
@@ -35,6 +39,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const totalButton = useRef<HTMLButtonElement>(null);
   const names = useId();
   const open = panel === "comments";
+  const show = useCallback((next: boolean) => setPanel(next ? "comments" : undefined), []);
   const thread = useThread(post, !!full || open, threads);
   const { data, write, failed, key, denied, forget } = thread;
   const [held, hold] = useState(false);
@@ -47,6 +52,10 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
+  const canComment = showing || !!full && unlocked;
+  const sendError = data && canComment && (failed === "comment" || failed === "offline")
+    ? failed === "offline" ? copy.offline : t.saveFailed
+    : undefined;
   const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
   if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
@@ -57,12 +66,39 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   for (const { kind } of reactions) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const others = [...counts].filter(([kind]) => kind !== primary)
     .sort((a, b) => Number(b[0] === mine) - Number(a[0] === mine) || b[1] - a[1]).slice(0, primary ? 2 : 3);
-  const voters = panel === "voters" && !!reactions.length;
-  if (panel === "voters" && !voters) setPanel(undefined);
+  const covered = !!layer?.kind;
+  const reacted = layer?.kind === "reactions" && !!reactions.length;
+  const voters = full ? reacted && !layer.closing : panel === "voters" && !!reactions.length;
+  if (panel === "voters" && !reactions.length) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
-  useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
+  const viewingComments = full && showing && !covered;
+  const commentLabel = data ? copy.commentCount(count) : copy.comments;
+  const bubble = <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>;
+  const emptied = useEffectEvent(() => layer?.close());
+  useEffect(() => {
+    if (layer?.kind === "reactions" && !reactions.length) emptied();
+  }, [layer?.kind, reactions.length]);
+  useDisclosure((voters || showing) && !confirming && !covered, root, voters ? totalButton : talk, () => setPanel(undefined), false);
+
+  const who = <List names={reactions.map(r => members.find(m => m.id === r.by)?.name ?? "")} expanded page={full}>{reactions.map(({ by, kind }) => {
+    const person = members.find(m => m.id === by);
+    return person && <div className={styles.person} key={by}>
+      <Avatar person={person} size={32} />{person.name}
+      <span role="img" aria-label={copy.names[kind]}>{emoji[kind]}</span>
+    </div>;
+  })}</List>;
+
+  function toggleComments() {
+    if (!unlocked) return onComments?.();
+    if (covered) {
+      layer?.close(showing);
+      return show(true);
+    }
+    if (showing && column) setPanel("closing");
+    else show(!showing);
+  }
 
   function react(kind: Kind) {
     const drop = mine === kind;
@@ -74,9 +110,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}
-      {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
-    </div>}
+    {failed && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
+      ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
+      : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
@@ -85,29 +121,30 @@ function Controls({ post, full, threads, target, onComments }: Props) {
       </button>}
       {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
         aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
-        onClick={() => setPanel(voters ? undefined : "voters")}>
+        onClick={event => layer ? layer.toggle("reactions", event.currentTarget) : setPanel(voters ? undefined : "voters")}>
         {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
         {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
+      {viewingComments && <span className={styles.readout} role="img" aria-label={commentLabel}>{bubble}</span>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
-        aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
-        onClick={() => unlocked ? setPanel(showing ? undefined : "comments") : onComments?.()}>
-        {full && showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
+        aria-expanded={showing && !covered} aria-label={viewingComments ? copy.photo : commentLabel}
+        onClick={toggleComments}>
+        {viewingComments ? <PhotoIcon aria-hidden /> : bubble}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
     </div>
-    <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
+    {!full && <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
       aria-label={voters ? copy.reactions : undefined}>
-      {reactions.map(({ by, kind }) => {
-        const person = members.find(m => m.id === by);
-        return person && <div className={styles.person} key={by}>
-          <Avatar person={person} size={32} />{person.name}
-          <span role="img" aria-label={copy.names[kind]}>{emoji[kind]}</span>
-        </div>;
-      })}
-    </div>
-    {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
-      full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
+      {who}
+    </div>}
+    {reacted && column && <ColumnList id={names} layer={layer} column={column}>
+      <h2>{copy.reactions + " · " + total}</h2>
+      {who}
+    </ColumnList>}
+    {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
+      open={panel === "closing" ? "closing" : showing}
+      full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}
+      onSent={() => layer?.close(false)}>
       {full && denied && !denied.comment && <Denied {...denied} />}
       {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}

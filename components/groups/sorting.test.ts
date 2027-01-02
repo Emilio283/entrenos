@@ -113,14 +113,14 @@ test("moving focus away cancels a keyboard lift", () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("edge frames stop at the last movable slot even with the pointer beyond the window", () => {
+test("dragging scrolls the page and stops at the last movable slot even with the pointer beyond the window", () => {
   const f = dragFixture(false);
   let top = 0;
   let tick = () => {};
   vi.stubGlobal("requestAnimationFrame", (next: () => void) => { tick = next; return 42; });
   vi.stubGlobal("innerHeight", 800);
   Object.assign(f.root, { scrollBy: (_: number, dy: number) => { top -= dy; } });
-  f.list.getBoundingClientRect = () => ({ top });
+  Object.assign(f.list, { clientHeight: 300, scrollHeight: 640, getBoundingClientRect: () => ({ top }) });
   try {
     f.start({ clientY: 790, pointerId: 2 } as PointerEvent);
     for (let i = 0; i < 20; i++) tick();

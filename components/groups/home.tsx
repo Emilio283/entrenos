@@ -1,5 +1,8 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
+import { List } from "@/components/ui/list";
 import Image from "next/image";
 import { limitName } from "@/lib/text/limits";
 import Link from "next/link";
@@ -7,6 +10,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "l
 import type { Creation } from "@/lib/access";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
+import { useArrival } from "../dashboard/travel";
+import arrival from "../dashboard/travel.module.css";
 import { InvitationShortcut, useInvitations } from "../bell/bell";
 import { useText } from "../language";
 import { useDesktop } from "../group/phone-only";
@@ -66,6 +71,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; linking?: boolean; waiting?: string;
   manage?: { id: string; name: string }; creation: Creation; failed: boolean; notice?: ReactNode;
 }) {
+  const page = useArrival<HTMLElement>("/");
   const { t, locale } = useText();
   const copy = t.home;
   const inbox = useInvitations();
@@ -94,6 +100,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
   useOverlayBack(back, panel !== undefined && (!chosen || !!invitation));
 
   async function join(group: Unlinked, name: string, candidate?: Candidate) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -111,7 +118,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     setBusy(false);
   }
 
-  const alert = error && <p role="alert">{error}</p>;
+  const alert = error && <Feedback>{error}</Feedback>;
   const create = <NewGroupLink creation={creation} href="/nuevo" className={styles.secondary} />;
 
   function step() {
@@ -124,13 +131,13 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
       : <div className={styles.content}><h1>{t.groups.title}</h1>{offer()}</div>);
     if (!link) return;
     if (panel === "link") return <Step key="link" title={copy.which} body={copy.pick(link.name)} back={back}>
-      {link.people.map(candidate => <button type="button" key={candidate.id} className={styles.line} disabled={busy}
+      <List names={link.people.map(p => p.name)} expanded>{link.people.map(candidate => <button type="button" key={candidate.id} className={styles.line} disabled={busy}
         onClick={() => go(candidate)}>
         <Avatar person={candidate} size={36} /><span>{candidate.name}</span>
         <small>{t.groups.workouts(candidate.count)}</small><ChevronRight aria-hidden />
-      </button>)}
-      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => go("new")}>{copy.missing}</Button>
+      </button>)}</List>
       {alert}
+      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => go("new")}>{copy.missing}</Button>
     </Step>;
     if (panel === "new") return <Step key="new" title={copy.join(link.name)} body={copy.seen} back={back} leave={leave}>
       <form noValidate onChange={() => setError("")} onSubmit={event => {
@@ -141,20 +148,20 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
         join(link, name);
       }}>
         <label className={styles.field}>{copy.name}
-          <input name="name" defaultValue={limitName(viewer.name)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
-        {alert}
-        <Button type="submit" disabled={busy}>{copy.link}</Button>
+          <input className={field.field} name="name" defaultValue={limitName(viewer.name)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
+        <Feedback reserve>{error}</Feedback>
+        <Button type="submit" busyLabel={busy ? t.camera.saving : undefined}>{copy.link}</Button>
       </form>
     </Step>;
     if (typeof panel === "object" && "name" in panel) return <Step key={panel.id} title={copy.sure(panel.name)}
       body={copy.result(panel.count, panel.name, link.name)} back={back} leave={leave}>
-      <Button disabled={busy} onClick={() => join(link, panel.name, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
-      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={back}>{copy.another}</Button>
       {alert}
+      <Button busyLabel={busy ? t.camera.saving : undefined} onClick={() => join(link, panel.name, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
+      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={back}>{copy.another}</Button>
     </Step>;
   }
 
-  const unanswered = inbox?.error && <p role="alert">{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</p>;
+  const unanswered = inbox?.error && <Feedback>{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</Feedback>;
 
   function offer() {
     return invitation && <Hero count={invitation.total} caption={copy.total} tag={copy.from(inviter)} title={invitation.group}
@@ -195,7 +202,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     }
     return <>{invites}{unanswered}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
-      {choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
+      <List page names={choices.map(group => group.name)} expanded>{choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>
           {(group.started || !group.photo) && pictures(group.photos, 2).slice(0, group.photo ? 1 : 2).map(picture =>
             <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}
@@ -207,7 +214,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
       </Link>
       <Link data-press="" className={styles.people} href={peopleHref(group.id)} aria-label={t.groups.people + " · " + group.name}>
         <Users aria-hidden />
-      </Link></div>)}
+      </Link></div>)}</List>
       {extra}{create}
     </section></>;
   }
@@ -220,11 +227,10 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
   }).sort((a, b) => b.last - a.last);
   const open = step();
   const camera = !desktop && !open && choices[0];
-  return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined} onAnimationEnd={event => {
-    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
-  }}>
+  return <main ref={page} className={desktop ? styles.home : styles.home + " " + arrival.page}
+    data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined}>
     <HomeHeader viewer={viewer} camera={camera ? camera.id : undefined} leave={open ? leave : undefined} />
-    {failed && <p role="alert">{t.loginError}</p>}
+    {failed && <Feedback>{t.loginError}</Feedback>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
       <div className={styles.title}><h1>{t.groups.title}</h1>{notice}</div>
       {content()}

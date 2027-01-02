@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
+import { keyboardTarget } from "@/components/responses/comments";
+import { keyboardOffset, watchColumn } from "./slide";
 import { PhotoViewer } from "./photo-viewer";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -54,4 +56,64 @@ it("names view-once and already viewed thumbnails separately from ordinary photo
   expect(html).toContain('aria-label="Photo by Ari"');
   expect(html).toContain('aria-label="Photo by Paz, View once"');
   expect(html).toContain('aria-label="Photo by Leo, View once, Already viewed"');
+});
+
+it.each([0, 1, 20, 60, 120])("keeps the reader's place among %i comments", count => {
+  const rows = Array.from({ length: count || 1 }, (_, i) => ({
+    id: String(i), getBoundingClientRect: () => ({ top: 10 + i * 50, bottom: 60 + i * 50 }),
+  } as unknown as Element));
+  const view = { top: 100, bottom: 325 };
+  expect(keyboardTarget(view, rows)).toBe(count > 1 ? rows[5] : rows[0]);
+  expect(keyboardTarget(view, rows, "3")).toBe(rows[3] ?? rows[0]);
+  expect(keyboardTarget({ top: 0, bottom: 5 }, rows)).toBe(rows.at(-1));
+  expect(keyboardTarget({ top: 0, bottom: 10000 }, rows)).toBe(rows.at(-1));
+});
+
+it("uses the nearest edge with 12px clearance and aligns a tall comment at the top", () => {
+  const view = { top: 100, bottom: 300 };
+  expect(keyboardOffset(view, { top: 112, bottom: 288 })).toBe(0);
+  expect(keyboardOffset(view, { top: 105, bottom: 159 })).toBe(-7);
+  expect(keyboardOffset(view, { top: 263, bottom: 320 })).toBe(32);
+  expect(keyboardOffset(view, { top: 122, bottom: 350 })).toBe(10);
+});
+
+it.each([false, true])("tracks keyboard and error height until the reader takes over (%s)", manual => {
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  let keyboard = false;
+  let bottom = 600;
+  const style = { setProperty: vi.fn() };
+  const column = Object.assign(new EventTarget(), {
+    style, clientHeight: 500, scrollTop: 80, contains: () => true,
+    closest: () => keyboard ? {} : null,
+    getBoundingClientRect: () => ({ top: 100, bottom }),
+    scrollTo(_: number, y: number) { this.scrollTop = y; },
+  });
+  const row = {
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: 580 - column.scrollTop, bottom: 640 - column.scrollTop }),
+  };
+  const media = { offsetHeight: 500 };
+  const cleanup = watchColumn(column as unknown as HTMLElement, media as HTMLElement);
+  resize();
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail: row }));
+  expect(column.scrollTop).toBe(80);
+  keyboard = true;
+  media.offsetHeight = 200;
+  bottom = 400;
+  resize();
+  expect(column.scrollTop).toBe(252);
+  expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--photo-height", "500px");
+  if (manual) column.dispatchEvent(new Event("pointerdown"));
+  bottom -= 38;
+  resize();
+  expect(column.scrollTop).toBe(manual ? 252 : 290);
+  keyboard = false;
+  resize();
+  expect(column.scrollTop).toBe(manual ? 252 : 80);
+  cleanup();
 });

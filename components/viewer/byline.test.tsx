@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
+import { Slide } from "./slide";
 import { PhotoViewer } from "./photo-viewer";
 import { navigate } from "./story";
 import styles from "./viewer.module.css";
@@ -37,13 +38,28 @@ it("replaces the previous workout's names when advancing and returning", () => {
         <PhotoViewer posts={posts} start={cursor} onClose={vi.fn()} />
       </GroupProvider>
     );
-    expect(html.split(`class="${styles.names}"`)).toHaveLength(2);
-    expect(Array.from(html.matchAll(/<a [^>]*>([^<]+)<\/a>/g), match => match[1])).toEqual(post.people);
+    const [line] = html.slice(html.indexOf("data-two-line")).split("<small>");
+    expect(Array.from(line.matchAll(/<a [^>]*>([^<]+)<\/a>/g), match => match[1])).toEqual(post.people);
   }
   const source = readFileSync(new URL("./photo-viewer.tsx", import.meta.url), "utf8");
-  const keys = [...source.matchAll(/(?:styles\.names\}|<PostMenu) key=\{([^}]+)\}/g)].map(match => match[1]);
+  const keys = [...source.matchAll(/(?:<PhoneHeader|<PostMenu) key=\{([^}]+)\}/g)].map(match => match[1]);
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(2);
+});
+
+it("keeps the once button and never requests the protected photo while opening", () => {
+  const me = { id: "a", name: "Ari", photo: null, joined: true };
+  const group = { id: "club", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
+  const photo = { id: "private", by: "b", once: true, opened: false, seenBy: [] };
+  const post = { id: "p", people: ["b"], type: "gym", date: group.today, createdAt: "", mine: false, notes: [], photos: [photo] };
+  const html = renderToStaticMarkup(<GroupProvider group={group}>
+    <Slide post={post} photo={photo} slideId={photo.id} frame={vi.fn()} pending setPending={vi.fn()}
+      consumed={false} mark={vi.fn()} onReveal={vi.fn()} close={vi.fn()} move={vi.fn()}>{null}</Slide>
+  </GroupProvider>);
+  expect(html).toContain("View once");
+  expect(html).toContain('aria-busy="true"');
+  expect(html.match(/Loading…/g)).toHaveLength(1);
+  expect(html).not.toContain("/api/photos/");
 });
 
 it.each(["", "note-1"])("opens comment target %j only on entry, not after swiping back", comment => {
@@ -107,4 +123,23 @@ it("blocks a second press on viewer controls only while the opening photo is pre
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("links the displayed photo's author in a shortened byline unless they left", () => {
+  const members = ["Ari", "Paz", "Leo"].map(id => ({ id, name: id, photo: null, joined: true }));
+  const history = [...members, { ...members[0], id: "Sol", name: "Sol", left: true as const }];
+  const group = { id: "club", name: "Club", me: members[0], members, history, types: [], today: "2026-01-01" };
+  const people = history.map(person => person.id);
+  const post = {
+    id: "shared", people, type: "gym", date: group.today, createdAt: "2026-01-01T12:00:00Z", mine: true, notes: [],
+    photos: people.map(by => ({ id: by, by, once: false, opened: false, seenBy: [] })),
+  };
+  const render = (photo: string) => renderToStaticMarkup(<GroupProvider group={group}>
+    <PhotoViewer posts={[post]} start={{ post: post.id, photo }} onClose={vi.fn()} />
+  </GroupProvider>);
+  for (const author of members) {
+    expect(render(author.id)).toContain(`href="/g/club/personas/${author.id}">${author.name}</a>`);
+  }
+  expect(render("Sol")).toContain("<span>Sol</span>");
+  expect(render("Sol")).not.toContain("/personas/Sol");
 });

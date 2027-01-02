@@ -91,7 +91,7 @@ test("a legacy member shares a group link after address assignment and keeps all
   const link = sharePath(state.groups[0].id);
   expect(link).toBe("/?group=entrenos");
   state = createGroup(state, admin, "Other", "other", "unused");
-  state = addPeople(state, state.groups[1], admin, email, "unused");
+  state = addPeople(state, state.groups.find(group => group.id === "other")!, admin, email, "unused");
   await prepare(undefined, link);
   const login = await GET(new Request(callback));
   const path = new URL(login.headers.get("location")!).searchParams.get("returnTo")!;
@@ -103,11 +103,11 @@ test("a legacy member shares a group link after address assignment and keeps all
   expect(workoutsIn(state, "entrenos")).toHaveLength(48);
   expect(state.workouts).toEqual(workouts);
   expect(state.people.filter(p => p.email === email)).toHaveLength(1);
-  expect(state.groups[0].people.filter(m => m.id === "ana")).toHaveLength(1);
+  expect(state.groups.find(group => group.id === "entrenos")!.people.filter(m => m.id === "ana")).toHaveLength(1);
   await prepare(undefined, "/");
   await GET(new Request(callback));
   expect(groupsOf(state, email).map(g => g.id)).toEqual(["entrenos"]);
-  expect(state.groups[1].invitations).toHaveLength(1);
+  expect(state.groups.find(group => group.id === "other")!.invitations).toHaveLength(1);
 });
 
 test("changing a verified address moves pending invitations and invalidates old links", async () => {
@@ -116,14 +116,14 @@ test("changing a verified address moves pending invitations and invalidates old 
   state = createGroup({ groups: [], people: [], workouts: [] }, email, "Home", "home", "a");
   state.people[0].name = "Ana";
   state = createGroup(state, admin, "Other", "other", "owner");
-  state = addPeople(state, state.groups[1], admin, email, "unused");
-  const old = state.groups[1].invitations![0];
+  state = addPeople(state, state.groups.find(group => group.id === "other")!, admin, email, "unused");
+  const old = state.groups.find(group => group.id === "other")!.invitations![0];
   old.deferred = true;
   await startSession(email, { id: "a" });
   await prepare(undefined, "/", { id: "a", email, step: "new" });
   claims.email = "next@example.test";
   await GET(new Request(callback));
-  const moved = state.groups[1].invitations![0];
+  const moved = state.groups.find(group => group.id === "other")!.invitations![0];
   expect(moved).toMatchObject({ person: "a", email: claims.email, deferred: true, by: "owner" });
   expect(moved.id).not.toBe(old.id);
   expect(findInvitation(state, old.id)).toBeUndefined();

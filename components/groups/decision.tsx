@@ -1,11 +1,17 @@
 "use client";
 
+import field from "@/components/ui/field.module.css";
 import { useState, type RefObject } from "react";
 import { useText } from "../language";
 import { Confirmation } from "../ui/confirmation";
 import type { Row } from "./person-menu";
 
 export type Decision = { action: "leave" | "remove" | "demote" | "destroy"; person?: Row };
+
+export function destination(action: Decision["action"] | "promote", self: boolean, href: string, undo: string) {
+  if (action === "leave" || action === "destroy") return "/?groups=1&undo=" + undo;
+  if (action === "demote" && self) return href + "/admin?view=people";
+}
 
 export function successors(person: Row | undefined, people: Row[]) {
   if (!person?.self || !person.admin) return;
@@ -42,17 +48,17 @@ export function Confirm({ decision, name, people, close, run, busy, error, retur
     {destroy && <>
       <p>{t.keeps}</p>
       <label>{t.typeGroupName}
-        <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
+        <input className={field.field} data-hold={busy} data-leave={value || undefined} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
           value={value} onChange={event => setValue(event.target.value)} />
       </label>
     </>}
     {action === "remove" && <p>{person?.invitation ? t.revokeInfo(person.email!) : t.warning}</p>}
     {action === "leave" && <p>{t.yours}</p>}
-    {choices && (choices.length ? <label>{t.successor}
+    {choices && (choices.length ? <p><label>{t.successor}
       <select value={value} onChange={event => setValue(event.target.value)}>
         <option value="">{t.chooseSuccessor}</option>
         {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
-    </label> : <p>{t.wait}</p>)}
+    </label></p> : <p>{t.wait}</p>)}
   </Confirmation>;
 }

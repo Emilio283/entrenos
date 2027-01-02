@@ -18,9 +18,9 @@ it.each([true, false])("uses the correct profile and group settings destinations
     <ProfileGroups person="me" groups={groups} />
     <Account email="ari@example.test" theme={null} language={null} />
   </ProfileSettings>);
-  expect(html.includes('href="/g/club/ajustes"')).toBe(wide);
+  expect(html.match(/href="\/g\/club\/ajustes"/g)).toHaveLength(wide ? 2 : 1);
   expect(html).not.toContain("#settings");
-  expect(html.includes("lucide-pencil")).toBe(!wide);
+  expect(html).not.toContain("lucide-pencil");
 });
 
 it("keeps personal preferences separate from group preferences", () => {

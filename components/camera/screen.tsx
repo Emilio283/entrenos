@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useRef, useState } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useSearchParams } from "next/navigation";
@@ -16,6 +17,7 @@ import type { Facing } from "./session";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
+import { LeavePage } from "@/components/ui/leave";
 import { reducedMotion } from "@/components/ui/motion";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
@@ -75,8 +77,8 @@ function Screen({ posts, welcome, people }: Props) {
     close();
   }
 
-  if (editing || open) return <main ref={form} className={s.form}>
-    <Editor origin={editing ? undefined : origin} page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
+  if (editing || open) {
+    const editor = <Editor origin={editing ? undefined : origin} page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
       onDraft={setDraft} onBack={() => {
         setOrigin(undefined);
         finishEditing();
@@ -90,13 +92,15 @@ function Screen({ posts, welcome, people }: Props) {
         finishEditing();
         setDone({ post, file });
         refresh();
-      }}/>
-  </main>;
+      }}/>;
+    return <main ref={form} className={s.form}>{editing ? <LeavePage>{editor}</LeavePage> : editor}</main>;
+  }
 
+  const dismiss = () => reducedMotion() ? close() : setLeaving(true);
   const receipt = done && <div key="done" className={s.receipt} data-leaving={leaving || undefined} inert={leaving}
     onAnimationEnd={event => { if (event.target === event.currentTarget) close(); }}>
-    <Done {...done} posts={posts} onEdit={() => setEditing(done.post)}
-      onClose={() => reducedMotion() ? close() : setLeaving(true)}/>
+    <LeavePage onClose={dismiss}><Done {...done} posts={posts} onEdit={() => setEditing(done.post)}
+      onClose={dismiss}/></LeavePage>
   </div>;
 
   const empty = !posts.length && !started;
@@ -105,7 +109,7 @@ function Screen({ posts, welcome, people }: Props) {
     <Navigation posts={posts}/>
     {welcome}
     {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Feedback>{error}</Feedback>}
     {empty ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}

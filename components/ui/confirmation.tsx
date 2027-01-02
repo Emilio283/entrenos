@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
 import { useSheetClosing } from "./sheet";
@@ -57,7 +58,7 @@ export function Confirmation(props: ConfirmationProps) {
       aria-busy={busy} onClick={event => event.stopPropagation()}>
       <strong>{props.title}</strong>
       {props.children}
-      {(props.error || failed) && <p role="alert">{props.error || props.failure || t.saveFailed}</p>}
+      <Feedback reserve>{props.error || (failed && (props.failure || t.saveFailed))}</Feedback>
       <div className={styles.actions}>
         <Button kind="quiet" disabled={busy} onClick={cancel}>{props.cancelLabel}</Button>
         <Button kind={props.danger === false ? "primary" : "danger"}

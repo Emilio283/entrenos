@@ -32,16 +32,24 @@ it("offers a cropped photo on first entry and recovery without a group", () => {
   expect(render(<Recovery />)).toContain("access");
 });
 
-it("shows a group selector and a settings shortcut only for my own account", () => {
+it.each([["a", "My profile"], ["b", "Group profile"]])("offers the same-person switch only across multiple groups for %s", (person, title) => {
   const groups = ["g", "h"].map(id => ({ id, name: id, faces: [], count: 1 }));
-  const header = (person: string) => render(<ProfileSettings>
-    <ProfileGroups person={person} groups={groups} />
-  </ProfileSettings>);
-  const own = header("a");
-  expect(own).toContain('aria-expanded="false"');
-  expect(own).toContain('<button type="button">Settings');
-  expect(own).not.toContain("#settings");
-  expect(header("b")).not.toContain("Settings");
+  for (const count of [1, 2]) {
+    const html = render(<ProfileGroups person={person} groups={groups.slice(0, count)} />);
+    expect(html).toContain(title);
+    expect(html.includes('aria-expanded="false"')).toBe(count > 1);
+    expect(html.includes("lucide-chevron-down")).toBe(count > 1);
+    expect(html.includes('href="/g/g/ajustes">Settings</a>')).toBe(person === "a");
+    expect(html).not.toMatch(/lucide-pencil|#settings/);
+  }
+});
+
+it("keeps the Back target and the unboxed profile switch aligned with option A", () => {
+  const css = readFileSync(new URL("./profile.module.css", import.meta.url), "utf8");
+  expect(css).toContain(".crumb > button { margin-left: -10px; width: 44px; height: 44px; }");
+  expect(css).toMatch(/\.title > button \{[^}]*min-height: 44px;[^}]*background: transparent/);
+  expect(css).toMatch(/\.title > button svg \{[^}]*color: var\(--secondary-text\)/);
+  expect(css).toContain("@media (width >= 900px) { .title > a { display: none; } }");
 });
 
 it("distinguishes the new Google address step", () => {
@@ -52,8 +60,12 @@ it("distinguishes the new Google address step", () => {
 
 it("puts the group name before 32px faces and a fixed right-aligned count", () => {
   const faces = [{ id: "b", name: "Ana", photo: null, joined: true }];
-  const groups = [{ id: "g", name: "Team", faces, count: 12 }];
+  const groups = [{ id: "g", name: "Team", faces, count: 12 }, { id: "h", name: "Club", faces, count: 3 }];
   const html = render(<GroupMenu person="a" title="My groups" groups={groups} close={vi.fn()} />);
+  expect(html).toContain('data-align="start"');
+  expect(html).toMatch(/aria-current="page"[^>]*href="\/g\/g\/personas\/a"/);
+  expect(html).toContain('href="/g/h/personas/a"');
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   expect(html).toMatch(/<strong>Team<\/strong><span[^>]*data-size="32".*<\/span><b>12<\/b>/);
   const css = readFileSync(new URL("./account.module.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.menu a > b\s*\{[^}]*flex: 0 0 30px; text-align: end/);

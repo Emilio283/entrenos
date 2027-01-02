@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { Check, Copy } from "lucide-react";
 import { useText } from "../language";
 import { useCopy } from "./use-copy";
@@ -16,7 +17,7 @@ export function Email({ address }: { address: string }) {
           {result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
         </button>
       </div>
-      {result === "failed" && <p role="alert">{t.copyError}</p>}
+      {result === "failed" && <Feedback>{t.copyError}</Feedback>}
       {result === "copied" && <span className="sr-only" role="status">{t.copied}</span>}
     </>
   );

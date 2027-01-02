@@ -52,7 +52,7 @@ async function access(groupId: string, mode: Mode) {
   if (!account) refuse(mode, 401, groupId);
   const { state, person, email } = account;
   const group = state.groups.find((item) => item.id === groupId);
-  if (!group || group.deleted) refuse(mode, 403, groupId);
+  if (!group || group.deleted) refuse(mode, 403, groupId, leftGroup(group, person?.id));
   return { group, state, person, email };
 }
 

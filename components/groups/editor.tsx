@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import field from "@/components/ui/field.module.css";
+import { Feedback } from "@/components/ui/feedback";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { addresses, validEmail } from "@/lib/domain/groups";
+import { lostAnswer, sendSave } from "@/lib/client/workouts";
+import { addresses } from "@/lib/domain/groups";
+import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
 import { Sheet, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
@@ -14,14 +18,15 @@ type Props = {
   rename?: string;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
-  emails?: string[];
+  people?: Recipient[];
   close: () => void;
 };
 
-export function Editor({ group, added, names = [], rename, person, emails = [], close }: Props) {
+export function Editor({ group, added, names = [], rename, person, people = [], close }: Props) {
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
+  const feedback = useId();
   const initial = rename ?? person?.email ?? "";
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -30,9 +35,7 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
   const title = rename ? t.name : person?.email === null ? t.addEmail : person?.invitation ? t.edit : t.email;
   const list = rename ? [] : addresses(value);
   const duplicate = names.some(n => n !== rename && n.toLowerCase() === value.trim().toLowerCase());
-  const problem = list.find(address => !validEmail(address) || emails.includes(address));
-  const warning = rename ? duplicate && t.duplicateName : problem &&
-    (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
+  const warning = rename ? duplicate && t.duplicateName : emailWarning(list, people, t);
   const message = warning || error;
 
   async function submit(event: FormEvent) {
@@ -48,10 +51,10 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
       const body = person?.invitation ? { id: person.invitation, action: "correct", email: list[0] } : person
         ? { name: person.name, originalEmail: person.email, email: list[0] }
         : { name: value, originalName: rename };
-      const response = await fetch(person?.invitation ? "/api/me/invitations" : "/api/groups" + path, {
+      const response = await sendSave(() => fetch(person?.invitation ? "/api/me/invitations" : "/api/groups" + path, {
         method: person?.invitation ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      });
+      }));
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 409) refresh();
@@ -64,8 +67,8 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
       if (result.share) added?.(result.share);
       close();
       refresh();
-    } catch {
-      setError(t.failed);
+    } catch (error) {
+      setError(rename && lostAnswer(error) ? camera.uncertain : t.failed);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -79,14 +82,15 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
     field?.select();
   }, []);
 
+  const dirty = value !== initial;
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form ref={fields} data-draft={value !== initial || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+    <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
-      <input type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
+      <input className={field.field} aria-describedby={feedback} type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
         placeholder={person ? undefined : t.groupName} autoCapitalize={person && "none"}
         aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
-      {message && <p role="alert">{message}</p>}
+      <Feedback reserve id={feedback}>{message}</Feedback>
       <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>
     </form>
   </Sheet>;

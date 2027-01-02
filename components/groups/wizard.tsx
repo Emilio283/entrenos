@@ -4,20 +4,28 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Camera, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import type { Creation } from "@/lib/access";
 import { shrink } from "@/lib/client/image";
 import { groupPhotos } from "@/lib/domain/group-types";
-import { addresses, GROUP_LIMIT, validEmail } from "@/lib/domain/groups";
+import { addresses, GROUP_LIMIT } from "@/lib/domain/groups";
 import { typePhoto } from "@/lib/photo-size";
 import { Avatar } from "../avatar";
 import { canGoBack } from "../gallery/back";
+import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
+import { Feedback } from "../ui/feedback";
+import field from "../ui/field.module.css";
+import { LeavePage, useLeave } from "../ui/leave";
+import { useArrival } from "../dashboard/travel";
+import arrival from "../dashboard/travel.module.css";
+import { List } from "../ui/list";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
-import { closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
+import { afterBack, closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
+import { createdGroup } from "./created";
 import { groupPath } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./wizard.module.css";
@@ -32,28 +40,46 @@ export function NewGroupLink({ creation, href, className, current, close }: {
     aria-current={current ? "page" : undefined} onClick={close && (() => closeForLink(close))}><Plus aria-hidden />{t.create}</Link>;
 }
 
-function Frame({ title, step, back, busy, children }: {
-  title: string; step?: number; back: () => void; busy: boolean; children: ReactNode;
+function Frame({ title, step, back, busy, children, sample, finish, alone = false }: Finish & {
+  alone?: boolean; title: string; step?: number; back: () => void; busy: boolean; children: ReactNode; sample?: string;
 }) {
   const { t } = useText();
-  return <section className={styles.wizard} onKeyDown={event => {
-    if (event.key === "Escape" && !busy && !event.nativeEvent.isComposing) back();
-  }}>
+  const leave = useLeave();
+  const router = useRouter();
+  const previous = () => leave(step === 2 ? back : () => finish(back), step === 2);
+  useOverlayBack(previous, !!sample || busy || step === 2);
+  useEffect(() => {
+    if (!sample && !busy && step !== 2) return;
+    function navigate(event: MouseEvent) {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
+        event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || link.target || link.hasAttribute("download") || link.origin !== location.origin ||
+        link.href === location.href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const path = link.pathname + link.search + link.hash;
+      leave(() => finish(() => router.replace(path)));
+    }
+    window.addEventListener("click", navigate, true);
+    return () => window.removeEventListener("click", navigate, true);
+  }, [busy, finish, leave, router, sample, step]);
+  // Inside a group its frame moves the page.
+  const page = useArrival<HTMLElement>("", alone);
+  return <section ref={page} className={styles.wizard + " " + arrival.page} data-leave={sample} data-hold={busy} data-draft={!!sample || busy || undefined}>
     <header>
-      <IconButton icon={ArrowLeft} label={t.back} disabled={busy} onClick={back} />
+      <IconButton data-editor-back="" icon={ArrowLeft} label={t.back} disabled={busy} onClick={previous} />
       <h1>{title}</h1>{step && <small>{step} / 2</small>}
     </header>
     {children}
   </section>;
 }
 
-function useEmails(emails: string[], left: number) {
+function useEmails(people: Recipient[], left: number) {
   const { t: { groups: t } } = useText();
   const [value, setValue] = useState("");
   const list = addresses(value);
-  const bad = list.find(address => !validEmail(address));
-  const warning = list.length > left ? t.inviteLimit : bad ? t.check(bad)
-    : list.some(address => emails.includes(address)) ? t.alreadyIn : "";
+  const warning = list.length > left ? t.inviteLimit : emailWarning(list, people, t);
   return { value, setValue, list, warning, hint: left <= 0 ? t.inviteLimit : "" };
 }
 
@@ -63,11 +89,12 @@ function Emails({ label, fields: { value, setValue, warning, hint }, error, info
   const message = warning || error;
   return <>
     <label>{label}
-      <textarea autoFocus rows={4} value={value} inputMode="email" autoCapitalize="none" spellCheck={false}
+      <textarea className={field.field} autoFocus rows={4} value={value} inputMode="email" autoCapitalize="none" spellCheck={false}
         placeholder="teo@example.test, mora@example.test" aria-invalid={!!message} aria-describedby="invite-status"
         onChange={event => { clear(); setValue(event.target.value); }} />
     </label>
-    <p id="invite-status" role="status" className={styles.quota} data-hint={!message || undefined}>{message || hint || info}</p>
+    {message ? <Feedback id="invite-status" className={styles.quota}>{message}</Feedback> :
+      <div id="invite-status" role="status" className={styles.quota}>{hint || info}</div>}
   </>;
 }
 
@@ -81,23 +108,25 @@ function Identity({ name, photo }: { name: string; photo: string | null }) {
 // Next keeps a page in memory after leaving it: a finished form has to start again when it is opened next.
 function useFresh() {
   const [key, renew] = useState(0);
+  const [exit, setExit] = useState<() => void>();
   const shown = useRef(true);
-  const done = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     shown.current = true;
     return () => {
       shown.current = false;
-      if (!done.current) return;
-      done.current = false;
+      setExit(undefined);
       renew(value => value + 1);
     };
   }, []);
-  const finish = useCallback(() => {
-    if (shown.current) done.current = true;
-    else renew(value => value + 1);
-    return shown.current;
+  useLayoutEffect(() => {
+    if (exit) void afterBack(exit);
+  }, [exit]);
+  const finish = useCallback((action: () => void) => {
+    if (!shown.current) return false;
+    setExit(() => action);
+    return true;
   }, []);
-  return { key, finish };
+  return { key, finish, exit };
 }
 
 async function findGroup(name: string): Promise<string | undefined> {
@@ -107,18 +136,18 @@ async function findGroup(name: string): Promise<string | undefined> {
   return groups.find(group => group.name.toLowerCase() === name.toLowerCase())?.id;
 }
 
-type Finish = { finish: () => boolean };
+type Finish = { finish: (action: () => void) => boolean };
 type Creating = { names: string[]; email: string; left: number; home: string };
 
 export function CreateGroup(props: Creating) {
-  const { key, finish } = useFresh();
-  return <CreateForm key={key} finish={finish} {...props} />;
+  const { key, finish, exit } = useFresh();
+  return exit ? null : <LeavePage key={key}><CreateForm finish={finish} {...props} /></LeavePage>;
 }
 
 function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
-  const { t: { groups: t } } = useText();
+  const { t: { groups: t, camera } } = useText();
   const router = useRouter();
-  const [second, setSecond] = useState(false);
+  const [second, setSecond] = useState<boolean>();
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<string>(groupPhotos[0]);
   const [own, setOwn] = useState<{ url: string; file: Blob }>();
@@ -126,39 +155,30 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const fields = useEmails([email], left);
+  const fields = useEmails([{ email }], left);
   const input = useRef<HTMLInputElement>(null);
-  const created = useRef<string>(undefined);
+  const [reading, setReading] = useState(false);
   const unanswered = useRef("");
-
-  useOverlayBack(() => {
-    const destination = created.current;
-    if (destination) {
-      setSecond(false);
-      queueMicrotask(() => {
-        router.replace(destination);
-        refreshAfterLeaving(destination, router.refresh);
-      });
-    } else if (!busy) back();
-  }, second);
+  useEffect(() => () => { if (own) URL.revokeObjectURL(own.url); }, [own]);
 
   function back() {
-    setError("");
-    if (second) setSecond(false);
+    if (second) { setError(""); setSecond(false); }
     else if (canGoBack(window)) router.back();
     else router.replace(home);
   }
 
   async function choose(source?: File) {
-    if (!source) return;
+    if (!source || reading) return;
+    setReading(true);
     try {
       const file = await shrink(source, typePhoto);
-      if (own) URL.revokeObjectURL(own.url);
       setOwn({ url: URL.createObjectURL(file), file });
       setCustom(true);
       setInvalid(false);
     } catch {
       setInvalid(true);
+    } finally {
+      setReading(false);
     }
   }
 
@@ -168,7 +188,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !title || duplicate || invalid) return;
+    if (busy || reading || !title || duplicate || invalid) return;
     if (!second) return setSecond(true);
     if (fields.warning) return;
     setBusy(true);
@@ -196,23 +216,28 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
         return setError(code === "duplicateName" || code === "groupLimit" || code === "inviteLimit" ? t[code] :
           code === "invalidPhoto" ? t.otherPhoto : t.failed);
       }
-      if (!finish()) return router.refresh();
-      created.current = "/g/" + encodeURIComponent(id);
-      history.back();
+      const destination = "/g/" + encodeURIComponent(id);
+      if (!finish(() => {
+        createdGroup(id);
+        router.replace(destination);
+        refreshAfterLeaving(destination, router.refresh);
+      })) router.refresh();
     } catch {
       setError(t.failed);
     } finally {
-      if (!created.current) setBusy(false);
+      setBusy(false);
     }
   }
 
-  return <Frame title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy}>
-    <form key={second ? "people" : "name"} data-second={second} noValidate onSubmit={submit} data-draft={!!name || !!own || !!fields.value || undefined}>
+  const sample = [name, fields.value].filter(Boolean).join(" · ") ||
+    (custom || preset !== groupPhotos[0] ? t.groupPhoto : undefined);
+  return <Frame alone={!home.startsWith("/g/")} sample={sample} finish={finish} title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy || reading}>
+    <form key={second ? "people" : "name"} data-second={second} noValidate onSubmit={submit}>
       {second ? <>
         <Identity name={title} photo={custom && own ? own.url : `/tipos/${preset}.jpg`} />
         <Emails label={t.optional} fields={fields} error={error} clear={() => setError("")} />
       </> : <>
-        <fieldset className={styles.picker}>
+        <fieldset disabled={reading} className={styles.picker}>
           <legend>{t.groupPhoto}</legend>
           <div>
             {groupPhotos.map((photo, i) => <button type="button" key={photo} aria-label={t.groupPhotos[i]}
@@ -231,12 +256,12 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
           </div>
         </fieldset>
         <label>{t.groupName}
-          <input autoFocus maxLength={40} autoComplete="off" value={name} aria-invalid={!!problem} aria-describedby="name-status"
+          <input className={field.field} autoFocus maxLength={40} autoComplete="off" value={name} aria-invalid={!!problem} aria-describedby="name-status"
             onChange={event => { setError(""); setName(event.target.value); }} />
         </label>
-        <p id="name-status" role="status" className={styles.problem}>{problem}</p>
+        <Feedback reserve id="name-status" className={styles.problem}>{problem}</Feedback>
       </>}
-      <Button type="submit" disabled={busy || !title || duplicate || invalid || (second && !!fields.warning)}>
+      <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={reading || !title || duplicate || invalid || (second && !!fields.warning)}>
         {second ? t.createTitle : t.next}
       </Button>
     </form>
@@ -244,21 +269,21 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
 }
 
 type Adding = {
-  id: string; member: boolean; name: string; photo: string | null; emails: string[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
+  id: string; member: boolean; name: string; photo: string | null; people: Recipient[]; missing: Pick<Row, "id" | "name" | "photo" | "count">[]; left: number;
 };
 
 export function AddPeople(props: Adding) {
-  const { key, finish } = useFresh();
-  return <AddForm key={key} finish={finish} {...props} />;
+  const { key, finish, exit } = useFresh();
+  return exit ? null : <LeavePage key={key}><AddForm finish={finish} {...props} /></LeavePage>;
 }
 
-function AddForm({ id, member, name, photo, emails, missing, left, finish }: Adding & Finish) {
+function AddForm({ id, member, name, photo, people, missing, left, finish }: Adding & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, describe] = useState<{ key: string; text: string }>();
-  const fields = useEmails(emails, left);
+  const fields = useEmails(people, left);
   const key = fields.warning ? "" : fields.list.join(" ");
 
   useEffect(() => {
@@ -290,7 +315,10 @@ function AddForm({ id, member, name, photo, emails, missing, left, finish }: Add
       const response = await fetch("/api/groups/" + encodeURIComponent(id) + "/people", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emails: key }),
       });
-      if (response.ok) return finish() ? back(true) : router.refresh();
+      if (response.ok) {
+        if (!finish(() => back(true))) router.refresh();
+        return;
+      }
       const { error: code } = await response.json();
       setError(code === "inviteLimit" ? t.inviteLimit : code === "duplicateEmail" ? t.alreadyIn : t.failed);
     } catch {
@@ -299,18 +327,18 @@ function AddForm({ id, member, name, photo, emails, missing, left, finish }: Add
     setBusy(false);
   }
 
-  return <Frame title={t.add} back={back} busy={busy}>
-    <form noValidate onSubmit={submit} data-draft={!!fields.value || undefined}>
+  return <Frame title={t.add} back={back} busy={busy} sample={fields.value || undefined} finish={finish}>
+    <form noValidate onSubmit={submit}>
       <Identity name={name} photo={photo} />
       {missing.length > 0 && <>
         <h3>{t.already}</h3>
-        {missing.map(person => <Link key={person.id} className={styles.candidate} replace
+        <List names={missing.map(p => p.name)}>{missing.map(person => <Link key={person.id} className={styles.candidate} replace
           href={groupPath(id, member, "edit", person.id)}>
           <Avatar person={person} size={40} /><span>{person.name}</span><small>{t.workouts(person.count ?? 0)}</small>
-        </Link>)}
+        </Link>)}</List>
       </>}
       <Emails label={t.gmail} fields={fields} error={error} info={info?.key === key ? info.text : ""} clear={() => setError("")} />
-      <Button type="submit" disabled={busy || !key}>{t.submit}</Button>
+      <Button type="submit" busyLabel={busy ? t.inviting : undefined} disabled={!key}>{t.submit}</Button>
     </form>
   </Frame>;
 }

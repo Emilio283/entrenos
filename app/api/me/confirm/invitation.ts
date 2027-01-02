@@ -16,9 +16,8 @@ export function invitation(state: State, email: string, path: string) {
   }
   if (url.searchParams.has("returnTo")) return;
   const linked = url.searchParams.get("group") ?? url.searchParams.get("grupo") ?? url.pathname.match(/^\/g\/([^/]+)/)?.[1];
-  const groups = groupsOf(state, email);
-  const group = linked === undefined ? groups[0] : groups.find(g => g.id === linked);
   const person = state.people.find(p => p.email?.toLowerCase() === email);
-  if (!group || !person) return;
-  return { id: group.id, name: group.name, count: countFor(workoutsIn(state, group.id), person.id) };
+  if (!person) return;
+  const groups = groupsOf(state, email).map(({ id, name }) => ({ id, name, count: countFor(workoutsIn(state, id), person.id) }));
+  return linked === undefined ? groups.toSorted((a, b) => b.count - a.count)[0] : groups.find(g => g.id === linked);
 }

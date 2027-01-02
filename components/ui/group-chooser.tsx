@@ -1,5 +1,6 @@
 "use client";
 
+import { List } from "@/components/ui/list";
 import { ChevronDown } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "./button";
@@ -66,7 +67,7 @@ export function GroupChooser({ groups, selected, choose, expanded, onExpand, bef
       event.preventDefault();
       event.stopPropagation();
       onExpand(false);
-    } else navigate(event);
+    } else if (!(event.target instanceof HTMLInputElement)) navigate(event);
   }
 
   const options = groups.map(({ id, name }) => (
@@ -87,6 +88,8 @@ export function GroupChooser({ groups, selected, choose, expanded, onExpand, bef
         </button>}
       </div>
     </div>
-    {folded && expanded && <div ref={list} id={listId} className={s.list} onKeyDown={keyDown}>{options}</div>}
+    {folded && expanded && <div ref={list} id={listId} className={s.list} onKeyDown={keyDown}>
+      <List names={groups.map(group => group.name)} expanded>{options}</List>
+    </div>}
   </>;
 }

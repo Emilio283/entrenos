@@ -66,5 +66,5 @@ it.each([
   }));
   expect(response.status).toBe(create ? 200 : 403);
   if (!create) expect(state).toBe(before);
-  if (linked) expect(state.groups.at(-1)?.admins).toEqual([owner]);
+  if (linked) expect(state.groups[0].admins).toEqual([owner]);
 });

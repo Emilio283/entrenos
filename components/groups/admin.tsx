@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +18,7 @@ import { ShareInvitation } from "./share-invitation";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
-import { Confirm, type Decision } from "./decision";
+import { Confirm, destination, type Decision } from "./decision";
 import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
@@ -107,9 +109,10 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           await refresh();
           return;
         }
-        if (action === "leave" || action === "destroy" || person?.self) {
+        const next = destination(action, !!person?.self, href, code.undo);
+        if (next) {
           closeForLink(() => setDecision(undefined));
-          router.replace("/?groups=1&undo=" + code.undo);
+          router.replace(next);
         } else {
           if (action === "remove") memberRows.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
           setDecision(undefined);
@@ -155,7 +158,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
       <div className={styles.sections}>
         <section>
           <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
-          {memberRows.render(person => (
+          <List key={share} expanded={!!share} names={memberRows.names(p => [p.name, p.email].join(" "))}>{memberRows.render(person => (
             <>
               <div className={styles.person}>
                 <Identity person={person} group={id} />
@@ -168,12 +171,12 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
               {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
               {asked(person) && decision?.action !== "leave" && question}
             </>
-          ), styles.person)}
+          ), styles.person)}</List>
           {types && <Invitations id={id} name={name} items={invited} rows={invitedRows.render} auto={share}
             menu={person => <PersonMenu person={person} select={action => select(person, action)} />}
             below={person => asked(person) && question} />}
           {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
-          {error && !decision && <p role="alert">{error}</p>}
+          {error && !decision && <Feedback>{error}</Feedback>}
         </section>
         {types && <TypeList group={id} types={types} />}
       </div>
@@ -195,7 +198,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
       </div>
       <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
-        emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
+        people={people.filter(p => p !== editing)}
         close={() => setEditing(undefined)} />}</SheetSlot>
     </main>
   );

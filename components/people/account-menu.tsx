@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Link from "next/link";
 import { ChevronRight, LogOut, UserRound } from "lucide-react";
 import { useRef } from "react";
@@ -23,7 +24,7 @@ export function AccountMenu({ viewer, open, show }: { viewer: Viewer; open: bool
   const close = () => show(false);
   return <>
     <button type="button" ref={button} className={s.me} aria-label={t.gallery.account} aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => show(true)}><Avatar person={{ name: viewer.name || viewer.email, photo: viewer.photo }} size={33} /></button>
+      onClick={() => show(true)}><Avatar person={{ name: viewer.name || viewer.email, photo: viewer.photo }} size={33} loading="lazy" /></button>
     {open && <Overlay title={t.gallery.account} kind="menu" anchor={button} onClose={close}>
       <div className={s.menu}>
         <div className={s.address}>{viewer.name && <b>{viewer.name}</b>}<span>{viewer.email}</span></div>
@@ -41,6 +42,6 @@ function MenuPreferences({ viewer }: { viewer: Viewer }) {
   const { busy, failed, save } = usePreferences();
   return <>
     <PreferenceRows language={viewer.language} theme={viewer.theme} busy={busy} save={save} />
-    {failed && <p role="alert">{t.saveFailed}</p>}
+    {failed && <Feedback>{t.saveFailed}</Feedback>}
   </>;
 }

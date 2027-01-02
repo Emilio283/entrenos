@@ -1,3 +1,4 @@
+import { groups } from "./groups";
 import { responses } from "./responses";
 import { camera } from "./camera";
 import { expect, it } from "vitest";
@@ -32,4 +33,11 @@ it("describes a workout even when no other name is visible", () => {
 it("uses the singular for one new notification", () => {
   expect(responses.es.unread("1")).toBe("Notificaciones, 1 nueva");
   expect(responses.es.unread("2")).toBe("Notificaciones, 2 nuevas");
+});
+
+it("uses the approved empty bell and pending invitation wording", () => {
+  expect(groups.es.noNotices).toBe("No tenés avisos nuevos.");
+  expect(groups.en.noNotices).toBe("You have no new notifications.");
+  expect(groups.es.message("Club")).toBe("Te invito a Club en Entrenos. Entrá con el correo que me pasaste.");
+  expect(groups.en.message("Club")).toBe("Join Club on Entrenos. Sign in with the email address you gave me.");
 });

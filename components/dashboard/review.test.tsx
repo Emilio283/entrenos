@@ -27,8 +27,8 @@ it("links the selected day to Activity", () => {
   expect(html).not.toContain("Today");
 });
 
-it("uses the same desktop navigation and people link in Activity", () => {
-  const html = renderToStaticMarkup(<><Sidebar place="people" /><Day posts={[]} /></>);
+it("ships the phone bell and wide people link once in the Activity shell", () => {
+  const html = renderToStaticMarkup(<GroupShell><Day posts={[]} /></GroupShell>);
   expect(html.match(/lucide-bell/g)).toHaveLength(1);
   expect(html.match(/admin\?view=people/g)).toHaveLength(1);
   expect(html).toContain("6 members");

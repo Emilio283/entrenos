@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { isDesktop } from "@/components/group/phone-only";
@@ -13,6 +12,8 @@ import { useText } from "@/components/language";
 import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
+import { PeopleRows, PhoneHeader } from "@/components/day/phone-header";
+import { ColumnList, type Layer } from "@/components/responses/column-list";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
@@ -53,7 +54,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const direction = useRef(0);
   const slides = slidesFor(posts);
   const target = cursor ? locate(slides, cursor) : -1;
-  const { frame, index, note } = usePicture(slides, target);
+  const { frame, index, note, loading } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
   const consumed = useConsumed(me.id, slide?.photo?.id);
@@ -103,18 +104,48 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     if (index < 0) close();
   }, [index]);
 
+  const [crowd, setCrowd] = useState<{ post: string; kind: "people" | "reactions"; top: number; closing?: boolean; button: HTMLElement }>();
+  const restore = useRef<number>(undefined);
+  const columnOf = () => (detail.current ?? dialog.current)?.querySelector(`.${styles.column}`);
+  useLayoutEffect(() => {
+    if (crowd || restore.current === undefined) return;
+    columnOf()?.scrollTo(0, restore.current);
+    restore.current = undefined;
+  }, [crowd]);
+
   const left = useLeft(slide?.post.id);
   if (!slide || !cursor) return null;
-  const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
+  const go = (next: Cursor | null) => {
+    setCrowd(undefined);
+    setCursor(current => navigate(current, cursor, next));
+  };
   const { post, photo } = slide;
-  const people = viewerPeople(group, post.people);
+  const people = viewerPeople(group, photo ? [photo.by, ...post.people.filter(id => id !== photo.by)] : post.people);
   const position = (index + 1).toLocaleString(locale);
   const total = slides.length.toLocaleString(locale);
 
-  function footer(current: Post) {
+  const leave = () => closeForLink(onNavigate ?? onClose);
+  const crowded = crowd?.post === post.id;
+  const layer: Layer = {
+    ...(crowded ? crowd : { top: 0 }),
+    toggle(kind, button) {
+      if (crowded && crowd.kind === kind) setCrowd({ ...crowd, closing: !crowd.closing });
+      else setCrowd({ post: post.id, kind, button, top: crowded ? crowd.top : columnOf()?.scrollTop ?? 0 });
+    },
+    dismiss: () => setCrowd(crowd && { ...crowd, closing: true }),
+    close(back = true) {
+      restore.current = back ? crowd?.top : undefined;
+      setCrowd(undefined);
+    },
+  };
+
+  function footer(current: Post, column: HTMLDivElement | null) {
     return <>
+      {layer.kind === "people" && column && <ColumnList layer={layer} column={column}>
+        <PeopleRows people={people} onNavigate={leave} />
+      </ColumnList>}
       {extra?.(current)}
-      <Responses post={current} full threads={threads} target={cursor?.comment} />
+      <Responses post={current} full layer={layer} column={column} threads={threads} target={cursor?.comment} />
     </>;
   }
 
@@ -149,16 +180,14 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
-        <div className={styles.names} key={`names:${post.id}`}>
-          <ParticipantNames people={people} onNavigate={() => closeForLink(onNavigate ?? onClose)} />
-        </div>
+        <PhoneHeader key={`phone:${post.id}:${photo?.by}`} people={people} type={nameOf(post.type)}
+          view={{ open: crowded && crowd.kind === "people" && !crowd.closing, toggle: button => layer.toggle("people", button), onNavigate: leave }} />
         {left.undo}
-        <small>{nameOf(post.type)}</small>
         <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose} onLeft={left.onLeft}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} loading={loading} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={consumed} mark={photoId => {
           markConsumed(me.id, photoId);

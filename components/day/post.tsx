@@ -12,6 +12,7 @@ import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
+import { PhoneHeader } from "./phone-header";
 import { Attach } from "./attach";
 import { FreshDot, useDates } from "./date";
 import s from "./day.module.css";
@@ -53,6 +54,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
         <Faces people={people} />
+        {!desktop && <PhoneHeader people={people} type={type} date={post.createdAt} time={time(post.createdAt)} />}
         <div className={s.names}><ParticipantNames people={people} /></div>
         {left.undo}
         {fresh && <FreshDot />}

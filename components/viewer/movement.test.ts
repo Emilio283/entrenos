@@ -147,3 +147,20 @@ it("returns to the day list after advancing when recents in the same section rep
   vi.stubGlobal("document", { querySelectorAll: () => [recent, day] });
   expect(thumbnail({ dataset: { post: "next", by: "b" } }, button as unknown as Element)).toBe(day);
 });
+
+it.each(["/tipos/gym.jpg", "/api/photos/another", "/api/photos/a"])(
+  "only animates a thumbnail matching the requested photo (%s)", async src => {
+    const { openViewer } = await import("./transition");
+    const image = { getAttribute: () => src, getBoundingClientRect: vi.fn() };
+    const tile = { dataset: { galleryPost: "post" }, querySelector: () => image };
+    vi.stubGlobal("document", {
+      activeElement: { querySelector: (selector: string) => selector === "[data-gallery-post]" ? tile : null },
+      querySelectorAll: () => [tile], querySelector: () => null,
+    });
+    const media = { dataset: { post: "post", photo: "a" }, getBoundingClientRect: vi.fn() };
+    const dialog = { querySelector: () => media, showModal: vi.fn() };
+    openViewer(dialog as unknown as HTMLDialogElement);
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(image.getBoundingClientRect).toHaveBeenCalledTimes(src === "/api/photos/a" ? 1 : 0);
+  },
+);

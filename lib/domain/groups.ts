@@ -81,7 +81,7 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   const group = {
     id, name, photo, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
-  return { ...state, people: profile.people, groups: [...state.groups, group] };
+  return { ...state, people: profile.people, groups: [group, ...state.groups] };
 }
 
 export function replaceGroup(state: State, group: Group) {
@@ -314,6 +314,7 @@ export function savePreferences(state: State, email: string, fields: Fields) {
   const { language, theme, group, line, muted } = fields;
   const name = fields.name === undefined ? undefined : nameOf(fields.name);
   if (name && name.length > 40) throw new GroupError("invalid");
+  if (name && Object.keys(fields).length === 1 && state.people.some(p => p.email?.toLowerCase() === email && p.name === name)) return state;
   if (line !== undefined || muted !== undefined) {
     if (typeof group !== "string" || !groupsOf(state, email).some(g => g.id === group) ||
       (line !== undefined && (typeof line !== "string" || limitLine(line) !== line)) ||

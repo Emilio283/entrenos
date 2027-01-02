@@ -10,12 +10,13 @@
   gap: 4px;
   justify-content: safe flex-end;
   height: var(--responses);
+  padding: 0 4px 4px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
 
-.summary, .choices, .compose, .person, .note {
+.summary, .choices, .person, .note {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -47,15 +48,19 @@
   color: var(--secondary-text);
 }
 
-.root :focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: -2px;
-}
 
 .summary .heart { width: 44px; font-size: 21px; line-height: 1; }
 .summary .total { flex: none; padding: 0; justify-content: flex-start; }
 .summary .total:disabled { visibility: hidden; }
-.root[data-full=true] .summary .talk { margin-left: auto; }
+.root[data-full=true] .talk[aria-expanded=false], .readout { margin-left: auto; }
+.readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+.readout + .talk { flex: 0 0 44px; }
 .total .first { width: 44px; text-align: start; }
 .total > span { display: inline-flex; align-items: center; gap: 6px; width: 54px; }
 .summary { white-space: nowrap; }
@@ -89,48 +94,36 @@
 .person { min-height: 44px; padding-inline: 6px; overflow-wrap: anywhere; }
 .person + .person { border-top: 1px solid var(--divider); }
 .person > [role=img] { margin-left: auto; }
+.inlineList { display: flex; flex-direction: column; }
+.inlineList .thread { min-height: 0; overflow: auto; }
+.sendError { flex: none; }
+.root[data-full=true] .sendError { margin-top: -4px; }
 .compose { scroll-margin-bottom: 80px; }
+.root[data-full=true] .compose { gap: 8px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
-.compose input {
-  box-sizing: border-box;
-  min-width: 0;
-  height: 44px;
-  flex: 1;
-  border: 1px solid var(--divider);
-  border-radius: 6px;
-  font: inherit;
-  font-size: 16px;
-  line-height: normal;
-  padding: 0 12px;
-  color: var(--primary-text);
-  background: var(--paper);
-}
-.compose input::placeholder { color: var(--secondary-text); }
 .compose button { background: var(--gold); color: var(--on-gold); }
+.compose button:disabled { opacity: 1; }
 .thread { position: relative; padding-top: 4px; }
-.root[data-full=true] :is(.thread, .voters) {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-}
-.thread, .root:not([data-full=true]) .compose { animation: arrive var(--surface) var(--arrive); }
+.thread[data-thread] { padding: 0 12px; }
+[data-keyboard] .thread[data-thread] { padding-bottom: 12px; }
+.columnList { padding: 0 12px; }
+.columnList h2 { margin: 0; font-size: 21px; letter-spacing: -.8px; line-height: 44px; }
+.columnList a { color: inherit; text-decoration: none; }
+.root:not([data-full=true]) :is(.thread, .compose) { animation: arrive var(--surface) var(--arrive); }
 .note {
   min-height: 44px;
   flex-wrap: wrap;
+  align-items: flex-start;
   overflow-wrap: anywhere;
   animation: arrive var(--adjust) var(--arrive);
 }
 @keyframes arrive { from { opacity: .25; transform: translateY(6px); } }
-.note > :first-child { flex: none; }
-.note > p { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; font-size: 15px; }
+.note > :first-child { flex: none; margin-top: 6px; }
+.note > p { flex: 1; min-width: 0; margin: 11px 0; line-height: 22px; white-space: pre-wrap; font-size: 15px; }
 .note[data-target=true] { background: var(--wash); border-radius: 6px; }
-.thread > p { margin: 0; padding: 12px 8px; text-align: center; color: var(--secondary-text); }
-.root > [role=alert] { color: var(--error); }
-.root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
+[data-keyboard] .root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
 
 @media (max-height: 690px) {
   .root[data-full=true] { gap: 2px; }
+  .root[data-full=true] .sendError { margin-top: -2px; }
 }

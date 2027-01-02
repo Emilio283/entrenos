@@ -27,5 +27,15 @@
   background: transparent;
   cursor: pointer;
 }
-.action[aria-pressed=true] { --hover-wash: var(--primary-text); background: var(--primary-text); color: var(--paper); }
-.groups [role="alert"] { color: var(--error); }
+.action[aria-pressed=true]:enabled { --hover-wash: var(--primary-text); background: var(--primary-text); color: var(--paper); }
+@media (max-height: 740px) and (width < 900px) {
+  .groups { font-size: 14px; }
+  .row { min-height: 55px; gap: 8px; padding: 4px 3px; }
+  .row small { font-size: 13px; margin-top: 2px; }
+}
+@media (min-width: 900px) {
+  .row { min-height: 63px; gap: 14px; padding: 8px 0; }
+  .row > div b { font-weight: 700; }
+  .row > b { color: var(--secondary-text); }
+  .action { border-radius: 10px; }
+}

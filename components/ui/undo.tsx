@@ -43,7 +43,8 @@ export function useGone<T>(items: T[], id: (item: T) => string) {
         close={() => setGone(previous => forget(previous, row.id))} />
       : "item" in rest && <Fragment key={id(rest.item)}>{children(rest.item, items.indexOf(rest.item))}</Fragment>);
   }
-  return { remove, render, has };
+  const names = (label: (item: T) => string) => rows.map(row => row.gone ? undefined : label(row.item));
+  return { remove, render, has, names };
 }
 
 type Props = { text?: string; undo: Revert; close: () => void; height?: number; className?: string };

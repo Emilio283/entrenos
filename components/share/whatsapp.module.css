@@ -66,7 +66,7 @@
   font-size: 15px;
 }
 
-.picture { position: relative; height: clamp(120px, var(--visible-height, 100svh) - 350px - var(--growth, 0px), 400px); }
+.picture { position: relative; height: clamp(120px, 100svh - 350px, 400px); }
 .picture img { object-fit: cover; border-radius: 6px; }
 .picture button {
   position: absolute;
@@ -96,8 +96,6 @@
 .row textarea { font-weight: 600; max-height: 110px; }
 .row textarea:focus {
   background: var(--paper);
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
 }
 .row .line { overflow: hidden; overflow-wrap: anywhere; font-weight: 400; max-height: none; }
 .row textarea::placeholder { color: inherit; opacity: .72; }
@@ -144,7 +142,6 @@
   background: var(--whatsapp-action, light-dark(#076747, #74e4af));
   color: var(--whatsapp-on-action, light-dark(white, #102820));
 }
-.action:focus-visible, .composer button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .scroll {
   flex: 1;
   display: flex;

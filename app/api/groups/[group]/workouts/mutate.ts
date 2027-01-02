@@ -27,7 +27,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
   if (author && author !== me.id) return Response.json({ error: "signed_out" }, { status: 401 });
   function access(current: State, postId = target) {
     const activeGroup = current.groups.find(g => g.id === group);
-    if (!activeGroup || activeGroup.deleted || !current.people.some(p => p.id === me.id && p.email?.toLowerCase() === email)) fail("forbidden", 403);
+    if (!activeGroup || activeGroup.deleted || !current.people.some(p => p.id === me.id && p.email?.toLowerCase() === email)) fail(leftGroup(activeGroup, me.id) ? "left_group" : "forbidden", 403);
     const members = new Set(currentMembers(activeGroup).map(p => p.id));
     const personal = !members.has(me.id);
     if (personal && !((action === "edit" || action === "remove" || action === "leave") &&

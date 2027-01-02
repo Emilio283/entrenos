@@ -1,13 +1,14 @@
 import { PageAccount } from "@/components/page-account";
 import { identity, pageAccount } from "@/lib/session";
 import type { Metadata, Viewport } from "next";
+import Loading from "@/app/loading";
 import { Suspense } from "react";
 import { BellProvider } from "@/components/bell/bell";
 import { currentAccount } from "@/lib/access";
 import { invitationsFor } from "@/lib/domain/responses";
 import { requestTimeZone, today } from "@/lib/today";
 import { LanguageProvider } from "@/components/language";
-import { preferences } from "@/lib/preferences";
+import { preferences, startupLanguage } from "@/lib/preferences";
 import { es } from "@/lib/text/es";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -23,6 +24,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = { themeColor: "#ffbf50", viewportFit: "cover" };
+
+async function Startup() {
+  const language = await startupLanguage();
+  return <LanguageProvider language={language} theme={null}><Loading /></LanguageProvider>;
+}
 
 async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">) {
   const { language, theme } = await preferences();
@@ -47,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html suppressHydrationWarning>
       <body>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Suspense fallback={null}><Startup /></Suspense>}>
           <DocumentSettings>{children}</DocumentSettings>
         </Suspense>
       </body>

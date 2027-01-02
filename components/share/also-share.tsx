@@ -1,5 +1,7 @@
 "use client";
 
+import { Retry } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
 import { namesOf } from "@/lib/text/names";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -100,11 +102,11 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     }
   }
 
-  const retry = <button data-press="" type="button" className={styles.action} onClick={() => {
+  const retry = () => {
     setFailed(false);
     setAttempt(value => value + 1);
-  }}>{t.retry}</button>;
-  if (!data) return failed ? retry : null;
+  };
+  if (!data) return failed ? <Retry quiet retry={retry} message={t.share.loadFailed} /> : null;
   if (stage && data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
@@ -113,8 +115,8 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const active = rows.filter(row => row.shared).map(row => row.id);
   const copy = t.share;
   return (
-    <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
-      {rows.map(({ id, name, others, showNames, count, shared, required }) => {
+    <section className={styles.groups} aria-busy={busy} data-hold={busy} aria-label={copy.also}>
+      <List page={!stage} names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
         const locked = shared && (active.length === 1 || !keepsAccess(required, new Set(active.filter(group => group !== id))));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
         const Icon = shared ? Minus : Plus;
@@ -131,8 +133,8 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
             </button>
           </div>
         );
-      })}
-      {failed && <div role="alert">{t.saveFailed}{retry}</div>}
+      })}</List>
+      {failed && <Retry quiet retry={retry}>{t.saveFailed}</Retry>}
     </section>
   );
 }

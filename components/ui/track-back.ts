@@ -3,7 +3,7 @@
 import { useEffectEvent, useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 
-type Layer = { id: number; previous?: number; close?: () => void };
+type Layer = { id: number; position: ScrollToOptions; previous?: number; close?: () => void };
 
 const layers: Layer[] = [];
 let sequence = 0;
@@ -12,21 +12,26 @@ let returning: Promise<void> | undefined;
 
 // The browser scrolls back to where the layer was opened; undo that before it is painted.
 // history.scrollRestoration cannot do it: a link followed from a layer would leave the page on "manual".
-function keepScroll() {
-  const { scrollX: left, scrollY: top } = window;
-  requestAnimationFrame(() => window.scrollTo({ left, top, behavior: "instant" }));
+function position(): ScrollToOptions {
+  return { left: window.scrollX, top: window.scrollY, behavior: "instant" };
+}
+
+function keepScroll(point = position()) {
+  requestAnimationFrame(() => window.scrollTo(point));
 }
 
 function back() {
   const layer = layers.at(-1);
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
-  keepScroll();
+  const before = position();
   flushSync(close);
   if (layer.close) {
+    keepScroll(layer.position);
     history.pushState({ overlay: layer.id }, "");
     return;
   }
+  keepScroll(before);
   layers.pop();
   if (!layers.length) window.removeEventListener("popstate", back);
 }
@@ -39,7 +44,7 @@ export function trackBack(close: () => void) {
   if (top?.close && history.state?.overlay !== top.id) {
     history.replaceState({ ...history.state, overlay: top.id }, "");
   }
-  const layer = reuse ? top : { id: ++sequence, previous: history.state?.overlay, close };
+  const layer = reuse ? top : { id: ++sequence, position: position(), previous: history.state?.overlay, close };
   layer.close = close;
   if (!reuse) {
     history.pushState({ overlay: layer.id }, "");
@@ -47,7 +52,12 @@ export function trackBack(close: () => void) {
     window.addEventListener("popstate", back);
   }
 
+  function rememberScroll() {
+    if (history.state?.overlay === layer.id) layer.position = position();
+  }
+  window.addEventListener("scroll", rememberScroll);
   return () => {
+    window.removeEventListener("scroll", rememberScroll);
     layer.close = undefined;
     queueMicrotask(() => {
       const current = layers.at(-1)?.id;

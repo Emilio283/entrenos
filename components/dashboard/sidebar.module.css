@@ -56,7 +56,6 @@
 .bar .compact { display: none; }
 .full .row { gap: 9px; font-size: 14px; }
 .full > .row:not([aria-current]) { color: var(--secondary-text); }
-.bar :is(.row, .brand):focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
 .bar :is(.row, .compact) { position: relative; }
 .bar :is([aria-current], [aria-haspopup][aria-expanded=true], [data-group-active]) {
   --hover-wash: transparent;
@@ -73,22 +72,11 @@
   transition: transform var(--surface) var(--arrive);
 }
 
+.content:has(> [data-gallery-progress]) { position: relative; }
 .content.content { display: block; min-width: 0; background: var(--paper); }
 :global(body):has(.content) { overflow-x: clip; }
-@media (prefers-reduced-motion: no-preference) {
-  .content[data-arrival] { animation: enter var(--surface) var(--arrive); }
-  .content[data-arrival=b] { animation-name: again; }
-}
 @media (width >= 900px) {
-  .content { --initial-opacity: .25; }
   .bar { z-index: 1; }
-}
-/* Alternate names so successive navigations restart without remounting children. */
-@keyframes enter {
-  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
-}
-@keyframes again {
-  from { transform: translateX(var(--step)); opacity: var(--initial-opacity, 1); }
 }
 
 @media (width < 1024px) {

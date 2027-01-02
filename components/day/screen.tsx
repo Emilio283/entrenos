@@ -1,5 +1,6 @@
 "use client";
 
+import { Empty } from "@/components/ui/feedback";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canGoBack } from "../gallery/back";
 import { PhoneHeader } from "@/components/group/header";
-import { GroupHome } from "@/components/group/phone-only";
+import { HeaderVariants } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { useText } from "@/components/language";
 import { useStories } from "@/components/news/viewer";
@@ -32,7 +33,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const root = "/g/" + encodeURIComponent(id);
   return (
     <main aria-label={t.day.title} className={styles.screen}>
-      <GroupHome phone={<PhoneHeader activity />} wide={<div className={styles.top}>
+      <HeaderVariants phone={<PhoneHeader activity />} wide={<div className={styles.top}>
         <Link data-press="" className={styles.back} href={root} replace onNavigate={event => {
           if (canGoBack(window)) {
             event.preventDefault();
@@ -44,7 +45,7 @@ export function Day({ posts }: { posts: Post[] }) {
         <PeopleLink />
       </div>} />
       <DayNavigation date={date} latest={latest} select={select} />
-      {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
+      {!list.length && <Empty className={styles.empty}>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post}
           fresh={news.find(item => item.id === post.id)}

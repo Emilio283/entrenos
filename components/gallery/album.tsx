@@ -41,6 +41,8 @@ function Picker({ label, options, value, choose, multiYear }: {
   return <label className={s.picker} data-years={multiYear}>
     <span aria-hidden>{selected}</span>
     {multiYear && <span aria-hidden className={s.shortMonth}>{selected?.slice(0, 3)} {value.slice(0, 4)}</span>}
+    {multiYear !== undefined && options.slice(0, 12).map(([key, name]) =>
+      <span key={key} aria-hidden className={s.measure}>{name}</span>)}
     <ChevronDown aria-hidden size={16} strokeWidth={1.75} />
     <select aria-label={label} value={value} onChange={event => choose(event.target.value)}>
       {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -61,7 +63,7 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   const filter = type ? "t" + type : !profile && person ? "p" + person : "";
   const choices: [string, string][] = [["", t.gallery.all]];
   for (const item of types.filters) choices.push(["t" + item.id, types.nameOf(item.id)]);
-  if (!profile) for (const m of history) choices.push(["p" + m.id, m.name]);
+  if (!profile) for (const m of history) choices.push(["p" + m.id, m.name.trim() || t.groups.pending]);
   const showYear = useSyncExternalStore(watchWidth, () => window.matchMedia(narrow).matches, () => false);
   const multiYear = months[0].slice(0, 4) !== months.at(-1)?.slice(0, 4);
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
