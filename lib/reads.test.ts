@@ -1,6 +1,5 @@
 import "./testing/cookies";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { get, put } from "@vercel/blob";
 import { POST as attach } from "@/app/g/[group]/hoy/attach/route";
 import { GET as portrait } from "@/app/api/people/photos/[photo]/route";
 import { GET as typePhoto } from "@/app/api/groups/[group]/route";
@@ -9,13 +8,15 @@ import { GET as groups } from "@/app/api/groups/route";
 import { GET as photo } from "@/app/api/photos/[photo]/route";
 import { POST as open } from "@/app/api/photos/[photo]/open/route";
 import { currentAccount } from "./access";
+import { readObject as get, replaceObject } from "./google-storage";
 import { endSession, startSession } from "./session";
 import { readState, updateState } from "./state";
 import { editWorkout } from "./domain/workouts";
 import type { State } from "./domain/types";
 
 vi.mock("@/components/day/screen", () => ({ Day: () => null }));
-vi.mock("@vercel/blob", () => ({ get: vi.fn(), put: vi.fn(), del: vi.fn(async () => {}) }));
+vi.mock("./storage-move", () => ({ finishMove: async () => {}, moveState: vi.fn(), readOldPhoto: vi.fn(), readOldState: vi.fn() }));
+vi.mock("./google-storage", () => ({ readObject: vi.fn(), replaceObject: vi.fn(), createObject: vi.fn(), deleteObject: vi.fn(async () => {}) }));
 
 let renderCache: Map<unknown, unknown> | undefined;
 vi.mock("react", async original => ({
@@ -28,14 +29,14 @@ vi.mock("react", async original => ({
 }));
 
 let state: State;
-const path = "dev/state.json";
+const path = "state.json";
 const request = new Request("https://example.test/api/photos/photo");
 const context = { params: Promise.resolve({ photo: "photo" }) };
 const immutable = "private, max-age=31536000, immutable";
 
 beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", crypto.randomUUID());
-  vi.stubEnv("VERCEL_ENV", "development");
+  vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("LOCAL_DATA_DIR", "");
   const people = ["a", "b"].map(id => ({ id, name: id, email: id, joined: true,
     theme: null, language: null, photo: null, messages: {} }));
@@ -46,12 +47,12 @@ beforeEach(async () => {
       photos: [{ id: "photo", by: "a", once: false, seenBy: ["b"] }] }],
   };
   vi.mocked(get).mockImplementation(async key => ({
-    statusCode: 200, blob: { etag: "1" },
-    stream: new Response(key === path ? JSON.stringify(state) : "jpeg").body,
-  }) as Awaited<ReturnType<typeof get>>);
-  vi.mocked(put).mockImplementation(async (_, body) => {
-    state = JSON.parse(String(body));
-    return {} as Awaited<ReturnType<typeof put>>;
+    generation: "1", writes: [],
+    bytes: new TextEncoder().encode(key === path ? JSON.stringify(state) : "jpeg").buffer as ArrayBuffer,
+  }));
+  vi.mocked(replaceObject).mockImplementation(async (_, json) => {
+    state = JSON.parse(json);
+    return true;
   });
   await startSession("b");
 });
@@ -79,7 +80,7 @@ test("Hoy and layout share one state read per render and see a subsequent edit",
   await updateState(s => ({ ...s, groups: [{ ...s.groups[0], name: "Changed" }] }));
   expect((await page())?.state.groups[0].name).toBe("Changed");
   expect(get).toHaveBeenCalledTimes(3);
-  expect(get).toHaveBeenCalledWith(path, { access: "private", useCache: false });
+  expect(get).toHaveBeenCalledWith(path);
 });
 
 test("the groups API reads state once and never shares it across requests", async () => {
@@ -93,7 +94,7 @@ test("the groups API reads state once and never shares it across requests", asyn
 test("an ordinary photo reads state and the file once, then rejects a former member or signed-out viewer", async () => {
   const result = await photo(request, context);
   expect(get).toHaveBeenCalledTimes(2);
-  expect(get).toHaveBeenCalledWith("dev/photos/photo.jpg", { access: "private", useCache: true });
+  expect(get).toHaveBeenCalledWith("photos/photo.jpg");
   expect(result.headers.get("Cache-Control")).toBe(immutable);
   expect(result.headers.get("Vary")).toBe("Cookie");
   state.groups[0].people[1].left = true;
@@ -107,7 +108,7 @@ test("an ordinary photo reads state and the file once, then rejects a former mem
   expect(get).toHaveBeenCalledTimes(3);
 });
 
-test("an editable photo and subsequent one-time opens never use either cache", async () => {
+test("an editable photo and subsequent one-time opens are never kept by the browser", async () => {
   await startSession("a");
   state.workouts[0].photos[0].seenBy = [];
   const editable = await photo(request, context);
@@ -120,7 +121,6 @@ test("an editable photo and subsequent one-time opens never use either cache", a
     expect(result.status).toBe(200);
     expect(result.headers.get("Cache-Control")).toContain("no-store");
   }
-  expect(vi.mocked(get).mock.calls.every(([, options]) => options.useCache === false)).toBe(true);
 });
 
 test("the attachment guard and workout handler share the same verified account", async () => {
@@ -143,7 +143,7 @@ test("portrait and type requests authorize once before reading immutable files",
   }
   expect(get).toHaveBeenCalledTimes(4);
   for (const id of ["portrait", "type"]) {
-    expect(get).toHaveBeenCalledWith(`dev/photos/${id}.jpg`, { access: "private", useCache: true });
+    expect(get).toHaveBeenCalledWith(`photos/${id}.jpg`);
   }
 });
 

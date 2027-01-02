@@ -111,3 +111,5 @@ export async function listObjects(prefix: string) {
   if (status !== 200 || xml.includes("<IsTruncated>true")) throw failure("LIST", status, bytes);
   return new Map(Array.from(xml.matchAll(/<Key>([^<]+)<\/Key>[\s\S]*?<Size>(\d+)<\/Size>/g), ([, key, size]) => [key, +size]));
 }
+
+export { pause };
