@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, ChevronRight, ImageMinus, LogOut, Mail } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
@@ -18,19 +17,6 @@ export function Heading({ title, back, children }: { title: string; back: () => 
     <IconButton icon={ArrowLeft} label={t.back} onClick={back} />
     <h1>{title}</h1>{children}
   </header>;
-}
-
-export function Options({ close, account, remove }: { close: () => void; account: () => void; remove: () => void }) {
-  const { t } = useText();
-  const { me } = useGroup();
-  return <Overlay title={t.person.options} kind="menu" onClose={close}>
-    <div className={s.menu}>
-      <div className={s.identity}><Avatar person={me} size={44} />{me.name}</div>
-      <button onClick={account}><Mail aria-hidden />{t.person.switch}</button>
-      {me.photo && <button onClick={remove}><ImageMinus aria-hidden />{t.gallery.remove}</button>}
-      <form action="/api/auth/logout" method="post"><button><LogOut aria-hidden />{t.logout}</button></form>
-    </div>
-  </Overlay>;
 }
 
 export function LoginOptions({ email, back, verify }: { email: string; back: () => void; verify?: boolean }) {

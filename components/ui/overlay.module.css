@@ -60,6 +60,15 @@
 
 .dialog[data-kind="full"] .header { padding-inline: 16px; }
 
+/* The row sticks below the sheet's top padding: cover that strip too, so the list cannot be seen or pressed there. */
+.dialog[data-kind="bottom"] .header::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 100%;
+  z-index: -1;
+  background: inherit;
+}
+
 .header .close {
   background: var(--wash);
   border-radius: 50%;
@@ -87,18 +96,18 @@
     transform-origin: var(--origin, center bottom);
     transform: var(--from);
     opacity: var(--closed-opacity, 1);
-    transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
+    transition: transform var(--surface) var(--leave), opacity var(--surface) var(--leave),
       overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
   }
 
   .dialog[data-kind="full"] { --from: translateX(100%); }
-  .dialog[open] { transform: none; opacity: 1; }
+  .dialog[open] { transform: none; opacity: 1; transition-timing-function: var(--arrive); }
   .dialog::backdrop {
     opacity: 0;
-    transition: opacity var(--surface) var(--arrive),
+    transition: opacity var(--surface) var(--leave),
       overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
   }
-  .dialog[open]::backdrop { opacity: 1; }
+  .dialog[open]::backdrop { opacity: 1; transition-timing-function: var(--arrive); }
   .dialog:not([open]) { pointer-events: none; }
 
   @starting-style {

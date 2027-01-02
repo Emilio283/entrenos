@@ -77,10 +77,10 @@
     --from: translateX(-12px) scale(.82, .58);
     transform-origin: 0 calc(var(--top) - 22px);
     opacity: 0;
-    transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
+    transition: transform var(--surface) var(--leave), opacity var(--surface) var(--leave),
       overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
   }
-  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 1; }
+  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 1; transition-timing-function: var(--arrive); }
   @starting-style {
     .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 0; }
   }
@@ -266,3 +266,13 @@ button.shortcut { font-weight: 600; width: 100%; min-height: 64px; justify-conte
 .correction small { display: block; color: var(--secondary-text); font-size: 14px; font-weight: 400; }
 .correction button { min-height: 44px; min-width: 44px; font-weight: 600; }
 .correction [role="alert"] { grid-column: 1 / -1; color: var(--error); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .anchor > dialog[data-kind="full"][open] { animation: enter .24s cubic-bezier(.2, .8, .2, 1); }
+  .anchor:not([data-sidebar=true]) > dialog[data-kind="panel"][open] {
+    transform-origin: top right;
+    animation: open .24s cubic-bezier(.2, .8, .2, 1);
+  }
+}
+@keyframes enter { from { transform: translateX(100%); } }
+@keyframes open { from { opacity: 0; transform: scale(.88); } }

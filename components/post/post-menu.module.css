@@ -1,9 +1,7 @@
 .trigger { display: contents; }
 .error { flex: 1 0 100%; color: var(--error); }
 
-@media (max-width: 899px) {
-  div:has(> .trigger > .error) {
-    flex-wrap: wrap;
-    height: auto;
-  }
+div:has(> .trigger > .error) {
+  flex-wrap: wrap;
+  height: auto;
 }

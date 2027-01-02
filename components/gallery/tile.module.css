@@ -7,6 +7,7 @@
 }
 .tile { padding-inline: 4px; }
 .tile button, .profile button {
+  --hover-wash: transparent;
   display: block;
   width: 100%;
   padding: 0;
@@ -57,9 +58,10 @@
 }
 .profile .cover { height: 90px; gap: 4px; }
 .label { display: block; text-align: center; }
-.tile a:hover, .profile button:hover { text-decoration: underline; }
-@media (prefers-reduced-motion: no-preference) {
-  .tile :is(a,button):active, .profile button:active { transform: scale(.97); }
+.cover { transition: opacity var(--adjust) var(--arrive); }
+@media (hover: hover) and (pointer: fine) {
+  .tile a:hover { text-decoration: underline; }
+  button:hover .cover { opacity: .88; transition: opacity var(--touch) var(--press); }
 }
 .tile button:focus-visible .cover, .profile button:focus-visible .cover, .tile a:focus-visible {
   outline: 3px solid var(--primary-text);

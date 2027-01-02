@@ -21,7 +21,7 @@ export type Viewer = {
 export function AccountMenu({ viewer, open, show }: { viewer: Viewer; open: boolean; show: (open: boolean) => void }) {
   const { t } = useText();
   const button = useRef<HTMLButtonElement>(null);
-  const { busy, failed, save } = usePreferences(undefined, viewer.language);
+  const { busy, failed, save } = usePreferences();
   const close = () => show(false);
   return <>
     <button type="button" ref={button} className={s.me} aria-label={t.gallery.account} aria-haspopup="dialog" aria-expanded={open}
@@ -29,7 +29,7 @@ export function AccountMenu({ viewer, open, show }: { viewer: Viewer; open: bool
     {open && <Overlay title={t.gallery.account} kind="menu" anchor={button} onClose={close}>
       <div className={s.menu}>
         <div className={s.address}>{viewer.name && <b>{viewer.name}</b>}<span>{viewer.email}</span></div>
-        <PreferenceRows language={viewer.language} theme={viewer.theme} busy={busy} save={changes => save(changes)} />
+        <PreferenceRows language={viewer.language} theme={viewer.theme} busy={busy} save={save} />
         {failed && <Feedback>{t.saveFailed}</Feedback>}
         {viewer.past && <Link href="/historial" replace onNavigate={() => closeForLink(close)}>{t.person.past}<ChevronRight aria-hidden /></Link>}
         <a href={viewer.change}><UserRound aria-hidden />{t.person.switch}</a>

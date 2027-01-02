@@ -1,85 +1,86 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Undo2 } from "lucide-react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useText } from "@/components/language";
-import styles from "./controls.module.css";
+import { IconButton } from "./icon-button";
+import styles from "./undo.module.css";
 
-type Offer = (text: string, undo?: () => void | Promise<void>) => void;
-type Notice = { id: number; text: string; undo?: Parameters<Offer>[1]; expires: number };
+export type Revert = () => unknown;
+type Gone = { id: string; index: number; text: string; undo: Revert; height?: number; back?: boolean };
+type Row<T> = { item: T; gone?: undefined } | { gone: Gone };
 
-const Context = createContext<Offer>(() => {});
-const expiry = () => Date.now() + 6000;
-
-export function remaining(queue: Notice[], now: number) {
-  return queue.filter(item => item.expires > now);
+export function place<T>(items: T[], gone: Gone[], id: (item: T) => string): Row<T>[] {
+  const present = new Set(items.map(id));
+  const away = gone.filter(row => !row.back || !present.has(row.id));
+  const rows: Row<T>[] = items.filter(item => !away.some(row => row.id === id(item))).map(item => ({ item }));
+  for (const row of away.toSorted((a, b) => a.index - b.index)) rows.splice(row.index, 0, { gone: row });
+  return rows;
 }
 
-export function UndoProvider({ children }: { children: ReactNode }) {
-  const { t } = useText();
-  const [queue, setQueue] = useState<Notice[]>([]);
-  const [host, setHost] = useState<Element>();
-  const sequence = useRef(0);
-  const offer = useCallback<Offer>((text, undo) => {
-    const notice = { text, undo, id: ++sequence.current, expires: expiry() };
-    setQueue(items => [...items, notice]);
-  }, []);
+export function forget(gone: Gone[], id: string) {
+  const row = gone.find(item => item.id === id);
+  return gone.filter(item => item !== row)
+    .map(item => row && !row.back && item.index > row.index ? { ...item, index: item.index - 1 } : item);
+}
 
-  const next = Math.min(...queue.map(item => item.expires));
+export function useGone<T>(items: T[], id: (item: T) => string) {
+  const [gone, setGone] = useState<Gone[]>([]);
+  const rows = place(items, gone, id);
+  function remove(item: T, row: Pick<Gone, "text" | "undo" | "height">) {
+    const key = id(item);
+    const index = rows.findIndex(other => !other.gone && id(other.item) === key);
+    setGone(previous => [...previous.filter(other => other.id !== key), { ...row, id: key, index: Math.max(0, index) }]);
+  }
+  const has = (item: T) => gone.some(row => row.id === id(item) && !row.back);
+  function render(children: (item: T, index: number) => ReactNode, className?: string) {
+    return rows.map(({ gone: row, ...rest }) => row
+      ? <Undo key={"undo:" + row.id} text={row.text} height={row.height} className={className}
+        undo={async () => {
+          await row.undo();
+          setGone(previous => previous.map(item => item.id === row.id ? { ...item, back: true } : item));
+        }}
+        close={() => setGone(previous => forget(previous, row.id))} />
+      : "item" in rest && <Fragment key={id(rest.item)}>{children(rest.item, items.indexOf(rest.item))}</Fragment>);
+  }
+  const names = (label: (item: T) => string) => rows.map(row => row.gone ? undefined : label(row.item));
+  return { remove, render, has, names };
+}
+
+type Props = { text?: string; undo: Revert; close: () => void; height?: number; className?: string };
+
+export function Undo({ text, undo, close, height, className = "" }: Props) {
+  const { t: { ui: t } } = useText();
+  const [state, set] = useState<"ready" | "busy" | "done" | "failed" | "closing">("ready");
+  const [held, hold] = useState(false);
+  const button = useRef<HTMLDivElement>(null);
+  const end = useEffectEvent(close);
+  const closing = state === "closing";
+
+  useEffect(() => button.current?.querySelector("button")?.focus({ preventScroll: true }), []);
   useEffect(() => {
-    if (!Number.isFinite(next)) return;
-    const timer = window.setTimeout(() => {
-      const now = Date.now();
-      setQueue(items => remaining(items, now));
-    }, next - Date.now());
-    return () => window.clearTimeout(timer);
-  }, [next]);
+    if (state === "busy" || (held && !closing)) return;
+    const timer = setTimeout(() => closing ? end() : set("closing"), closing ? 280 : 8000);
+    return () => clearTimeout(timer);
+  }, [held, state, closing]);
 
-  const visible = queue.length > 0;
-  useEffect(() => {
-    if (!visible) return;
-    function locate() {
-      setHost(Array.from(document.querySelectorAll("dialog:modal")).at(-1) ?? document.body);
-    }
-    locate();
-    const observer = new MutationObserver(locate);
-    observer.observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
-    return () => observer.disconnect();
-  }, [visible]);
-
-  async function apply({ id, undo }: Notice) {
-    if (!undo) return;
-    function update(changes: Partial<Notice>) {
-      setQueue(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
-    }
-    update({ expires: Infinity });
+  async function run() {
+    set("busy");
     try {
       await undo();
-      setQueue(items => items.filter(item => item.id !== id));
+      set("done");
     } catch {
-      update({ text: t.ui.failed, undo: undefined, expires: expiry() });
+      set("failed");
     }
   }
 
-  return (
-    <Context value={offer}>
-      {children}
-      {visible && host && createPortal(
-        <div className={styles.queue} role="status" onClick={event => event.stopPropagation()}>
-          {queue.map(item => (
-            <div className={styles.toast} key={item.id}>
-              {item.text}
-              {item.undo && (
-                <button data-press="" className={styles.undo} disabled={item.expires === Infinity}
-                  type="button" onClick={() => apply(item)}>
-                  {t.ui.undo}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>, host)}
-    </Context>
-  );
+  const message = state === "failed" ? t.failed : text;
+  return <div ref={button} className={styles.undo} data-closing={closing} data-failed={state === "failed"} role="status"
+    onPointerEnter={event => { if (event.pointerType === "mouse") hold(true); }} onPointerLeave={() => hold(false)}
+    onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
+    <div className={className} style={{ minHeight: height }}>
+      {message && <span>{message}</span>}
+      <IconButton icon={Undo2} label={t.undo} title={t.undo} disabled={state === "busy" || state === "done"} onClick={run} />
+    </div>
+  </div>;
 }
-
-export const useUndo = () => useContext(Context);

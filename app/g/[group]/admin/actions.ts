@@ -62,8 +62,9 @@ export async function undoGroup(token: string) {
   let photos: string[] = [];
   try {
     await updateState(state => {
-      const next = reverse(state, session.email, token);
-      const before = receipt(state, token)!.before;
+      const before = receipt(state, token)?.before;
+      if (!before) throw new GroupError("expired");
+      const next = reverse(state, session.email, token, bootstrapAdmin(before.id, session.email));
       id = before.id;
       photos = state.groups.find(g => g.id === id)!.types.flatMap(t =>
         t.photo && !before.types.some(old => old.photo === t.photo) ? [t.photo] : []);

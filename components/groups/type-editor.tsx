@@ -60,7 +60,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
       if (busy || reading) return;
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
-      <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
+      <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>
         <Image src={image?.url ?? picture} alt="" fill unoptimized />
         <span><Camera aria-hidden /></span>
@@ -71,7 +71,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
         <IconButton disabled={reading} icon={Camera} label={t.take} onClick={() => camera.current?.click()} />
         <IconButton disabled={reading} icon={Gallery} label={t.choose} onClick={() => picker.current?.click()} />
       </div>}
-      {custom ? <input className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
+      {custom ? <input data-write-first={!type || undefined} className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => { clearError?.(); setName(event.target.value); }} /> : <h2>{title}</h2>}
       <Feedback reserve id={feedback}>{invalid ? t.invalidPhoto : error}</Feedback>
       <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading}>{type ? t.save : t.submit}</Button>

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
+import { closeDialog } from "./close-dialog";
 import { motion } from "./motion";
 import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
@@ -25,10 +26,7 @@ type Props = {
   anchor?: RefObject<HTMLButtonElement | null>;
 };
 
-export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: Pick<HTMLElement, "focus" | "isConnected"> | null) {
-  dialog.close();
-  if (anchor?.isConnected) anchor.focus({ preventScroll: true });
-}
+export { closeDialog };
 
 export function finishExit(node: HTMLDialogElement, clear: () => void) {
   const { duration } = motion("surface");
@@ -51,6 +49,11 @@ export function finishExit(node: HTMLDialogElement, clear: () => void) {
   const timer = setTimeout(finish, duration);
   exit.finished.then(finish, finish);
   return cancel;
+}
+
+function block(event: React.SyntheticEvent) {
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor }: Props) {
@@ -82,6 +85,8 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
     <dialog ref={dialog} inert={!active} aria-label={prompt ? t.ui.unsaved : title}
       data-kind={prompt ? "question" : kind} className={prompt ? leaveStyles.question : styles.dialog}
       onFocusCapture={focus}
+      onSubmitCapture={active ? undefined : block}
+      onClickCapture={active ? undefined : block}
       onCancel={event => {
         event.stopPropagation();
         event.preventDefault();
@@ -94,7 +99,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
         if (!event.repeat) close();
       }}
       // Browsers close a dialog by themselves on a repeated cancel, whatever onCancel says.
-      onClose={({ currentTarget: node }) => { if (dialog.current === node && node.isConnected && !node.open) node.showModal(); }}
+      onClose={({ currentTarget: node }) => { if (active && dialog.current === node && node.isConnected && !node.open) node.showModal(); }}
       onPointerDown={startPress}
       onClick={event => {
         event.stopPropagation();

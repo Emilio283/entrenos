@@ -6,13 +6,12 @@ import { WhatsApp } from "@/components/share/whatsapp";
 import { Pencil } from "lucide-react";
 import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
-import { namesOf } from "@/lib/text/names";
+import { frames } from "./frame";
 import { participants } from "@/components/group/people";
 import { useLeave } from "@/components/ui/leave";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
-import { Faces } from "@/components/ui/faces";
 import { notePreview, previewPhoto } from "./rules";
 import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
@@ -26,17 +25,23 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   onEdit: () => void;
   onClose: () => void;
 }) {
-  const { id, me, members, name } = useGroup();
+  const { id, me, members } = useGroup();
   const router = useRouter();
   const leave = useLeave();
   const [source, setSource] = useState<ReturnType<typeof receipt>>();
   const moved = source && source.id !== id;
-  const { t, locale } = useText();
+  const { t } = useText();
   const { nameOf, pictureOf } = useTypes();
   const people = moved ? source.people : participants(post.people, members);
   const note = post.notes.find(n => n.by === me.id)?.text;
   const companions = people.filter(person => person.id !== me.id);
-  const names = namesOf(companions, locale, t.camera.you);
+  const names = [t.camera.you, ...companions.map(person => person.name)].join(" · ");
+  const [frame] = useState(() => frames.get(post));
+  const finish = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    frames.delete(post);
+    finish.current?.focus({ preventScroll: true });
+  }, [post]);
   const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = source?.count ?? countFor([...others, post], me.id);
@@ -46,30 +51,26 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   }
   const editable = post.mine || photo?.by === me.id;
   const Hero = editable ? "button" : "div";
-  return <WhatsApp key={post.id} post={post} source={source}>
+  return <WhatsApp key={post.id} post={post} source={source}>{open =>
     <main className={s.done}>
-      <Hero className={s.hero} data-photo={!!file || !photo?.once} onClick={editable ? () => leave(edit) : undefined}>
-        <Photo file={file} photo={photo} url={pictureOf(post.type)}/>
-        {editable && <span className={s.pencil}><Pencil aria-label={t.edit} size={22} strokeWidth={1.75}/></span>}
-        <span className={s.top}>
-          <strong className={moved ? undefined : s.group}>{source?.name ?? name}</strong>
-          {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">{(1).toLocaleString(locale)}</span>}
-        </span>
-        <span className={s.summary}>
-          <span className={s.number}><FlipNumber value={total} tiles/></span>
-          <strong>{nameOf(post.type)}</strong>
-          {note && <DoneNote text={note}/>}
-          <span className={s.names}><Faces people={people} size={34}/>
-            {names}
-          </span>
-        </span>
+      <div className={s.bar}><b role="status">{t.camera.saved}</b></div>
+      <Hero className={s.hero} style={{ height: frame?.offset ? `calc(100cqh - ${frame.offset}px)` : undefined }} onClick={editable ? () => leave(edit) : undefined}
+        data-press={editable ? "" : undefined} aria-label={editable ? t.edit : undefined}>
+        {!(open && photo?.once) && <Photo file={file} photo={photo} url={pictureOf(post.type)}/>}
+        {editable && <span className={s.pencil}><Pencil aria-hidden size={22} strokeWidth={1.75}/></span>}
+        {photo?.once && <span className={s.badge} aria-label={t.camera.once} role="img">1</span>}
+        <span className={s.number}><FlipNumber key={total} previous={source ? undefined : frame?.previous} value={total} tiles/></span>
       </Hero>
-      <div className={s.rows}><AlsoShare postId={post.id} onChange={setSource}/></div>
-      <div className={s.actions}>
-        <span style={{ flex: "0 0 50px" }} aria-hidden />
-        <Button className={s.finish} onClick={() => leave(onClose)}>{t.camera.done}</Button>
+      <div className={s.result}>
+        <h2>{nameOf(post.type)}</h2>
+        {note && !(open && photo?.once) && <DoneNote text={note}/>}
+        <p>{names}</p>
+        <AlsoShare postId={post.id} onChange={setSource}/>
       </div>
-    </main>
+      <div className={s.actions}>
+        <Button ref={finish} onClick={() => leave(onClose)}>{t.camera.done}</Button>
+      </div>
+    </main>}
   </WhatsApp>;
 }
 

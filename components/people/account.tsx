@@ -2,24 +2,24 @@
 
 import { Feedback } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
-import { ChevronRight, Ellipsis } from "lucide-react";
-import { IconButton } from "@/components/ui/icon-button";
+import { ChevronRight, Images, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Confirmation } from "@/components/ui/confirmation";
+import { signOutOthers } from "./account-sessions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRefresh } from "@/components/ui/use-refresh";
-import { useId, useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
-import { Heading, LoginOptions, Options } from "./account-options";
+import { Heading, LoginOptions } from "./account-options";
 import { settingsGroups } from "./settings-groups";
 import { finishField } from "./profile-account";
 import { peopleHref } from "../groups/panel";
 import { useProfileSettings } from "./profile-groups";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { Sheet } from "@/components/ui/sheet";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { canGoBack } from "@/components/gallery/back";
-import { isDesktop, useDesktop } from "@/components/group/phone-only";
+import { useDesktop } from "@/components/group/phone-only";
 import { PreferenceRows } from "./preference-rows";
 import { usePreferences } from "./use-preferences";
 import type { Language, Theme } from "@/lib/domain/types";
@@ -29,18 +29,21 @@ import s from "./account.module.css";
 type Props = { originalName?: string; email: string; theme: Theme | null; language: Language | null };
 
 export function Account({ originalName, email, theme, language, page = false }: Props & { page?: boolean }) {
-  const { t } = useText();
+  const { t, locale } = useText();
+  const es = locale.startsWith("es");
+  const [notice, setNotice] = useState("");
+  const [confirm, ask] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const { id, me } = useGroup();
   const profileName = originalName ?? me.name;
   const feedback = useId();
   const [status, setStatus] = useState("");
-  const refresh = useRefresh();
   const router = useRouter();
-  const { busy, start, failed, fail, save } = usePreferences(undefined, language);
+  const { busy, failed, fail, save } = usePreferences();
   const { open, show } = useProfileSettings();
   const desktop = useDesktop();
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
-  const [menu, toggle] = useState(false);
   const copy = t.person;
 
   function finish(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -58,80 +61,97 @@ export function Account({ originalName, email, theme, language, page = false }: 
       router.replace(peopleHref(id) + "#preferences");
       return;
     }
-    if (!page && isDesktop()) {
+    if (!page) {
       router.replace(settingsPath + hash);
       return;
     }
     const frame = requestAnimationFrame(() => {
-      show(true);
       switchAccount(hash === "#verify");
       setStatus(hash);
       history.replaceState(history.state, "", location.pathname + location.search);
     });
     return () => cancelAnimationFrame(frame);
-  }, [show, page, router, settingsPath, id]);
+  }, [page, router, settingsPath, id]);
   useEffect(() => {
-    if (!page && !open) return;
+    if (!page) {
+      if (open) {
+        show(false);
+        router.push(settingsPath);
+      }
+      return;
+    }
     let active = true;
     settingsGroups(me.id).then(value => { if (active) load(value); }).catch(() => { if (active) fail(true); });
     return () => { active = false; };
-  }, [page, open, me.id, fail]);
+  }, [page, open, me.id, fail, show, router, settingsPath]);
 
-  function remove() {
-    toggle(false);
-    fail(false);
-    start(async () => {
-      try {
-        const result = await fetch("/api/people/photos?" + new URLSearchParams({ group: id, person: me.id }),
-          { method: "DELETE" });
-        if (!result.ok) throw new Error();
-        await refresh();
-      } catch { fail(true); }
-    });
+  async function signOut() {
+    setClosing(true);
+    try {
+      if (!await signOutOthers(me.id)) throw new Error();
+      ask(false);
+      setNotice(es ? "Otras sesiones cerradas" : "Other devices signed out");
+    } finally {
+      setClosing(false);
+    }
   }
 
   function close() {
     setStatus("");
     if (account) switchAccount(false);
-    else if (page) {
-      if (canGoBack(window)) router.back();
-      else router.replace("/g/" + encodeURIComponent(id));
-    }
-    else { show(false); warn(""); }
+    else if (canGoBack(window)) router.back();
+    else router.replace("/g/" + encodeURIComponent(id));
   }
 
-  const content = account ? <LoginOptions verify={status === "#verify"} email={email} back={close} /> : <div className={s.page}>
-    <Heading title={copy.settings} back={close}>
-      <IconButton label={copy.options} icon={Ellipsis} aria-expanded={menu}
-        onClick={e => { e.currentTarget.focus(); toggle(true); }} />
-    </Heading>
-    {menu && <Options close={() => toggle(false)} remove={remove}
-      account={() => { toggle(false); switchAccount(true); }} />}
-    {status === "#taken" && <Feedback>{copy.taken}</Feedback>}
-    <section>
-      <div className={s.portrait}><ChangePhoto /></div>
-      <label className={s.field}>{copy.name}
-        <input className={field.field} onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-describedby={feedback} aria-invalid={!!invalid}
-          onChange={e => {
-            const value = e.target.value.trim();
-            fail(false);
-            warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
-          }} onBlur={e => {
-            const value = e.target.value.trim();
-            if (!invalid && value !== profileName) save({ name: value }, { name: profileName });
-          }} />
-      </label>
-      <Feedback reserve id={feedback}>{invalid || (failed && t.saveFailed)}</Feedback>
-      <p>{copy.applies}</p>
-      <button className={s.row} onClick={() => switchAccount(true)}><span>{email}</span><ChevronRight aria-hidden /></button>
-      <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
-      {data?.past && <Link className={s.row} href="/historial">{copy.past}<ChevronRight aria-hidden /></Link>}
-    </section>
-  </div>;
-  if (page) return <main className={s.settings}>{content}</main>;
-  return <>
-    {desktop ? <Link href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></Link> :
-      <button aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>}
-    <Sheet open={open} title={copy.settings} kind="full" onClose={close}>{content}</Sheet>
-  </>;
+  if (!page) return desktop ? <Link href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></Link> :
+    <button data-press="" aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>;
+
+  if (account) return <main className={s.settings}>
+    <LoginOptions verify={status === "#verify"} email={email} back={close} />
+  </main>;
+
+  return <main className={s.settings}>
+    <div className={s.page}>
+      <Heading title={copy.settings} back={close} />
+      {status === "#taken" && <Feedback>{copy.taken}</Feedback>}
+      <section>
+        <h2>{es ? "Mi cuenta" : "My account"}</h2>
+        <div className={s.profileEdit}>
+          <div className={s.portrait}><ChangePhoto /></div>
+          <label className={s.field}>{copy.name}
+            <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+              onChange={e => {
+                const value = e.target.value.trim();
+                fail(false);
+                warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
+              }} onBlur={e => {
+                const value = e.target.value.trim();
+                if (!invalid && value !== profileName) save({ name: value });
+              }} />
+          </label>
+        </div>
+        <Feedback reserve id={feedback}>{invalid || (failed && t.saveFailed)}</Feedback>
+        <p>{copy.applies}</p>
+        <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
+          <summary data-press="">{email}<ChevronRight aria-hidden /></summary>
+          <Button kind="quiet" disabled={closing} onClick={() => switchAccount(true)}>{copy.switch}</Button>
+          <Button kind="quiet" ref={trigger} hidden={confirm} aria-expanded={confirm} onClick={() => { setNotice(""); ask(true); }}>
+            {es ? "Cerrar otras sesiones" : "Sign out other devices"}
+          </Button>
+          {confirm && <Confirmation title={es ? "¿Cerrar las otras sesiones?" : "Sign out other devices?"}
+            cancelLabel={t.camera.cancel} confirmLabel={es ? "Cerrar sesiones" : t.logout}
+            busyLabel={closing ? es ? "Cerrando…" : "Signing out…" : undefined}
+            onConfirm={signOut} onCancel={() => ask(false)} returnFocus={trigger}>
+            <p>{es ? "Vas a seguir conectado en este dispositivo." : "You’ll stay signed in here."}</p>
+          </Confirmation>}
+          <p role="status">{notice}</p>
+        </details>
+        <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
+        {data?.past && <Link data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></Link>}
+        <form action="/api/auth/logout" method="post">
+          <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>
+        </form>
+      </section>
+    </div>
+  </main>;
 }

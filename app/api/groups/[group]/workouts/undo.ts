@@ -5,7 +5,7 @@ import { fail } from "./input";
 export function departure(state: State, workout: Workout, group: string, by: string): Departure {
   const { id, createdAt, type, date, shares, createdBy } = workout;
   return {
-    id, createdAt, group, by, expires: Date.now() + 180_000,
+    id, createdAt, group, by, expires: Date.now() + 30_000,
     notes: workout.notes.filter(n => n.by === by),
     photos: workout.photos.filter(p => p.by === by),
     responses: workout.people.length === 1 ? state.responses?.filter(r => r.workout === id) : undefined,

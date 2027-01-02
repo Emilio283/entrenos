@@ -1,6 +1,6 @@
 "use client";
 
-import { Retry } from "@/components/ui/feedback";
+import { Feedback, Retry } from "@/components/ui/feedback";
 import { useState } from "react";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -8,7 +8,8 @@ import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { useUndo } from "@/components/ui/undo";
+import { Button } from "@/components/ui/button";
+import { Undo, type Revert } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
@@ -16,39 +17,50 @@ import { useDeleteConfirmation } from "./remove-sheet";
 import { useRefusal } from "./use-refusal";
 import styles from "./post-menu.module.css";
 
-export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void };
+export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void; onLeft: (undo: Revert) => void };
 
-export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
+export function useLeft(post?: string) {
+  const [left, set] = useState<{ post?: string; undo: Revert }>();
+  return {
+    onLeft: (undo: Revert) => set({ post, undo: async () => {
+      await undo();
+      set(undefined);
+    } }),
+    undo: left?.post === post && left && <Undo undo={left.undo} close={() => set(undefined)} />,
+  };
+}
+
+export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenuProps) {
   const { id, me } = useGroup();
   const refresh = useRefresh();
   const { t } = useText();
-  const offer = useUndo();
   const refused = useRefusal();
+  const [refusal, setRefusal] = useState<string>();
   const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
-  const confirm = useDeleteConfirmation(busy);
+  const confirm = useDeleteConfirmation(busy, refusal);
 
   async function remove() {
     if (busy) return false;
     setStatus("busy");
     try {
-      if (post.mine) await removeWorkout(id, post.id);
-      else {
+      if (post.mine) {
+        await removeWorkout(id, post.id);
+        onRemoved?.();
+      } else {
         await leaveWorkout(id, post.id);
-        offer(t.post.left, async () => {
+        onLeft(async () => {
           await rejoinWorkout(id, post.id);
-          refresh();
+          await refresh();
         });
       }
       setStatus("idle");
-      onRemoved?.();
       refresh();
     } catch (error) {
-      const message = refused(error);
-      if (message) offer(message);
-      setStatus(message ? "idle" : "failed");
-      if (post.mine && !message) throw error;
+      setRefusal(refused(error));
+      setStatus("failed");
+      if (post.mine) throw error;
     }
   }
 
@@ -66,7 +78,10 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
     <div className={styles.trigger}>
       <Menu label={t.post.options} items={items} />
       {!post.mine && status === "failed" && (
-        <div className={styles.error}><Retry retry={remove}>{t.saveFailed}</Retry></div>
+        <div className={styles.error} data-draft={!!refusal || undefined}>
+          {refusal ? <><Feedback>{refusal}</Feedback><Button kind="quiet" onClick={() => setStatus("idle")}>{t.close}</Button></>
+            : <Retry retry={remove}>{t.saveFailed}</Retry>}
+        </div>
       )}
     </div>
   );

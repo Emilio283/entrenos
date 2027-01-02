@@ -16,9 +16,8 @@ import { useText } from "../language";
 import { LeaveButton, LeavePage, useLeave } from "../ui/leave";
 import { afterBack, closeForLink, useOverlayBack } from "../ui/track-back";
 import { canGoBack } from "../gallery/back";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSlot, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
-import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
@@ -59,15 +58,15 @@ export function additions(value: string, emails: string[]) {
 export function Editor({ page, standalone, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, camera, person: copy, back: backLabel } } = useText();
   const refresh = useRefresh();
+  const closing = useSheetClosing();
   const router = useRouter();
-  const offer = useGroupUndo();
   const feedback = useId();
   const [name, setName] = useState(rename ?? "");
   const [second, setSecond] = useState(false);
   const [value, setValue] = useState(person?.email ?? "");
   const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
   const [error, setError] = useState("");
+  const submitting = useRef(false);
   const naming = !!rename || (!group && !second);
   const title = naming ? rename ? t.name : t.create : person?.email === null ? t.addEmail : person?.invitation ? t.edit : person ? t.email : t.add;
   const { fresh, duplicates } = additions(value, emails);
@@ -77,8 +76,8 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
   const timer = useRef<number>(undefined);
   const lookup = useRef<Promise<unknown>>(undefined);
   const [details, describe] = useState<{ key: string; text: string }>();
-  const key = adding && fresh.every(validEmail) ? fresh.join(" ") : "";
-  useEffect(() => {
+  const key = !closing && adding && fresh.every(validEmail) ? fresh.join(" ") : "";
+  useLayoutEffect(() => {
     if (!key || !group || busy) return;
     let active = true;
     timer.current = window.setTimeout(async () => {
@@ -130,13 +129,13 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (sending.current || busy || warning) return;
+    if (closing || submitting.current || busy || warning) return;
     if (naming && !name.trim()) return setError(t.missing);
     if (naming && !group) return setSecond(true);
     if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
     clearTimeout(timer.current);
-    sending.current = true;
+    submitting.current = true;
     setBusy(true);
     try {
       await lookup.current?.catch(() => undefined);
@@ -160,7 +159,6 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
       }
       if (group) {
         if (result.share) added?.(result.share);
-        if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
         close();
         refresh();
       } else {
@@ -178,7 +176,7 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
     } catch {
       setError(t.failed);
     } finally {
-      sending.current = !!created.current;
+      submitting.current = !!created.current;
       if (!created.current) setBusy(false);
     }
   }
@@ -194,8 +192,14 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
     else previous();
   }
 
+  const fields = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const field = fields.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>("input:not([type=search]),textarea");
+    field?.focus({ preventScroll: true });
+    if (rename || person) field?.select();
+  }, [rename, person, second]);
   const sample = [name, value].filter(Boolean).join(" · ").trim() || title;
-  const form = <form data-draft={dirty || undefined} data-leave={dirty && (page || !second) ? sample : undefined}
+  const form = <form ref={fields} key={second ? "emails" : "name"} data-second={second} data-draft={dirty || undefined} data-leave={dirty && (page || !second) ? sample : undefined}
     data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
     {!page && <h2>{title}</h2>}
     {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
@@ -213,7 +217,7 @@ export function Editor({ page, standalone, group, added, people = [], edit, name
       aria-describedby={feedback} aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
       person ? <input className={field.field} type="email" value={value} aria-label={title} autoCapitalize="none"
         aria-describedby={feedback} aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
-      <textarea className={field.field} id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
+      <textarea data-write-first={adding || undefined} className={field.field} id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
         aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
         aria-describedby={feedback} aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
         onChange={event => setValue(event.target.value)} />}
@@ -239,6 +243,6 @@ export function CreateGroup({ names, className }: { names: string[]; className?:
   const { t } = useText();
   return <>
     <Button kind="quiet" className={className} onClick={() => setOpen(true)}>{t.groups.create}</Button>
-    {open && <Editor names={names} close={() => setOpen(false)} />}
+    <SheetSlot>{open && <Editor names={names} close={() => setOpen(false)} />}</SheetSlot>
   </>;
 }

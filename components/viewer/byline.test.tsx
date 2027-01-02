@@ -61,3 +61,66 @@ it("keeps the once button and never requests the protected photo while opening",
   expect(html.match(/Loading…/g)).toHaveLength(1);
   expect(html).not.toContain("/api/photos/");
 });
+
+it.each(["", "note-1"])("opens comment target %j only on entry, not after swiping back", comment => {
+  const me = { id: "a", name: "Ari", photo: null, joined: true };
+  const group = { id: "club", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
+  const posts = ["first", "second"].map(id => ({
+    id, people: ["a"], type: "gym", date: group.today, createdAt: "2026-01-01T12:00:00Z",
+    mine: true, notes: [], photos: [],
+  }));
+  const visits: [string, string | undefined][] = [];
+  function Swipe() {
+    const viewer = PhotoViewer({ posts, start: { post: "first", comment }, onClose: vi.fn() })!;
+    const slide = viewer.props.children.props.children.at(-1).props;
+    const responses = slide.footer(slide.post).props.children.at(-1);
+    visits.push([slide.post.id, responses.props.target]);
+    if (visits.length === 1) slide.move(1);
+    if (visits.length === 2) slide.move(-1);
+    return null;
+  }
+  renderToStaticMarkup(<GroupProvider group={group}><Swipe /></GroupProvider>);
+  expect(visits).toEqual([["first", comment], ["second", undefined], ["first", undefined]]);
+});
+
+it("blocks a second press on viewer controls only while the opening photo is present", () => {
+  const me = { id: "a", name: "Ari", photo: null, joined: true };
+  const group = { id: "club", name: "Club", me, members: [me], history: [me], types: [], today: "2026-01-01" };
+  const post = { id: "1", people: ["a"], type: "gym", date: group.today, createdAt: "2026-01-01T12:00:00Z",
+    mine: true, notes: [], photos: [] };
+  class Control {
+    constructor(readonly tag: string, readonly close = false) {}
+    closest(selector: string) {
+      return selector.includes(this.tag) && !(this.close && selector.includes(":not([data-viewer-close])")) ? this : null;
+    }
+  }
+  function Press() {
+    const viewer = PhotoViewer({ posts: [post], start: { post: post.id }, onClose: vi.fn() })!;
+    const link = new Control("a");
+    const button = new Control("button");
+    const close = new Control("button", true);
+    let opening = false;
+    const currentTarget = { querySelector: (selector: string) => opening && selector === `.${styles.flight}` ? {} : null };
+    function press(target: Control, blocked: boolean) {
+      const event = { currentTarget, target, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+      viewer.props.onClickCapture(event);
+      expect(event.preventDefault).toHaveBeenCalledTimes(Number(blocked));
+      expect(event.stopPropagation).toHaveBeenCalledTimes(Number(blocked));
+    }
+    press(link, false);
+    opening = true;
+    press(link, true);
+    press(button, true);
+    press(close, false);
+    opening = false;
+    press(link, false);
+    press(button, false);
+    return null;
+  }
+  vi.stubGlobal("Element", Control);
+  try {
+    renderToStaticMarkup(<GroupProvider group={group}><Press /></GroupProvider>);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

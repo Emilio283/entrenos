@@ -1,6 +1,6 @@
 import { Feedback } from "@/components/ui/feedback";
 import { useRefusal } from "@/components/post/use-refusal";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
 import type { PostPhoto } from "@/lib/domain/posts";
 import { useGroup } from "@/components/group/context";
@@ -60,20 +60,20 @@ export function PostingError({ error }: { error: string }) {
     ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</Feedback>;
 }
 
-export function Photo({ file, photo, url: fallback }: {
-  file?: Blob | null; photo?: PostPhoto; url?: string;
+export function Photo({ file, photo, url: fallback, contain }: {
+  file?: Blob | null; photo?: PostPhoto; url?: string; contain?: boolean;
 }) {
   const { t } = useText();
   const layer = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!file || !layer.current) return;
     const objectUrl = URL.createObjectURL(file);
     layer.current.style.backgroundImage = `url("${objectUrl}")`;
     return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
   if (file) return <span ref={layer} aria-hidden style={{
-    position: "absolute", inset: 0, backgroundSize: "cover", backgroundPosition: "center",
+    position: "absolute", inset: 0, backgroundSize: contain ? "contain" : "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center",
   }}/>;
   if (photo?.once) return <span>{t.camera.once}</span>;
-  return <WorkoutImage fill indicator photo={photo?.id} fallback={fallback} style={{ objectFit: "cover" }} />;
+  return <WorkoutImage fill indicator photo={photo?.id} fallback={fallback} style={{ objectFit: contain ? "contain" : "cover" }} />;
 }

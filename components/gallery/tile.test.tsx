@@ -88,6 +88,19 @@ it.each([
   expect(shared).toContain(`${full}"`);
 });
 
+it("marks a private portrait as pending even after it leaves the recent list", () => {
+  const html = tile(post, "b");
+  expect(html).toContain('data-pending="true"');
+  expect(html).not.toContain("/api/photos/private");
+  expect(tile({ ...post, photos: [{ ...photo, opened: true }] })).not.toContain('data-pending="true"');
+});
+
+it("does not mark my own unopened portrait as pending", () => {
+  const html = tile({ ...post, photos: [{ ...photo, by: "a" }] });
+  expect(html).not.toContain('data-pending="true"');
+  expect(html).toContain("lucide-eye");
+});
+
 it("defers gallery images including portraits on closed tiles", () => {
   expect(tile(post)).toContain('loading="lazy"');
   const closed = tile({ ...post, people: ["c"], photos: [{ ...photo, by: "c" }] });

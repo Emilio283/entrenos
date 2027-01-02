@@ -16,9 +16,12 @@ export function NewsStack({ posts, onEdit }: { posts: Post[]; onEdit?: (post: Po
   const count = cards.length;
   return (
     <>
-      {first && <button className={styles.stack} aria-label={[t.day.count(count), label].join(", ")}
-        onClick={() => open({ posts: news, start: { post: first.post.id, photo: first.photo.id } })}>
-        <span className={styles.cards}>
+      {first && <button data-press="" className={styles.stack} aria-label={[t.day.count(count), label].join(", ")}
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          open({ posts: news, start: { post: first.post.id, photo: first.photo.id } });
+        }}>
+        <span data-stack="" className={styles.cards}>
           {cards.slice(0, 3).reverse().map(({ post, photo }) => (
             <span key={photo.id} className={styles.card}>
               <Thumbnail compact fresh post={post} photo={photo} />

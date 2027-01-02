@@ -26,9 +26,9 @@ export const viewport: Viewport = { themeColor: "#ffbf50", viewportFit: "cover" 
 async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">) {
   const { language, theme } = await preferences();
   const account = await currentAccount();
-  const content = account?.person ? <BellProvider key={account.person.id} person={account.person.id}
+  const content = account ? <BellProvider key={account.person?.id ?? ""} person={account.person?.id ?? ""}
     today={await today()} timeZone={await requestTimeZone()}
-    initial={invitationsFor(account.state, account.email, account.person.id)}>{children}</BellProvider> : children;
+    initial={account.person ? invitationsFor(account.state, account.email, account.person.id) : []}>{children}</BellProvider> : children;
   const lang = language === "es" ? "es" : "en";
   const scheme = theme === "light" || theme === "dark" ? theme : "";
   const script = `document.documentElement.lang='${lang}';document.documentElement.dataset.theme='${scheme}'`;

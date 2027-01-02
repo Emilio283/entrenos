@@ -1,11 +1,13 @@
 "use client";
 
 import { Gone, Loading } from "@/components/ui/feedback";
-import { useState } from "react";
 import { useLeave } from "@/components/ui/leave";
+import { Confirmation } from "@/components/ui/confirmation";
+import { frames, framePhoto, previousCount } from "./frame";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
@@ -25,11 +27,13 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ origin, page = false, posts, post, initial, onDraft, onBack, onSaved, onDeleted }: {
+  origin?: DOMRect;
   posts: Post[];
   post?: Post;
   page?: boolean;
   initial?: Draft;
+  onDraft?: (draft: Draft) => void;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
   onDeleted: () => void;
@@ -37,14 +41,19 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
+  const input = useRef<HTMLInputElement>(null);
   const failure = useFailure();
   const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
-  const [draft, update] = useState<Draft>(() => initial ?? {
+  const [draft, setDraft] = useState<Draft>(() => initial ?? {
     note: post!.notes.find(n => n.by === me.id)?.text,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
+  function update(next: Draft) {
+    setDraft(next);
+    if (!post) onDraft?.(next);
+  }
   const [matches, setMatches] = useState(() =>
     initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
   const [shares, setShares] = useState<Record<string, boolean>>({});
@@ -52,9 +61,29 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const [removing, ask] = useState<PostPhoto>();
   const [confirmedPhotos, setConfirmedPhotos] = useState<PostPhoto[]>([]);
   const [removePhoto, setRemovePhoto] = useState(false);
-  const { save, recovery } = useSubmit(posts, onSaved, onDeleted);
+  const form = useRef<HTMLFieldSetElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const lock = useRef(false);
+  useLayoutEffect(() => {
+    const node = form.current;
+    node?.querySelector("button")?.focus({ preventScroll: true });
+    const preview = node?.querySelector<HTMLElement>("." + s.preview);
+    const animation = preview && framePhoto(preview, origin);
+    return () => animation?.cancel();
+  }, [origin]);
+
+  function finish(saved: Post, file: Blob | null) {
+    const preview = form.current?.querySelector<HTMLElement>("." + s.preview);
+    frames.set(saved, {
+      offset: preview && form.current ? form.current.clientHeight - preview.offsetHeight : undefined,
+      previous: previousCount(posts, saved, me.id, !!post),
+    });
+    onSaved(saved, file);
+  }
+  const { save, recovery } = useSubmit(posts, finish, onDeleted);
   const [resume, setResume] = useState<() => Promise<void>>();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"image" | "save">();
+  const busy = !!pending;
   const [error, setError] = useState("");
   const match = posts.find(post => post.id === matches[0]);
   const attach = match?.people.includes(me.id);
@@ -62,6 +91,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
   const leave = useLeave();
+  // eslint-disable-next-line react-hooks/refs -- run reads its lock only when a button is pressed
   const retry = recovery(busy, run);
   function back() {
     setError("");
@@ -79,8 +109,10 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
+    if (lock.current) return;
+    lock.current = true;
     setResume(undefined);
-    setBusy(true);
+    setPending(image ? "image" : "save");
     setError("");
     try {
       await action();
@@ -94,11 +126,12 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         refresh();
       } else {
         if (err instanceof RequestError && err.code === "type_removed")
-          update(current => ({ ...current, type: post?.type ?? "otro" }));
+          update({ ...draft, type: post?.type ?? "otro" });
         setError(failure(err, image));
       }
     } finally {
-      setBusy(false);
+      lock.current = false;
+      setPending(undefined);
     }
   }
 
@@ -125,7 +158,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         removePhotos: confirmedPhotos.length ? confirmedPhotos.map(p => p.id) : undefined,
         shares: Object.keys(shares).length ? shares : undefined,
       }, me.id);
-      if (saved) onSaved(saved, removal ? null : next.photo);
+      if (saved) finish(saved, removal ? null : next.photo);
       else onDeleted();
     });
   }
@@ -145,39 +178,36 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   if (retry) return retry;
   if (post && error === t.workoutGone) return <Gone back={onDeleted} />;
 
-  const editing = post && !erase && !match;
-  return <fieldset data-draft={me.id} data-leave={sample} data-hold={busy} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  const saving = pending === "save" ? c.saving : undefined;
+  const photoForm = !post && !match && !!draft.photo;
+  return <fieldset ref={form} data-draft={me.id} data-leave={sample} data-hold={busy} className={s.editor} data-photo-form={photoForm || undefined} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={back}/>
-      {editing ? <>
-        {post?.mine && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
-        <PostingError error={error} />
-        <Button busyLabel={busy ? c.saving : undefined} disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
-      </> : <b>{name}</b>}
+      <b>{name}</b>
+      {post?.mine && <IconButton ref={trigger} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
+      {photoForm && <IconButton label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
-    {post && !post.mine ? <>
-      <div className={s.preview}><Photo photo={original}/></div>
-      <Writing value={draft.note} change={note => update({ ...draft, note })}/>
-    </> : erase === "private" ? <>
-      <h2 role="alert">{c.privateNote}</h2>
-      <Button onClick={() => submit(draft)}>{c.removeBoth}</Button>
-      <Button kind="quiet" onClick={back}>{c.cancel}</Button>
-    </> : erase && post ? <>
-      <h2>{c.erase}</h2><p>{c.warning}</p>
-      <PostingError error={error === t.saveFailed ? c.eraseFailed : error} />
-      <Button kind="danger" busyLabel={busy ? c.saving : undefined} onClick={() => run(async () => {
+    {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
+      cancelLabel={c.cancel} confirmLabel={erase === "private" ? c.removeBoth : t.delete}
+      returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : error}
+      onConfirm={() => erase === "private" ? submit(draft) : run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();
-      })}>{t.delete}</Button>
-      <Button kind="quiet" onClick={back}>{c.cancel}</Button>
+      })}>
+      {erase === "workout" && <p>{c.warning}</p>}
+    </Confirmation> : post && !post.mine ? <>
+      <div className={s.preview}><Photo photo={original}/></div>
+      <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     </> : match ? <>
-      {(preview || draft.photo) && <div className={s.preview}>
-        {preview && <Photo photo={preview}/>}
-        {draft.photo && <div className={preview && s.chosen} role="img" aria-label={c.photo}><Photo file={draft.photo}/></div>}
+      {(draft.photo || preview) && <div className={s.preview}>
+        {draft.photo ? <Photo file={draft.photo}/> : <Photo photo={preview}/>}
       </div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
-      <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
+      <p className={s.match}>
+        {draft.photo && preview && <span><Photo photo={preview}/></span>}
+        {(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}
+      </p>
       <h2>{c.same}</h2>
       <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
       <Button kind="quiet" onClick={() => {
@@ -188,9 +218,8 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         if (matches.length === 1 && !(attach && draft.photo)) void submit(next);
       }}>{c.different}</Button>
     </> : <>
-      <Picker draft={draft} update={update} original={post?.type}
-        removing={removing?.by} cancel={() => ask(undefined)}
-        toggle={togglePerson}
+      <Picker input={input} saving={!post && !!saving} draft={draft} update={update} original={post?.type}
+        removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
         photo={removePhoto ? undefined : original}
         onRemove={original && !removePhoto ? () => {
           update({ ...draft, photo: null });
@@ -211,7 +240,10 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         }}/>
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
-    {busy && !editing && erase !== "workout" && <Loading>{c.saving}</Loading>}
-    {!editing && erase !== "workout" && <PostingError error={error} />}
+    {busy && (match || pending === "image") && <Loading>{c.saving}</Loading>}
+    {!erase && (post ? <div className={s.save}>
+      <PostingError error={error}/>
+      <Button disabled={!!removing} busyLabel={saving} onClick={() => submit(draft)}>{t.save}</Button>
+    </div> : <PostingError error={error}/>)}
   </fieldset>;
 }

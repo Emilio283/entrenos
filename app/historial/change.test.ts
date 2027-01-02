@@ -14,19 +14,19 @@ function sample(partners: string[] = []): State {
   };
 }
 
-test.each([false, true])("six-second history undo preserves photos, notes, responses and access (shared %s)", shared => {
+test.each([false, true])("a history undo in time preserves photos, notes, responses and access (shared %s)", shared => {
   const state = sample(shared ? ["b"] : []);
   const now = Date.now();
   const next = changePast(state, "a", "g", "w", null, "key", now);
   expect(next.workouts[0]?.people ?? []).toEqual(shared ? ["b"] : []);
   expect(() => undoPast(next, "b", "key", now + 1)).toThrow();
-  expect(() => undoPast(next, "a", "key", now + 10000)).toThrow();
-  const restored = undoPast(next, "a", "key", now + 8000);
+  expect(() => undoPast(next, "a", "key", now + 30_000)).toThrow();
+  const restored = undoPast(next, "a", "key", now + 29_000);
   expect(restored.workouts[0].photos).toEqual(state.workouts[0].photos);
   expect(restored.workouts[0].notes).toEqual(state.workouts[0].notes);
   expect(restored.responses?.[0].reactions).toEqual(state.responses?.[0].reactions);
   expect(groupsOf(restored, "a@example.test")).toEqual([]);
-  expect(() => undoPast(restored, "a", "key", now + 8000)).toThrow();
+  expect(() => undoPast(restored, "a", "key", now + 29_000)).toThrow();
 });
 
 test("historical type undo can restore a retired type but cannot overwrite a later change", () => {

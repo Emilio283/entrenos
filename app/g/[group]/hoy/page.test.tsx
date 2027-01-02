@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
-  "names the browser tab, phone heading and landmark in %s and reserves today for the date",
+  "names the browser tab and landmark in %s and reserves today for the date",
   async (language, title, today) => {
     vi.mocked(preferences).mockResolvedValue({ language, theme: null, chosen: null });
     expect(await generateMetadata()).toEqual({ title: title + " · Entrenos" });
@@ -27,7 +27,6 @@ it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
       <Day posts={[]} />
     </LanguageProvider>);
     expect(html).toContain('<main aria-label="' + title + '"');
-    expect(html).toContain("<h1>" + title + "</h1>");
     expect(html).toContain('<h2 aria-live="polite"><span>' + today + " · ");
     expect(html.split(today)).toHaveLength(2);
   },

@@ -37,7 +37,7 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
     return <fieldset data-draft={me.id} className={s.editor} data-hold={busy} disabled={busy}>
       <Feedback>{retry.attached ? c.attached : c.uncertain}</Feedback>
       {saved ? <Button onClick={() => onSaved(saved, null)}>{c.viewSaved}</Button>
-        : <Button onClick={() => retry.attached ? refresh()
+        : <Button busyLabel={busy ? c.saving : undefined} onClick={() => retry.attached ? refresh()
           : run(() => save(retry.draft, retry.target))}>{t.retry}</Button>}
       <Button kind="quiet" onClick={discard}>{c.discard}</Button>
     </fieldset>;

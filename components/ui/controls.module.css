@@ -1,4 +1,4 @@
-.button, .icon, .item, .undo {
+.button, .icon, .item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -118,16 +118,23 @@
 .button[data-kind="row"] > :global(.lucide-check) { margin-left: auto; flex: none; color: var(--my-mark); }
 
 .item {
+  position: relative;
+  width: auto;
   min-height: 48px;
-  padding: 8px 0;
-  font-weight: 600;
+  margin-inline: -10px;
+  padding: 8px 10px;
 }
 
-.item + .item { border-top: 1px solid var(--divider); }
+.item + .item::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px auto;
+  border-top: 1px solid var(--divider);
+}
 .item svg { flex: none; }
 .item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 
-:is(.button, .icon, .item, .undo):focus-visible {
+:is(.button, .icon, .item):focus-visible {
   outline: 2px solid #5f95d6;
   outline-offset: 2px;
 }
@@ -232,65 +239,37 @@
   background: rgb(0 0 0 / 73.33%);
 }
 
+.number i { display: none; }
+
 .number {
   display: inline-block;
   font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .number[data-flip] { animation: flip var(--hinge) var(--arrive); }
+  .number i {
+    position: absolute;
+    inset: 0;
+    display: block;
+    font-style: normal;
+    background: var(--gold);
+    border-radius: inherit;
+    backface-visibility: hidden;
+    clip-path: inset(50% 0 0);
+  }
+  .number i:nth-child(2) { clip-path: inset(0 0 50%); animation: fold var(--hinge) var(--press) both; }
+  .number i:nth-child(3) { animation: flip var(--hinge) var(--arrive) both; }
+}
+
+@keyframes fold {
+  from { transform: perspective(300px) rotateX(0); }
+  50%, to { transform: perspective(300px) rotateX(-90deg); }
 }
 
 @keyframes flip {
-  from { transform: perspective(320px) rotateX(-92deg); }
-  to { transform: perspective(320px) rotateX(0); }
+  from, 50% { transform: perspective(300px) rotateX(90deg); }
+  to { transform: perspective(300px) rotateX(0); }
 }
-
-.queue {
-  position: fixed;
-  inset: auto 0 max(var(--undo-bottom, 20px), env(safe-area-inset-bottom));
-  z-index: 1000;
-  display: grid;
-  gap: 8px;
-  max-height: 80dvh;
-  overflow: auto;
-  width: min(92%, 350px);
-  margin: auto;
-}
-
-dialog:not([data-kind]) > .queue {
-  position: absolute;
-  bottom: max(var(--undo-bottom, 72px), env(safe-area-inset-bottom));
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: var(--primary-text);
-  animation: notify var(--adjust) var(--arrive);
-  color: var(--paper);
-  font: 16px/1.4 "Helvetica Neue", Arial, sans-serif;
-  overflow-wrap: anywhere;
-}
-
-@keyframes notify {
-  from { opacity: 0; transform: translateY(6px); }
-}
-
-.undo {
-  --hover-wash: color-mix(in srgb, var(--primary-text) 85%, var(--paper));
-  padding: 8px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  font-weight: 600;
-}
-
-.toast .undo:focus-visible { outline-color: currentColor; }
 
 .menu {
   position: fixed;

@@ -1,3 +1,7 @@
+.control { display: flex; align-items: center; gap: 16px; width: max-content; }
+@media (max-width: 619px) {
+  .control span { max-width: 84px; white-space: normal; line-height: 1.2; }
+}
 .portrait {
   position: relative;
   display: block;

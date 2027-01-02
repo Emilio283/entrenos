@@ -6,6 +6,8 @@
   --hinge: 280ms;
   --press: cubic-bezier(.4,0,.7,1);
   --arrive: cubic-bezier(.2,.8,.2,1);
+  /* --arrive played backwards */
+  --leave: cubic-bezier(.8,0,.8,.2);
   --destructive: #b63029;
   --on-destructive: #fff;
   --paper: light-dark(#fafaf7, #121315);

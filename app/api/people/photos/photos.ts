@@ -50,7 +50,7 @@ export async function jpeg(input: Buffer, google = false) {
 
 export class Forbidden extends Error {}
 
-export async function changePhoto(email: string, id: string, bytes: ArrayBuffer | null, group: string | null, confirmed = false) {
+export async function changePhoto(email: string, id: string, bytes: ArrayBuffer | null, group: string | null, confirmed = false, onlyEmpty = false) {
   const key = crypto.randomUUID();
   const photo = bytes ? prefix + key : null;
   let previous: string | null = null;
@@ -59,6 +59,7 @@ export async function changePhoto(email: string, id: string, bytes: ArrayBuffer 
     await updateState(state => {
       const owner = state.people.find(p => p.id === id);
       if (photo && owner?.photo === photo) return state;
+      if (onlyEmpty && owner?.photo) throw new Forbidden();
       const groups = groupsOf(state,email);
       if (!owner || owner.email?.toLowerCase() !== email || (!confirmed && !groups.length) ||
         (group === null ? (!confirmed && owner.joined) || owner.photo : !groups.some(g => g.id === group))) throw new Forbidden();

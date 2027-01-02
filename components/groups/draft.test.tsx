@@ -8,12 +8,12 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({}));
 
-it.each(["name", "address", "invite", "type"])("marks only unsaved changes to a group %s", field => {
-  const initial = field === "address" ? "a@example.test" : field === "invite" ? "" : "Run";
+it.each(["name", "address", "invite", "type", "addType"])("marks only unsaved changes to a group %s", field => {
+  const initial = field === "address" ? "a@example.test" : field === "invite" || field === "addType" ? "" : "Run";
   let step = 0;
   function Form() {
-    const view = field === "type" ? TypeEditor({
-      type: { id: "custom", name: initial, photo: null, shown: true },
+    const view = field === "type" || field === "addType" ? TypeEditor({
+      type: field === "addType" ? null : { id: "custom", name: initial, photo: null, shown: true },
       picture: "/example.jpg", title: initial, close: vi.fn(), run: vi.fn(), busy: false, error: "",
     }) : Editor({
       group: "g", close: vi.fn(), rename: field === "name" ? initial : undefined,
@@ -22,7 +22,8 @@ it.each(["name", "address", "invite", "type"])("marks only unsaved changes to a 
     const form = view.props.children;
     const input = Children.toArray(form.props.children as ReactNode).find(child =>
       isValidElement<{ value?: string }>(child) && child.props.value !== undefined);
-    if (!isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
+    if (!isValidElement<{ "data-write-first"?: boolean; onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
+    expect(!!input.props["data-write-first"]).toBe(field === "invite" || field === "addType");
     expect(!!form.props["data-draft"]).toBe(step === 1);
     expect(form.props["data-leave"] !== undefined).toBe(step === 1);
     if (step++ < 2) input.props.onChange({ target: { value: step === 1 ? "new" : initial } });

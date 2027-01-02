@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Entry } from "@/components/entry/entry";
-import { UndoProvider } from "@/components/ui/undo";
 import { GroupProvider } from "@/components/group/context";
 import { currentAccount, requireMember } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
@@ -56,5 +55,5 @@ async function Content({ params }: Props) {
 }
 
 export default function Page(props: Props) {
-  return <UndoProvider><Suspense fallback={<Loading />}><Content {...props} /></Suspense></UndoProvider>;
+  return <Suspense fallback={<Loading />}><Content {...props} /></Suspense>;
 }

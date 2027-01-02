@@ -9,7 +9,7 @@ import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { canAttach, freshPhoto } from "@/components/news/rules";
 import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
-import { PostMenu } from "@/components/post/post-menu";
+import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { Attach } from "./attach";
@@ -48,14 +48,16 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const people = participants(post.people, history);
   const type = nameOf(post.type);
   const tiles = frames(post);
+  const left = useLeft(post.id);
   return (
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
         <Faces people={people} />
         <div className={s.names}><ParticipantNames people={people} /></div>
+        {left.undo}
         {fresh && <FreshDot />}
         <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>
-        <PostMenu post={post} onEdit={onEdit} />
+        <PostMenu post={post} onEdit={onEdit} onLeft={left.onLeft} />
       </div>
       <div className={s.media}>
         <div className={s.photos}>

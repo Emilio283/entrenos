@@ -4,12 +4,13 @@ import { Feedback, Retry } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { List } from "@/components/ui/list";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Mail, Users } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
 import { Bell, InvitationShortcut, useInvitations } from "../bell/bell";
 import { useCopy } from "../entry/use-copy";
 import { useText } from "../language";
+import { useDesktop } from "../group/phone-only";
 import { Logo } from "../logo";
 import { AccountMenu, type Viewer } from "../people/account-menu";
 import { Button } from "../ui/button";
@@ -19,6 +20,7 @@ import { useRefresh } from "../ui/use-refresh";
 import { CreateGroup } from "./editor";
 import { Hero, pictures, Shown, type Shot } from "./hero";
 import controls from "../ui/controls.module.css";
+import { peopleHref } from "./panel";
 import styles from "./home.module.css";
 
 export type Choice = {
@@ -62,9 +64,9 @@ function Step({ title, body, back, children }: { title: string; body: string; ba
   </section>;
 }
 
-export function Home({ viewer, person, groups, link, waiting, manage, creator, failed }: {
+export function Home({ viewer, person, groups, link, waiting, manage, creator, failed, notice }: {
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; waiting?: string;
-  manage?: { id: string; name: string }; creator: boolean; failed: boolean;
+  manage?: { id: string; name: string }; creator: boolean; failed: boolean; notice?: ReactNode;
 }) {
   const { t, locale } = useText();
   const copy = t.home;
@@ -189,11 +191,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
       <Button onClick={() => go("help")}>{copy.how}<Mail aria-hidden /></Button>
       {create}
     </Hero>;
-    const times = (visits ?? "").split(",").map(Number);
-    const choices = groups.map((group, i) => {
-      const last = times[i] || 0;
-      return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
-    }).sort((a, b) => b.last - a.last);
     const extra = manage && <Link className={styles.secondary} href={"/?manage=" + manage.id}>{t.groups.manage} · {manage.name}</Link>;
     const [only] = choices;
     if (choices.length === 1) {
@@ -211,32 +208,43 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     }
     return <section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
-      <List names={choices.map(g => g.name)} expanded>{choices.map(group => <Link key={group.id} className={styles.entry} href={"/g/" + group.id}>
+      <List names={choices.map(group => group.name)} expanded>{choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>{pictures(group.photos, 2).map(picture =>
           <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}</span>
         <span className={styles.name}><strong>{group.name}</strong>
           <small>{group.news ? t.groups.news(group.news, locale) : copy.upToDate}</small></span>
         <FlipNumber value={group.count} tiles pad />
-        <ChevronRight aria-hidden />
-      </Link>)}</List>
+      </Link>
+      <Link data-press="" className={styles.people} href={peopleHref(group.id)} aria-label={t.groups.people + " · " + group.name}>
+        <Users aria-hidden />
+      </Link></div>)}</List>
       {extra}{create}
     </section>;
   }
 
+  const desktop = useDesktop();
+  const times = (visits ?? "").split(",").map(Number);
+  const choices = groups.map((group, i) => {
+    const last = times[i] || 0;
+    return { ...group, last, news: last ? group.activity.filter(time => time > last).length : 0 };
+  }).sort((a, b) => b.last - a.last);
   const open = step();
-  return <main className={styles.home} data-linked-invitation={invitation && true}>
+  const camera = !desktop && !open && choices[0];
+  return <main className={styles.home} data-linked-invitation={invitation && true} onAnimationEnd={event => {
+    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
+  }}>
     <header>
-      <Link href="/?groups=1" className={styles.brand} onNavigate={event => {
+      <Link href={camera ? "/g/" + encodeURIComponent(camera.id) : "/?groups=1"} aria-label={t.brand} className={styles.brand} onNavigate={event => {
         if (!open) return;
         event.preventDefault();
         if (!busy) go();
-      }}><Logo size={26} />{t.brand}</Link>
+      }}><Logo size={desktop ? 26 : 28} />{desktop && t.brand}</Link>
       {inbox && <Bell />}
       <AccountMenu viewer={viewer} open={menu} show={showMenu} />
     </header>
     {failed && <Feedback>{t.loginError}</Feedback>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
-      <h1>{t.groups.title}</h1>
+      <div className={styles.title}><h1>{t.groups.title}</h1>{notice}</div>
       {content()}
     </div>}
   </main>;

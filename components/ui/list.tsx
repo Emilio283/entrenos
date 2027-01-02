@@ -12,9 +12,9 @@ function normalize(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
 
-export function matches(names: string[], query: string, selected?: boolean[]) {
+export function matches(names: (string | undefined)[], query: string, selected?: boolean[]) {
   const term = normalize(query);
-  return names.flatMap((name, i) => (!selected || selected[i]) && normalize(name).includes(term) ? [i] : []);
+  return names.flatMap((name, i) => (!selected || selected[i]) && (name === undefined || normalize(name).includes(term)) ? [i] : []);
 }
 
 export function Search({ id, query, search }: {
@@ -36,7 +36,7 @@ export function Search({ id, query, search }: {
 }
 
 export function List({ names, children, selected, preview = 4, className, expanded = false }: {
-  names: string[];
+  names: (string | undefined)[];
   children: ReactNode[];
   selected?: boolean[];
   preview?: number;

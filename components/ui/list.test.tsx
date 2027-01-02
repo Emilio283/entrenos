@@ -42,6 +42,10 @@ it("preserves row identity and order for accents, duplicates and empty results",
   expect(matches(names, "")).toEqual([0, 1, 2, 3]);
 });
 
+it("keeps undo in the filtered results without shifting the next person's identity", () => {
+  expect(matches(["Ana", undefined, "Ángel", "Ana"], "angel")).toEqual([1, 2]);
+});
+
 it("search never submits the parent form and Escape clears the search first", () => {
   const search = vi.fn();
   function Form() {

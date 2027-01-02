@@ -42,6 +42,14 @@ it("rechecks the selected group when committing the change", async () => {
   expect(state.people[0].photo).toBeNull();
 });
 
+it("does not replace a newer photo when a removal is undone", async () => {
+  const newer = state.people[0].photo;
+  await expect(changePhoto(email,"a",bytes,"one",false,true)).rejects.toThrow();
+  expect(state.people[0].photo).toBe(newer);
+  state.people[0].photo = null;
+  expect(await changePhoto(email,"a",bytes,"one",false,true)).toBe(state.people[0].photo);
+});
+
 it("replaces the private file everywhere and removes it on reset", async () => {
   await changePhoto(email,"a",bytes,"one");
   const url = state.people[0].photo;
