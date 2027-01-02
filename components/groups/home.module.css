@@ -207,6 +207,15 @@ html:has(.home), body:has(.home) { background: var(--paper); }
   .home .name small { font-size: 13px; }
   .stack { width: 68px; }
 }
+@media (max-width: 359px) {
+  .name strong {
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    hyphenate-limit-chars: 6 3 3;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 3;
+  }
+}
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
   html[data-to-groups] .home { animation: slide var(--surface) var(--arrive); }
 }
