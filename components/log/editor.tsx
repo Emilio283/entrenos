@@ -222,7 +222,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const submitButton = <div className={s.save}>
     <PostingError reserve error={message}/>
     <Button disabled={!!removing} busyLabel={saving} onClick={() => saved ? finish(saved, null)
-      : attempt?.attached ? run(async () => { await refresh(); }) : submit(draft, match)}>
+      : attempt?.attached || attempt?.missingPhoto ? run(async () => { await refresh(); }) : submit(draft, match)}>
       {saved ? c.viewSaved : retry ? t.retry : action}
     </Button>
   </div>;

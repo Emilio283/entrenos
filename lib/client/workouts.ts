@@ -7,7 +7,7 @@ export type Draft = {
   type: WorkoutType;
   people: string[];
   confirmed?: string[];
-  attempt?: { target?: string; date?: string; attached?: boolean };
+  attempt?: { target?: string; date?: string; attached?: boolean; missingPhoto?: boolean };
   once: boolean;
   photo: Blob | null;
   note?: string;

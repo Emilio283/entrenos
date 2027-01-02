@@ -56,7 +56,7 @@ export function notePreview(text: string, fits: (value: string) => boolean) {
 export function committed(posts: Post[], draft: Draft, me: string, target?: string) {
   if (!target) return posts.find(post => post.mine && post.id === draft.id);
   return posts.find(post => post.id === target && post.people.includes(me)
-    && (!draft.photo || post.photos.some(photo => photo.by === me)));
+    && ((!draft.photo && !draft.attempt?.missingPhoto) || post.photos.some(photo => photo.by === me)));
 }
 
 export function privateNote(post: Post, me: string, draft: Draft) {

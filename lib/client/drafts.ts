@@ -86,7 +86,7 @@ export function storeDraft(key: string, draft?: Draft, previous?: Draft): void {
     const photo = once ? null : draft.photo;
     const changed = !photo || photo !== previous?.photo || previous.once || previous.id !== id;
     if (changed) clearPhoto(key);
-    sessionStorage.setItem(key, JSON.stringify({ start, id, people, type, once, note, confirmed, attempt, needsPhoto: attempt && !!draft.photo }));
+    sessionStorage.setItem(key, JSON.stringify({ start, id, people, type, once, note, confirmed, attempt, needsPhoto: attempt && (!!draft.photo || attempt.missingPhoto) }));
     if (!photo || !changed) return;
     const reader = new FileReader();
     pending.set(key, reader);
@@ -123,7 +123,8 @@ export function readDraft(key: string): Draft | undefined {
       : null;
     const { id, people, type, once, note, confirmed } = data;
     const draft: Draft = { id, people, type, once, note, confirmed, photo };
-    if (data.attempt && (!data.needsPhoto || photo)) draft.attempt = data.attempt;
+    if (data.attempt) draft.attempt = data.needsPhoto && !photo
+      ? { ...data.attempt, missingPhoto: true } : data.attempt;
     starts.set(draft, data.start);
     return draft;
   } catch {

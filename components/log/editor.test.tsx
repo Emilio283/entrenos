@@ -2,6 +2,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { editWorkout, joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
+import { readDraft, storeDraft, clearDrafts } from "@/lib/client/drafts";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
 import { standardTypes } from "@/lib/domain/group-types";
 import type { State } from "@/lib/domain/types";
@@ -327,6 +328,49 @@ test.each(["network", "failed"])("joining after %s retries the same target and o
     expect(joinWorkout).toHaveBeenCalledTimes(2);
     expect(saveWorkout).not.toHaveBeenCalled();
   } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a 504 join survives reload without storing or resending the one-time photo", async () => {
+  const target = { ...post, mine: false };
+  const draft = { id: "new", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
+  const data = new Map<string, string>();
+  const key = "entrenos:draft:test";
+  vi.stubGlobal("sessionStorage", {
+    get length() { return data.size; }, key: (i: number) => [...data.keys()][i],
+    getItem: (id: string) => data.get(id), setItem: (id: string, value: string) => data.set(id, value),
+    removeItem: (id: string) => data.delete(id),
+  });
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T12:00:00Z"));
+  const client = await vi.importActual<typeof import("@/lib/client/workouts")>("@/lib/client/workouts");
+  vi.mocked(joinWorkout).mockImplementationOnce(client.joinWorkout);
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 504 })).mockResolvedValueOnce(new Response());
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await render("en", draft, [target]).button("Yes, add my photo").onClick!();
+    const failed = render("en", draft, [target]);
+    expect(failed.button("No, another one").disabled).toBe(true);
+    failed.button("Back").onClick!();
+    storeDraft(key, onBack.mock.calls[0][0]);
+    hooks.values = [];
+    const restored = readDraft(key)!;
+    expect(restored.photo).toBeNull();
+    const reopened = render("en", restored, [target]);
+    expect(reopened.html).toContain("inert=");
+    expect(reopened.button("No, another one").disabled).toBe(true);
+    const check = reopened.button("Try again").onClick!();
+    await vi.advanceTimersByTimeAsync(10);
+    await check;
+    expect(refresh).toHaveBeenCalledOnce();
+    const saved = { ...target, photos: [{ ...post.photos[0], by: "Me" }] };
+    await render("en", restored, [saved]).button("View saved workout").onClick!();
+    expect(onSaved).toHaveBeenCalledWith(saved, null);
+    expect(joinWorkout).toHaveBeenCalledOnce();
+    expect(saveWorkout).not.toHaveBeenCalled();
+  } finally {
+    clearDrafts();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }

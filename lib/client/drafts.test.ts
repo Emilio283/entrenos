@@ -176,12 +176,12 @@ it("keeps text when the photo exceeds quota and tolerates unavailable storage", 
   expect(() => storeDraft(key)).not.toThrow();
 });
 
-it("restores the unconfirmed join target only with the original photo", () => {
+it("keeps the join target after reload even when the private photo cannot be restored", () => {
   const attempt = { target: "shared", date: "2027-01-01" };
   storeDraft(key, { ...draft, attempt });
   finish[0]();
   expect(readDraft(key)?.attempt).toEqual(attempt);
   storeDraft(key, { ...draft, attempt, once: true });
-  expect(readDraft(key)?.attempt).toBeUndefined();
+  expect(readDraft(key)?.attempt).toEqual({ ...attempt, missingPhoto: true });
   expect(readDraft(key)?.photo).toBeNull();
 });
