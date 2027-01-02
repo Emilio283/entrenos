@@ -428,3 +428,31 @@ test("the viewer gives up the measured height when the send error wraps and rest
     vi.unstubAllGlobals();
   }
 });
+
+test.each([["es", "Sin conexión", "Reintentar"], ["en", "Offline", "Retry"]] as const)(
+  "viewer read failure replaces counts, keeping the five reactions and composer in place (%s)", (language, offline, retry) => {
+    const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+    const read = vi.spyOn(threads, "useThread");
+    const render = () => renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
+      <GroupProvider group={group}><Responses full post={post} /></GroupProvider>
+    </LanguageProvider>);
+    try {
+      const thread = { key: "p", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false };
+      read.mockReturnValue({ ...thread, data: undefined, failed: "read" });
+      const failed = render();
+      expect(failed).toContain(">" + offline + "</div>");
+      expect(failed).toContain(">" + retry + "</button>");
+      expect(failed).toMatch(/data-read-error=""[^>]*><div[^>]*role="alert".*<button[^>]*data-kind="quiet".*<form.*<input/);
+      expect(failed).not.toContain("lucide-message-circle");
+      expect(failed.match(/data-kind="choice"[^>]*disabled=""/g)).toHaveLength(5);
+      read.mockReturnValue({ ...thread, data: { count: 0, comments: [] }, failed: undefined });
+      const recovered = render();
+      expect(recovered).not.toContain("data-read-error");
+      expect(recovered).toContain("lucide-message-circle");
+      expect(recovered.match(/data-kind="choice"/g)).toHaveLength(5);
+      expect(recovered).toContain("<input");
+    } finally {
+      read.mockRestore();
+    }
+  },
+);

@@ -68,3 +68,9 @@ it("centers the photo error on the plain stage without changing its size", () =>
   expect(css).toMatch(/\.stage\s*\{[^}]*place-items: center;[^}]*background: var\(--wash\)/);
   expect(css).toMatch(/\.photoFrame\s*\{[^}]*color: var\(--error\);[^}]*14px\/19px[^}]*text-align: center;/);
 });
+
+it("keeps the offline line in 44px and reserves it above the focused keyboard field", () => {
+  expect(responses).toMatch(/\.root > \[data-read-error\] \{[^}]*height: 44px;[^}]*white-space: nowrap;/);
+  expect(responses).toMatch(/\[data-read-error\] button \{[^}]*min-height: 44px;[^}]*background: transparent;/);
+  expect(css).toContain(".viewer[data-keyboard]:has(.responses [data-read-error] ~ form input:focus) { --send-error: 44px; }");
+});

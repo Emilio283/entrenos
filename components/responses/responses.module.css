@@ -64,6 +64,19 @@
 .total .first { width: 44px; text-align: start; }
 .total > span { display: inline-flex; align-items: center; gap: 6px; width: 54px; }
 .summary { white-space: nowrap; }
+.root > [data-read-error] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  white-space: nowrap;
+}
+.root > [data-read-error] button {
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+}
 .summary .talk[aria-expanded=true] { background: var(--wash); }
 .choices { justify-content: space-around; }
 .choices button { width: 44px; flex: none; font-size: 22px; }
