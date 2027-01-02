@@ -43,5 +43,5 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
     node.replaceChildren(image === null ? t.post.failed : image ?? "");
   }, [image, alt, t.post.failed]);
 
-  return { frame, index, note: image ? slide.note : undefined };
+  return { frame, index, loading: !!current && (index !== target || image === undefined), note: image ? slide.note : undefined };
 }

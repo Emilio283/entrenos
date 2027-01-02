@@ -67,16 +67,6 @@
   --hover-wash: var(--primary-text);
 }
 
-.button[aria-busy=true] { position: relative; }
-.reserve { display: contents; visibility: hidden; }
-.button > .loading {
-  position: absolute;
-  inset-inline: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .track {
   position: relative;
   margin-left: auto;
@@ -142,34 +132,13 @@
   outline-offset: 2px;
 }
 
-:is(.button, .icon, .item)[data-press]:disabled {
+:is(.button, .icon)[aria-busy=true] { opacity: 1; cursor: wait; }
+:is(.button, .icon, .item)[data-press]:disabled:not([aria-busy=true]) {
   opacity: 1;
   color: var(--secondary-text);
   background: var(--wash);
   cursor: default;
 }
-
-.loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.loading { color: var(--secondary-text); }
-.loading > span { overflow: hidden; text-overflow: ellipsis; }
-.loading::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border: 2px solid;
-  border-right-color: transparent;
-  border-radius: 50%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .loading::before { animation: spin .72s linear infinite; }
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .feedback[role=alert] {
   color: var(--error);

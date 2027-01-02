@@ -1,8 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/ui/feedback";
-import { Logo } from "@/components/logo";
+import { Loading } from "@/components/ui/loading";
 
 export default function LoadingPage() {
-  return <main className="brand-state" role="status"><Logo /><Loading /></main>;
+  return <main className="brand-state" style={{ minHeight: "100dvh" }}><Loading size={52} /></main>;
 }

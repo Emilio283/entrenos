@@ -1,22 +1,25 @@
-import { isValidElement } from "react";
-import { expect, test, vi } from "vitest";
+import { Children, isValidElement, useState, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import Image from "next/image";
 import { WorkoutImage } from "./workout-image";
 
-let failed: string[] = [];
-vi.mock("react", async original => ({
-  ...await original<typeof import("react")>(),
-  useState: () => [failed, (update: (old: string[]) => string[]) => { failed = update(failed); }],
-}));
-
-test("a deleted photo falls back to the type and a missing type leaves no broken frame", () => {
-  function load(photo: string) {
-    const image = WorkoutImage({ photo, fallback: "/gym.jpg", children: "No photo" });
-    if (!isValidElement<{ src: string; onError: () => void }>(image)) return image;
-    image.props.onError();
-    return image.props.src;
+test.each([false, true])("a deleted photo falls back to the type and a missing type leaves no broken frame (indicator=%s)", indicator => {
+  const sources: ReactNode[] = [];
+  function Frame() {
+    const [photo, select] = useState("a");
+    const view = WorkoutImage({ photo, indicator, fallback: "/gym.jpg", children: "No photo" });
+    if (!isValidElement<{ children: ReactNode }>(view)) {
+      sources.push(view);
+      if (photo === "a") select("b");
+      return view;
+    }
+    const image = Children.toArray(view.props.children).find(child => isValidElement(child) && child.type === Image);
+    if (!isValidElement<{ src: string; onError: () => void }>(image)) throw new Error("Missing image");
+    sources.push(image.props.src);
+    if (photo === "a") image.props.onError();
+    return null;
   }
-  expect(load("a")).toBe("/api/photos/a");
-  expect(load("a")).toBe("/gym.jpg");
-  expect(load("a")).toBe("No photo");
-  expect(load("b")).toBe("/api/photos/b");
+  renderToStaticMarkup(<Frame />);
+  expect(sources).toEqual(["/api/photos/a", "/gym.jpg", "No photo", "/api/photos/b"]);
 });

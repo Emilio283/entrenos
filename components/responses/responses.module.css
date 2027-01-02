@@ -91,7 +91,7 @@
 .person > [role=img] { margin-left: auto; }
 .compose { scroll-margin-bottom: 80px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
-.compose button:enabled { background: var(--gold); color: var(--on-gold); }
+.compose button:is(:enabled, [aria-busy=true]) { background: var(--gold); color: var(--on-gold); }
 .thread { position: relative; padding-top: 4px; }
 .root[data-full=true] :is(.thread, .voters) {
   flex: 1;
