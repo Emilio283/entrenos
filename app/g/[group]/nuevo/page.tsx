@@ -6,6 +6,11 @@ import { CreateGroup } from "@/components/groups/wizard";
 import { creation, currentAccount, requireMember } from "@/lib/access";
 import { invitesLeft } from "@/lib/domain/groups";
 import { groupsOf } from "@/lib/domain/visibility";
+import { pageTitle } from "@/lib/page-title";
+
+export function generateMetadata() {
+  return pageTitle(t => t.groups.create);
+}
 
 export default async function NewGroupPage({ params }: PageProps<"/g/[group]/nuevo">) {
   const { group } = await params;

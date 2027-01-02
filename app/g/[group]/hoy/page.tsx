@@ -1,13 +1,11 @@
 import { Day } from "@/components/day/screen";
 import { requireMember } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
-import { preferences } from "@/lib/preferences";
-import { text } from "@/lib/text";
+import { pageTitle } from "@/lib/page-title";
 
-export async function generateMetadata() {
-  const { language } = await preferences();
-  const { day, brand } = text[language];
-  return { title: day.title + " · " + brand };
+export async function generateMetadata({ params }: { params: Promise<{ group: string }> }) {
+  const { group } = await requireMember((await params).group);
+  return pageTitle(t => t.day.title, group.name);
 }
 
 export default async function ActivityPage({ params }: { params: Promise<{ group: string }> }) {

@@ -15,6 +15,7 @@ import { ArrowLeft } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
+import { pageTitle } from "@/lib/page-title";
 import { linkMetadata } from "@/lib/preview";
 import { DepartureUndo } from "@/components/groups/undo";
 import { receipt } from "./g/[group]/admin/changes";
@@ -39,10 +40,10 @@ import { text } from "@/lib/text";
 import { today } from "@/lib/today";
 
 export async function generateMetadata({ searchParams }: PageProps<"/">) {
-  const { group, grupo, returnTo, invite } = await searchParams;
+  const { group, grupo, returnTo, invite, groups } = await searchParams;
   if (group || grupo || invite) return linkMetadata("group");
   if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
-  return {};
+  return groups ? pageTitle(t => t.groups.title) : {};
 }
 
 async function Start({ searchParams }: PageProps<"/">) {
