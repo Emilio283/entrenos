@@ -11,7 +11,7 @@ const pause = (attempt: number) =>
 
 let token: { value: string; expires: number } | undefined;
 
-async function accessToken() {
+export async function accessToken() {
   if (token && token.expires > Date.now()) return token.value;
   const response = await fetch("https://sts.googleapis.com/v1/token", {
     method: "POST",
@@ -105,5 +105,11 @@ export async function deleteObject(path: string) {
   if (result.status !== 204 && result.status !== 404) throw failure("DELETE", result.status, result.bytes);
 }
 
+export async function listObjects(prefix: string) {
+  const { status, bytes } = await repeat("GET", "?list-type=2&max-keys=1000&prefix=" + prefix);
+  const xml = new TextDecoder().decode(bytes);
+  if (status !== 200 || xml.includes("<IsTruncated>true")) throw failure("LIST", status, bytes);
+  return new Map(Array.from(xml.matchAll(/<Key>([^<]+)<\/Key>[\s\S]*?<Size>(\d+)<\/Size>/g), ([, key, size]) => [key, +size]));
+}
 
 export { pause };
