@@ -19,6 +19,7 @@
   --wash: light-dark(#e6e8e8, #25282d);
   --error: light-dark(#a12a23, #ff9d91);
   --gold: #ffbf50;
+  --gold-hover: #ffca70;
   --on-gold: #131b26;
   --mark: light-dark(#667383, #a4acb6);
   --my-mark: light-dark(#ad6700, var(--gold));

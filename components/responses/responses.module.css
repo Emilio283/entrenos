@@ -114,7 +114,7 @@
 .compose { scroll-margin-bottom: 80px; }
 .root[data-full=true] .compose { gap: 8px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
-.compose button { background: var(--gold); color: var(--on-gold); }
+.compose button { background: var(--gold); color: var(--on-gold); --hover-wash: var(--gold-hover); }
 .compose button:disabled { opacity: 1; }
 .thread { position: relative; padding-top: 4px; }
 .thread[data-thread] { padding: 0 12px; }

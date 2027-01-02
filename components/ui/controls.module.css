@@ -30,7 +30,7 @@
   min-width: min(100%, 124px);
   color: var(--on-gold);
   background: var(--gold);
-  --hover-wash: #ffca70;
+  --hover-wash: var(--gold-hover);
 }
 
 .button:where([data-kind="quiet"]) {
