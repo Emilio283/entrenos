@@ -24,3 +24,7 @@ test("a mismatched invitation never falls back to a different membership", () =>
   expect(invitation(state, email, "/g/unknown")).toBeUndefined();
   expect(invitation(state, email, "/")?.count).toBe(2);
 });
+
+test("without a link it names the group with the person's workouts, in any order", () => {
+  expect(invitation({ ...state, groups: state.groups.toReversed() }, email, "/")).toEqual({ id: "first", name: "first", count: 2 });
+});
