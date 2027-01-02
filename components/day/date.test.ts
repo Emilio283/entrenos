@@ -1,6 +1,8 @@
-import { expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
 import { selectedDay } from "@/lib/data";
-import { dayStep, swipeAxis, swipeOffset, swipeStep } from "./date";
+import { dayStep, feedDay, useDates, swipeAxis, swipeOffset, swipeStep } from "./date";
 import { workoutTime } from "./dates";
 
 it("opens a valid past date, rejecting future and invalid date links", () => {
@@ -38,4 +40,28 @@ it("keeps swipe navigation without moving the page under reduced motion", () => 
   expect(swipeOffset(100, false, true)).toBeUndefined();
   expect(swipeOffset(100, true, true)).toBeUndefined();
   expect(swipeStep(100, 390)).toBe(-1);
+});
+
+it("reaches a teammate’s next day by swipe and link without moving today", () => {
+  const today = "2026-12-31";
+  const latest = "2027-01-01";
+  expect(dayStep(today, 1, today, latest)).toBe(latest);
+  expect(dayStep(latest, 1, today, latest)).toBe(latest);
+  expect(dayStep(latest, -1, today, latest)).toBe(today);
+  expect(feedDay(latest, today, latest)).toBe(latest);
+  for (const value of [null, "2027-01-02", "2026-02-29"])
+    expect(feedDay(value, today, latest)).toBe(today);
+});
+
+vi.mock("@/components/group/context", () => ({
+  useGroup: () => ({ today: "2026-12-31", timeZone: "America/Montevideo" }),
+}));
+
+it("uses the same local day and time for a workout sent from Madrid on January 1", () => {
+  const at = "2026-12-31T23:30:00Z";
+  function Timestamp() {
+    const { stamp, time } = useDates();
+    return stamp(at) + " " + time(at);
+  }
+  expect(renderToStaticMarkup(createElement(Timestamp))).toMatch(/Today 8:30\sPM/);
 });
