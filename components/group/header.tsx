@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { enterGroup } from "@/app/g/[group]/admin/actions";
 import { pending } from "@/lib/domain/groups";
+import { focusCreatedGroup } from "../groups/created";
 import Link from "next/link";
 import { Bell } from "../bell/bell";
 import { Logo } from "../logo";
@@ -83,7 +84,7 @@ export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   // Back in the middle of the slide, or reduced motion: no animation end clears the mark.
   useEffect(() => { delete document.documentElement.dataset.toGroups; }, []);
   return <header className={styles.phone}>
-    <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}
+    <Link ref={link => focusCreatedGroup(id, link)} data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}
       onNavigate={() => { document.documentElement.dataset.toGroups = ""; }}>
       <Logo size={28} />
       <b>{name}</b>

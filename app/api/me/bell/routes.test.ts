@@ -566,7 +566,7 @@ test("membership starts on entry, stays per group, and undo restores the server-
   vi.setSystemTime(Date.now() + 1000);
   state = enter(state, "club", "b@example.test");
   state = enter(state, "g", "b@example.test");
-  expect(state.groups[0].people[1].joinedAt).toBeUndefined();
+  expect(state.groups.find(group => group.id === "g")!.people[1].joinedAt).toBeUndefined();
   expect(joined("b")).toBe(accepted);
   login("a");
   const removed = await changeRole("club", "b", "remove");

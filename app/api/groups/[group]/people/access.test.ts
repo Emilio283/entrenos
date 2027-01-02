@@ -85,9 +85,9 @@ test("creates, reuses identities, keeps names local and saves preferences", asyn
   const params = Promise.resolve({ group: id, id: "b" });
   expect((await POST(request({ name: "Bee", email: "B@example.test" }), { params })).ok).toBe(true);
   expect(state.people).toHaveLength(2);
-  state = respond(state, state.groups[1].invitations![0].id, "b@example.test", "accept");
-  expect(state.groups[1].people[1].name).toBe("Bee");
-  expect(state.groups[0].people[1].name).toBe("b");
+  state = respond(state, state.groups.find(group => group.id === id)!.invitations![0].id, "b@example.test", "accept");
+  expect(state.groups.find(group => group.id === id)!.people[1].name).toBe("Bee");
+  expect(state.groups.find(group => group.id === "g")!.people[1].name).toBe("b");
   expect((await DELETE(request(), { params })).ok).toBe(true);
   expect(membersOf(state, id)).toHaveLength(1);
   expect((await preferences(request({ theme: "dark", language: "es" }))).ok).toBe(true);
@@ -170,8 +170,8 @@ test("group menu only includes memberships, faces and per-group permissions", as
 test("new groups start with the standard workout types", async () => {
   vi.stubEnv("GROUP_CREATORS", email);
   await create(request({ name: "Two" }));
-  expect(state.groups[1].admins).toEqual(["a"]);
-  expect(state.groups[1].types).toEqual(standardTypes);
+  expect(state.groups[0].admins).toEqual(["a"]);
+  expect(state.groups[0].types).toEqual(standardTypes);
 });
 
 test("stale legacy edits cannot replace an assigned account", async () => {
@@ -279,12 +279,12 @@ test("creation and pasted invitations are atomic and case insensitive", async ()
   expect(state.groups).toHaveLength(1);
   const emails = "Sample-Bee@gmail.com, b@example.test;\n SAMPLE-BEE@gmail.com";
   expect((await create(request({ name: "Two", emails }))).ok).toBe(true);
-  expect(state.groups[1].invitations?.map(p => p.name)).toEqual([ "sample-bee", "b"]);
+  expect(state.groups[0].invitations?.map(p => p.name)).toEqual([ "sample-bee", "b"]);
   expect((await POST(request({ emails: "sample-extra@gmail.com b@example.test" }), context)).status).toBe(400);
   expect(state.people).toHaveLength(3);
   expect((await POST(request({ emails: "sample-extra@gmail.com sample-another@gmail.com" }), context)).ok).toBe(true);
-  expect(state.groups[0].people).toHaveLength(2);
-  expect(state.groups[0].invitations).toHaveLength(2);
+  expect(state.groups.find(group => group.id === "g")!.people).toHaveLength(2);
+  expect(state.groups.find(group => group.id === "g")!.invitations).toHaveLength(2);
   expect((await rename(request({ name: "TWO", originalName: "Group" }), context)).status).toBe(400);
 });
 
@@ -343,7 +343,7 @@ test("a login elsewhere does not qualify an invitee for handover until entry her
   expect(await changeRole(id, "a", "leave", "b")).toBe("not_joined");
   expect(await changeRole(id, "b", "promote")).toBe("forbidden");
   login("b@example.test");
-  state = respond(state, state.groups[1].invitations![0].id, "b@example.test", "accept");
+  state = respond(state, state.groups.find(group => group.id === id)!.invitations![0].id, "b@example.test", "accept");
   login(email);
   expect(await changeRole(id, "a", "leave", "b")).toMatchObject({ undo: expect.any(String) });
 });
