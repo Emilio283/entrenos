@@ -17,11 +17,11 @@ type Props = {
   rename?: string;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
-  emails?: string[];
+  people?: { email: string | null; invitation?: string }[];
   close: () => void;
 };
 
-export function Editor({ group, added, names = [], rename, person, emails = [], close }: Props) {
+export function Editor({ group, added, names = [], rename, person, people = [], close }: Props) {
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
@@ -34,9 +34,13 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
   const title = rename ? t.name : person?.email === null ? t.addEmail : person?.invitation ? t.edit : t.email;
   const list = rename ? [] : addresses(value);
   const duplicate = names.some(n => n !== rename && n.toLowerCase() === value.trim().toLowerCase());
-  const problem = list.find(address => !validEmail(address) || emails.includes(address));
-  const warning = rename ? duplicate && t.duplicateName : problem &&
-    (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
+  function check(address: string) {
+    const matches = people.filter(p => p.email?.toLowerCase() === address);
+    if (matches.some(p => !p.invitation)) return t.duplicate(address);
+    if (matches.length) return t.alreadyInvited(address);
+    if (!validEmail(address)) return t.check(address);
+  }
+  const warning = rename ? duplicate && t.duplicateName : list.map(check).find(Boolean);
   const message = warning || error;
 
   async function submit(event: FormEvent) {

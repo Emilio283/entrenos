@@ -1,3 +1,4 @@
+import { LanguageProvider } from "../language";
 import { readFileSync } from "node:fs";
 import { Children, isValidElement, type ReactNode, type ComponentProps } from "react";
 import { changeMember } from "@/lib/domain/groups";
@@ -54,7 +55,9 @@ test("a long pending address yields space to Share without wrapping or moving th
   const person = { id: "a", name: "Ana", invitation: "i", email, joined: false, photo: null, self: false, admin: false };
   const html = renderToStaticMarkup(<Admin id="g" name="Club" people={[person]} names={[]} types={[]} />);
   expect(html).toContain(`<span title="${email}">${email}<small>`);
-  expect(readFileSync("components/groups/people-block.module.css", "utf8")).toMatch(/\.line > span \{[^}]*min-width: 0;[^}]*white-space: nowrap; text-overflow: ellipsis/);
+  const lines = readFileSync("components/groups/people-block.module.css", "utf8");
+  expect(lines).toMatch(/\.line > span \{[^}]*min-width: 0;/);
+  expect(lines).toMatch(/\.line > span, \.line > span small \{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis/);
   expect(html).toMatch(/data-open="false".*inert="".*WhatsApp.*lucide-mail.*Copy link.*Share invitation.*aria-haspopup="menu"/);
   const css = readFileSync("components/groups/groups.module.css", "utf8");
   expect(css).toMatch(/\.person strong, \.person small,[^{]+\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
@@ -220,4 +223,20 @@ test("preferences keep a pinned phrase on multiple lines", () => {
   const html = renderToStaticMarkup(<ForYou id="g" muted={false} line={"Vamos\njuntos"} />);
   expect(html).toMatch(/<textarea[^>]*>Vamos\njuntos<\/textarea>/);
   expect(html).not.toMatch(/maxlength/i);
+});
+
+test.each([
+  ["es", "ya tiene una invitación pendiente.", "ya está en el grupo."],
+  ["en", "already has a pending invitation.", "is already in the group."],
+] as const)("correcting an invitation distinguishes pending and member addresses in %s", (language, pending, member) => {
+  const email = "ana@example.test";
+  const invitation = { email, invitation: "other" };
+  const render = (people: ComponentProps<typeof Editor>["people"]) => renderToStaticMarkup(
+    <LanguageProvider language={language} theme={null}>
+      <Editor group="g" close={vi.fn()} person={{ id: "a", name: "", email, invitation: "current" }} people={people} />
+    </LanguageProvider>
+  );
+  expect(render([invitation])).toContain(email + " " + pending);
+  expect(render([{ email }])).toContain(email + " " + member);
+  expect(render([invitation, { email: email.toUpperCase() }])).toContain(email + " " + member);
 });
