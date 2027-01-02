@@ -150,6 +150,8 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
     </Step>;
   }
 
+  const unanswered = inbox?.error && <p role="alert">{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</p>;
+
   function offer() {
     return invitation && <Hero count={invitation.total} caption={copy.total} tag={copy.from(inviter)} title={invitation.group}
       body={invitation.count ? t.groups.history(invitation.count) : undefined}>
@@ -158,7 +160,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
         <Button kind="quiet" disabled={inbox?.busy} onClick={() => go({ invite: invitation.id, declining: true })}>{copy.decline}</Button>
         {creation === "open" && <Link href="/nuevo"><Plus aria-hidden />{t.groups.createTitle}</Link>}
       </div>
-      {inbox?.error && <p role="alert">{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
+      {unanswered}
     </Hero>;
   }
 
@@ -186,13 +188,13 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
       <Mail aria-hidden />{[copy.from(first(item.by)), item.group].join(" · ")}<ChevronRight aria-hidden />
     </button>);
     if (choices.length === 1) {
-      return <>{notice}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
+      return <>{notice}{unanswered}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
         caption={copy.mine} tag={copy.yours} title={only.name} body={summary(only)}>
         <Link className={controls.button} data-kind="primary" href={"/g/" + only.id}>{copy.enter}<ArrowRight aria-hidden /></Link>
         {extra}{create}
       </Hero></>;
     }
-    return <>{notice}<section className={styles.entries}>
+    return <>{notice}{unanswered}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
       {choices.map(group => <Link key={group.id} className={styles.entry} href={"/g/" + group.id}>
         <span className={styles.stack}>
@@ -210,7 +212,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creation, 
   }
 
   const open = step();
-  return <main className={styles.home} data-linked-invitation={invitation && true}>
+  return <main className={styles.home} data-linked-invitation={(!link && !!inbox?.invitations.length) || undefined}>
     <HomeHeader viewer={viewer} leave={open ? () => { if (!busy) go(); } : undefined} />
     {failed && <p role="alert">{t.loginError}</p>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
