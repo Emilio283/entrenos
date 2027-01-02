@@ -2,19 +2,19 @@
 
 import { Bell } from "lucide-react";
 import { useActionState, useOptimistic, startTransition } from "react";
-import { useRouter } from "next/navigation";
 import { setPreferences } from "@/lib/client/preferences";
 import { useText } from "../language";
 import { finishField } from "../people/profile-account";
 import { usePreferences } from "../people/use-preferences";
 import { Switch } from "../ui/switch";
+import { useRefresh } from "../ui/use-refresh";
 import { useUndo } from "../ui/undo";
 import s from "./groups.module.css";
 
 export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: string }) {
   const { t, locale } = useText();
   const { failed, save } = usePreferences(id);
-  const router = useRouter();
+  const refresh = useRefresh();
   const offer = useUndo();
   const [enabled, toggle] = useOptimistic(!muted);
   const [error, write, busy] = useActionState(async (_: boolean, checked: boolean) => {
@@ -22,9 +22,9 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
       await setPreferences({ group: id, muted: !checked });
       offer(t.person.saved, async () => {
         await setPreferences({ group: id, muted: checked });
-        router.refresh();
+        await refresh();
       });
-      router.refresh();
+      await refresh();
       return false;
     } catch {
       return true;

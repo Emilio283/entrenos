@@ -31,6 +31,8 @@ export function handler(action: string) {
         else await updateState(apply);
         return Response.json(result!, { headers });
       } catch (error) {
+        if (error instanceof ResponseError && error.status === 404 && (action === "add" || action === "react"))
+          return Response.json({ error: "unavailable" }, { status: 404 });
         if (error instanceof ResponseError) return new Response(null, { status: error.status });
         throw error;
       }

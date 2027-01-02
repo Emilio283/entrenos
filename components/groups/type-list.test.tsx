@@ -13,7 +13,8 @@ vi.mock("react", async importOriginal => ({
   useTransition: () => [true, (work: () => Promise<void>) => tasks.push(work())],
   useOptimistic: (rows: unknown[]) => [rows, move],
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/components/ui/use-refresh", () => ({ useRefresh: () => refresh }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup: vi.fn() }));
 vi.mock("@/app/g/[group]/admin/type-action", () => ({ changeType: save }));
 vi.mock("./sorting", async importOriginal => ({

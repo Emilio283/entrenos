@@ -18,6 +18,8 @@ vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
   useTransition: () => [false, (work: () => void) => work()],
 }));
+const account = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/access", () => ({ currentAccount: account }));
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
 const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));

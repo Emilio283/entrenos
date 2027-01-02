@@ -59,7 +59,7 @@ function Content({ posts, member, children, year, heading }: Props & { year?: st
         }} />
       <Year posts={posts} member={member} year={year} />
     </div>
-    {!member && <Link className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.today}</Link>}
+    {!member && <Link className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.day.title}</Link>}
     {viewer}
   </main></ProfileQuery>;
 }

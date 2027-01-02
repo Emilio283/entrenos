@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { PEOPLE, isPortrait, photoPrefix, type LegacyWorkout } from "./data";
 import { standardTypes } from "./domain/group-types";
 import type { State, Workout } from "./domain/types";
@@ -36,7 +37,7 @@ async function legacyState(): Promise<State> {
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
       types: standardTypes,
     }],
-    workouts: legacy.value.map(toWorkout),
+    workouts: legacy.map(toWorkout),
   };
 }
 
@@ -48,10 +49,12 @@ function normalizePhotos(state: State) {
   return state;
 }
 
-export async function readState(): Promise<State> {
-  const { value } = await readDocument<State | null>("state.json", null);
+export async function readFreshState(): Promise<State> {
+  const value = await readDocument<State | null>("state.json", null);
   return value ? normalizePhotos(value) : legacyState();
 }
+
+export const readState = cache(readFreshState);
 
 export async function updateState(change: (state: State) => State): Promise<State> {
   return updateDocument("state.json", legacyState, state => change(normalizePhotos(state)));

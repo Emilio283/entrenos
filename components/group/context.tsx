@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import type { TypeInGroup } from "@/lib/domain/group-types";
 import type { Member } from "@/lib/domain/types";
@@ -19,9 +19,9 @@ type Group = {
 const Context = createContext<Group | null>(null);
 
 export function GroupProvider({ group, children }: { group: Group; children: ReactNode }) {
-  const { refresh } = useRouter();
+  const refresh = useRefresh();
   useEffect(() => {
-    const update = () => document.visibilityState === "visible" && !document.querySelector("[data-draft]") && refresh();
+    const update = () => document.visibilityState === "visible" && !document.querySelector("[data-draft]") && refresh({ keepDraft: true });
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, [refresh]);

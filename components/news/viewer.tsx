@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Editor } from "@/components/log/editor";
 import { Sheet } from "@/components/ui/sheet";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { PhotoViewer, type PhotoViewerProps } from "@/components/viewer/photo-viewer";
 import type { Post } from "@/lib/domain/posts";
 import { editable, storyPosts } from "./rules";
@@ -16,7 +16,7 @@ export type OpenStory = (story: Pick<PhotoViewerProps, "posts" | "start">) => vo
 type Story = { ids: string[]; start: PhotoViewerProps["start"] };
 
 export function useStories(posts: Post[], edit?: (post: Post) => void) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { t } = useText();
   const { news } = useNews(posts);
   const [story, setStory] = useState<Story>();
@@ -29,13 +29,17 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   function close() {
     setStory(undefined);
     setEditing(undefined);
-    router.refresh();
+  }
+
+  function changed() {
+    close();
+    refresh();
   }
 
   const viewer = current ? (
     <div className={styles.editor}>
       <Sheet open kind="bottom" title={t.edit} onClose={close}>
-        <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
+        <Editor key={current.id} post={current} posts={posts} onSaved={changed} onDeleted={changed} onBack={close} />
       </Sheet>
     </div>
   ) : story && (

@@ -19,6 +19,7 @@ import { useText } from "@/components/language";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { canGoBack } from "@/components/gallery/back";
 import { useDesktop } from "@/components/group/phone-only";
+import { PreferenceRows } from "./preference-rows";
 import { usePreferences } from "./use-preferences";
 import type { Language, Theme } from "@/lib/domain/types";
 import { ChangePhoto } from "./change-photo";
@@ -141,22 +142,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
             <p>{es ? "Vas a seguir conectado en este dispositivo." : "You’ll stay signed in here."}</p>
           </Confirmation>}
         </details>
-        <label className={s.row}>{t.gallery.language}
-          <select disabled={busy} value={language ?? ""} onChange={e =>
-            save({ language: e.target.value as Language || null }, { language })}>
-            <option value="">{copy.device}</option>
-            <option lang="es" value="es">{t.gallery.spanish}</option>
-            <option lang="en" value="en">{t.gallery.english}</option>
-          </select>
-        </label>
-        <label className={s.row}>{t.gallery.theme}
-          <select disabled={busy} value={theme ?? ""} onChange={e =>
-            save({ theme: e.target.value as Theme || null }, { theme })}>
-            <option value="">{copy.device}</option>
-            <option value="light">{t.gallery.light}</option>
-            <option value="dark">{t.gallery.dark}</option>
-          </select>
-        </label>
+        <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
         {data?.past && <Link data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></Link>}
         <form action="/api/auth/logout" method="post">
           <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>

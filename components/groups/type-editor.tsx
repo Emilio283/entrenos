@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { Camera, Image as Gallery } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { typePhoto } from "@/lib/photo-size";
 import { shrink } from "@/lib/client/image";
 import { isBuiltIn } from "@/lib/domain/group-types";
 import type { GroupType } from "@/lib/domain/types";
@@ -36,7 +37,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
     setReading(true);
     setInvalid(false);
     try {
-      const file = await shrink(source, 960);
+      const file = await shrink(source, typePhoto);
       setImage({ url: URL.createObjectURL(file), file });
       setSources(false);
     } catch {
@@ -47,7 +48,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   }
 
   return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
-    <form className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
+    <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>

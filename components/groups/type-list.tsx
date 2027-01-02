@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { typeName, typePicture } from "@/lib/domain/group-types";
@@ -19,7 +19,7 @@ import styles from "./groups.module.css";
 export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
   const { t: labels, locale } = useText();
   const t = labels.groups;
-  const router = useRouter();
+  const refresh = useRefresh();
   const offer = useGroupUndo();
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
@@ -51,7 +51,6 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     const result = await changeType(group, change, data);
     if (result.error) throw new Error(result.error);
     if (result.undo) offer(result.undo);
-    router.refresh();
   }
 
   function run(change: TypeChange, file?: Blob) {
@@ -63,6 +62,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
       try {
         await save;
         if (change.action !== "move") edit();
+        await refresh();
       } catch (reason) {
         const key = reason instanceof Error ? reason.message : "";
         setError(key === "duplicateType" || key === "invalidPhoto" || key === "missing" ||

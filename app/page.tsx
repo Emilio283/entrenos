@@ -1,14 +1,16 @@
 import { pastGroups } from "./historial/history";
-import { Bell, InvitationShortcut, LinkedInvitation } from "@/components/bell/bell";
+import { Bell, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
 import { OpenInvitation, ConfirmProfile } from "@/components/entry/confirm";
+import { KeyboardPage } from "@/components/ui/keyboard-page";
+import { ConfirmForm } from "@/components/entry/confirm-form";
 import { findInvitation } from "@/lib/domain/invitations";
 import { Button } from "@/components/ui/button";
 import { Recovery } from "@/components/people/account-options";
 import { FirstPhoto } from "@/components/people/change-photo";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
@@ -18,18 +20,16 @@ import { receipt } from "./g/[group]/admin/changes";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Choices } from "@/components/groups/choices";
 import { Entry } from "@/components/entry/entry";
-import { SignOut } from "@/components/entry/sign-out";
-import { CreateGroup } from "@/components/groups/editor";
 import { Invitation } from "@/components/groups/invitation";
 import { UndoProvider } from "@/components/ui/undo";
+import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
+import { Home } from "@/components/groups/home";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
 import { bootstrapAdmin, currentAccount, homeAwaitingLink } from "@/lib/access";
 import { administers, canCreate, soleGroup } from "@/lib/domain/groups";
-import { groupsOf, hasInvitation, workoutsIn } from "@/lib/domain/visibility";
-import { countFor } from "@/lib/domain/workouts";
+import { groupsOf, hasInvitation } from "@/lib/domain/visibility";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
 import { preferences } from "@/lib/preferences";
@@ -44,14 +44,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/">) {
   return {};
 }
 
-async function HistoryLink() {
-  const { language } = await preferences();
-  return <Link className={personal.row + " " + personal.history} href="/historial">
-    {text[language].person.past}<ChevronRight aria-hidden />
-  </Link>;
-}
-
-async function Home({ searchParams }: PageProps<"/">) {
+async function Start({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const account = await currentAccount();
   const change = account && typeof params.undo === "string" ? receipt(account.state, params.undo) : null;
@@ -84,7 +77,7 @@ async function Home({ searchParams }: PageProps<"/">) {
     if (user.invite && !findInvitation(state, user.invite, user.email) && !group && !hasInvitation(state, user.email))
       return <Invitation inactive signedIn wrong={false} error={false} />;
     if (!owner || (!group && !hasInvitation(state, user.email)))
-      return <Entry email={user.email} denied choose={false} error={false} path={path} />;
+      return <Entry email={user.email} choose={false} error={false} path={path} />;
     if (!group) return <ConfirmProfile id={owner.id} email={user.email} path={path} initial={user.name || ""}
       picture={owner.photo ?? (!owner.joined && user.picture || null)} />;
     const member = membersOf(state, group.id).find(m => m.id === owner.id)!;
@@ -93,14 +86,14 @@ async function Home({ searchParams }: PageProps<"/">) {
     const photo = owner.photo ?? (!owner.joined ? user.picture : null) ?? null;
     const rejectable = canReject(state, owner) && (count > 0 || !!owner.correction);
     const history = rejectable && count > 0;
-    return <main className={personal.page + " " + personal.solo}>
+    return <KeyboardPage className={personal.page + " " + personal.solo}>
       <header className={personal.head}>
         <form action="/api/auth/logout" method="post">
           <IconButton type="submit" icon={ArrowLeft} label={text[(await preferences()).language].back} />
         </form>
         <h1>{history ? t.history(count) : t.appear}</h1>
       </header>
-      <form action="/api/me/confirm" method="post" encType="multipart/form-data">
+      <ConfirmForm>
         <input type="hidden" name="id" value={owner.id} />
         <input type="hidden" name="returnTo" value={path} />
         {history && <p>{member.name} · {group.name}</p>}
@@ -110,8 +103,8 @@ async function Home({ searchParams }: PageProps<"/">) {
         <p>{t.applies}</p>
         <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
         {rejectable && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
-      </form>
-    </main>;
+      </ConfirmForm>
+    </KeyboardPage>;
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
@@ -140,52 +133,26 @@ async function Home({ searchParams }: PageProps<"/">) {
     return <Invitation group={linked} signedIn wrong={params.tried === "1"}
       title={title} error={params.error === "login"} />;
   }
-  const history = account?.person && pastGroups(account.state, account.person.id).some(g => g.rows.length > 0);
-  if (!account || choose || linked || (!creator && !groups.length)) {
-    const t = text[(await preferences()).language];
-    if (!account?.person?.name || choose || linked) return <>{notice}
-      <Entry email={account?.email} invite={invite} title={linked ? title : undefined} denied={!!linked} choose={choose}
-        error={params.error === "login"} path={path}>
-        {history && !groups.length && <HistoryLink />}
-      </Entry>
-      {!account && !choose && <Recovery />}</>;
-    return <>{notice}
-      <main className={styles.page} data-invited>
-        <div className={styles.row}><h1>{t.brand}</h1><Bell /></div>
-        <p>{t.groups.noGroups}</p>
-        <InvitationShortcut />
-        <footer>{history && <HistoryLink />}<SignOut /></footer>
-      </main>
-    </>;
-  }
-  const { language } = await preferences();
-  const t = text[language].groups;
+  if (!account || choose || linked) return <>{notice}
+    <Entry email={account?.email} invite={invite} title={linked ? title : undefined} choose={choose}
+      error={params.error === "login"} path={path} />
+    {!account && !choose && <Recovery />}</>;
+  const { state, email, person } = account;
+  const { chosen, theme } = await preferences();
   const year = (await today()).slice(0, 4);
-  return (
-    <main className={styles.page}>
-      {notice}
-      <div className={styles.row}><h1>{t.title}</h1><Bell /><SignOut /></div>
-      {!groups.length && <><p>{t.noGroups}</p><InvitationShortcut /></>}
-      <p>{account.email}</p>
-      {history && <HistoryLink />}
-      {account.person && <Choices year={year} person={account.person.id} groups={groups.map(group => {
-        const workouts = workoutsIn(account.state, group.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        const viewer = account.person!.id;
-        return {
-          id: group.id, name: group.name,
-          count: countFor(workouts.filter(item => item.date.startsWith(year)), viewer),
-          photo: workouts.flatMap(item => item.photos).find(photo => !photo.once)?.id,
-          activity: workouts.filter(item => item.createdBy !== viewer).map(item => Date.parse(item.createdAt)),
-        };
-      })} />}
-      {home && !groups.includes(home) &&
-        <Link className={`${styles.action} ${styles.manage}`} href={"/?manage=" + home.id}>{t.manage} · {home.name}</Link>}
-      {waiting && !home && <p>{t.askAdmin(waiting.name)}</p>}
-      {creator && !waiting && <CreateGroup names={groups.map(group => group.name)} />}
-    </main>
-  );
+  const link = home && !groups.length ? home : undefined;
+  return <>{notice}<Home person={person?.id} failed={params.error === "login"}
+    viewer={{
+      name: person?.name ?? user?.name ?? "", email, photo: person?.photo ?? null, language: chosen, theme,
+      past: !!person && pastGroups(state, person.id).some(group => group.rows.length > 0),
+      change: localAccounts().length && !process.env.GOOGLE_CLIENT_ID ? "/?local=1" : "/api/auth/google",
+    }}
+    groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
+    link={link && unlinkedGroup(state, link, person, year)}
+    manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
+    waiting={home ? undefined : waiting?.name} creator={creator && !waiting} /></>;
 }
 
 export default function Page(props: PageProps<"/">) {
-  return <Suspense fallback={<Loading />}><UndoProvider><Home {...props} /></UndoProvider></Suspense>;
+  return <Suspense fallback={<Loading />}><UndoProvider><Start {...props} /></UndoProvider></Suspense>;
 }

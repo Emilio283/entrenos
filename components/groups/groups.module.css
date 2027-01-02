@@ -77,13 +77,6 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .header > div:first-child { display: flex; align-items: center; min-width: 0; }
 .header > div:first-child > a { min-width: 0; min-height: 44px; }
 .members { min-height: 44px; margin-inline-start: auto; }
-.choices { display: grid; gap: 16px; margin: 28px 0; }
-.choice { padding: 16px 0; border-bottom: 1px solid var(--divider); }
-.choice strong { font-size: 18px; }
-.tile, .action { background: var(--wash); border-radius: 16px; }
-.tile { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; flex: none; }
-.tile img { object-fit: cover; }
-.action { padding: 0 16px; min-height: 44px; font-weight: 600; margin-bottom: 16px; justify-content: center; }
 
 .menu .line, .menu .switchGroup {
   display: grid;
@@ -91,7 +84,6 @@ html:has(.page), body:has(.page) { background: var(--paper); }
   min-width: 0;
   gap: 6px;
 }
-.page a.manage { background: var(--gold); color: var(--on-gold); }
 .line, .create { min-height: 56px; padding-inline: 10px; width: 100%; }
 .line { grid-template-columns: minmax(0, 1fr) 44px; }
 .line:not(:last-child) { border-bottom: 1px solid var(--divider); }
@@ -104,14 +96,13 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .faces { display: flex; }
 .pencil, .sources { justify-content: center; min-height: 44px; }
 .create { gap: 6px; }
-dialog[data-kind="panel"]:has(> .menu) { padding: 6px 6px max(6px, env(safe-area-inset-bottom)); }
-dialog[data-kind="panel"]:has(> .menu) > div:first-child { display: none; }
+dialog[data-kind="panel"]:has(> div > .menu) { padding: 6px 6px max(6px, env(safe-area-inset-bottom)); }
+dialog[data-kind="panel"]:has(> div > .menu) > div:first-child { display: none; }
 
 .page .row { gap: 8px; margin-bottom: 20px; }
 .page .row h1 { font-size: 24px; }
 .page[data-invited] { display: flex; flex-direction: column; margin-inline: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .page[data-invited] .row { margin: 0; }
-.page[data-invited] footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
 @media (min-width: 768px) {
   .page[data-invited] { padding: 22px 24px; }
 }
@@ -199,8 +190,8 @@ button.grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-
   .page .peopleAdd, .page .add { padding-inline: 0; }
 }
 
-dialog[data-kind="bottom"]:has(> .stack) > div:first-child { position: static; justify-content: flex-end; }
-dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { display: none; }
+dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child { position: static; justify-content: flex-end; }
+dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before { display: none; }
 .stack { display: flex; flex-direction: column; }
 .wizard { max-width: 520px; margin: clamp(10px, 6vh, 64px) auto; padding-inline: 16px; }
 .wizard header { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
@@ -262,14 +253,14 @@ dialog[data-kind="bottom"]:has(> .stack) > div:first-child > div::before { displ
   background: var(--primary-text);
 }
 
-dialog[data-kind="bottom"]:has(> .typeForm) {
+dialog[data-kind="bottom"]:has(> div > .typeForm) {
   max-width: 390px;
   padding: 16px 20px max(24px, env(safe-area-inset-bottom));
 }
-dialog[data-kind="bottom"]:has(> .typeForm) > div:first-child { flex-direction: row-reverse; }
+dialog[data-kind="bottom"]:has(> div > .typeForm) > div:first-child { flex-direction: row-reverse; }
 button.cover {
   position: relative;
-  width: min(180px, 26dvh);
+  width: clamp(72px, var(--visible-height, 100dvh) - 250px, min(180px, 26dvh));
   aspect-ratio: 1;
   border-radius: 6px;
   background: var(--wash);
@@ -314,8 +305,8 @@ button.cover {
 }
 @media (min-width: 768px) {
   .page { margin-inline: auto; padding: max(24px, env(safe-area-inset-top)) 32px max(100px, env(safe-area-inset-bottom)); }
-  dialog[data-kind="bottom"]:has(> .typeForm) { max-width: 390px; border-radius: 16px; }
-  dialog[data-kind="panel"]:has(> .menu) {
+  dialog[data-kind="bottom"]:has(> div > .typeForm) { max-width: 390px; border-radius: 16px; }
+  dialog[data-kind="panel"]:has(> div > .menu) {
     position: fixed;
     inset: var(--top) auto auto var(--left);
     margin: 0;
@@ -325,10 +316,10 @@ button.cover {
     box-shadow: 0 8px 40px color-mix(in srgb, var(--on-gold) 13%, transparent);
     animation: none;
   }
-  dialog[data-kind="panel"]:has(> .menu) {
-    left: clamp(8px, var(--left), calc(100vw - 430px));
+  dialog[data-kind="panel"]:has(> div > .menu) {
+    left: clamp(8px, var(--group-left, var(--left)), calc(100vw - 430px));
     max-height: min(85dvh, calc(100dvh - var(--top) - 14px));
     overflow-y: auto;
   }
-  dialog[data-kind="panel"]:has(> .menu)::backdrop { background: transparent; }
+  dialog[data-kind="panel"]:has(> div > .menu)::backdrop { background: transparent; }
 }

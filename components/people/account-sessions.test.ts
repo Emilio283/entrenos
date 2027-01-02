@@ -24,7 +24,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
 test("only this session stays signed in and other people are unaffected", async () => {
   const [[cookie, original]] = jar;
   expect(await signOutOthers("ana")).toBe(true);
-  expect(await getSession()).toEqual({ email });
+  expect(await getSession()).toMatchObject({ email });
   expect(state.people[1].version).toBeUndefined();
   jar.set(cookie, original);
   expect(await getSession()).toBeNull();

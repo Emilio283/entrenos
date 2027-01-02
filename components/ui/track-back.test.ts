@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { closeForLink, trackBack } from "./track-back";
+import { afterBack, closeForLink, trackBack } from "./track-back";
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
@@ -88,4 +88,28 @@ it("keeps the sheet below open when a page refresh replaced its history entry", 
   expect(entry).toMatchObject({ page: 1 });
   pop(null);
   expect(below).toHaveBeenCalledOnce();
+});
+
+it("refreshes only after the closing step back has arrived", async () => {
+  const release = trackBack(vi.fn());
+  const refresh = vi.fn();
+  void afterBack(refresh);
+  release();
+  await new Promise(done => setTimeout(done, 20));
+  expect(history.back).toHaveBeenCalledOnce();
+  expect(refresh).not.toHaveBeenCalled();
+  pop(null);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("refreshes when Back itself closed the panel, or nothing was open", async () => {
+  const refresh = vi.fn();
+  const release = trackBack(() => release());
+  pop(null);
+  await afterBack(refresh);
+  expect(history.back).not.toHaveBeenCalled();
+  await afterBack(refresh);
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
