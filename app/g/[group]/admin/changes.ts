@@ -1,6 +1,7 @@
+import { photoPrefix } from "@/lib/data";
 import { createHash } from "node:crypto";
 import { GroupError } from "@/lib/domain/groups";
-import type { Group, State } from "@/lib/domain/types";
+import type { Group, Photo, State } from "@/lib/domain/types";
 import { readState } from "@/lib/state";
 import { deletePhoto } from "@/lib/storage";
 
@@ -55,6 +56,10 @@ export function reverse(state: Stored, email: string, token: string): Stored {
 export async function discardUnused(photo: string) {
   const state: Stored | null = await readState().catch(() => null);
   if (!state) return;
+  const attached = (entry: { photos: Photo[] }) =>
+    entry.photos.some(p => p.id === photo);
+  if (state.people.some(p => p.photo === photoPrefix + photo) ||
+      state.workouts.some(attached) || state.departures?.some(attached)) return;
   const used = (group: Group) => group.types.some(t => t.photo === photo);
   if (state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;
   await deletePhoto("photos/" + photo + ".jpg").catch(() => {});

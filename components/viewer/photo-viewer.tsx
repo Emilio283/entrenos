@@ -14,6 +14,7 @@ import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
+import { useKeyboard } from "@/components/ui/use-keyboard";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
@@ -73,6 +74,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     preloadThreads(threads, posts, active, id);
   }, [threads, posts, active, id]);
   useOverlayBack(onClose);
+  useKeyboard(dialog);
 
   useLayoutEffect(() => {
     const node = dialog.current;

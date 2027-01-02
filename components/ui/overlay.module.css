@@ -128,3 +128,35 @@
     background: transparent;
   }
 }
+
+.body { display: contents; }
+
+.dialog[data-keyboard]:not([data-kind="menu"]) {
+  display: flex;
+  flex-direction: column;
+  inset: var(--visible-top) 0 var(--visible-bottom);
+  margin: auto auto 0;
+  max-height: var(--visible-height);
+  overflow: hidden;
+  padding-block: 8px;
+}
+
+.dialog[data-kind="full"][data-keyboard] { height: var(--visible-height); }
+
+.dialog[data-keyboard] .header {
+  position: relative;
+  flex: none;
+  padding-block: 0;
+}
+
+.dialog[data-keyboard]:not([data-kind="menu"]) .body {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 12px;
+}
+
+.dialog[data-kind="full"][data-keyboard] .body { flex: 1; }
