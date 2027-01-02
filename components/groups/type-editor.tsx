@@ -57,7 +57,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
     <form data-draft={dirty || reading || undefined} data-hold={busy || reading}
       data-leave={dirty ? name.trim() || title : undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
-      if (busy || reading || invalid) return;
+      if (busy || reading) return;
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
       <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
@@ -74,7 +74,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
       {custom ? <input className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => { clearError?.(); setName(event.target.value); }} /> : <h2>{title}</h2>}
       <Feedback reserve id={feedback}>{invalid ? t.invalidPhoto : error}</Feedback>
-      <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading || invalid}>{type ? t.save : t.submit}</Button>
+      <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading}>{type ? t.save : t.submit}</Button>
       {type && type.id !== "otro" && <LeaveButton kind="quiet" disabled={busy}
         onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</LeaveButton>}
     </form>

@@ -73,3 +73,39 @@ it.each([
   const html = renderToStaticMarkup(<Editor group="g" close={vi.fn()} {...props}/>);
   expect(html.match(/<button[^>]*type="submit"[^>]*>(.*?)<\/button>/)?.[1]).toBe(label);
 });
+
+it("allows a rename with the existing photo after an unreadable replacement", async () => {
+  const image = await import("@/lib/client/image");
+  const shrink = vi.spyOn(image, "shrink").mockImplementationOnce(() => { throw new Error(); });
+  const run = vi.fn();
+  let selected = false;
+  function Form() {
+    const form = TypeEditor({
+      type: { id: "custom", name: "Run", photo: "old", shown: true },
+      picture: "/old.jpg", title: "Run", close: vi.fn(), run, busy: false, error: "",
+    }).props.children;
+    const fields = Children.toArray(form.props.children).filter(isValidElement);
+    if (!selected) {
+      selected = true;
+      for (const field of fields) {
+        if (field.type !== "input") continue;
+        const input = field.props as {
+          value?: string; capture?: string; onChange: (event: unknown) => void;
+        };
+        if (input.value !== undefined) input.onChange({ target: { value: "Trail" } });
+        if (input.capture) input.onChange({ currentTarget: { files: [new File([], "bad.jpg")] } });
+      }
+    } else {
+      expect(fields.some(field => field.type === "p")).toBe(true);
+      expect(fields.map(field => field.props)).toContainEqual(expect.objectContaining({ type: "submit", disabled: false }));
+      form.props.onSubmit({ preventDefault: vi.fn() });
+    }
+    return null;
+  }
+  try {
+    renderToStaticMarkup(<Form />);
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: "Trail" }), undefined);
+  } finally {
+    shrink.mockRestore();
+  }
+});
