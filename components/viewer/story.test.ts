@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
-import { dismiss, locate, slidesFor, access, navigate, displayedIndex, storyTime, viewerPeople } from "./story";
+import { access, dismiss, displayedIndex, locate, navigate, refreshOnceLeft, slidesFor, storyTime, viewerPeople } from "./story";
 
 const photo = { id: "a", by: "me", once: true, seenBy: [], opened: false };
 const post: Post = {
@@ -82,4 +82,18 @@ it("keeps former participants and viewers in workout order with their former sta
   expect(viewerPeople(group, ["old", "outside", "me"])).toEqual([former, me]);
   expect(viewerPeople(group, ["old"])[0].left).toBe(true);
   expect(viewerPeople({ members: [me] }, ["old"])).toEqual([]);
+});
+
+it("refreshes the lists once a one-time photo is opened and its viewer has closed, in either order", () => {
+  const refresh = vi.fn();
+  const first = refreshOnceLeft(refresh);
+  first.reveal();
+  expect(refresh).not.toHaveBeenCalled();
+  first.leave();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  const closedEarly = refreshOnceLeft(refresh);
+  closedEarly.leave();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  closedEarly.reveal();
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
