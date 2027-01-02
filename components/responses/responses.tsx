@@ -28,11 +28,11 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
   const copy = t.responses;
   const thread = useThread(post, !!full, threads);
   const { data, write, pending, failed } = thread;
-  const [open, setOpen] = useState(target !== undefined);
+  const [open, setOpen] = useState<boolean | "closing">(target !== undefined);
   const [voters, setVoters] = useState(false);
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
-  const showing = full && open && unlocked;
+  const showing = full && open === true && unlocked;
   const reactions = data?.reactions ?? [];
   const mine = reactions.find(r => r.by === me.id)?.kind;
   const number = new Intl.NumberFormat(locale);
@@ -57,7 +57,7 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
       </button>}
       <button type="button" className={styles.talk} disabled={!data || (full && !unlocked)}
         aria-label={showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
-        onClick={onComments ?? (() => setOpen(!open))}>
+        onClick={onComments ?? (() => setOpen(open === true ? "closing" : true))}>
         {showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && count}</>}
       </button>
     </div>
@@ -72,7 +72,7 @@ function Controls({ post, full, column, threads, target, onComments }: Props) {
       })}
     </Sheet>
     {full && (unlocked || failed === "read") && <Comments column={column} thread={thread} notes={data?.comments ?? []} open={open}
-      target={target} show={() => setOpen(true)}>
+      target={target} show={setOpen}>
       {unlocked && <div className={styles.choices}>
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>

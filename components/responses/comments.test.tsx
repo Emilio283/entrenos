@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
-import { Comments, scrollToComment } from "./comments";
+import { Comments, commentOffset, glide, scrollToComment } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -45,7 +45,7 @@ test("feed reserves a row while the thread loads", () => {
   expect(html).toContain("lucide-message-circle");
 });
 
-test("opens at the photo, seeks a linked comment once and follows an own send", () => {
+test("seeks a linked comment once and follows an own send", () => {
   const rows = Array.from({ length: 60 }, (_, i) => ({ id: String(i), scrollIntoView: vi.fn() }));
   const list = { children: rows, lastElementChild: rows.at(-1) } as unknown as HTMLElement;
   expect(scrollToComment(list, "")).toBeUndefined();
@@ -56,4 +56,49 @@ test("opens at the photo, seeks a linked comment once and follows an own send", 
   expect(rows[20].scrollIntoView).toHaveBeenCalledOnce();
   scrollToComment(list, "last");
   expect(rows[59].scrollIntoView).toHaveBeenCalledOnce();
+});
+
+test("reveals the empty line, a single row or two full rows including the caption gap", () => {
+  const view = { top: 100, bottom: 600 };
+  const first = { top: 640, bottom: 712 };
+  const second = { top: 712, bottom: 804 };
+  expect(commentOffset(view, { top: 600, bottom: 646 })).toBe(46);
+  expect(commentOffset(view, first)).toBe(112);
+  expect(commentOffset(view, first, second)).toBe(204);
+  expect(commentOffset({ top: 500, bottom: 600 }, first, second)).toBe(112);
+  expect(commentOffset({ top: 550, bottom: 600 }, first, second)).toBe(90);
+});
+
+test("glides back from the current position, cancels on reversal and skips motion when reduced", () => {
+  const done = vi.fn();
+  const clock = { effect: { getComputedTiming: () => ({ progress: .5 }) }, cancel: vi.fn(), onfinish: null as (() => void) | null };
+  const animate = vi.fn(() => clock);
+  const scrollTo = vi.fn();
+  const column = { scrollTop: 200, scrollTo, animate } as unknown as HTMLElement;
+  let frame = () => {};
+  vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { frame = fn; return 1; });
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("document", { documentElement: {} });
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: (name: string) => name === "--surface" ? ".24s" : "ease-out" }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  try {
+    const cancel = glide(column, 0, done);
+    expect(animate).toHaveBeenCalledWith(expect.anything(), { duration: 240, easing: "ease-out" });
+    frame();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 100);
+    cancel?.();
+    expect(clock.cancel).toHaveBeenCalledOnce();
+    expect(done).not.toHaveBeenCalled();
+    glide(column, 20, done);
+    clock.onfinish?.();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 20);
+    expect(done).toHaveBeenCalledOnce();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    glide(column, 0, done);
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(done).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

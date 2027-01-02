@@ -1,10 +1,11 @@
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
+import { motion } from "@/components/ui/motion";
 import { useUndo } from "@/components/ui/undo";
 import type { Note } from "@/lib/domain/responses";
 import type { useThread } from "./use-thread";
@@ -20,14 +21,47 @@ export function scrollToComment(list: Pick<HTMLElement, "children" | "lastElemen
   item.scrollIntoView({ block: "nearest" });
 }
 
+type Row = Pick<DOMRect, "top" | "bottom">;
+
+export function commentOffset(view: Row, first: Row, second?: Row) {
+  const end = second && second.bottom - first.top <= view.bottom - view.top ? second : first;
+  return Math.min(first.top - view.top, end.bottom - view.bottom);
+}
+
+export function glide(column: HTMLElement, to: number, done?: () => void) {
+  const from = column.scrollTop;
+  const timing = motion("surface");
+  function finish() {
+    column.scrollTo(0, to);
+    done?.();
+  }
+  if (!timing.duration || !column.animate || from === to) return finish();
+  const clock = column.animate([{}, {}], timing);
+  let frame = requestAnimationFrame(step);
+  function step() {
+    const progress = clock.effect?.getComputedTiming().progress;
+    if (progress != null) column.scrollTo(0, from + (to - from) * progress);
+    frame = requestAnimationFrame(step);
+  }
+  clock.onfinish = () => {
+    cancelAnimationFrame(frame);
+    finish();
+  };
+  return () => {
+    clock.onfinish = null;
+    clock.cancel();
+    cancelAnimationFrame(frame);
+  };
+}
+
 export function Comments({ thread, notes, open, target, children, show, column }: {
   column?: HTMLDivElement | null;
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data">;
   notes: Note[];
-  open: boolean;
+  open: boolean | "closing";
   target?: string;
   children: React.ReactNode;
-  show: () => void;
+  show: (open: boolean) => void;
 }) {
   const { me, members } = useGroup();
   const { t: { responses: t } } = useText();
@@ -38,11 +72,21 @@ export function Comments({ thread, notes, open, target, children, show, column }
   const jump = useRef(target);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const origin = useRef(0);
+  const ready = !!thread.data;
+  useLayoutEffect(() => {
+    if (!column || !open) {
+      origin.current = column?.scrollTop ?? 0;
+      return;
+    }
+    if (open === "closing") return glide(column, origin.current, () => show(false));
+    const rows = list.current?.children;
+    if (!ready || !rows?.length || jump.current) return;
+    const offset = commentOffset(column.getBoundingClientRect(), rows[0].getBoundingClientRect(), rows[1]?.getBoundingClientRect());
+    return glide(column, column.scrollTop + offset);
+  }, [column, open, ready, show]);
   useEffect(() => {
-    if (!open) column?.scrollTo(0, 0);
-  }, [column, open]);
-  useEffect(() => {
-    if (open && column && list.current) jump.current = scrollToComment(list.current, jump.current);
+    if (open === true && column && list.current) jump.current = scrollToComment(list.current, jump.current);
   }, [column, open, notes, draft]);
 
   function change(next: Draft) {
@@ -84,7 +128,7 @@ export function Comments({ thread, notes, open, target, children, show, column }
         jump.current = "last";
         change({ text: "" });
         setFocus(undefined);
-        show();
+        show(true);
       }
     }}>
       <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
