@@ -84,7 +84,7 @@ export function measureSendError(viewer: HTMLElement, error: HTMLElement) {
   };
 }
 
-export function Comments({ column, thread, notes, open, full, sendError, target, children, show, question, ask }: {
+export function Comments({ column, thread, notes, open, full, sendError, target, children, show, onSent, question, ask }: {
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied"> & { forget?: () => void };
   notes: Note[];
   column?: HTMLDivElement | null;
@@ -94,6 +94,7 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
   target?: string;
   children: React.ReactNode;
   show: (open: boolean) => void;
+  onSent?: () => void;
   question?: string;
   ask: (id?: string) => void;
 }) {
@@ -208,6 +209,7 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
           else input.current?.blur();
           jump.current = "last";
           if (open !== true) show(true);
+          onSent?.();
         }
       }
     } finally {

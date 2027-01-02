@@ -198,7 +198,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
       </div>
       <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
-        emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
+        people={people.filter(p => p !== editing)}
         close={() => setEditing(undefined)} />}</SheetSlot>
     </main>
   );
