@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Link from "next/link";
 import { ChevronRight, LogOut, UserRound } from "lucide-react";
 import { useRef } from "react";
@@ -41,6 +42,6 @@ function MenuPreferences({ viewer }: { viewer: Viewer }) {
   const { busy, failed, save } = usePreferences();
   return <>
     <PreferenceRows language={viewer.language} theme={viewer.theme} busy={busy} save={save} />
-    {failed && <p role="alert">{t.saveFailed}</p>}
+    {failed && <Feedback>{t.saveFailed}</Feedback>}
   </>;
 }

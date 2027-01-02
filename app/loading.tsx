@@ -1,9 +1,7 @@
 "use client";
 
-import { useText } from "@/components/language";
-import { Logo } from "@/components/logo";
+import { Loading } from "@/components/ui/loading";
 
-export default function Loading() {
-  const { t } = useText();
-  return <main className="brand-state" role="status"><Logo /><b>{t.loading}</b></main>;
+export default function LoadingPage() {
+  return <main className="brand-state" style={{ minHeight: "100dvh" }}><Loading size={52} /></main>;
 }

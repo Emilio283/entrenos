@@ -40,11 +40,14 @@ it("reserves the choice label and exposes a checked switch", () => {
 
 it("disables pending controls while keeping the original width and accessible action", () => {
   const button = render(<Button busyLabel="Saving">Save</Button>);
-  expect(button).toContain("Save");
-  for (const html of [button, render(<IconButton icon={X} label="Save" busyLabel="Saving" />)]) {
+  expect(button).toMatch(/aria-hidden="true">Save<\/span>/);
+  expect(button).toMatch(/data-button="label" aria-hidden="false".*>Saving<\/span>/);
+  const icon = render(<IconButton icon={X} label="Save" busyLabel="Saving" />);
+  expect(icon).toContain('aria-label="Saving"');
+  expect(icon).not.toContain(">Saving<");
+  for (const html of [button, icon]) {
     expect(html).toContain("disabled");
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain('aria-label="Saving"');
   }
 });
 
@@ -68,14 +71,15 @@ it("replaces an existing card without letting its cleanup cancel a newer one", (
   last!();
 });
 
-it("blocks double submission, releases after failure and allows retry", async () => {
+it("blocks a double submit, then allows a retry and a second successful save", async () => {
   const lock = { current: false };
   const action = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(true);
   const first = submitOnce(lock, action);
   await submitOnce(lock, action);
   expect(action).toHaveBeenCalledOnce();
   expect(await first).toBe(false);
-  expect(await submitOnce(lock, action)).toBe(true);
+  for (let save = 0; save < 2; save++) expect(await submitOnce(lock, action)).toBe(true);
+  expect(action).toHaveBeenCalledTimes(3);
 });
 
 it("keeps confirmation and validation in place without opening a dialog", () => {
@@ -108,4 +112,12 @@ it("puts destructive actions last while preserving the caller's order", () => {
   expect(rows.map(row => row.icon)).toEqual([Pencil, X, Trash2, UserMinus]);
   expect(rows.map(row => row.danger)).toEqual([false, false, true, true]);
   expect(items[0].icon).toBe(Trash2);
+});
+
+it("reserves the same space above confirmation buttons before and after an error", () => {
+  for (const error of ["", "Couldn’t delete"]) {
+    const html = render(<Confirmation title="Delete?" confirmLabel="Delete" cancelLabel="Cancel"
+      onConfirm={vi.fn()} onCancel={vi.fn()} error={error} />);
+    expect(html).toContain('data-reserve="true">' + error + '</div>');
+  }
 });

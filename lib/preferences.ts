@@ -16,6 +16,11 @@ async function device() {
   };
 }
 
+export async function startupLanguage() {
+  const [request, saved] = await Promise.all([headers(), device()]);
+  return languageFor(request.get("accept-language"), saved.language);
+}
+
 export const preferences = cache(async () => {
   const browser = (await headers()).get("accept-language");
   const account = await currentAccount();

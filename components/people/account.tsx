@@ -1,12 +1,14 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
 import { ChevronRight, Images, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Confirmation } from "@/components/ui/confirmation";
 import { signOutOthers } from "./account-sessions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions } from "./account-options";
 import { settingsGroups } from "./settings-groups";
@@ -34,6 +36,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const trigger = useRef<HTMLButtonElement>(null);
   const { id, me } = useGroup();
   const profileName = originalName ?? me.name;
+  const feedback = useId();
   const [status, setStatus] = useState("");
   const router = useRouter();
   const { busy, failed, fail, save } = usePreferences();
@@ -109,15 +112,16 @@ export function Account({ originalName, email, theme, language, page = false }: 
   return <main className={s.settings}>
     <div className={s.page}>
       <Heading title={copy.settings} back={close} />
-      {status === "#taken" && <p role="alert">{copy.taken}</p>}
+      {status === "#taken" && <Feedback>{copy.taken}</Feedback>}
       <section>
         <h2>{copy.accountTitle}</h2>
         <div className={s.profileEdit}>
           <div className={s.portrait}><ChangePhoto /></div>
           <label className={s.field}>{copy.name}
-            <input type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+            <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
               onChange={e => {
                 const value = e.target.value.trim();
+                fail(false);
                 warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
               }} onBlur={e => {
                 const value = e.target.value.trim();
@@ -125,7 +129,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
               }} />
           </label>
         </div>
-        {(invalid || failed) && <p role="alert">{invalid || t.saveFailed}</p>}
+        <Feedback reserve id={feedback}>{invalid || (failed && t.saveFailed)}</Feedback>
         <p>{copy.applies}</p>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-press="">{email}<ChevronRight aria-hidden /></summary>

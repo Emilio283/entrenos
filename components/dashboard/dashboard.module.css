@@ -150,7 +150,6 @@
 }
 
 .cell a { display: block; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
-.cell :focus-visible { outline-offset: -3px; }
 .cell button:has(img) time {
   inset: 0;
   clip-path: inset(2px round 4px);
@@ -161,7 +160,6 @@
 }
 
 .daily > div:has(> h2) > button svg,
-.daily article > div:first-child button[aria-haspopup=menu] svg { translate: 0 2px; }
 .daily:has(.recent) { --day-photo-height: 136px; }
 .daily article > div:first-child { flex-wrap: nowrap; }
 .daily article > div:first-child > div:has(+ small) {

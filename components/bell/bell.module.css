@@ -14,10 +14,6 @@
 }
 
 .bell { place-items: center; padding: 8px; }
-.bell:focus-visible, .notice:focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: -2px;
-}
 
 .bell .symbol {
   position: relative;
@@ -245,7 +241,6 @@ body:has([data-linked-invitation], [data-opening-invitation], dialog[open], fiel
   font-weight: 500;
   font-size: 15px;
 }
-.card [role="alert"] { color: var(--error); }
 button.shortcut { font-weight: 600; width: 100%; min-height: 64px; justify-content: space-between; border-bottom: 1px solid var(--divider); }
 .notice:has(> svg:last-child) { grid-template-columns: 32px minmax(0,1fr) 22px; min-height: 82px; }
 .notice:has(> svg:last-child)::before { top: 34px; }

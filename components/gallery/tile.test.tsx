@@ -3,6 +3,10 @@ import { ProfileQuery } from "./profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
+import GalleryLayout from "@/app/g/[group]/galeria/layout";
+import GalleryLoading from "@/app/g/[group]/galeria/loading";
+import { loadingRow } from "./progress";
+import { Grid } from "./grid";
 import { Tile } from "./tile";
 
 vi.mock("@/components/group/context", () => ({
@@ -110,6 +114,25 @@ it("defers gallery images including portraits on closed tiles", () => {
   expect(closed).not.toContain("/api/photos/private");
 });
 
+it("shares one centered loading sign across the grid without opening private photos", () => {
+  const posts = Array.from({ length: 11 }, (_, i) => ({ ...post, id: String(i) }));
+  const grid = <Grid posts={posts} news={[]} openStory={vi.fn()} profile={false} month="2026-11" anchor={null} turn={vi.fn()}>{null}</Grid>;
+  const html = render(grid);
+  for (const stage of [<GalleryLoading key="waiting" />, grid]) {
+    const page = render(<GalleryLayout>{stage}</GalleryLayout>);
+    expect(page.match(/role="status"/g)).toHaveLength(1);
+    expect(page).toContain("width:26px;height:26px");
+  }
+  for (const item of posts) {
+    const cover = tile(item);
+    expect(cover).toContain('data-loading="true"');
+    expect(cover).not.toContain('role="status"');
+    expect(cover).not.toContain("/api/photos/private");
+  }
+  expect(html.match(/role="status"/g)).toHaveLength(1);
+  expect(html).toContain('data-overlay="true"');
+  expect(html).not.toContain("/api/photos/private");
+});
 it("uses a count instead of names on profile tiles", () => {
   const html = tile({ ...post, photos: [{ ...photo, by: "a", seenBy: ["b"] }] }, "a", true);
   expect(html).toContain('aria-label="Gym, 24, Seen by 1"');
@@ -125,4 +148,16 @@ it("includes the name inside the only photo button on phones and keeps the deskt
   expect(phone).not.toContain("href=");
   expect(phone).not.toContain("/api/photos/private");
   expect(tile(post, "b")).toMatch(/<\/button><a [^>]*href="\/g\/club\/personas\/b[^"]*">.*>Sam<\/span>/);
+});
+
+it("centers the sign in the nearest visible photo band with room between loaded tiles", () => {
+  const middle = { left: 0, right: 98, top: 360, bottom: 430, pending: true };
+  const above = { ...middle, top: 200, bottom: 270 };
+  const below = { ...middle, top: 500, bottom: 570 };
+  const loaded = { ...middle, left: 102, right: 200, pending: false };
+  expect(loadingRow([above, middle, below], 100, 800)).toBe(395);
+  expect(loadingRow([above, middle, loaded, below], 100, 800)).toBe(535);
+  expect(loadingRow([middle, loaded], 100, 800)).toBeUndefined();
+  expect(loadingRow([middle, { ...loaded, left: 130 }], 100, 800)).toBe(395);
+  expect(loadingRow([below, { ...middle, bottom: 380 }], 100, 450)).toBeUndefined();
 });

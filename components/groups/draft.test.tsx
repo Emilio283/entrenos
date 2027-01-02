@@ -17,7 +17,7 @@ it.each(["name", "address", "invite", "type", "addType"])("marks only unsaved ch
       picture: "/example.jpg", title: initial, close: vi.fn(), run: vi.fn(), busy: false, error: "",
     }) : Editor({
       group: "g", close: vi.fn(), rename: field === "name" ? initial : undefined,
-      person: field === "address" ? { id: "a", name: "Ana", email: initial } : undefined,
+      person: field === "address" || field === "invite" ? { id: "a", name: "Ana", email: initial || null } : undefined,
     });
     const form = view.props.children;
     const input = Children.toArray(form.props.children as ReactNode).find(child =>
@@ -25,6 +25,7 @@ it.each(["name", "address", "invite", "type", "addType"])("marks only unsaved ch
     if (!isValidElement<{ "data-write-first"?: boolean; onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
     expect(!!input.props["data-write-first"]).toBe(field === "addType");
     expect(!!form.props["data-draft"]).toBe(step === 1);
+    expect(form.props["data-leave"] !== undefined).toBe(step === 1);
     if (step++ < 2) input.props.onChange({ target: { value: step === 1 ? "new" : initial } });
     return null;
   }
@@ -44,7 +45,8 @@ it.each(["invite", "edit"])("closes the form before refreshing after %s", async 
   vi.stubGlobal("document", { querySelector: () => close.mock.calls.length ? null : {} });
   let submit: () => Promise<void>;
   function Form() {
-    const form = Editor({ group: "g", close, rename: action === "edit" ? "Old" : undefined }).props.children;
+    const form = Editor({ group: "g", close, rename: action === "edit" ? "Old" : undefined,
+      person: action === "invite" ? { id: "a", name: "Ana", email: null } : undefined }).props.children;
     if (form.props["data-draft"]) submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
     else Children.forEach(form.props.children, child => {
       if (isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(child) &&
@@ -55,17 +57,57 @@ it.each(["invite", "edit"])("closes the form before refreshing after %s", async 
     return null;
   }
   renderToStaticMarkup(<Form/>);
-  await submit!();
+  await Promise.all([submit!(), submit!()]);
   expect(close).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  fetch.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response());
+  await submit!();
+  expect(close).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
 });
 
 it.each([
   ["Save", { rename: "Run" }],
   ["Save", { person: { id: "a", name: "Ana", email: "a@example.test" } }],
   ["Add", { person: { id: "a", name: "Ana", email: null } }],
-  ["Add", {}],
 ])("says %s on the main button", (label, props) => {
   const html = renderToStaticMarkup(<Editor group="g" close={vi.fn()} {...props}/>);
   expect(html.match(/<button[^>]*type="submit"[^>]*>(.*?)<\/button>/)?.[1]).toBe(label);
+});
+
+it("allows a rename with the existing photo after an unreadable replacement", async () => {
+  const image = await import("@/lib/client/image");
+  const shrink = vi.spyOn(image, "shrink").mockImplementationOnce(() => { throw new Error(); });
+  const run = vi.fn();
+  let selected = false;
+  function Form() {
+    const form = TypeEditor({
+      type: { id: "custom", name: "Run", photo: "old", shown: true },
+      picture: "/old.jpg", title: "Run", close: vi.fn(), run, busy: false, error: "",
+    }).props.children;
+    const fields = Children.toArray(form.props.children).filter(isValidElement);
+    if (!selected) {
+      selected = true;
+      for (const field of fields) {
+        if (field.type !== "input") continue;
+        const input = field.props as {
+          value?: string; capture?: string; onChange: (event: unknown) => void;
+        };
+        if (input.value !== undefined) input.onChange({ target: { value: "Trail" } });
+        if (input.capture) input.onChange({ currentTarget: { files: [new File([], "bad.jpg")] } });
+      }
+    } else {
+      form.props.onSubmit({ preventDefault: vi.fn() });
+      return form;
+    }
+    return null;
+  }
+  try {
+    const html = renderToStaticMarkup(<Form />);
+    expect(html).toMatch(/role="alert"[^>]*>Couldn’t read the picture/);
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*type="submit"[^>]*>Save<\/button>/);
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: "Trail" }), undefined);
+  } finally {
+    shrink.mockRestore();
+  }
 });

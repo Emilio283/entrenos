@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import { useRefusal } from "@/components/post/use-refusal";
 import { useLayoutEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
@@ -53,10 +54,10 @@ export function useFailure() {
   };
 }
 
-export function PostingError({ error }: { error: string }) {
+export function PostingError({ error, reserve }: { error: string; reserve?: boolean }) {
   const { t } = useText();
-  return error && <p role="alert">{error === t.login
-    ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</p>;
+  return <Feedback reserve={reserve}>{error === t.login
+    ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</Feedback>;
 }
 
 export function Photo({ file, photo, url: fallback, contain }: {
@@ -74,5 +75,5 @@ export function Photo({ file, photo, url: fallback, contain }: {
     position: "absolute", inset: 0, backgroundSize: contain ? "contain" : "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center",
   }}/>;
   if (photo?.once) return <span>{t.camera.once}</span>;
-  return <WorkoutImage fill photo={photo?.id} fallback={fallback} style={{ objectFit: contain ? "contain" : "cover" }} />;
+  return <WorkoutImage fill indicator photo={photo?.id} fallback={fallback} style={{ objectFit: contain ? "contain" : "cover" }} />;
 }

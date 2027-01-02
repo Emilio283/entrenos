@@ -8,6 +8,7 @@ import { useText } from "@/components/language";
 import { useTypes } from "@/components/group/types";
 import { frames } from "./frame";
 import { participants } from "@/components/group/people";
+import { useLeave } from "@/components/ui/leave";
 import { useGroup } from "@/components/group/context";
 import { closeForLink } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
 }) {
   const { id, me, members } = useGroup();
   const router = useRouter();
+  const leave = useLeave();
   const [source, setSource] = useState<ReturnType<typeof receipt>>();
   const moved = source && source.id !== id;
   const { t } = useText();
@@ -57,8 +59,8 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = source?.count ?? countFor([...others, post], me.id);
   function edit(event: React.MouseEvent<HTMLElement>) {
-    if (moved) editMoved(source.id, post.id, !!event.currentTarget.closest("dialog"), onClose, router);
-    else onEdit();
+    const panel = !!event.currentTarget.closest("dialog");
+    leave(moved ? () => editMoved(source.id, post.id, panel, onClose, router) : onEdit);
   }
   const editable = post.mine || photo?.by === me.id;
   const Hero = editable ? "button" : "div";
@@ -79,7 +81,7 @@ export function Done({ post, file, posts, onEdit, onClose }: {
         <AlsoShare postId={post.id} onChange={setSource}/>
       </div>
       <div className={s.actions}>
-        <Button ref={finish} onClick={onClose}>{t.camera.done}</Button>
+        <Button ref={finish} onClick={() => leave(onClose)}>{t.camera.done}</Button>
       </div>
     </main>}
   </WhatsApp>;

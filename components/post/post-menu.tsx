@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback, Retry } from "@/components/ui/feedback";
 import { useState } from "react";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -77,9 +78,9 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
     <div className={styles.trigger}>
       <Menu label={t.post.options} items={items} />
       {!post.mine && status === "failed" && (
-        <div role="alert" className={styles.error} data-draft={!!refusal || undefined}>
-          {refusal ?? t.saveFailed} {refusal ? <Button kind="quiet" onClick={() => setStatus("idle")}>{t.close}</Button>
-            : <Button kind="quiet" onClick={remove}>{t.retry}</Button>}
+        <div className={styles.error} data-draft={!!refusal || undefined}>
+          {refusal ? <><Feedback>{refusal}</Feedback><Button kind="quiet" onClick={() => setStatus("idle")}>{t.close}</Button></>
+            : <Retry retry={remove}>{t.saveFailed}</Retry>}
         </div>
       )}
     </div>

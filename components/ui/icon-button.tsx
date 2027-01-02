@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import styles from "./controls.module.css";
+import { Button } from "./button";
 
 type Props = Omit<ComponentProps<"button">, "children"> & {
   label: string;
@@ -8,14 +8,10 @@ type Props = Omit<ComponentProps<"button">, "children"> & {
   busyLabel?: string;
 };
 
-export function IconButton({ label, icon: Icon, type = "button", className = "",
-  disabled, busyLabel, ...props }: Props) {
+export function IconButton({ label, icon: Icon, ...props }: Props) {
   return (
-    <button className={`${styles.icon} ${className}`} type={type} data-press="" {...props}
-      disabled={disabled || !!busyLabel} aria-label={busyLabel || label}
-      aria-busy={busyLabel ? true : props["aria-busy"]}>
+    <Button kind="icon" {...props} aria-label={label}>
       <Icon size={22} strokeWidth={1.75} aria-hidden />
-      {busyLabel && <span className="sr-only" role="status">{busyLabel}</span>}
-    </button>
+    </Button>
   );
 }

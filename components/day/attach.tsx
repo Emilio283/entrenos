@@ -1,3 +1,4 @@
+import { Feedback, Gone } from "@/components/ui/feedback";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ImagePlus } from "lucide-react";
@@ -75,12 +76,15 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
           }} />
       </label>
       <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
-        {selection && <Image data-draft={selection.person} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
-        <Writing value={note} change={write} disabled={busy}/>
-        <Switch large label={t.post.once} checked={once} disabled={busy} onChange={setOnce} />
-        {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
-        {error && <p role="alert">{error}</p>}
-        <Button disabled={busy} onClick={save}>{login ? t.retry : t.save}</Button>
+        {error === t.workoutGone ? <Gone back={() => select(undefined)} /> : <>
+          {selection && <Image data-draft={selection.person} data-hold={busy}
+            data-leave={once ? t.ui.privatePhoto : note.trim() || t.post.add} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
+          <Writing value={note} change={text => { fail(""); write(text); }} disabled={busy}/>
+          <Switch large label={t.post.once} checked={once} disabled={busy} onChange={setOnce} />
+          {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
+          <Feedback reserve>{error}</Feedback>
+          <Button className={styles.savePhoto} busyLabel={busy ? t.camera.saving : undefined} onClick={save}>{login ? t.retry : t.save}</Button>
+        </>}
       </Sheet>
     </>
   );

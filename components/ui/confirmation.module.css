@@ -20,9 +20,8 @@
   font-size: 15px;
 }
 
-.card [role="alert"] { color: var(--error); }
 
-.card :is(input:not([type]), input[type="text"], select) {
+.card select {
   width: 100%;
   display: block;
   min-height: 44px;

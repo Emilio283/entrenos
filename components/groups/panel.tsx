@@ -1,5 +1,6 @@
 "use client";
 
+import { List } from "@/components/ui/list";
 import type { RefObject } from "react";
 import Link from "next/link";
 import { Pencil, Users } from "lucide-react";
@@ -41,7 +42,7 @@ export function Panel({ menu, close, open = true, anchor }: {
     <div className={s.host}>
       <Sheet open={open} anchor={anchor} title={title} kind="panel" onClose={close}>
         <div className={styles.menu}>
-          {menu.groups.map(group => (
+          <List names={menu.groups.map(g => g.name)} expanded>{menu.groups.map(group => (
             <div className={styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
               <Link data-press="" href={"/g/" + encodeURIComponent(group.id)} replace onNavigate={event => {
                 if (group.id === id && location.pathname === "/g/" + encodeURIComponent(id)) {
@@ -59,7 +60,7 @@ export function Panel({ menu, close, open = true, anchor }: {
                 {group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
               </Link>
             </div>
-          ))}
+          ))}</List>
           <NewGroupLink creation={menu.creation} className={styles.create} href={"/g/" + encodeURIComponent(id) + "/nuevo"} close={close} />
         </div>
       </Sheet>

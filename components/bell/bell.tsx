@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback, Loading, Retry, Empty } from "@/components/ui/feedback";
 import { EmailUndo } from "@/components/people/email-undo";
 import { closeForLink, refreshAfterLeaving } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -322,7 +323,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     return <section className={styles.invite} data-linked-invitation>
       {item ? <InviteRow item={item} inside={false} busy={busy}
         answer={(id, action) => answer(id, action, true)} /> : <p>{t.groups.inactive}</p>}
-      {error === "failed" && <small role="alert">{t.saveFailed}</small>}
+      {error === "failed" && <Feedback>{t.saveFailed}</Feedback>}
     </section>;
   }
 
@@ -335,7 +336,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
           <span>{t.groups.invites(invitations.length)}</span>{arrow}
         </button>}
-      {error && <small role="alert">{t.saveFailed}</small>}
+      {error && <Feedback>{t.saveFailed}</Feedback>}
     </section>}
   </>;
   return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
@@ -354,8 +355,9 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         </>}
       </h2>
       <div className={styles.list} inert={detail}>
-        {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
-        {error && <p role="alert">{error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
+        {failed && <Retry quiet={invitations.length > 0} retry={() => load(true)} />}
+        {loading && !list && <Loading />}
+        {error && <Feedback>{error === "inactive" ? t.groups.inactive : t.saveFailed}</Feedback>}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
           <InviteRow item={item} inside busy={busy || loading} answer={answer} />
         </div>)}
@@ -377,7 +379,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           </span>
           {c.undo && <EmailUndo id={c.id} mine={c.mine} done={() => load(true)} />}
         </div>)}
-        {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <p>{t.groups.noNotices}</p>}
+        {list && !error && !invitations.length && !list.entries.length && !list.corrections.length && !list.rows.length && <Empty>{t.groups.noNotices}</Empty>}
         {list?.rows.map(row => {
           const { post, by, kind, more, note, at } = row;
           const origin = list.groups.find(g => g.id === row.group);
