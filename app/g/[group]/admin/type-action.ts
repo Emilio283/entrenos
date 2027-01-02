@@ -31,7 +31,7 @@ export async function changeType(groupId: string, change: TypeChange, upload?: F
   function apply(state: State) {
     const group = state.groups.find(item => item.id === groupId);
     if (!group || !administers(state, group, email, bootstrap)) throw new GroupError("forbidden");
-    repeat = lastSave && group.types.find(type => type.lastSave === lastSave)?.id;
+    repeat = lastSave && group.types.find(type => type.shown && type.lastSave === lastSave)?.id;
     if (repeat) return state;
     const types = editTypes(group.types, change, id, photo);
     if (lastSave) types.find(type => type.id === id)!.lastSave = lastSave;
