@@ -63,6 +63,10 @@ span.caption { pointer-events: none; }
 @media (min-width: 900px) {
   .caption { font-size: 14px; padding-left: 8px; }
 }
+[data-columns="4"] :is(.tile, .profile) { container-type: inline-size; }
+@container (max-width: 92px) {
+  [data-columns="4"] .caption { font-size: 12px; padding-inline: 4px; }
+}
 @media (max-width: 380px) {
   .caption { font-size: 12px; padding-inline: 4px; }
 }

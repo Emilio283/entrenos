@@ -83,7 +83,8 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   const visible = album(posts, "", person, type, types.filterOf);
   const Heading = profile || dashboard ? "h2" : "h1";
   return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard}>
-    <Grid news={news} openStory={open} posts={visible} person={person} profile={!!profile}
+    <Grid emptyProfile={!!profile && !posts.some(post => post.people.includes(profile))}
+      news={news} openStory={open} posts={visible} person={person} profile={!!profile}
       month={month} anchor={query.get("at")} turn={(date, at) => select(date, filter, at)}>
       <Heading>{dashboard
         ? <Link href={`/g/${encodeURIComponent(id)}/galeria`}>{t.gallery.title}</Link>
