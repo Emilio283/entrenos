@@ -1,7 +1,11 @@
-import { currentAccount } from "@/lib/access";
+import { currentAccount, withRouteAccount } from "@/lib/access";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
 
 export async function POST(request: Request, { params }: { params: Promise<{ group: string }> }) {
+  return withRouteAccount(() => attach(request, params));
+}
+
+async function attach(request: Request, params: Promise<{ group: string }>) {
   const account = await currentAccount();
   const query = new URL(request.url).searchParams;
   if (!account) return Response.json({ error: "signed_out" }, { status: 401 });

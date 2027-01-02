@@ -36,3 +36,8 @@ it("stacks the thumbnail strip above the entire photo and caption on both layout
   expect(shared).toMatch(/\.media\s*\{[^}]*isolation: isolate;/);
   expect(shared).toMatch(/\.strip\s*\{[^}]*z-index: 1;/);
 });
+
+it("covers only the thumbnails, never the preview in the add-photo panel inside the strip", () => {
+  expect(css).toMatch(/\.strip > button img\s*\{[^}]*position: absolute;/);
+  expect(css).not.toMatch(/\.strip img/);
+});

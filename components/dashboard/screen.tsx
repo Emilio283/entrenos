@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { DashboardNotice } from "../bell/bell";
@@ -14,6 +14,7 @@ import { useCapture } from "@/components/log/photo";
 import { useStories } from "@/components/news/viewer";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { useRefresh } from "@/components/ui/use-refresh";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { Album } from "@/components/gallery/album";
@@ -24,21 +25,21 @@ import s from "./dashboard.module.css";
 type Props = { posts: Post[]; welcome?: React.ReactNode };
 
 export function useUpload(posts: Post[], move: (date: string) => void) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [saved, setSaved] = useState<{ post: Post; file: Blob | null }>();
   const [editing, edit] = useState(false);
 
   function close() {
     edit(false);
     setSaved(undefined);
-    router.refresh();
+    refresh();
   }
 
   function onSaved(post: Post, file: Blob | null) {
     move(post.date);
     edit(false);
     setSaved({ post, file });
-    router.refresh();
+    refresh();
   }
 
   const done = saved && !editing ? <Done {...saved} posts={posts}

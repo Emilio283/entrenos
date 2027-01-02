@@ -10,7 +10,7 @@
 }
 .track {
   display: flex;
-  height: min(var(--limit), var(--keyboard, 100dvh));
+  height: min(var(--limit), var(--visible-height, 100dvh));
   transform: translateX(var(--drag, 0px));
   transition: transform var(--surface) var(--arrive);
 }
@@ -65,7 +65,7 @@
   font-size: 15px;
 }
 
-.picture { position: relative; height: clamp(120px, var(--keyboard, 100svh) - 350px - var(--growth, 0px), 400px); }
+.picture { position: relative; height: clamp(120px, var(--visible-height, 100svh) - 350px - var(--growth, 0px), 400px); }
 .picture img { object-fit: cover; border-radius: 6px; }
 .picture button {
   position: absolute;
@@ -155,7 +155,7 @@
 @keyframes change { from { transform: translateX(var(--from-group)); opacity: .45; } }
 .bubble { margin: auto 0; }
 @media (width < 851px) {
-  .shell { --limit: 100dvh; }
+  .shell { --limit: var(--visible-height, 100dvh); top: var(--visible-top, 0); }
   .composer { padding-top: calc(12px + env(safe-area-inset-top)); }
 }
 @media (max-width: 600px) {

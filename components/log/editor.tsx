@@ -3,7 +3,8 @@
 import { Confirmation } from "@/components/ui/confirmation";
 import { frames, framePhoto, previousCount } from "./frame";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useOverlayBack } from "@/components/ui/track-back";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
@@ -15,7 +16,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
-import { candidates, changes, committed, missingCompanions, privateNote } from "./rules";
+import { candidates, changes, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
 import { Photo, PostingError, useFailure } from "./photo";
 import { Writing } from "./writing";
@@ -24,10 +25,11 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ origin, posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ origin, page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
   origin?: DOMRect;
   posts: Post[];
   post?: Post;
+  page?: boolean;
   initial?: Draft;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
@@ -37,7 +39,7 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
-  const router = useRouter();
+  const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
@@ -70,7 +72,7 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
     });
     onSaved(saved, file);
   }
-  const { save, retry } = useSubmit(finish);
+  const { save, recovery } = useSubmit(posts, finish, onDeleted);
   const [resume, setResume] = useState<() => Promise<void>>();
   const [pending, setPending] = useState<"image" | "save">();
   const busy = !!pending;
@@ -80,6 +82,21 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
+  // eslint-disable-next-line react-hooks/refs -- run reads its lock only when a button is pressed
+  const retry = recovery(busy, run);
+  function back() {
+    setError("");
+    if (erase) {
+      if (erase === "private") setRemovePhoto(false);
+      setErase(undefined);
+    } else if (match) setMatches([]);
+    else onBack(draft);
+  }
+  useOverlayBack(() => {
+    if (busy || retry) return;
+    if (resume) setResume(undefined);
+    else back();
+  }, page);
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -97,8 +114,12 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
         setErase("private");
       } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
-        router.refresh();
-      } else setError(failure(err, image));
+        refresh();
+      } else {
+        if (err instanceof RequestError && err.code === "type_removed")
+          update(current => ({ ...current, type: post?.type ?? "otro" }));
+        setError(failure(err, image));
+      }
     } finally {
       lock.current = false;
       setPending(undefined);
@@ -139,25 +160,7 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
     <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  if (retry) {
-    const saved = committed(posts, retry.draft, me.id, retry.target?.id);
-    return <fieldset className={s.editor} disabled={busy}>
-      <p role="alert">{retry.attached ? c.attached : c.uncertain}</p>
-      {saved ? <Button onClick={() => finish(saved, null)}>{c.viewSaved}</Button>
-        : <Button busyLabel={busy ? c.saving : undefined} onClick={() => retry.attached ? router.refresh()
-          : run(() => save(retry.draft, retry.target))}>{t.retry}</Button>}
-      <Button kind="quiet" onClick={onDeleted}>{c.discard}</Button>
-    </fieldset>;
-  }
-
-  function back() {
-    setError("");
-    if (erase) {
-      if (erase === "private") setRemovePhoto(false);
-      setErase(undefined);
-    } else if (match) setMatches([]);
-    else onBack(draft);
-  }
+  if (retry) return retry;
 
   const saving = pending === "save" ? c.saving : undefined;
   return <fieldset ref={form} data-draft={me.id} className={s.editor} disabled={busy} aria-busy={busy}>
@@ -168,7 +171,7 @@ export function Editor({ origin, posts, post, initial, onBack, onSaved, onDelete
     </div>
     {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
       cancelLabel={c.cancel} confirmLabel={erase === "private" ? c.removeBoth : t.delete}
-      returnFocus={trigger} onCancel={back} busyLabel={saving} error={error}
+      returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : error}
       onConfirm={() => erase === "private" ? submit(draft) : run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();

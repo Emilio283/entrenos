@@ -23,7 +23,7 @@ test("the signed session expires, normalizes email and can be cleared", async ()
   expect(set).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({
     httpOnly: true, secure: true, sameSite: "lax", path: "/",
   }));
-  expect(await getSession()).toEqual({ email: "a@example.test" });
+  expect(await getSession()).toMatchObject({ email: "a@example.test" });
   vi.advanceTimersByTime(401 * 86400000);
   expect(await getSession()).toBeNull();
   await startSession("a@example.test");

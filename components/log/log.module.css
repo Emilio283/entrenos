@@ -127,8 +127,8 @@
 .actions { padding: 6px 0 0 60px; }
 .actions button { flex: 1; }
 @media (min-width: 851px) {
-  :global(dialog[data-kind="bottom"]):has(> .editor) { padding: 0; height: min(90dvh,800px); max-height: 90dvh; }
-  :global(dialog) > div:has(+ .editor) { display: none; }
+  :global(dialog[data-kind="bottom"]):has(> div > .editor) { padding: 0; height: min(90dvh,800px); max-height: 90dvh; }
+  :global(dialog) > div:has(+ div > .editor) { display: none; }
 }
 @media (max-height: 700px) {
   .editor, .done { gap: 4px; }
@@ -164,3 +164,6 @@
   font-weight: 400;
   line-height: 1.22;
 }
+
+[data-keyboard] .editor[data-editing] .bar { position: static; }
+[data-keyboard] .editor .preview { flex: none; height: 96px; min-height: 0; }

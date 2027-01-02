@@ -15,7 +15,7 @@ import { GroupChooser } from "@/components/ui/group-chooser";
 import { resetSwipe, useSwipe } from "./motion";
 import { canAttach, send } from "./send";
 import { savedChanges, useSteps } from "./steps";
-import { useKeyboard } from "./use-keyboard";
+import { useKeyboard } from "@/components/ui/use-keyboard";
 import { usePhoto } from "./use-photo";
 import s from "./whatsapp.module.css";
 
@@ -50,7 +50,8 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
   const { open } = steps;
   const [expanded, expand] = useState(false);
   const back = expanded ? () => expand(false) : steps.back;
-  const shell = useKeyboard(open);
+  const shell = useRef<HTMLDivElement>(null);
+  useKeyboard(shell, open);
   const track = useRef<HTMLDivElement>(null);
   const swipe = useSwipe(back, expanded);
   const trigger = useRef<Tap | null>(null);
@@ -99,10 +100,11 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
 
   function update(changes: Partial<Draft>) {
     if (!group || !draft) return;
-    steps.edit(group, changes);
+    if (!("pinned" in changes)) steps.edit(group, changes);
     const saved = savedChanges(changes, draft.line);
     setError("");
-    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed));
+    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed),
+      line => steps.edit(group, { saved: line, manual: true }));
   }
 
   async function confirm({ detail, clientX, clientY, timeStamp }: MouseEvent) {

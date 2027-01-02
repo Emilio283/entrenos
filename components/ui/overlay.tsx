@@ -7,7 +7,9 @@ import { useText } from "@/components/language";
 import { motion } from "./motion";
 import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
+import { pressedOutside, startPress } from "./press-outside";
 import { useOverlayBack } from "./track-back";
+import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
 
 type Props = {
@@ -53,6 +55,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
   useOverlayBack(onClose, active);
+  useKeyboard(dialog);
 
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -76,12 +79,17 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
         event.preventDefault();
         onClose();
       }}
+      onKeyDown={event => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // Browsers close a dialog by themselves on a repeated cancel, whatever onCancel says.
+      onClose={({ currentTarget: node }) => { if (node.isConnected && !node.open) node.showModal(); }}
+      onPointerDown={startPress}
       onClick={event => {
         event.stopPropagation();
-        if (event.target !== event.currentTarget) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right ||
-            event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+        if (pressedOutside(event)) onClose();
       }}>
       {kind !== "menu" && (
         <div className={styles.header}>
@@ -103,10 +111,10 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
               if (start.current !== null && event.clientY - start.current >= 64) onClose();
             }}
           />
-          <IconButton label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
         </div>
       )}
-      {children}
+      <div className={styles.body}>{children}</div>
     </dialog>
   );
 }
