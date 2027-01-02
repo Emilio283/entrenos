@@ -8,6 +8,7 @@ import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { useUndo } from "@/components/ui/undo";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { RemoveSheet } from "./remove-sheet";
@@ -17,6 +18,7 @@ export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => 
 
 export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const { id, me } = useGroup();
+  const refresh = useRefresh();
   const { t } = useText();
   const offer = useUndo();
   const router = useRouter();
@@ -37,7 +39,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
       }
       setStatus("idle");
       onRemoved?.();
-      router.refresh();
+      refresh();
     } catch {
       setStatus("failed");
     }

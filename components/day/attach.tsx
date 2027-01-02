@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { ImagePlus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -8,6 +7,7 @@ import { useFailure } from "@/components/log/photo";
 import { Writing } from "@/components/log/writing";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { shrink } from "@/lib/client/image";
 import type { Post } from "@/lib/domain/posts";
 import { RequestError } from "@/lib/client/workouts";
@@ -17,7 +17,7 @@ import styles from "./day.module.css";
 export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) => void }) {
   const { id, me } = useGroup();
   const { t } = useText();
-  const router = useRouter();
+  const refresh = useRefresh();
   const failure = useFailure();
   const [selection, select] = useState<{ file: File; preview: string; person: string }>();
   const [login, signIn] = useState(false);
@@ -51,7 +51,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
         if (added) onAdded(added.id);
       }
       select(undefined);
-      router.refresh();
+      refresh();
     } catch (error) {
       if (error instanceof RequestError && error.code === "already_attached") fail(t.day.attached);
       else if (error instanceof RequestError && error.code === "signed_out") signIn(true);
