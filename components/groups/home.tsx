@@ -60,9 +60,9 @@ function Step({ title, body, back, children }: { title: string; body: string; ba
   </section>;
 }
 
-export function Home({ viewer, person, groups, link, waiting, manage, creator, failed }: {
+export function Home({ viewer, person, groups, link, waiting, manage, creator, failed, notice }: {
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; waiting?: string;
-  manage?: { id: string; name: string }; creator: boolean; failed: boolean;
+  manage?: { id: string; name: string }; creator: boolean; failed: boolean; notice?: ReactNode;
 }) {
   const { t, locale } = useText();
   const copy = t.home;
@@ -227,7 +227,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     </header>
     {failed && <p role="alert">{t.loginError}</p>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
-      <h1>{t.groups.title}</h1>
+      <div className={styles.title}><h1>{t.groups.title}</h1>{notice}</div>
       {content()}
     </div>}
   </main>;

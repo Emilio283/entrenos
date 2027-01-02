@@ -1,36 +1,57 @@
-import { ProfileQuery } from "../gallery/profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/components/language";
 import { Profile } from "./profile";
 import type { Post } from "@/lib/domain/posts";
 
 const me = { id: "me", name: "Sam", photo: null, joined: true };
 const friend = { ...me, id: "friend", name: "Kai" };
-const members = [me];
-vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "club", me, members }) }));
+const types = Array.from({ length: 32 }, (_, i) => ({ id: "t" + i, own: true, name: "Sport " + i }));
+const desktop = vi.hoisted(() => vi.fn());
+vi.mock("@/components/group/phone-only", () => ({ useDesktop: desktop }));
+vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "club", me, members: [me, friend], types }) }));
 
-it("omits the switcher and place for an inactive solo member", () => {
+function posts(count: number): Post[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: String(i), createdAt: "", type: types[i % types.length].id, date: "2026-11-01",
+    people: ["friend", "me"], photos: [], notes: [], mine: true,
+  }));
+}
+
+it("reserves the rank and activity slots for an inactive member", () => {
   const html = render(<Profile member={me} posts={[]} year="2026" />);
-  expect(html).not.toContain("<nav");
-  expect(html).not.toContain("Rank");
+  expect(html).toContain("Unranked");
+  expect(html).toContain("No activity");
   expect(html).toContain("Change profile photo");
+  expect(html).not.toMatch(/Kai|Sport|View all/);
 });
 
-it("uses the selected year for place and count without offering photo changes for a friend", () => {
-  const post: Post = {
-    id: "one", createdAt: "", type: "gym", date: "2026-11-01",
-    people: ["friend"], photos: [], notes: [], mine: false,
-  };
-  members.push(friend);
-  try {
-    const html = render(<ProfileQuery value="month=2026-10&gallery=2026-11">
-      <Profile member={friend} posts={[post]} year="2026" />
-    </ProfileQuery>);
-    expect(html).toContain("Rank 1 of 2");
-    expect(html).toContain("/g/club/personas/me?month=2026-10&amp;gallery=2026-11");
-    expect(html).not.toContain("Change profile photo");
-    expect(render(<Profile member={friend} posts={[post]} year="2027" />)).not.toContain("Rank");
-  } finally {
-    members.pop();
-  }
+it("counts only the selected year without offering photo changes or listing other people", () => {
+  const html = render(<Profile member={friend} posts={posts(1)} year="2026" />);
+  expect(html).toContain("Rank 1 of 2");
+  expect(html).toContain(">workout<");
+  expect(html).toContain("Sport 0");
+  expect(html).not.toMatch(/Sam|Change profile photo|Sport 1|View all/);
+  expect(render(<Profile member={friend} posts={posts(1)} year="2027" />)).toContain("Unranked");
+});
+
+it.each([0, 1, 2, 13, 60, 300])("keeps the total and Spanish label for %i workouts", count => {
+  const member = { ...friend, name: "María Alejandra Fernández de los Ángeles" };
+  const html = render(<LanguageProvider language="es" theme={null}>
+    <Profile member={member} posts={posts(count)} year="2026" />
+  </LanguageProvider>);
+  expect(html).toContain('aria-label="' + count + '"');
+  expect(html).toContain(count === 1 ? ">entreno<" : ">entrenos<");
+  expect(html).toContain(member.name);
+  expect(html).toContain("Por tipo");
+});
+
+it.each([false, true])("bounds the preview and offers all active types on desktop=%s", wide => {
+  desktop.mockReturnValue(wide);
+  const limit = wide ? 5 : 2;
+  const card = (count: number) => render(<Profile member={friend} posts={posts(count)} year="2026" />);
+  expect(card(limit)).not.toContain("View all");
+  const html = card(60);
+  expect(html).toContain("View all");
+  expect(html.match(/title="Sport /g)).toHaveLength(limit);
 });

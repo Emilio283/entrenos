@@ -14,7 +14,6 @@ import { closeForLink, useOverlayBack } from "../ui/track-back";
 import { canGoBack } from "../gallery/back";
 import { Sheet, SheetSlot, useSheetClosing } from "../ui/sheet";
 import { Button } from "../ui/button";
-import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
@@ -45,7 +44,6 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   const refresh = useRefresh();
   const closing = useSheetClosing();
   const router = useRouter();
-  const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
   const [second, setSecond] = useState(false);
   const [value, setValue] = useState(person?.email ?? "");
@@ -125,7 +123,6 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       }
       if (group) {
         if (result.share) added?.(result.share);
-        if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
         close();
         refresh();
       } else {
@@ -178,7 +175,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
       person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
         aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
-      <textarea id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
+      <textarea id={page ? "group-emails" : undefined} autoFocus={page} data-write-first={adding || undefined} rows={page || adding ? 4 : 3} value={value}
         aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
         aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
         onChange={event => setValue(event.target.value)} />}

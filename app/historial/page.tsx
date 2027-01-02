@@ -1,4 +1,3 @@
-import { UndoProvider } from "@/components/ui/undo";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { currentAccount } from "@/lib/access";
@@ -8,7 +7,7 @@ import { Past } from "./past";
 async function History() {
   const account = await currentAccount();
   if (!account?.person) redirect("/");
-  return <UndoProvider><Past groups={pastGroups(account.state, account.person.id)} /></UndoProvider>;
+  return <Past groups={pastGroups(account.state, account.person.id)} />;
 }
 
 export default function Page() {

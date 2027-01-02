@@ -14,6 +14,7 @@ import { SheetSlot } from "../ui/sheet";
 import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
 import { useGroupUndo } from "./undo";
+import { useGone } from "../ui/undo";
 import { lift, reorder, settle } from "./sorting";
 import styles from "./groups.module.css";
 
@@ -21,7 +22,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const refresh = useRefresh();
-  const offer = useGroupUndo();
+  const undo = useGroupUndo();
+  const list = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
@@ -30,6 +32,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const cancel = useRef<() => void>(undefined);
   const before = useRef<Map<HTMLElement, number>>(undefined);
   const [visible, move] = useOptimistic(types.filter(type => type.shown || type.id === "otro"), reorder<GroupType>);
+  const shown = useGone(visible, type => type.id);
   const order = visible.map(type => type.id).join(",");
   const saves = useRef(Promise.resolve());
   useLayoutEffect(() => () => cancel.current?.(), [order]);
@@ -37,7 +40,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     if (before.current) settle(before.current);
     before.current = undefined;
   });
-  const hidden = types.filter(type => !type.shown && type.id !== "otro");
+  const hidden = types.filter(type => !type.shown && type.id !== "otro" && !shown.has(type));
   const name = (id: string) => typeName(id, types, labels.types);
   const number = (n: number) => n.toLocaleString(locale);
 
@@ -51,7 +54,9 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     if (file && data) data.set("photo", file);
     const result = await changeType(group, change, data);
     if (result.error) throw new Error(result.error);
-    if (result.undo) offer(result.undo);
+    const type = change.action === "hide" && visible.find(item => item.id === change.id);
+    const height = list.current?.querySelector<HTMLElement>(":scope > ." + styles.type)?.offsetHeight;
+    if (result.undo && type) shown.remove(type, { height, text: t.hidden(name(type.id)), undo: undo(result.undo) });
   }
 
   function run(change: TypeChange, file?: Blob) {
@@ -98,8 +103,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
 
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
-    <div className={styles.sortList}>
-      {visible.map((type, i) => <div key={type.id} className={styles.type}>
+    <div ref={list} className={styles.sortList}>
+      {shown.render((type, i) => <div className={styles.type}>
         <button data-press="" onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
         {type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
           label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
@@ -110,7 +115,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
             event.preventDefault();
             if (!event.repeat) pick(event.currentTarget, i);
           }} />}
-      </div>)}
+      </div>, styles.type)}
     </div>
     <span className="sr-only" id={help}>{locale.startsWith("es")
       ? "Espacio para levantar o soltar, flechas para mover, Escape para cancelar."

@@ -3,11 +3,6 @@ import { expect, it } from "vitest";
 
 const css = readFileSync(new URL("./controls.module.css", import.meta.url), "utf8");
 
-it("reserves viewer controls while allowing a custom undo inset", () => {
-  expect(css).toMatch(/dialog[^{}]*> \.queue\s*\{[^}]*72px/);
-  expect(css).toContain("var(--undo-bottom,");
-});
-
 it("keeps group overflow text out of the avatar circles", () => {
   expect(css).toMatch(/\.faces.* b\s*\{[^}]*all: unset/);
 });
@@ -23,6 +18,7 @@ it("anchors the compact menu at every width with matching entry and exit", () =>
   expect(menu).toContain("position: fixed");
   expect(menu).toContain("min(270px, 100vw - 16px)");
   expect(menu).toContain("transform var(--surface) var(--arrive)");
+  expect(menu).toMatch(/\.menu\[inert\] \{[^}]*transition-timing-function: var\(--leave\)/);
   expect(menu.match(/scale\(\.62, \.28\)/g)).toHaveLength(2);
   expect(css).toMatch(/\.item \+ \.item::before \{[^}]*inset: 0 10px auto;[^}]*border-top: 1px solid var\(--divider\)/);
   expect(css).toMatch(/\n\.item \{[^}]*margin-inline: -10px;[^}]*padding: 8px 10px;/);

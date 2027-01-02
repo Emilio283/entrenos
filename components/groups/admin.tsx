@@ -22,6 +22,7 @@ import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
 import { useGroupUndo } from "./undo";
+import { useGone } from "../ui/undo";
 import styles from "./groups.module.css";
 
 function Identity({ person, group }: { person: Row; group: string }) {
@@ -48,7 +49,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   const t = labels.groups;
   const refresh = useRefresh();
   const router = useRouter();
-  const offer = useGroupUndo();
+  const undo = useGroupUndo();
+  const list = useGone(people, person => person.invitation ?? person.id);
   const [editing, setEditing] = useState<Row | "add" | "rename">();
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const submitting = useRef(false);
@@ -87,7 +89,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           });
           if (!response.ok) throw new Error();
           const result = await response.json();
-          if (result.undo) offer(result.undo, { message: t.withdrawn });
+          if (result.undo) list.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
           setDecision(undefined);
           await refresh();
           return;
@@ -103,7 +105,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           closeForLink(() => setDecision(undefined));
           router.replace("/?groups=1&undo=" + code.undo);
         } else {
-          offer(code.undo);
+          if (action === "remove") list.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
           setDecision(undefined);
           await refresh();
         }
@@ -142,8 +144,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       <div className={styles.sections}>
         <section>
           <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-          {people.map(person => (
-            <Fragment key={person.invitation ?? person.id}>
+          {list.render(person => (
+            <>
               <div data-waiting={person.invitation ? true : undefined} className={styles.person}>
                 <Identity person={person} group={id} />
                 {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
@@ -154,8 +156,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
               </div>
               {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
               {decision?.person?.id === person.id && decision.action !== "leave" && question}
-            </Fragment>
-          ))}
+            </>
+          ), styles.person)}
           {types && <button data-press="" className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
           {error && !decision && <p role="alert">{error}</p>}
         </section>

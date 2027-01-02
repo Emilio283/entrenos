@@ -1,4 +1,4 @@
-.button, .icon, .item, .undo {
+.button, .icon, .item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -136,7 +136,7 @@
 .item svg { flex: none; }
 .item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 
-:is(.button, .icon, .item, .undo):focus-visible {
+:is(.button, .icon, .item):focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: 2px;
 }
@@ -261,52 +261,6 @@
   to { transform: perspective(300px) rotateX(0); }
 }
 
-.queue {
-  position: fixed;
-  inset: auto 0 max(var(--undo-bottom, 20px), env(safe-area-inset-bottom));
-  z-index: 1000;
-  display: grid;
-  gap: 8px;
-  max-height: 80dvh;
-  overflow: auto;
-  width: min(92%, 350px);
-  margin: auto;
-}
-
-dialog:not([data-kind]) > .queue {
-  position: absolute;
-  bottom: max(var(--undo-bottom, 72px), env(safe-area-inset-bottom));
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: var(--primary-text);
-  animation: notify var(--adjust) var(--arrive);
-  color: var(--paper);
-  font: 16px/1.4 "Helvetica Neue", Arial, sans-serif;
-  overflow-wrap: anywhere;
-}
-
-@keyframes notify {
-  from { opacity: 0; transform: translateY(6px); }
-}
-
-.undo {
-  --hover-wash: color-mix(in srgb, var(--primary-text) 85%, var(--paper));
-  padding: 8px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  font-weight: 600;
-}
-
-.toast .undo:focus-visible { outline-color: currentColor; }
-
 .menu {
   position: fixed;
   inset: var(--top, 8px) auto auto var(--left, 8px);
@@ -331,6 +285,7 @@ dialog:not([data-kind]) > .queue {
   display: none;
   transform: scale(.62, .28);
   opacity: 0;
+  transition-timing-function: var(--leave);
   pointer-events: none;
 }
 

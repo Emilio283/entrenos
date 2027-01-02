@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import { Undo, type Revert } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -36,24 +37,38 @@ export function FirstPhoto({ person }: { person: Subject }) {
 
 type Control = { id: string; me: Subject; choose?: (body: Blob) => void };
 
+function changePhoto(group: string, person: string, body: Blob | null, headers?: HeadersInit) {
+  const params = new URLSearchParams({ group, person });
+  return fetch("/api/people/photos?" + params, { method: body ? "PUT" : "DELETE", body, headers }).then(result => {
+    if (!result.ok) throw new Error();
+  });
+}
+
 function PhotoControl({ id, me, choose }: Control) {
   const { t } = useText();
+  const [revert, setRevert] = useState<{ run: Revert }>();
   const [open, show] = useState(false);
   const [busy, saving] = useState(false);
   return <>
-    <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
-      {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
-      <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
-    </button>
+    <div className={s.control}>
+      <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
+        {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
+        <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
+      </button>
+      {revert && <Undo undo={revert.run} close={() => setRevert(undefined)} />}
+    </div>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
-      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} />}
+      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run: async () => {
+        await run();
+        setRevert(undefined);
+      } })} />}
     </Sheet>
   </>;
 }
 
-type Props = { busy: boolean; saving: (value: boolean) => void; close: () => void };
+type Props = { onRemoved: (run: Revert) => void; busy: boolean; saving: (value: boolean) => void; close: () => void };
 
-function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
+function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Control) {
   const { t } = useText();
   const refresh = useRefresh();
   const camera = useRef<HTMLInputElement>(null);
@@ -113,9 +128,15 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
         return;
       }
       if (!remove && !body) throw new Error();
-      const params = new URLSearchParams({group:id, person:me.id});
-      const result = await fetch("/api/people/photos?" + params, { method: remove ? "DELETE" : "PUT", body });
-      if (!result.ok) throw new Error();
+      const old = remove && me.photo ? await fetch(me.photo).then(result => {
+        if (!result.ok) throw new Error();
+        return result.blob();
+      }) : null;
+      await changePhoto(id, me.id, body);
+      if (old) onRemoved(async () => {
+        await changePhoto(id, me.id, new Blob([old], { type: "image/jpeg" }), { "If-None-Match": "*" });
+        await refresh();
+      });
       refresh();
       close();
     } catch {
