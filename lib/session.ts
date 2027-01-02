@@ -6,7 +6,7 @@ import { signedCookie } from "./signed-cookie";
 import { readState } from "./state";
 import { groupsOf, hasInvitation } from "./domain/visibility";
 
-type Identity = { invite?: string; email: string; id?: string; name?: string; picture?: string; version?: string };
+type Identity = { invite?: string; confirmed?: string; email: string; id?: string; name?: string; picture?: string; version?: string };
 const session = signedCookie<Identity>("session", 90 * 86400);
 export const endSession = session.clear;
 

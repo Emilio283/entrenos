@@ -7,7 +7,6 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FirstPhoto } from "../people/change-photo";
 import { useText } from "../language";
-import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { KeyboardPage } from "../ui/keyboard-page";
 import { ConfirmForm } from "./confirm-form";
@@ -30,7 +29,7 @@ export function OpenInvitation({ id, profile }: { id: string; profile: boolean }
     return () => controller.abort();
   }, [id, profile]);
   return <main className="brand-state" data-opening-invitation>
-    {failed === "inactive" ? <Feedback>{t.groups.inactive}</Feedback> : failed ? <Retry retry={() => location.reload()}>{t.failed}</Retry> : <Loading />}
+    {failed === "inactive" ? <Feedback>{t.groups.inactive}</Feedback> : failed ? <Retry retry={() => location.reload()}>{t.groups.openFailed}</Retry> : <Loading />}
   </main>;
 }
 
@@ -45,7 +44,7 @@ export function ConfirmProfile({ id, email, initial, picture, path }: {
       <IconButton icon={ArrowLeft} label={t.back} type="submit" />
       <h1>{t.groups.profile}</h1>
     </form>
-    <ConfirmForm className={s.stack}>
+    <ConfirmForm className={s.stack} submit={t.person.enter} disabled={!name.trim()}>
       <div style={{ margin: "28px auto" }}>
         <FirstPhoto person={{ id, name, photo: picture }} />
       </div>
@@ -54,7 +53,6 @@ export function ConfirmProfile({ id, email, initial, picture, path }: {
       <label>{t.person.name}<input className={field.field} name="name" autoComplete="name" required maxLength={40}
         value={name} onChange={event => setName(event.target.value)} /></label>
       <small>{email}</small>
-      <Button type="submit" disabled={!name.trim()}>{t.person.enter}</Button>
     </ConfirmForm>
   </KeyboardPage>;
 }
