@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FirstPhoto } from "../people/change-photo";
 import { useText } from "../language";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
+import { useKeyboard } from "../ui/use-keyboard";
 import s from "../groups/groups.module.css";
 
 export function OpenInvitation({ id, profile }: { id: string; profile: boolean }) {
@@ -35,8 +36,10 @@ export function ConfirmProfile({ id, email, initial, picture, path }: {
 }) {
   const { t } = useText();
   const [name, setName] = useState(initial);
+  const page = useRef<HTMLElement>(null);
+  useKeyboard(page);
 
-  return <main className={s.page}>
+  return <main ref={page} className={s.page}>
     <form className={s.row} action="/api/auth/logout" method="post">
       <IconButton icon={ArrowLeft} label={t.back} type="submit" />
       <h1>{t.groups.profile}</h1>

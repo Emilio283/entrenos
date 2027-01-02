@@ -1,6 +1,7 @@
 import "server-only";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
-import { createObject, deleteObject, listPhotos, readObject, replaceObject } from "./google-storage";
+import { checkGoogle } from "./google-check";
+import { createObject, listPhotos, readObject, replaceObject } from "./google-storage";
 
 // Temporary, for the move from Vercel Blob. Remove it with app/api/storage once the copy is checked.
 // The first save marks Blob's state as moved, so that an older deployment fails instead of saving there.
@@ -34,7 +35,9 @@ export async function readOldState() {
 export async function moveState() {
   const { state, etag, moved } = await oldState();
   if (!moved) {
-    await tryGoogle();
+    // Blob is only marked when Google has shown that it can store, give back and delete.
+    const failed = (await checkGoogle()).find(step => step.error);
+    if (failed) throw new Error(failed.name + ": " + failed.error);
     try {
       await put("state.json", encode({ moved: now(), state }), {
         access: "private", contentType: "application/json", allowOverwrite: true, ifMatch: etag,
@@ -48,16 +51,6 @@ export async function moveState() {
 }
 
 const mark = () => createObject(marker, now(), "text/plain");
-
-// Blob is only marked when Google has shown that it can store, give back and delete.
-async function tryGoogle() {
-  const path = "test-" + crypto.randomUUID();
-  await createObject(path, path, "text/plain");
-  const stored = await readObject(path);
-  await deleteObject(path);
-  if (!stored || new TextDecoder().decode(stored.bytes) !== path || await readObject(path))
-    throw new Error("Google storage does not work as expected");
-}
 
 export async function readOldPhoto(path: string) {
   return (await readBlob(path))?.bytes ?? null;

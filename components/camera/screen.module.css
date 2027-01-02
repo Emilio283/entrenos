@@ -156,3 +156,10 @@
 @media (max-width: 365px) {
   .controls { font-size: 13px; }
 }
+
+.form[data-keyboard] {
+  position: fixed;
+  inset: var(--visible-top) 0 auto;
+  height: var(--visible-height);
+  scroll-padding: 60px 0 12px;
+}

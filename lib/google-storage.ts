@@ -11,7 +11,7 @@ const pause = (attempt: number) =>
 
 let token: { value: string; expires: number } | undefined;
 
-async function accessToken() {
+export async function accessToken() {
   if (token && token.expires > Date.now()) return token.value;
   const response = await fetch("https://sts.googleapis.com/v1/token", {
     method: "POST",
