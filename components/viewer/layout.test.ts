@@ -42,3 +42,10 @@ it("covers only the thumbnails, never the preview in the add-photo panel inside 
   expect(tile).toMatch(/\.tile\s*\{[^}]*position: absolute;/);
   expect(css).not.toMatch(/\.strip[^{},]* img/);
 });
+
+it("leaves room for the four-pixel focus outline and gap without shifting the viewer controls", () => {
+  const responses = readFileSync(new URL("../responses/responses.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.responses \{[^}]*margin: 0 -4px -4px;/);
+  expect(responses).toMatch(/\.root\[data-full=true\] \{[^}]*padding: 0 4px 4px;/);
+  expect(responses).toContain(".root[data-full=true] .compose { gap: 8px; }");
+});

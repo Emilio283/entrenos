@@ -10,6 +10,7 @@
   gap: 4px;
   justify-content: safe flex-end;
   height: var(--responses);
+  padding: 0 4px 4px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -89,6 +90,7 @@
 .inlineList .thread { min-height: 0; overflow: auto; }
 .sendError { flex: none; }
 .compose { scroll-margin-bottom: 80px; }
+.root[data-full=true] .compose { gap: 8px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
 .compose button:is(:enabled, [aria-busy=true]) { background: var(--gold); color: var(--on-gold); }
 .thread { position: relative; padding-top: 4px; }

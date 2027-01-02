@@ -236,6 +236,7 @@ dialog.viewer .media { margin-inline: -12px; }
 
 .responses {
   --responses: 100%;
+  margin: 0 -4px -4px;
   flex: 1;
   min-height: 0;
   overflow: auto;
