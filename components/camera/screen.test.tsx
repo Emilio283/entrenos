@@ -1,0 +1,62 @@
+import { Children, isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+import { Camera } from "./screen";
+import { Lens } from "./lens";
+import { Resume } from "@/components/log/draft";
+import { Editor } from "@/components/log/editor";
+import type { Draft } from "@/lib/client/workouts";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "me" } }) }));
+let capture: (draft: Draft) => void;
+vi.mock("@/components/log/photo", () => ({ Photo: () => null, useCapture: (ready: typeof capture) => {
+  capture = ready;
+  return {};
+} }));
+
+test("Back and discard keep the front camera until saving resets the visit", () => {
+  const draft = { id: "w", people: ["me"], type: "gym", once: false, photo: new Blob() };
+  const post = { ...draft, photos: [], notes: [], mine: true, date: "", createdAt: "" };
+  let step = 0;
+  function Flow() {
+    const screen = Camera({ posts: [post] });
+    const view = screen.type(screen.props);
+    const children = Children.toArray(view.props.children);
+    const lens = children.find(child => isValidElement(child) && child.type === Lens);
+    const props = isValidElement<Parameters<typeof Lens>[0]>(lens) ? lens.props : undefined;
+    switch (step++) {
+      case 0:
+        expect(props?.side.current).toBe("environment");
+        props!.side.current = "user";
+        capture(draft);
+        break;
+      case 1:
+        expect(view.props.children.type).toBe(Editor);
+        view.props.children.props.onBack(draft);
+        break;
+      case 2: {
+        expect(props?.side.current).toBe("user");
+        const banner = children.find(child => isValidElement(child) && child.type === Resume);
+        if (!isValidElement<{ discard: () => void }>(banner)) throw new Error();
+        banner.props.discard();
+        break;
+      }
+      case 3:
+        expect(props?.side.current).toBe("user");
+        capture(draft);
+        break;
+      case 4:
+        view.props.children.props.onSaved(post, draft.photo);
+        break;
+      case 5:
+        view.props.onClose();
+        break;
+      default:
+        expect(props?.side.current).toBe("environment");
+    }
+    return null;
+  }
+  renderToStaticMarkup(<Flow/>);
+  expect(step).toBe(7);
+});

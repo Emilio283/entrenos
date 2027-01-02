@@ -268,7 +268,8 @@ export function undoEmail(state: State, email: string, key: string) {
 }
 
 export function savePreferences(state: State, email: string, fields: Fields) {
-  if (!groupsOf(state, email).length) throw new GroupError("forbidden", 403);
+  if (!groupsOf(state, email).length && (!state.people.some(person => person.email?.toLowerCase() === email) ||
+    Object.keys(fields).some(field => field !== "language" && field !== "theme"))) throw new GroupError("forbidden", 403);
   if (typeof fields.undo === "string") return undoEmail(state, email, fields.undo);
   const { language, theme, group, line, muted } = fields;
   const name = fields.name === undefined ? undefined : nameOf(fields.name);

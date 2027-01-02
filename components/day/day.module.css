@@ -152,6 +152,10 @@
 }
 .preview { width: 100%; height: max(80px, 40dvh - var(--growth, 0px)); object-fit: contain; }
 
+[data-keyboard] .preview {
+  height: clamp(48px, var(--visible-height) - 232px - var(--growth, 0px), var(--visible-height) * .4);
+}
+
 @media (max-width: 365px) {
   .screen { padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
 }

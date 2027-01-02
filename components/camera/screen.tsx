@@ -12,9 +12,11 @@ import { Resume, useWorkoutDraft } from "@/components/log/draft";
 import { useCapture } from "@/components/log/photo";
 import type { Post } from "@/lib/domain/posts";
 import { captureOnce } from "./capture";
+import type { Facing } from "./session";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
+import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
 type Props = { posts: Post[]; welcome?: React.ReactNode };
@@ -27,6 +29,7 @@ export function Camera(props: Props) {
 function Screen({ posts, welcome }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
+  const side = useRef<Facing>("environment");
   const [started, start] = useState(false);
   const editId = useSearchParams().get("edit");
   const [selected, setEditing] = useState<Post>();
@@ -38,6 +41,8 @@ function Screen({ posts, welcome }: Props) {
     setDraft(next);
     setOpen(true);
   });
+  const form = useRef<HTMLElement>(null);
+  useKeyboard(form, !!editing || open);
   const lock = useRef(false);
   const capture = (getFile: () => Promise<Blob | null>) =>
     captureOnce(lock, !!draft, () => prepare(getFile));
@@ -63,7 +68,7 @@ function Screen({ posts, welcome }: Props) {
     close();
   }
 
-  if (editing || open) return <main className={s.form}>
+  if (editing || open) return <main ref={form} className={s.form}>
     <Editor posts={posts} post={editing} initial={editing ? undefined : draft}
       onDraft={setDraft} onBack={() => {
         finishEditing();
@@ -71,6 +76,7 @@ function Screen({ posts, welcome }: Props) {
       }}
       onDeleted={discard}
       onSaved={(post, file) => {
+        side.current = "environment";
         if (!editing) setDraft(undefined);
         setOpen(false);
         finishEditing();
@@ -86,7 +92,7 @@ function Screen({ posts, welcome }: Props) {
     {welcome}
     {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
     {error && <p role="alert">{error}</p>}
-    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens onPhoto={capture} busy={busy || !!draft}>
+    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
   </main>;

@@ -21,7 +21,7 @@ import { PUT } from "@/app/api/groups/[group]/workouts/[id]/reaction/route";
 vi.mock("@/lib/session", () => ({ getSession: vi.fn(), identity: vi.fn() }));
 vi.mock("@/lib/state", () => ({ HOME_GROUP: "entrenos", readState: vi.fn(), updateState: vi.fn() }));
 let state: State;
-const login = (id: string) => vi.mocked(getSession).mockResolvedValue({ email: id + "@example.test" });
+const login = (id: string) => vi.mocked(getSession).mockImplementation(async () => ({ email: id + "@example.test", state }));
 const context = (group = "g") => ({ params: Promise.resolve({ group, id: "p" }) });
 const req = (body: object) => new Request("https://example.test", {
   method: "POST", body: JSON.stringify("text" in body ? { id: crypto.randomUUID(), ...body } : body), headers: { "Content-Type": "application/json" }

@@ -7,6 +7,8 @@ import { groupsOf, hasInvitation } from "./domain/visibility";
 type Identity = { invite?: string; email: string; id?: string; name?: string; picture?: string; version?: string };
 const session = signedCookie<Identity>("session", 90 * 86400);
 export const endSession = session.clear;
+// Temporary, only for app/api/storage while the state cannot be read.
+export const cookieEmail = async () => (await session.read())?.email;
 
 export const identity = cache(async () => {
   const value = await session.read();
@@ -18,11 +20,14 @@ export const identity = cache(async () => {
   return { ...value, version, state, person };
 });
 
-export async function getSession() {
-  const user = await identity();
+export function sessionFor(user: Awaited<ReturnType<typeof identity>>) {
   if (!user || (user.person && !user.person.name &&
     (groupsOf(user.state, user.email).length || hasInvitation(user.state, user.email)))) return null;
-  return { email: user.email };
+  return { email: user.email, state: user.state };
+}
+
+export async function getSession() {
+  return sessionFor(await identity());
 }
 
 export function startSession(email: string, profile?: Omit<Identity, "email">) {
