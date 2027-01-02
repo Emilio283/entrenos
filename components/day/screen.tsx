@@ -13,6 +13,7 @@ import { useText } from "@/components/language";
 import { useStories } from "@/components/news/viewer";
 import type { Post } from "@/lib/domain/posts";
 import { DayNavigation, feedDay } from "./date";
+import { usePhoneHeader } from "./phone-header";
 import { DayPost } from "./post";
 import styles from "./day.module.css";
 
@@ -21,6 +22,7 @@ export function Day({ posts }: { posts: Post[] }) {
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
   const router = useRouter();
+  const phone = usePhoneHeader();
   const latest = posts[0]?.date;
   const date = feedDay(useSearchParams().get("date"), today, latest);
   function select(day: string) {
@@ -46,7 +48,7 @@ export function Day({ posts }: { posts: Post[] }) {
       <DayNavigation date={date} latest={latest} select={select} />
       {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
       {list.map(post => (
-        <DayPost key={post.id} post={post}
+        <DayPost key={post.id} post={post} phone={phone}
           fresh={news.find(item => item.id === post.id)}
           open={photo => open({ posts: list, start: { post: post.id, photo } })}
           onEdit={() => onEdit(post)}>

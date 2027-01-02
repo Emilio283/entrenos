@@ -12,6 +12,7 @@ import { Thumbnail, usePhotoInfo } from "@/components/news/thumbnail";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { Faces } from "@/components/ui/faces";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
+import { PhoneHeader } from "./phone-header";
 import { Attach } from "./attach";
 import { FreshDot, useDates } from "./date";
 import s from "./day.module.css";
@@ -22,6 +23,7 @@ type Props = {
   open: (photo?: string) => void;
   onEdit: () => void;
   desktop?: boolean;
+  phone?: boolean;
   timeZone?: string;
   children?: ReactNode;
 };
@@ -41,7 +43,7 @@ function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "f
   );
 }
 
-export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
+export function DayPost({ post, fresh, open, onEdit, desktop, phone, timeZone, children }: Props) {
   const { me, history } = useGroup();
   const { nameOf } = useTypes();
   const { time } = useDates(timeZone);
@@ -53,10 +55,11 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
         <Faces people={people} />
-        <div className={s.names}><ParticipantNames people={people} /></div>
+        {phone ? <PhoneHeader people={people} type={type} date={post.createdAt} time={time(post.createdAt)} />
+          : <div className={s.names}><ParticipantNames people={people} /></div>}
         {left.undo}
         {fresh && <FreshDot />}
-        <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>
+        {!phone && <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>}
         <PostMenu post={post} onEdit={onEdit} onLeft={left.onLeft} />
       </div>
       <div className={s.media}>
