@@ -139,14 +139,13 @@ export function Dashboard({ posts, welcome, people }: Props) {
           </div>
         </div>
       {viewer}
-      {(post || initial || upload.done) && (
-        <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
-          onClose={upload.done ? upload.close : back}>
-          {upload.done ? <div className={s.receipt}>{upload.done}</div> :
-            <Editor posts={posts} initial={initial} post={post} onDraft={setDraft} onBack={back}
-              onDeleted={refresh} onSaved={saved} />}
-        </Sheet>
-      )}
+      <Sheet open={!!(post || initial || upload.done)} kind="bottom"
+        title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
+        onClose={upload.done ? upload.close : back}>
+        {upload.done ? <div className={s.receipt}>{upload.done}</div> : post || initial ?
+          <Editor posts={posts} initial={initial} post={post} onDraft={setDraft} onBack={back}
+            onDeleted={refresh} onSaved={saved} /> : null}
+      </Sheet>
     </main>
   );
 }
