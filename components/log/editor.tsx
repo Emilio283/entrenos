@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
 import { participants } from "@/components/group/people";
@@ -35,6 +35,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   const { id, name, members, me, today } = useGroup();
   const { t, locale } = useText();
   const c = t.camera;
+  const input = useRef<HTMLInputElement>(null);
   const failure = useFailure();
   const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
@@ -136,7 +137,8 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   if (retry) return retry;
 
   const editing = post && !erase && !match;
-  return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  const photoForm = !post && !match && !!draft.photo;
+  return <fieldset data-draft={me.id} className={s.editor} data-photo-form={photoForm || undefined} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
@@ -144,6 +146,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         <PostingError error={error} />
         <Button disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
       </> : <b>{name}</b>}
+      {photoForm && <IconButton label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
     {post && !post.mine ? <>
       <div className={s.preview}><Photo photo={original}/></div>
@@ -178,7 +181,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         if (matches.length === 1 && !(attach && draft.photo)) void submit(next);
       }}>{c.different}</Button>
     </> : <>
-      <Picker draft={draft} update={update} original={post?.type}
+      <Picker input={input} draft={draft} update={update} original={post?.type}
         removing={removing?.by} cancel={() => ask(undefined)}
         toggle={togglePerson}
         photo={removePhoto ? undefined : original}

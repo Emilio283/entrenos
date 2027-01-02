@@ -12,7 +12,7 @@ import { Profile } from "@/components/people/profile";
 import { YearSelection } from "@/components/year/selection";
 import { useStories } from "@/components/news/viewer";
 import header from "../group/header.module.css";
-import { GroupTitle } from "@/components/group/header";
+import { GroupHeader } from "@/components/group/header";
 import { GroupHome } from "@/components/group/phone-only";
 import { PeopleLink } from "@/components/group/people-link";
 import { Year } from "@/components/year/year";
@@ -47,7 +47,7 @@ function Content({ posts, member, title, children, year, heading }: Props & { ye
         if (canGoBack(window)) router.back();
         else router.replace(route.back);
       }} />
-      {member ? title : <GroupHome wide={<PeopleLink />} phone={<GroupTitle>{t.gallery.title}</GroupTitle>} />}
+      {member ? title : <GroupHome wide={<PeopleLink />} phone={<GroupHeader />} />}
     </div>
     <div className={member ? profile.columns : undefined}>
       {member && year && <Profile member={member} posts={posts} year={year} heading={heading}>{children}</Profile>}
