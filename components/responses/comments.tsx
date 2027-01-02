@@ -95,7 +95,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
         if (full) input.current?.blur();
-        change({ text: "" });
+        if (drafts.get(key)?.id === draft.id) change({ text: "" });
         setFocus(undefined);
         if (full && !open) show();
       }
