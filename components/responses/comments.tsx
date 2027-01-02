@@ -1,6 +1,7 @@
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Confirmation } from "@/components/ui/confirmation";
@@ -94,7 +95,10 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     setSending(true);
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
-        if (full) input.current?.blur();
+        if (full) {
+          if (isDesktop()) input.current?.focus();
+          else input.current?.blur();
+        }
         change({ text: "" });
         setFocus(undefined);
         if (full && !open) show();
@@ -124,7 +128,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
               input.current?.focus();
             }} />}
           {question === note.id && <Confirmation title={copy.remove} cancelLabel={t.post.cancel}
-            confirmLabel={t.delete} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
+            confirmLabel={t.delete} failure={t.camera.eraseFailed} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
             onCancel={() => finish(trigger.current)} onConfirm={() => remove(note)} />}
         </div>;
       })}

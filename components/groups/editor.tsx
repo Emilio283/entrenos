@@ -174,7 +174,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
       person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
         aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
-      <textarea id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
+      <textarea id={page ? "group-emails" : undefined} autoFocus={page} data-write-first={adding || undefined} rows={page || adding ? 4 : 3} value={value}
         aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
         aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
         onChange={event => setValue(event.target.value)} />}
