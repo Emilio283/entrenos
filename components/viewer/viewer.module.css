@@ -377,14 +377,27 @@ dialog.viewer .column { margin-inline: -12px; }
 
   dialog.viewer[data-keyboard] {
     inset: 0;
+    --viewer-header-top: 21px;
     grid-template-rows: 0 0 minmax(0, 1fr) auto;
     padding-block: calc(var(--visible-top) + 4px) calc(var(--visible-bottom) + 4px);
   }
 
   dialog.viewer[data-keyboard]::backdrop { background: var(--paper); }
   dialog.viewer[data-keyboard] .progress { position: absolute; inset: 5px calc(50% + 8px) auto var(--side); height: 16px; }
-  dialog.viewer[data-keyboard] .byline { position: absolute; inset: 21px calc(50% + 52px) auto var(--side); }
-  dialog.viewer[data-keyboard] .row { position: absolute; inset: 21px calc(50% + 8px) auto auto; }
+  dialog.viewer[data-keyboard] .byline { position: absolute; inset: var(--viewer-header-top) calc(50% + 52px) auto var(--side); }
+  dialog.viewer[data-keyboard] .row { position: absolute; inset: var(--viewer-header-top) calc(50% + 8px) auto auto; }
   dialog.viewer[data-keyboard] :is(.progress, .byline, .row) { grid-area: auto; }
   dialog.viewer[data-keyboard] .row time { display: none; }
+
+  dialog.viewer[data-keyboard][data-pushed]:has(.responses form[data-no-swipe] > input:focus) .row {
+    grid-area: 4 / 2;
+    position: static;
+    place-self: end start;
+    margin-bottom: 4px;
+    z-index: 1;
+  }
+
+  dialog.viewer[data-keyboard][data-pushed] .responses form[data-no-swipe]:has(> input:focus) {
+    padding-left: 52px;
+  }
 }

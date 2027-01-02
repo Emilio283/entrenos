@@ -98,3 +98,9 @@ it("keeps the full landscape photo and opaque backdrop while fitting controls ab
   expect(landscape).toContain(".responses > [data-full] { overflow: visible; }");
   expect(landscape).not.toMatch(/overflow[^:]*: (scroll|auto)/);
 });
+
+it("shares the footer grid cell with the X and reserves its 44px target plus the send gap", () => {
+  expect(landscape).toMatch(/\[data-pushed\]:has\([^)]*input:focus\) \.row \{[^}]*grid-area: 4 \/ 2;[^}]*position: static;[^}]*place-self: end start;/);
+  expect(landscape).toMatch(/\[data-pushed\] \.responses form\[data-no-swipe\]:has\(> input:focus\) \{[^}]*padding-left: 52px;/);
+  expect(landscape).not.toMatch(/\[data-pushed\][^{]*\.byline/);
+});
