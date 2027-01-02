@@ -7,14 +7,14 @@ import type { State } from "@/lib/domain/types";
 import { identity, sessionFor } from "@/lib/session";
 import { bootstrapAdmin } from "@/lib/access";
 import { readPhoto } from "@/lib/storage";
-import { canRead, pathFor, prefix } from "../photos";
+import { canRead, pathFor, portraitKey, portraitUndo, prefix, readBytes } from "../photos";
 
 function manages(state: State, email: string, person: string) {
   return state.groups.some(group => group.people.some(p => p.id === person)
     && administers(state, group, email, bootstrapAdmin(group.id, email)));
 }
 
-export async function GET(_: Request, { params }: { params: Promise<{ photo: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ photo: string }> }) {
   const { photo } = await params;
   const user = await identity();
   if (!user) return new Response(null, { status: 404, headers: noStore });
@@ -31,5 +31,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ photo: str
     ? new Uint8Array(await readFile(join(process.cwd(), "private", "faces", photo + ".jpg")))
     : await readPhoto(pathFor(photo));
   if (!stream) return new Response(null, { status: 404, headers: noStore });
+  if (person?.id === owner.id && new URL(request.url).searchParams.has("undo")) {
+    const bytes = await readBytes(new Response(stream));
+    if (!bytes) return new Response(null, { status: 413, headers: noStore });
+    await portraitUndo.write(portraitKey(owner.id, bytes));
+    return new Response(new Uint8Array(bytes), { headers: photoHeaders(false) });
+  }
   return new Response(stream, { headers: photoHeaders(true) });
 }
