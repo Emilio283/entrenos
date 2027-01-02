@@ -26,8 +26,8 @@ function writeLocal(file: string, data: string | Uint8Array) {
   renameSync(temp, file);
 }
 
-async function readBlob(key: string) {
-  const result = await get(key, { access: "private", useCache: false });
+async function readBlob(key: string, useCache = false) {
+  const result = await get(key, { access: "private", useCache });
   if (result && result.statusCode !== 200) throw new Error("Unexpected Blob response");
   return result;
 }
@@ -92,10 +92,10 @@ export async function writePhoto(path: string, bytes: ArrayBuffer) {
   await put(key, bytes, { access: "private", contentType: "image/jpeg" });
 }
 
-export async function readPhoto(path: string): Promise<ReadableStream | null> {
+export async function readPhoto(path: string, useCache = false): Promise<ReadableStream | null> {
   const { file, key } = photoLocation(path);
   if (file) return existsSync(file) ? new Response(readFileSync(file)).body : null;
-  return (await readBlob(key))?.stream ?? null;
+  return (await readBlob(key, useCache))?.stream ?? null;
 }
 
 export async function deletePhoto(path: string) {
