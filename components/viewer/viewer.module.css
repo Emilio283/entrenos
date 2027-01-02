@@ -397,8 +397,11 @@ dialog.viewer .column { margin-inline: -12px; }
     z-index: 1;
   }
 
-  dialog.viewer[data-keyboard] .responses form[data-no-swipe]:has(> input:focus) {
+  /* Covers the next comment above the field, or above the error that stands between them. */
+  dialog.viewer[data-keyboard] .responses form[data-no-swipe]:has(> input:focus):not([role="alert"] + form),
+  dialog.viewer[data-keyboard] .responses [role="alert"]:has(+ form[data-no-swipe] > input:focus) {
     position: relative;
+    background: var(--paper);
     box-shadow: 0 -8px var(--paper);
   }
 
