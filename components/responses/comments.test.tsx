@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
 import { LanguageProvider } from "@/components/language";
-import { Comments, Denied, commentOffset, glide, keepField, revealDeleteError, scrollToComment } from "./comments";
+import { Comments, Denied, commentOffset, glide, keepField, measureSendError, revealDeleteError, scrollToComment } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -41,6 +41,31 @@ test("the first frame reserves the full response slot and keeps private posts lo
   expect(render(false)).toContain('data-full="true"');
   expect(render(true)).toContain('data-full="true"');
   expect(render(true)).not.toContain("<input");
+});
+
+test("the open viewer keeps the count beside the photo button without adding another control", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const reactions = (["heart", "fire", "clap"] as const).flatMap(kind =>
+    Array.from({ length: 12 }, (_, i) => ({ kind, by: kind + i, at: "" })));
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: { count: 99, reactions, comments: [] }, failed: undefined, denied: undefined,
+    forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
+  });
+  const render = (full: boolean, target?: string, covered?: boolean) => renderToStaticMarkup(
+    <GroupProvider group={group}><Responses post={post} full={full} target={target} covered={covered} /></GroupProvider>
+  );
+  try {
+    const open = render(true, "");
+    expect(open.match(/<b>12<\/b>/g)).toHaveLength(3);
+    expect(open).toMatch(/<span [^>]*role="img" aria-label="Comments, 99"><svg[^>]*lucide-message-circle.*?<b>99<\/b><\/span><button [^>]*aria-label="View photo"/);
+    expect(open.match(/lucide-message-circle/g)).toHaveLength(1);
+    for (const html of [render(true), render(false, ""), render(true, "", true)]) {
+      expect(html).toMatch(/<button [^>]*aria-label="Comments, 99"/);
+      expect(html).not.toContain('aria-label="View photo"');
+    }
+  } finally {
+    read.mockRestore();
+  }
 });
 
 test("feed reserves a row while the thread loads", () => {
@@ -269,18 +294,24 @@ test.each([true, false])("pressing in the list keeps the field's focus only for 
   expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });
 
-test("failed sends appear once directly above the comment field", () => {
+test.each([
+  ["en", "comment", "Couldn’t save. Check your connection and try again."],
+  ["en", "offline", "You’re offline. Try again."],
+  ["es", "offline", "Sin conexión. Probá de nuevo."],
+] as const)("failed sends appear once directly above the comment field (%s, %s)", (language, failed, message) => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
   const read = vi.spyOn(threads, "useThread").mockReturnValue({
-    key: "p", data: { count: 0, comments: [] }, failed: "comment", denied: undefined,
+    key: "p", data: { count: 0, comments: [] }, failed, denied: undefined,
     forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
   });
   try {
     for (const full of [false, true]) {
-      const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>);
-      expect(html.match(/Couldn’t save/g)).toHaveLength(1);
+      const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
+        <GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>
+      </LanguageProvider>);
+      expect(html.split(message)).toHaveLength(2);
       expect(html).not.toContain("data-reserve");
-      expect(html).toMatch(/role="alert">Couldn’t save[^<]*<\/div>(?:<\/div>)?<form/);
+      expect(html).toMatch(/role="alert">[^<]+<\/div>(?:<\/div>)?<form/);
     }
   } finally {
     read.mockRestore();
@@ -296,7 +327,7 @@ test.each(["edit", "retry"])("typing adds no error row and %s clears a failed se
   let submit!: () => void;
   let type!: (value: string) => void;
   function Form() {
-    const view = Comments({ thread, notes: [], open: true, sendFailed: failed, ask: vi.fn(), show: vi.fn(), children: null });
+    const view = Comments({ thread, notes: [], open: true, sendError: failed ? "Couldn’t save" : undefined, ask: vi.fn(), show: vi.fn(), children: null });
     const form = view.props.children.at(-1);
     const input = form.props.children[0].props;
     type = value => input.onChange({ target: { value } });
@@ -368,6 +399,28 @@ test("glides back from the current position, cancels on reversal and skips motio
     expect(animate).toHaveBeenCalledTimes(2);
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     expect(done).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("the viewer gives up the measured height when the send error wraps and restores it on edit", () => {
+  const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
+  const row = { offsetHeight: 19 };
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    const clear = measureSendError({ style } as unknown as HTMLElement, row as HTMLElement);
+    expect(style.setProperty).toHaveBeenLastCalledWith("--send-error", "19px");
+    row.offsetHeight = 38;
+    resize();
+    expect(style.setProperty).toHaveBeenLastCalledWith("--send-error", "38px");
+    clear();
+    expect(style.removeProperty).toHaveBeenCalledWith("--send-error");
   } finally {
     vi.unstubAllGlobals();
   }

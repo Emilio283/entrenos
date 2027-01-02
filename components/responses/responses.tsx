@@ -18,7 +18,7 @@ import styles from "./responses.module.css";
 
 const emoji = { heart: "❤️", fire: "🔥", strong: "💪", clap: "👏", laugh: "😂" };
 type Props = { post: Post; full?: boolean; column?: HTMLDivElement | null; threads?: Threads; target?: string; onComments?: () => void;
-  covered?: boolean; uncover?: () => void };
+  covered?: boolean; uncover?: (restore?: boolean) => void };
 
 export function Responses(props: Props) {
   const { id, me } = useGroup();
@@ -52,7 +52,9 @@ function Controls({ post, full, column, threads, target, onComments, covered, un
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
   const showing = open && unlocked;
   const canComment = showing || !!full && unlocked;
-  const sendFailed = failed === "comment" && !!data && canComment;
+  const sendError = data && canComment && (failed === "comment" || failed === "offline")
+    ? failed === "offline" ? copy.offline : t.saveFailed
+    : undefined;
   const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
   if (question !== undefined && !confirming) ask(undefined);
   const choice = useChoice(key);
@@ -68,12 +70,15 @@ function Controls({ post, full, column, threads, target, onComments, covered, un
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
+  const viewingComments = full && showing && !covered;
+  const commentLabel = data ? copy.commentCount(count) : copy.comments;
+  const bubble = <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>;
   useDisclosure((voters || showing) && !confirming && !covered, root, voters ? totalButton : talk, () => setPanel(undefined), false);
 
   function toggleComments() {
     if (!unlocked) return onComments?.();
     if (covered) {
-      uncover?.();
+      uncover?.(showing);
       return show(true);
     }
     if (showing && column) setPanel("closing");
@@ -90,7 +95,7 @@ function Controls({ post, full, column, threads, target, onComments, covered, un
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && !sendFailed && (failed !== "delete" || !data) && (failed === "read" || !data
+    {failed && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
       ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
@@ -108,10 +113,11 @@ function Controls({ post, full, column, threads, target, onComments, covered, un
         {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
         {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
+      {viewingComments && <span className={styles.readout} role="img" aria-label={commentLabel}>{bubble}</span>}
       <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
-        aria-expanded={showing && !covered} aria-label={full && showing && !covered ? copy.photo : data ? copy.commentCount(count) : copy.comments}
+        aria-expanded={showing && !covered} aria-label={viewingComments ? copy.photo : commentLabel}
         onClick={toggleComments}>
-        {full && showing && !covered ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
+        {viewingComments ? <PhotoIcon aria-hidden /> : bubble}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
     </div>
@@ -127,7 +133,8 @@ function Controls({ post, full, column, threads, target, onComments, covered, un
     </div>
     {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
       open={panel === "closing" ? "closing" : showing}
-      full={full} sendFailed={sendFailed} question={question} ask={ask} target={target} show={show}>
+      full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}
+      onSent={() => uncover?.(false)}>
       {full && denied && !denied.comment && <Denied {...denied} />}
       {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}

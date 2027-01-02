@@ -10,6 +10,7 @@
   gap: 4px;
   justify-content: safe flex-end;
   height: var(--responses);
+  padding: 0 4px 4px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -51,7 +52,15 @@
 .summary .heart { width: 44px; font-size: 21px; line-height: 1; }
 .summary .total { flex: none; padding: 0; justify-content: flex-start; }
 .summary .total:disabled { visibility: hidden; }
-.root[data-full=true] .summary .talk { margin-left: auto; }
+.root[data-full=true] .talk[aria-expanded=false], .readout { margin-left: auto; }
+.readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+.readout + .talk { flex: 0 0 44px; }
 .total .first { width: 44px; text-align: start; }
 .total > span { display: inline-flex; align-items: center; gap: 6px; width: 54px; }
 .summary { white-space: nowrap; }
@@ -90,6 +99,7 @@
 .sendError { flex: none; }
 .root[data-full=true] .sendError { margin-top: -4px; }
 .compose { scroll-margin-bottom: 80px; }
+.root[data-full=true] .compose { gap: 8px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
 .compose button { background: var(--gold); color: var(--on-gold); }
 .compose button:disabled { opacity: 1; }
@@ -116,7 +126,7 @@
 .note > :first-child { flex: none; margin-top: 6px; }
 .note > p { flex: 1; min-width: 0; margin: 11px 0; line-height: 22px; white-space: pre-wrap; font-size: 15px; }
 .note[data-target=true] { background: var(--wash); border-radius: 6px; }
-.root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
+[data-keyboard] .root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
 
 @media (max-height: 690px) {
   .root[data-full=true] { gap: 2px; }

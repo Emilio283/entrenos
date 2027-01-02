@@ -73,16 +73,28 @@ export function glide(column: HTMLElement, to: number, done?: () => void) {
   };
 }
 
-export function Comments({ column, thread, notes, open, full, sendFailed, target, children, show, question, ask }: {
+export function measureSendError(viewer: HTMLElement, error: HTMLElement) {
+  const measure = () => viewer.style.setProperty("--send-error", error.offsetHeight + "px");
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(error);
+  return () => {
+    observer.disconnect();
+    viewer.style.removeProperty("--send-error");
+  };
+}
+
+export function Comments({ column, thread, notes, open, full, sendError, target, children, show, onSent, question, ask }: {
   thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied"> & { forget?: () => void };
   notes: Note[];
   column?: HTMLDivElement | null;
   open: boolean | "closing";
   full?: boolean;
-  sendFailed?: boolean;
+  sendError?: string;
   target?: string;
   children: React.ReactNode;
   show: (open: boolean) => void;
+  onSent?: () => void;
   question?: string;
   ask: (id?: string) => void;
 }) {
@@ -103,20 +115,13 @@ export function Comments({ column, thread, notes, open, full, sendFailed, target
   const jump = useRef(target);
   const origin = useRef(0);
   const ready = !!thread.data;
-  const failed = sendFailed || thread.denied?.comment;
+  const failed = sendError || thread.denied?.comment;
 
   useLayoutEffect(() => {
     const viewer = column?.parentElement;
     const error = input.current?.form?.previousElementSibling;
     if (!viewer || !failed || !(error instanceof HTMLElement)) return;
-    const measure = () => viewer.style.setProperty("--send-error", error.offsetHeight + "px");
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(error);
-    return () => {
-      observer.disconnect();
-      viewer.style.removeProperty("--send-error");
-    };
+    return measureSendError(viewer, error);
   }, [column, failed]);
   useLayoutEffect(() => {
     if (!column || !open) {
@@ -161,7 +166,7 @@ export function Comments({ column, thread, notes, open, full, sendFailed, target
   }, [question, open]);
 
   function clearError() {
-    if (sendFailed || (thread.denied?.comment && !thread.denied.gone)) thread.forget?.();
+    if (sendError || (thread.denied?.comment && !thread.denied.gone)) thread.forget?.();
   }
 
   function change(next: Draft) {
@@ -193,7 +198,7 @@ export function Comments({ column, thread, notes, open, full, sendFailed, target
 
   async function send() {
     clearError();
-    if (!full && !sendFailed && !thread.denied?.comment) setListHeight(list.current?.offsetHeight);
+    if (!full && !sendError && !thread.denied?.comment) setListHeight(list.current?.offsetHeight);
     setSending(true);
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
@@ -204,6 +209,7 @@ export function Comments({ column, thread, notes, open, full, sendFailed, target
           else input.current?.blur();
           jump.current = "last";
           if (open !== true) show(true);
+          onSent?.();
         }
       }
     } finally {
@@ -240,7 +246,7 @@ export function Comments({ column, thread, notes, open, full, sendFailed, target
     </div>}
   </div>;
   const error = failed && <Feedback className={styles.sendError}>
-    {thread.denied?.comment ? <span data-draft={thread.denied.gone || undefined}>{thread.denied.text}</span> : t.saveFailed}
+    {thread.denied?.comment ? <span data-draft={thread.denied.gone || undefined}>{thread.denied.text}</span> : sendError}
   </Feedback>;
   return <>
     {full ? <>{column ? createPortal(rows, column) : rows}{children}{error}</> : <div className={styles.inlineList}

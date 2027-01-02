@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const css = readFileSync(new URL("./viewer.module.css", import.meta.url), "utf8");
+const responses = readFileSync(new URL("../responses/responses.module.css", import.meta.url), "utf8");
 
 it("hides thumbnails only for focus inside responses, never the attachment checkbox", () => {
   expect(css).toMatch(/\.responses[^{}]*:focus[^{}]*\.strip\s*\{\s*display: none/);
@@ -49,4 +50,16 @@ it("takes a failed send's height from the scroll area while keeping the photo an
   expect(css).toMatch(/\.media\s*\{[^}]*height: calc\(100% \+ var\(--send-error\)\)/);
   expect(css).toContain("height: calc(var(--responses) + var(--send-error))");
   expect(css).toContain("height: calc(48px + var(--send-error))");
+});
+
+it("leaves room for the four-pixel focus outline and gap without shifting the viewer controls", () => {
+  expect(css).toMatch(/\.responses \{[^}]*margin: 0 -4px -4px;/);
+  expect(responses).toMatch(/\.root\[data-full=true\] \{[^}]*padding: 0 4px 4px;/);
+  expect(responses).toContain(".root[data-full=true] .compose { gap: 8px; }");
+});
+
+it("hides the summary and reactions only when the on-screen keyboard shrinks the footer", () => {
+  expect(responses).toContain("[data-keyboard] .root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }");
+  expect(responses).not.toMatch(/^\.root.*input:focus.*display: none/m);
+  expect(css).toContain("[data-keyboard] .footer:has(.responses input:focus) { height: calc(48px + var(--send-error)); }");
 });
