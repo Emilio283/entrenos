@@ -155,7 +155,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         <p>{labels.home.admin}</p>
         <Link className={controls.button} data-kind="primary" href="/?groups=1&link=1">{labels.home.link}</Link>
       </div>}
-      {me && <ForYou id={id} line={line} muted={muted} />}
+      {me && <ForYou key={JSON.stringify([id, me.id])} id={id} line={line} muted={muted} />}
       <div className={styles.sections}>
         <section>
           <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
