@@ -48,7 +48,7 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const people = participants(post.people, history);
   const type = nameOf(post.type);
   const tiles = frames(post);
-  const left = useLeft();
+  const left = useLeft(post.id);
   return (
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>

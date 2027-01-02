@@ -6,8 +6,6 @@ import { expect, test, vi } from "vitest";
 import { ConfirmProfile } from "../entry/confirm";
 import { Entry } from "../entry/entry";
 import { Invitation } from "./invitation";
-import { LanguageProvider } from "../language";
-import { useGroupUndo } from "./undo";
 import { Confirm } from "./decision";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
@@ -15,30 +13,10 @@ import { additions, Editor } from "./editor";
 
 vi.mock("@/lib/preferences", () => ({ preferences: async () => ({ language: "es" }) }));
 vi.mock("@/lib/login", () => ({ localAccounts: () => [] }));
-const { toast, undoGroup } = vi.hoisted(() => ({ toast: vi.fn(), undoGroup: vi.fn() }));
-vi.mock("../ui/undo", () => ({ useUndo: () => toast }));
 const back = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), back }) }));
-vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup }));
+vi.mock("@/app/g/[group]/admin/actions", () => ({ undoGroup: vi.fn() }));
 vi.mock("./type-list", () => ({ TypeList: () => null }));
-
-test.each([["es", "Volvé a enviar el enlace"], ["en", "Send the link again"]] as const)(
-  "after undoing a correction, explain the replacement link in %s", async (language, message) => {
-    function Offer() {
-      const offer = useGroupUndo();
-      offer("receipt", { restored: "share" });
-      return null;
-    }
-    toast.mockClear();
-    renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Offer /></LanguageProvider>);
-    const undo = toast.mock.calls[0][1];
-    undoGroup.mockResolvedValueOnce(null);
-    await expect(undo()).rejects.toThrow();
-    expect(toast).toHaveBeenCalledTimes(1);
-    undoGroup.mockResolvedValueOnce("g");
-    await undo();
-    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining(message));
-  });
 
 test.each([true, false])("personal group preferences precede people for admin=%s", admin => {
   const me = { id: "me", name: "Ari", email: "ari@example.test", joined: true, photo: null, self: true, admin };

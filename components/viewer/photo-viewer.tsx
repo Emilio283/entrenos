@@ -8,6 +8,7 @@ import { useGroup } from "@/components/group/context";
 import { markRead } from "@/components/news/use-news";
 import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
+import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
 import { Responses } from "@/components/responses/responses";
@@ -96,6 +97,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     if (index < 0) close();
   }, [index]);
 
+  const left = useLeft(slide?.post.id);
   if (!slide || !cursor) return null;
   const go = (next: Cursor | null) => setCursor(current => navigate(current, cursor, next));
   const { post, photo } = slide;
@@ -154,6 +156,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </Slide>
   </>;
   if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
-  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
+  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer} onPointerDown={startPress}
+    onClick={e => { if (pressedOutside(e)) onClose(); }}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
 }

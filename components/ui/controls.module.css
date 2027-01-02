@@ -1,4 +1,4 @@
-.button, .icon, .item, .undo {
+.button, .icon, .item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -67,12 +67,12 @@
   --item-icon: currentColor;
 }
 
-:is(.button, .icon, .item, .undo):focus-visible {
+:is(.button, .icon, .item):focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: 2px;
 }
 
-:is(.button, .icon, .item, .undo):disabled {
+:is(.button, .icon, .item):disabled {
   cursor: default;
   opacity: .35;
 }

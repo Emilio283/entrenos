@@ -15,9 +15,12 @@ import styles from "./post-menu.module.css";
 
 export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void; onLeft: (undo: Revert) => void };
 
-export function useLeft() {
-  const [revert, set] = useState<{ run: Revert }>();
-  return { onLeft: (run: Revert) => set({ run }), undo: revert && <Undo undo={revert.run} close={() => set(undefined)} /> };
+export function useLeft(post?: string) {
+  const [left, set] = useState<{ post?: string; undo: Revert }>();
+  return {
+    onLeft: (undo: Revert) => set({ post, undo }),
+    undo: left?.post === post && left && <Undo undo={left.undo} close={() => set(undefined)} />,
+  };
 }
 
 export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenuProps) {

@@ -90,7 +90,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           await refresh();
         }
       } catch {
-        setError(t.failed);
+        setError(action === "destroy" ? labels.camera.eraseFailed : t.failed);
       }
     });
   }

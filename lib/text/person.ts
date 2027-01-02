@@ -43,7 +43,7 @@ export const person = {
     missing: "Enter your name.", long: "Use up to 40 characters.",
     retained: "If you leave or are removed, workouts, photos, comments, reactions and totals stay. You can only open your own workouts.",
     confirm: "Your photo and participation are removed. The total changes. Others keep their part.",
-    deletedPast: (type, date) => `${type} on ${date}, deleted`, enter: "Continue", alerts: "Notifications on",
+    deletedPast: (type: string, date: string) => `${type} on ${date}, deleted`, enter: "Continue", alerts: "Notifications on",
     line: "My WhatsApp line", change: "Change email", past: "My past workouts",
     verify: "Verify your current Google account first, then the new one.",
     anotherGroup: "They’re in another group. They need to change it in their account.",
