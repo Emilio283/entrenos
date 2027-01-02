@@ -100,14 +100,15 @@ it("keeps desktop group sizes separate from phone controls and uses the same cap
 it.each([["es", "Todavía no hay entrenos"], ["en", "No workouts yet"]] as const)(
   "shows the tilted sample only for a profile with no workouts in %s", (language, label) => {
     vi.stubGlobal("window", { location: { href: "https://example.test/" }, matchMedia: () => ({ matches: false }) });
-    const view = (person: string) => render(<LanguageProvider language={language} theme={null}>
-      <Album profile={person} month="2026-10" open={() => {}} posts={[{
+    const view = (person: string, trained = false) => render(<LanguageProvider language={language} theme={null}>
+      <Album profile={person} trained={trained} month="2026-10" open={() => {}} posts={[{
         id: "old", date: "2025-09-01", type: "gym", people: ["active"], createdAt: "",
         photos: [], notes: [], mine: true,
       }]} />
     </LanguageProvider>);
     expect(view("new")).toContain(label);
     expect(view("new")).toMatch(/<img[^>]*width="88" height="88"[^>]*src="\/tipos\/gym.jpg"/);
+    expect(view("new", true)).not.toContain(label);
     expect(view("active")).not.toContain(label);
     expect(view("active")).not.toContain("/tipos/gym.jpg");
   },

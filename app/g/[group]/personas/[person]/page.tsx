@@ -36,8 +36,10 @@ export default async function ProfilePage({ params }: Props) {
     faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 2),
     count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
   }));
+  // Only shared groups count: the empty text must not reveal workouts in a group the viewer cannot see.
+  const trained = shared.some(g => countFor(workoutsIn(state, g.id), person) > 0);
   return <ProfileSettings key={group + "/" + person}>
-    <Screen posts={postsIn(state, group, me.id)} member={member} title={<ProfileGroups person={person} groups={groups} />}>
+    <Screen posts={postsIn(state, group, me.id)} member={member} trained={trained} title={<ProfileGroups person={person} groups={groups} />}>
       {account && <Account {...account} originalName={viewer.name} language={viewer.language} />}
     </Screen>
   </ProfileSettings>;

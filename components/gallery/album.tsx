@@ -18,6 +18,7 @@ type Props = {
   posts: Post[];
   news?: Post[];
   profile?: string;
+  trained?: boolean;
   open: OpenStory;
   dashboard?: boolean;
   month?: string;
@@ -50,7 +51,7 @@ function Picker({ label, options, value, choose, multiYear }: {
   </label>;
 }
 
-export function Album({ posts, news = [], profile, open, dashboard, ...filters }: Props) {
+export function Album({ posts, news = [], profile, trained, open, dashboard, ...filters }: Props) {
   const { id, history, today } = useGroup();
   const types = useTypes();
   const { t, locale } = useText();
@@ -83,7 +84,7 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   const visible = album(posts, "", person, type, types.filterOf);
   const Heading = profile || dashboard ? "h2" : "h1";
   return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard}>
-    <Grid emptyProfile={!!profile && !posts.some(post => post.people.includes(profile))}
+    <Grid emptyProfile={!!profile && !trained && !posts.some(post => post.people.includes(profile))}
       news={news} openStory={open} posts={visible} person={person} profile={!!profile}
       month={month} anchor={query.get("at")} turn={(date, at) => select(date, filter, at)}>
       <Heading>{dashboard
