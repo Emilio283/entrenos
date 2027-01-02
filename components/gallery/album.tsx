@@ -33,11 +33,14 @@ function watchWidth(update: () => void) {
   return () => media.removeEventListener("change", update);
 }
 
-function Picker({ label, options, value, choose }: {
+function Picker({ label, options, value, choose, multiYear }: {
+  multiYear?: boolean;
   label: string; options: [string, string][]; value: string; choose: (value: string) => void;
 }) {
-  return <label className={s.picker}>
-    <span aria-hidden>{options.find(([key]) => key === value)?.[1]}</span>
+  const selected = options.find(([key]) => key === value)?.[1];
+  return <label className={s.picker} data-years={multiYear}>
+    <span aria-hidden>{selected}</span>
+    {multiYear && <span aria-hidden className={s.shortMonth}>{selected?.slice(0, 3)} {value.slice(0, 4)}</span>}
     <ChevronDown aria-hidden size={16} strokeWidth={1.75} />
     <select aria-label={label} value={value} onChange={event => choose(event.target.value)}>
       {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -60,8 +63,9 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   for (const item of types.filters) choices.push(["t" + item.id, types.nameOf(item.id)]);
   if (!profile) for (const m of history) choices.push(["p" + m.id, m.name]);
   const showYear = useSyncExternalStore(watchWidth, () => window.matchMedia(narrow).matches, () => false);
+  const multiYear = months[0].slice(0, 4) !== months.at(-1)?.slice(0, 4);
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
-    year: showYear || months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
+    year: showYear || multiYear ? "numeric" : undefined });
   const dates = months.map<[string, string]>(date => {
     const name = format.format(new Date(date + "-01"));
     return [date, name[0].toLocaleUpperCase(locale) + name.slice(1)];
@@ -82,7 +86,7 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
       <Heading>{dashboard
         ? <Link href={`/g/${encodeURIComponent(id)}/galeria`}>{t.gallery.title}</Link>
         : t.gallery.title}</Heading>
-      <Picker label={t.gallery.month} options={dates} value={month} choose={date => select(date, filter)} />
+      <Picker label={t.gallery.month} multiYear={multiYear} options={dates} value={month} choose={date => select(date, filter)} />
       <Picker label={profile ? t.gallery.type : t.gallery.person} options={choices} value={filter}
         choose={choice => select(month, choice)} />
     </Grid>

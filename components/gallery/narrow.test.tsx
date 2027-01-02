@@ -39,3 +39,27 @@ it("reserves two 44px rows and a fixed month column only below 360px", () => {
   expect(narrow).toContain(".turns { grid-area: 1 / 2; }");
   expect(narrow).toContain(".picker { grid-row: 2; }");
 });
+
+it.each([
+  ["es", "2026-09", "Setiembre de 2026", "Set 2026"],
+  ["es", "2026-11", "Noviembre de 2026", "Nov 2026"],
+  ["en", "2026-09", "September 2026", "Sep 2026"],
+] as const)("keeps %s %s accessible while showing three letters and the year", (language, month, full, short) => {
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+  for (const profile of [undefined, "a"]) {
+    const html = render(<LanguageProvider language={language} theme={null}>
+      <Album profile={profile} posts={[]} months={["2027-01", month]} month={month} open={() => {}} />
+    </LanguageProvider>);
+    expect(html).toContain('data-years="true"');
+    expect(html).toContain(">" + short + "</span>");
+    expect(html).toContain('value="' + month + '" selected="">' + full + "</option>");
+  }
+});
+
+it("reserves the compact month width on one row from 360 through 430px only", () => {
+  const css = readFileSync(new URL("./gallery.module.css", import.meta.url), "utf8");
+  const compact = css.split("@media (360px <= width <= 430px) {")[1].split("\n}")[0];
+  expect(compact).toContain(".picker:first-of-type { flex-shrink: 0; }");
+  expect(compact).toContain(".picker[data-years=true] { flex-basis: 88px; }");
+  expect(compact).toContain(".picker .shortMonth { display: block;");
+});

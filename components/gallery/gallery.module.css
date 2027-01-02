@@ -125,6 +125,13 @@
   .picker:first-of-type { font-size: 14px; }
   .turns { margin-right: -8px; }
 }
+.shortMonth { display: none; }
+@media (360px <= width <= 430px) {
+  .picker:first-of-type { flex-shrink: 0; }
+  .picker[data-years=true] { flex-basis: 88px; }
+  .picker[data-years=true] span:first-child { display: none; }
+  .picker .shortMonth { display: block; overflow: visible; text-overflow: clip; }
+}
 @media (width < 360px) {
   .bar {
     display: grid;
