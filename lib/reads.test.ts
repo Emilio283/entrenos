@@ -15,8 +15,7 @@ import { editWorkout } from "./domain/workouts";
 import type { State } from "./domain/types";
 
 vi.mock("@/components/day/screen", () => ({ Day: () => null }));
-vi.mock("./storage-move", () => ({ finishMove: async () => {}, moveState: vi.fn(), readOldPhoto: vi.fn(), readOldState: vi.fn() }));
-vi.mock("./google-storage", () => ({ readObject: vi.fn(), replaceObject: vi.fn(), createObject: vi.fn(), deleteObject: vi.fn(async () => {}) }));
+vi.mock("./google-storage", () => ({ readObject: vi.fn(), replaceObject: vi.fn(), deleteObject: vi.fn(async () => {}) }));
 
 let renderCache: Map<unknown, unknown> | undefined;
 vi.mock("react", async original => ({

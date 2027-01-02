@@ -11,7 +11,6 @@
     "sample": "node --env-file-if-exists=.env.local scripts/sample-data.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^3.0.1",
     "@vercel/oidc": "^6.0.10",
     "lucide-react": "^1.98.0",
     "next": "16.5.3",

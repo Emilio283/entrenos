@@ -31,8 +31,6 @@ export function fakeGoogle() {
     };
     if (fault && !fault.stored) return fail();
     const file = files.get(path);
-    if (!path) return new Response(Array.from(files, ([key, { body }]) =>
-      key.startsWith(url.searchParams.get("prefix") ?? "") ? `<Contents><Key>${key}</Key><Size>${body.length}</Size></Contents>` : "").join(""));
     if (method === "PUT") {
       if ((headers.get("x-goog-if-generation-match") ?? file?.generation) !== (file?.generation ?? "0"))
         return new Response(null, { status: 412 });

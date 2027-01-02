@@ -2,7 +2,6 @@ import "server-only";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createObject, deleteObject, pause, readObject, replaceObject } from "./google-storage";
-import { finishMove, moveState, readOldPhoto, readOldState } from "./storage-move";
 
 // Null means production. Nothing else may ever reach the live data.
 function localFile(path: string) {
@@ -24,22 +23,18 @@ function writeLocal(file: string, data: string | Uint8Array) {
   renameSync(temp, file);
 }
 
-function parse<T>(bytes: ArrayBuffer): T {
-  const value = JSON.parse(new TextDecoder().decode(bytes));
-  if (value.moved) throw new Error("The data was moved back to Blob");
-  return value;
+// Production always has a state. A missing one is a loss to repair from the bucket's versions, never an empty app.
+async function readState() {
+  const stored = await readObject("state.json");
+  if (!stored) throw new Error("State is missing");
+  return { ...stored, value: JSON.parse(new TextDecoder().decode(stored.bytes)) };
 }
 
 export async function readDocument<T>(path: string, empty: T): Promise<T> {
   const file = localFile(path);
   if (file) return readLocal<T>(file) ?? empty;
   if (path !== "state.json") throw new Error("Only state is stored in production");
-  const stored = await readObject(path);
-  if (!stored) return await readOldState() as T;
-  const value = parse<T>(stored.bytes);
-  // Reading goes on without it; the next save insists.
-  await finishMove().catch(error => console.error("The end of the move could not be noted", error));
-  return value;
+  return (await readState()).value;
 }
 
 export async function updateDocument<T>(
@@ -61,20 +56,14 @@ export async function updateDocument<T>(
   }
   const mine = new Set<string>();
   for (let attempt = 0; attempt < 12; attempt++) {
-    const stored = await readObject(path);
-    if (!stored) {
-      await moveState();
-      continue;
-    }
-    const value = parse<T>(stored.bytes);
-    await finishMove();
+    const { value, generation, writes } = await readState();
     // An earlier try was stored although its answer never came. Running the change again would do it twice.
-    if (stored.writes.some(write => mine.has(write))) return value;
+    if (writes.some(write => mine.has(write))) return value;
     const next = change(value);
     if (next === value) return value;
     const write = crypto.randomUUID();
     mine.add(write);
-    if (await replaceObject(path, JSON.stringify(next), stored.generation, [write, ...stored.writes])) return next;
+    if (await replaceObject(path, JSON.stringify(next), generation, [write, ...writes])) return next;
     await pause(attempt);
   }
   throw new Error("The state could not be saved");
@@ -94,7 +83,7 @@ export async function writePhoto(path: string, bytes: ArrayBuffer) {
 export async function readPhoto(path: string): Promise<ReadableStream | null> {
   const file = photoFile(path);
   const bytes = file ? existsSync(file) ? readFileSync(file) : null
-    : (await readObject(path))?.bytes ?? await readOldPhoto(path);
+    : (await readObject(path))?.bytes ?? null;
   return bytes && new Response(bytes).body;
 }
 
