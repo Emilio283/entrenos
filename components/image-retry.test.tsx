@@ -1,3 +1,6 @@
+import { Slide } from "./viewer/slide";
+import { markConsumed, useConsumed } from "./news/consumed";
+import { usePhotoInfo } from "./news/thumbnail";
 import { act, Children, isValidElement, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -13,7 +16,7 @@ import { usePicture } from "./viewer/use-picture";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/app/historial/actions", () => ({ updatePast: vi.fn() }));
-vi.mock("./group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "me" }, members: [] }) }));
+vi.mock("./group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "me" }, members: [], history: [] }) }));
 vi.mock("./group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
 
 let root: ReturnType<typeof createRoot>;
@@ -244,4 +247,41 @@ it.each([
   vi.stubGlobal("navigator", { onLine: true });
   await act(async () => { window.dispatchEvent(new Event("online")); });
   expect(message).toBe("Couldn’t load");
+});
+
+it.each([
+  ["another tab", 403, "already_seen", true],
+  ["access lost", 403, "unavailable", false],
+  ["server", 500, "already_seen", false],
+  ["network", 0, "", false],
+] as const)("one-time viewer and thumbnail agree after a refusal (%s)", async (id, status, error, seen) => {
+  const request = vi.fn();
+  if (status) request.mockResolvedValue(Response.json({ error }, { status }));
+  else request.mockRejectedValue(new TypeError("offline"));
+  vi.stubGlobal("fetch", request);
+  const photo = { id, by: "author", once: true, opened: false, seenBy: [] };
+  const setPending = vi.fn();
+  let view!: ReturnType<typeof Slide>;
+  let label = "";
+  function Viewer() {
+    const consumed = useConsumed("me", id);
+    label = usePhotoInfo(photo).state;
+    view = Slide({
+      frame: vi.fn(), slideId: id, pending: false, setPending, photo, consumed,
+      post: { id, people: ["author"], type: "gym", date: "", createdAt: "", mine: false, photos: [photo], notes: [] },
+      mark: key => markConsumed("me", key), onReveal: vi.fn(), close: vi.fn(), children: null,
+    });
+    return null;
+  }
+  act(() => root.render(<Viewer />));
+  const media = view.props.children[0].props.children[0];
+  const cover = media.props.children[0].props.children[0];
+  await act(async () => { await cover.props.children[1].props.onClick(); });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(setPending).toHaveBeenLastCalledWith(false);
+  expect(label).toBe(seen ? "Already viewed" : "View once");
+  const html = renderToStaticMarkup(view);
+  expect(html).toContain(label);
+  expect(html.includes("Couldn’t open the photo.")).toBe(!seen);
+  expect(html.includes("View once")).toBe(!seen);
 });

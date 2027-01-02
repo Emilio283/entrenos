@@ -2,7 +2,7 @@ import { joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client
 
 export function submitDraft(group: string, owner: string, draft: Draft, target?: string, expectedDate?: string) {
   return target
-    ? joinWorkout(group, target, draft.photo, draft.once, draft.note, owner, expectedDate)
+    ? joinWorkout(group, target, draft.photo, draft.once, draft.note, owner, expectedDate, draft.id)
     : saveWorkout(group, { ...draft, owner });
 }
 

@@ -6,6 +6,7 @@ import { List } from "@/components/ui/list";
 import Image from "next/image";
 import { limitName } from "@/lib/text/limits";
 import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "lucide-react";
 import type { Creation } from "@/lib/access";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -169,7 +170,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
       <Button disabled={inbox?.busy} onClick={() => inbox?.answer(invitation.id, "accept")}>{copy.accept}<ArrowRight aria-hidden /></Button>
       <div className={styles.choice}>
         <Button kind="quiet" disabled={inbox?.busy} onClick={() => go({ invite: invitation.id, declining: true })}>{copy.decline}</Button>
-        {creation === "open" && <Link href="/nuevo"><Plus aria-hidden />{t.groups.createTitle}</Link>}
+        {creation === "open" && <ReturnLink href="/nuevo"><Plus aria-hidden />{t.groups.createTitle}</ReturnLink>}
       </div>
       {unanswered}
     </Hero>;
@@ -184,7 +185,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     </Hero>;
     if (invitation) return offer();
     if (!groups.length) return <Hero by="Mora" count={1} caption={t.groups.firstOf} title={copy.who} body={waiting && t.groups.askAdmin(waiting)}>
-      {creation === "open" ? <Link className={controls.button} data-kind="primary" href="/nuevo">{t.groups.createTitle}<Plus aria-hidden /></Link> : create}
+      {creation === "open" ? <ReturnLink className={controls.button} data-kind="primary" href="/nuevo">{t.groups.createTitle}<Plus aria-hidden /></ReturnLink> : create}
     </Hero>;
     const extra = manage && <Link className={styles.secondary} href={"/?manage=" + manage.id}>{t.groups.manage} · {manage.name}</Link>;
     const [only] = choices;

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { ArrowLeft, Camera, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -36,8 +37,8 @@ export function NewGroupLink({ creation, href, className, current, close }: {
   const { t: { groups: t } } = useText();
   if (creation === "none") return null;
   if (creation === "full") return <div className={styles.limit} data-limit><FlipNumber value={GROUP_LIMIT} tiles pad />{t.groupLimit}</div>;
-  return <Link data-press="" className={styles.create + " " + (className ?? "")} href={href} replace={!!close}
-    aria-current={current ? "page" : undefined} onClick={close && (() => closeForLink(close))}><Plus aria-hidden />{t.create}</Link>;
+  return <ReturnLink focusKey={current === undefined ? href : "sidebar:" + href} data-press="" className={styles.create + " " + (className ?? "")} href={href} replace={!!close}
+    aria-current={current ? "page" : undefined} onClick={close && (() => closeForLink(close))}><Plus aria-hidden />{t.create}</ReturnLink>;
 }
 
 function Frame({ title, step, back, busy, children, sample, finish, alone = false }: Finish & {

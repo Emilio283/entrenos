@@ -16,17 +16,19 @@ const state: State = {
   workouts:[workout],
 };
 let email = "c";
+const readPhoto = vi.fn(async () => new Response("image").body);
 const writes = vi.fn();
 const deleted = vi.fn(async (path:string) => path);
 vi.mock("@/lib/session",()=>({getSession:async()=>({email,state})}));
 vi.mock("@/lib/state",()=>({
+  readFreshState: async () => state,
   updateState: async (change: (s: State) => State) => {
     writes();
     return Object.assign(state, change(state));
   },
 }));
 vi.mock("@/lib/storage",()=>({
-  readPhoto:async()=>new Response("image").body,
+  readPhoto: () => readPhoto(),
   deletePhoto:(path:string)=>deleted(path),
 }));
 
@@ -53,11 +55,15 @@ test("outsiders and direct requests fail and concurrent opens consume once",asyn
   expect(notes("b")).toEqual([workout.notes[1]]);
   const results = await Promise.all([open(),open()]);
   expect(results.filter(r=>r.ok)).toHaveLength(1);
+  const refused = results.find(r => !r.ok)!;
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toEqual({ error: "already_seen" });
+  expect(await (await open()).json()).toEqual({ error: "already_seen" });
   expect(results.map(r => r.headers.get("X-Workout-Note")).filter(Boolean)).toEqual([Buffer.from("Once").toString("base64url")]);
   expect(notes("b")).toEqual([workout.notes[1]]);
   expect(notes("a")).toEqual(workout.notes);
   email="a";
-  expect((await open()).ok).toBe(false);
+  expect(await (await open()).json()).toEqual({ error: "unavailable" });
   expect(deleted).toHaveBeenCalledWith("photos/p.jpg");
 });
 
@@ -80,4 +86,27 @@ test("gallery first views share one write and repeats need none", async () => {
     state.workouts = original;
     email = "c";
   }
+});
+
+test("a past view grants no information after access is lost", async () => {
+  email = "c";
+  state.workouts = [{ ...workout, photos: [{ ...workout.photos[0], seenBy: ["c"] }] }];
+  for (const photo of ["p", "missing"]) {
+    const response = await POST(new Request("https://example.test"), { params: Promise.resolve({ photo }) });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "unavailable" });
+  }
+});
+
+test.each([false, true])("missing bytes only mean viewed if another tab consumed them (%s)", async otherTab => {
+  email = "b";
+  state.workouts = [workout];
+  readPhoto.mockImplementationOnce(async () => {
+    if (otherTab) state.workouts = [{ ...workout, photos: [{ ...workout.photos[0], seenBy: ["b"] }] }];
+    return null;
+  });
+  const response = await POST(new Request("https://example.test"), { params: Promise.resolve({ photo: "p" }) });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: otherTab ? "already_seen" : "unavailable" });
+  expect(state.workouts[0].photos[0].seenBy).toEqual(otherTab ? ["b"] : []);
 });

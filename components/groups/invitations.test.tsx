@@ -191,6 +191,21 @@ test("mail opens an addressed draft with encoded subject and body", () => {
   expect(draft.searchParams.get("body")).toBe("Join https://example.test/?invite=one");
 });
 
+test.each([false, true])("a group address reveals no group or invitation history after retry=%s", async wrong => {
+  const group = { id: "g", name: "Remeros", people: [], invitations: [] };
+  async function visit(groups: unknown[]) {
+    account.mockResolvedValueOnce({ state: { groups }, person: { id: "me" } });
+    const page = await Invitation({ group: "g", signedIn: true, wrong, error: false });
+    return renderToStaticMarkup(await Entry(page.props));
+  }
+  const declined = await visit([group]);
+  expect(declined).toContain("No hay una invitación activa para esta cuenta.");
+  expect(declined).not.toContain(group.name);
+  expect(await visit([])).toBe(declined);
+  expect(await visit([{ ...group, invitations: [{ person: "other" }] }])).toBe(declined);
+  expect(await visit([{ ...group, people: [{ id: "me", left: true }] }])).toContain("Ya no estás en este grupo.");
+});
+
 test("sign-in carries only the explicit link and handles revoked invitations", async () => {
   const props = { title: "Remeros", invite: "unique", signedIn: false, wrong: false, error: false };
   const page = await Invitation(props);
