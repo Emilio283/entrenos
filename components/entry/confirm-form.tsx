@@ -67,8 +67,10 @@ export function ConfirmForm({ className, children, submit, disabled, legacy, rej
       setBusy(undefined);
     }}>
     {children}
-    {failure && <Feedback>{failure === "invalid" ? t.groups.invalidPhoto : failure === "refused" ? t.saveRefused :
-      offline ? t.ui.offline : t.saveFailed}</Feedback>}
+    {failure && <div style={legacy ? undefined : { margin: "20px 0 12px" }}>
+      <Feedback>{failure === "invalid" ? t.groups.invalidPhoto : failure === "refused" ? t.saveRefused :
+        offline ? t.ui.offline : t.saveFailed}</Feedback>
+    </div>}
     <Button className={legacy ? personal.primary : undefined} type="submit" disabled={disabled || !!busy}
       busyLabel={busy === "save" ? t.camera.saving : undefined}>{failure === "save" ? t.retry : submit}</Button>
     {reject && <Button className={personal.row} kind="row" type="submit" name="reject" formNoValidate disabled={!!busy}
