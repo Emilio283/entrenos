@@ -47,14 +47,24 @@ export function commentOffset(view: Row, first: Row, second?: Row) {
   return Math.min(first.top - view.top, end.bottom - view.bottom);
 }
 
-export function glide(column: HTMLElement, to: number, done?: () => void) {
+export function keyboardTarget(view: Row, rows: Element[], reply?: string) {
+  return (reply && rows.find(row => row.id === reply)) || rows.findLast(row => {
+    const { top, bottom } = row.getBoundingClientRect();
+    return top >= view.top - 1 && bottom <= view.bottom + 1;
+  }) || rows.at(-1);
+}
+
+export function glide(column: HTMLElement, to: number, done?: () => void, speed: "surface" | "adjust" = "surface") {
   const from = column.scrollTop;
-  const timing = motion("surface");
+  const timing = motion(speed);
   function finish() {
     column.scrollTo(0, to);
     done?.();
   }
-  if (!timing.duration || !column.animate || from === to) return finish();
+  if (!timing.duration || !column.animate || from === to) {
+    finish();
+    return;
+  }
   const clock = column.animate([{}, {}], timing);
   let frame = requestAnimationFrame(step);
   function step() {
@@ -114,6 +124,7 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
   const height = useRef<number>(undefined);
   const jump = useRef(target);
   const origin = useRef(0);
+  const stopOpening = useRef<(() => void) | undefined>(undefined);
   const ready = !!thread.data;
   const failed = sendError || thread.denied?.comment;
 
@@ -132,7 +143,8 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
     const rows = list.current?.children;
     if (!ready || !rows?.length || jump.current) return;
     const offset = commentOffset(column.getBoundingClientRect(), rows[0].getBoundingClientRect(), rows[1]?.getBoundingClientRect());
-    return glide(column, column.scrollTop + offset);
+    stopOpening.current = glide(column, column.scrollTop + offset);
+    return stopOpening.current;
   }, [column, open, ready, show]);
   useLayoutEffect(() => {
     const node = list.current;
@@ -147,14 +159,12 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
     }
   });
 
-  useLayoutEffect(() => {
-    if (!column || !draft.replyNote || !open) return;
-    const observer = new ResizeObserver(() => {
-      if (document.activeElement === input.current && list.current) scrollToComment(list.current, draft.replyNote);
-    });
-    observer.observe(column);
-    return () => observer.disconnect();
-  }, [column, draft.replyNote, open]);
+  function capture(reply = draft.replyNote) {
+    if (!column || open !== true || !list.current) return;
+    stopOpening.current?.();
+    const detail = keyboardTarget(column.getBoundingClientRect(), Array.from(list.current.children), reply);
+    column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
+  }
 
   useLayoutEffect(() => {
     if (!question || !open) return;
@@ -206,7 +216,10 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
         setFocus(undefined);
         if (full) {
           if (isDesktop()) input.current?.focus();
-          else input.current?.blur();
+          else {
+            column?.dispatchEvent(new CustomEvent("commentfocus"));
+            input.current?.blur();
+          }
           jump.current = "last";
           if (open !== true) show(true);
           onSent?.();
@@ -234,7 +247,8 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
           : <IconButton label={copy.reply(author.name)} icon={Reply} disabled={pending} onClick={() => {
             const prefix = copy.prefix(author.name);
             change({ text: prefix, prefix, replyTo: author.id, replyNote: note.id });
-            input.current?.focus();
+            input.current?.focus({ preventScroll: !!column });
+            capture(note.id);
           }} />}
         {question === note.id && <Confirmation title={copy.remove} cancelLabel={t.post.cancel}
           confirmLabel={t.delete} failure={t.camera.eraseFailed} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
@@ -256,6 +270,7 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);
     }}>
       <input className={field.field} ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
+        data-fixed-field={column ? "" : undefined} onFocus={() => capture()}
         aria-label={copy.comment} placeholder={copy.compose} value={draft.text}
         onChange={e => {
           const text = e.target.value;

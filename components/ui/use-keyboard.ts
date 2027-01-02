@@ -22,7 +22,7 @@ export function useKeyboard(ref: RefObject<HTMLElement | null>, open = true) {
       node.dataset.keyboard = "";
       for (const [name, value] of Object.entries(area)) node.style.setProperty("--visible-" + name, value + "px");
       const active = document.activeElement;
-      if (active?.matches("textarea,input") && node.contains(active)) active.scrollIntoView({ block: "nearest" });
+      if (active?.matches("textarea,input") && !active.hasAttribute("data-fixed-field") && node.contains(active)) active.scrollIntoView({ block: "nearest" });
     };
     position();
     viewport.addEventListener("resize", position);

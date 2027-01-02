@@ -105,6 +105,7 @@
 .compose button:disabled { opacity: 1; }
 .thread { position: relative; padding-top: 4px; }
 .thread[data-thread] { padding: 0 12px; }
+[data-keyboard] .thread[data-thread] { padding-bottom: 12px; }
 .root[data-full=true]:has(.voters:not([hidden])) :is(.choices, .compose) { display: none; }
 .root[data-full=true] .voters {
   flex: 1;

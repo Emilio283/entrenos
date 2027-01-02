@@ -1,3 +1,4 @@
+import { glide } from "@/components/responses/comments";
 import { Feedback, Loading } from "@/components/ui/feedback";
 import { useLayoutEffect, useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
@@ -30,6 +31,59 @@ type Props = {
   footer?: (post: Post, column: HTMLDivElement | null) => ReactNode;
 };
 
+type Bounds = Pick<DOMRect, "top" | "bottom">;
+
+export function keyboardOffset(view: Bounds, row: Bounds) {
+  const top = row.top - view.top - 12;
+  const bottom = row.bottom - view.bottom + 12;
+  return top < bottom || top < 0 ? top : Math.max(0, bottom);
+}
+
+export function watchColumn(column: HTMLElement, media: HTMLElement) {
+  let target: Element | undefined;
+  let home: number | undefined;
+  let cancel: (() => void) | undefined;
+
+  function release() {
+    cancel?.();
+    cancel = target = home = undefined;
+  }
+  function resize() {
+    if (!column.clientHeight) return;
+    if (!column.closest("[data-keyboard]")) {
+      column.style.setProperty("--photo-height", media.offsetHeight + "px");
+      if (home !== undefined) {
+        const to = home;
+        release();
+        cancel = glide(column, to, undefined, "adjust");
+      }
+      return;
+    }
+    if (!target || !column.contains(target) || !target.getClientRects().length) return;
+    home ??= column.scrollTop;
+    cancel?.();
+    const delta = keyboardOffset(column.getBoundingClientRect(), target.getBoundingClientRect());
+    cancel = glide(column, column.scrollTop + delta, undefined, "adjust");
+  }
+  function focus(event: Event) {
+    target = (event as CustomEvent<Element>).detail;
+    if (!target) release();
+    else if (column.closest("[data-keyboard]")) resize();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(column);
+  column.addEventListener("commentfocus", focus);
+  column.addEventListener("pointerdown", release);
+  column.addEventListener("wheel", release);
+  return () => {
+    release();
+    observer.disconnect();
+    column.removeEventListener("commentfocus", focus);
+    column.removeEventListener("pointerdown", release);
+    column.removeEventListener("wheel", release);
+  };
+}
+
 export function Slide({ frame, loading, note, slideId, pending, setPending, post, photo, consumed, mark, onReveal, close, move, children, footer }: Props) {
   const { t } = useText();
   const group = useGroup();
@@ -38,13 +92,7 @@ export function Slide({ frame, loading, note, slideId, pending, setPending, post
   useLayoutEffect(() => {
     const media = column?.firstElementChild;
     if (!column || !(media instanceof HTMLElement)) return;
-    const observer = new ResizeObserver(() => {
-      if (column.clientHeight && !column.closest("[data-keyboard]")) {
-        column.style.setProperty("--photo-height", media.offsetHeight + "px");
-      }
-    });
-    observer.observe(column);
-    return () => observer.disconnect();
+    return watchColumn(column, media);
   }, [column]);
   useLayoutEffect(() => {
     column?.scrollTo(0, 0);
