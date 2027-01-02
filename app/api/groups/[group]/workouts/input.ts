@@ -1,4 +1,5 @@
-import sharp from "sharp";
+import { cleanPhoto } from "@/lib/clean-photo";
+import { workoutPhoto } from "@/lib/photo-size";
 import type { WorkoutType } from "@/lib/domain/types";
 
 export function fail(error: string, status = 400): never {
@@ -53,13 +54,11 @@ export async function input(request: Request): Promise<Input> {
   const file = form.get("photo");
   if (file === null || file === "") return { ...fields, bytes: file === "" ? null : undefined };
   if (typeof file === "string" || file.type !== "image/jpeg") fail("invalid_photo");
-  if (file.size > 4_000_000) fail("too_large", 413);
+  if (file.size > workoutPhoto.bytes) fail("too_large", 413);
   const bytes = await file.arrayBuffer();
   const view = new Uint8Array(bytes);
   if (view[0] !== 255 || view[1] !== 216) fail("invalid_photo");
-  const clean = await sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" })
-    .autoOrient().resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 90 }).toBuffer().catch(() => fail("invalid_photo"));
-  if (clean.length > 4_000_000) fail("too_large", 413);
+  const clean = await cleanPhoto(bytes).catch(() => fail("invalid_photo"));
+  if (!clean) fail("too_large", 413);
   return { ...fields, bytes: Uint8Array.from(clean).buffer };
 }

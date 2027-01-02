@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       previous = owner.photo;
       applied = true;
       const profile = { ...owner, name, joined: true, photo: bytes ? prefix + key : owner.photo,
-        bellReadAt: owner.bellReadAt ?? (first ? new Date().toISOString() : undefined) };
+        bellReadAt: owner.bellReadAt ?? new Date().toISOString() };
       const next = { ...state, people: state.people.map(p => p === owner ? profile : p) };
       accepted = linked ? linked.invite.id : undefined;
       return accepted ? respond(next, accepted, user.email, "accept") : next;

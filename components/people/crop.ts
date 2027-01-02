@@ -14,3 +14,19 @@ export function drawCrop(
   context.fillRect(0, 0, 512, 512);
   context.drawImage(image, left, top, size, size, 0, 0, 512, 512);
 }
+
+export async function decodeCrop(source: File | string) {
+  const url = typeof source === "string" ? source : URL.createObjectURL(source);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  } finally {
+    if (typeof source !== "string") URL.revokeObjectURL(url);
+  }
+}
+
+export function canSaveCrop(image: HTMLImageElement | undefined, selected?: File, decoded?: File) {
+  return !!image && selected === decoded;
+}
