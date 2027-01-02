@@ -1,9 +1,9 @@
 "use client";
 
-import { usePreferenceSaves } from "./save-notice";
+import { saveFailure, type SaveFailure, usePreferenceSaves } from "./save-notice";
 import { useRef, useState } from "react";
 import { useSaveTask } from "@/components/ui/use-save-task";
-import { lostAnswer, sendSave } from "@/lib/client/workouts";
+import { sendSave } from "@/lib/client/workouts";
 import { setPreferences } from "@/lib/client/preferences";
 
 type Changes = Parameters<typeof setPreferences>[0];
@@ -14,7 +14,7 @@ export function usePreferences(group?: string) {
   const savingName = useRef<Changes>(undefined);
   const queued = useRef<Changes>(undefined);
   const exit = useRef<AbortController>(undefined);
-  const [failed, fail] = useState<boolean | "uncertain">(false);
+  const [failed, fail] = useState<false | SaveFailure>(false);
 
   function flushName() {
     exit.current?.abort();
@@ -52,8 +52,8 @@ export function usePreferences(group?: string) {
         }
       } catch (error) {
         if (current()) {
-          const failure = changes.name !== undefined && lostAnswer(error) ? "uncertain" : true;
-          finish?.(failure, error);
+          const failure = changes.name !== undefined ? saveFailure(error) : true;
+          finish?.(failure);
           fail(failure);
         }
       } finally {

@@ -3,13 +3,20 @@
 import { createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { RequestError } from "@/lib/client/workouts";
+import { lostAnswer, RequestError } from "@/lib/client/workouts";
 import { X } from "lucide-react";
 import { useText } from "../language";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { Feedback } from "../ui/feedback";
 import s from "./account.module.css";
+
+export type SaveFailure = true | "uncertain" | "refused";
+
+export function saveFailure(error: unknown): SaveFailure {
+  if (lostAnswer(error)) return "uncertain";
+  return error instanceof RequestError && !["failed", "network"].includes(error.code) ? "refused" : true;
+}
 
 type Notice = { person: string; group?: string; value: string; uncertain: boolean; refused?: boolean };
 
@@ -39,13 +46,12 @@ export function preferenceSaves(person: string) {
       if (!pinning && notices.some(n => n.group === group)) update(notices.filter(n => n.group !== group));
       const token = {};
       latest.set(group, token);
-      return (failure?: true | "uncertain", error?: unknown) => {
+      return (failure?: SaveFailure) => {
         if (latest.get(group) !== token) return;
         latest.delete(group);
         const next = notices.filter(item => item.group !== group);
         if (failure) {
-          const refused = error instanceof RequestError && !["failed", "network"].includes(error.code);
-          next.push({ person, value, group, uncertain: failure === "uncertain", refused: refused || undefined });
+          next.push({ person, value, group, uncertain: failure === "uncertain", refused: failure === "refused" || undefined });
         }
         if (failure || next.length !== notices.length) update(next);
       };
@@ -104,7 +110,7 @@ export function useReview(person: string | undefined, destination: string, group
     clear();
     retry(draft.value);
   }}>{t.retry}</Button>;
-  return { active, clear, button };
+  return { active, clear, button, refused: active && draft.refused };
 }
 
 type Member = { id: string; left?: boolean };

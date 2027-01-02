@@ -1,7 +1,7 @@
 "use client";
 
-import { usePreferenceSaves, useReview } from "../people/save-notice";
-import { lostAnswer, sendSave } from "@/lib/client/workouts";
+import { saveFailure, type SaveFailure, usePreferenceSaves, useReview } from "../people/save-notice";
+import { sendSave } from "@/lib/client/workouts";
 import { Feedback } from "@/components/ui/feedback";
 import fields from "@/components/ui/field.module.css";
 import { Bell } from "lucide-react";
@@ -63,7 +63,7 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
   }, submitLine);
   const submitted = useRef<string>(undefined);
   const pending = useRef<{ value: string; exit: AbortController }>(undefined);
-  const [lineFailed, failLine] = useState<boolean | "uncertain">(false);
+  const [lineFailed, failLine] = useState<false | SaveFailure>(false);
   useLayoutEffect(() => {
     if (!pending.current && submitted.current === line) submitted.current = undefined;
   }, [line]);
@@ -84,18 +84,17 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
       if (document.hidden) flushLine();
     }, { signal });
     const finish = saves?.begin(value, id);
-    let failure: unknown;
+    let outcome: SaveFailure | undefined;
     try {
       await sendSave(() => setPreferences({ group: id, line: value }));
     } catch (error) {
-      failure = error;
+      outcome = saveFailure(error);
     }
     if (signal.aborted) return;
     active.exit.abort();
     if (submitted.current !== value) return flushLine();
     pending.current = undefined;
-    const outcome = failure ? lostAnswer(failure) ? "uncertain" : true : undefined;
-    finish?.(outcome, failure);
+    finish?.(outcome);
     if (outcome) {
       submitted.current = undefined;
       failLine(outcome);
@@ -139,6 +138,10 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
     };
   }, []);
 
+  const message = failed ? t.saveFailed
+    : lineFailed === "refused" || review.refused ? t.person.unsavedLine
+    : lineFailed === "uncertain" ? t.camera.uncertain : lineFailed && t.saveFailed;
+
   return <section id="preferences" className={s.preferences}>
     <h2>{t.groups.forYou}</h2>
     <div className={s.alerts} aria-busy={saving}>
@@ -163,6 +166,6 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
         placeholder={t.person.blank} onBlur={saveLine} />
     </label>
     {review.button}
-    {(failed || lineFailed) && <Feedback>{!failed && lineFailed === "uncertain" ? t.camera.uncertain : t.saveFailed}</Feedback>}
+    {message && <Feedback>{message}</Feedback>}
   </section>;
 }

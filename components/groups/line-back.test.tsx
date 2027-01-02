@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { PreferenceSaves, usePreferenceSaves } from "../people/save-notice";
+import { LanguageProvider } from "../language";
 import { ForYou } from "./for-you";
 
 vi.mock("../ui/use-refresh", () => ({ useRefresh: () => vi.fn() }));
@@ -14,7 +15,7 @@ afterEach(() => {
   send.mockReset();
 });
 
-function mount() {
+function mount(language: "en" | "es" = "en") {
   const doc = Object.assign(new EventTarget(), { documentElement: { dataset: {} } });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
@@ -38,7 +39,10 @@ function mount() {
     field = parts[2].props.children[1].props;
     return null;
   }
-  act(() => root.render(<PreferenceSaves person="a"><Page /></PreferenceSaves>));
+  const show = (visible: boolean) => root.render(<LanguageProvider language={language} theme={null}>
+    <PreferenceSaves person="a">{visible && <Page />}</PreferenceSaves>
+  </LanguageProvider>);
+  act(() => show(true));
   const target = { value: "Old", blur: () => field.onBlur({ target }) };
   return {
     saves,
@@ -48,11 +52,11 @@ function mount() {
     get on() { return bell.checked; },
     escape: () => act(() => field.onKeyDown({ key: "Escape", currentTarget: target, nativeEvent: {}, preventDefault() {}, stopPropagation() {} })),
     hide: () => act(() => { window.dispatchEvent(new Event("pagehide")); }),
-    back: () => act(() => root.render(<PreferenceSaves person="a">{null}</PreferenceSaves>)),
+    back: () => act(() => show(false)),
     review: (stored = "Old") => act(async () => {
       line = stored;
       saves.review(saves.snapshot()[0], "g");
-      root.render(<PreferenceSaves person="a"><Page /></PreferenceSaves>);
+      show(true);
     }),
     get value() { return field.value; },
     get retry() { return retry; },
@@ -161,7 +165,7 @@ it.each([false, true])("preserves an empty phrase after Back without retrying (o
 
 it.each([
   ["a lost answer", () => Promise.reject(new TypeError("lost")), "We couldn’t confirm the save."],
-  ["a refused save", () => Promise.resolve(Response.json({}, { status: 500 })), "Couldn’t save. Check your connection and try again."],
+  ["a server error", () => Promise.resolve(Response.json({}, { status: 500 })), "Couldn’t save. Check your connection and try again."],
 ])("words %s in the field as what is known", async (_, answer, message) => {
   const page = mount();
   vi.stubGlobal("navigator", { onLine: true });
@@ -224,14 +228,27 @@ it("Review restores the exact field and waits for an explicit retry", async () =
   expect(page.saves.snapshot()).toEqual([]);
 });
 
-it("a refused phrase remains available to edit without a retry button", async () => {
-  const page = mount();
+it.each([
+  ["en", "Your WhatsApp message wasn’t saved."],
+  ["es", "No se guardó tu frase de WhatsApp."],
+] as const)("a refused phrase remains editable without Retry in %s", async (language, message) => {
+  const page = mount(language);
   send.mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
   page.type("Hi");
-  page.back();
+  page.blur();
   await act(async () => {});
+  expect(page.message).toBe(message);
+  page.back();
   await page.review();
   expect(page.value).toBe("Hi");
+  expect(page.message).toBe(message);
   expect(page.retry).toBeFalsy();
   expect(send).toHaveBeenCalledOnce();
+});
+
+it("keeps the bell failure separate from refused phrase wording", async () => {
+  const page = mount();
+  send.mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
+  await page.press(false);
+  expect(page.message).toBe("Couldn’t save. Check your connection and try again.");
 });

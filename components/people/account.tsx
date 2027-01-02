@@ -97,7 +97,9 @@ export function Account({ originalName, email, theme, language, page = false }: 
   }, [page]);
   useLayoutEffect(() => () => { editing.current = null; }, [account, me.id, profileName]);
 
-  const nameError = invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed);
+  const nameError = invalid || (failed === "uncertain" ? t.camera.uncertain
+    : failed === true ? t.saveFailed
+    : failed === "refused" || review.refused ? copy.unsavedName : false);
   const { message, onUndoFailure } = useProfileFeedback(nameError);
   useEffect(() => {
     const hash = location.hash;

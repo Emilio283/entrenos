@@ -7,6 +7,8 @@ import { FirstPhoto } from "./change-photo";
 import { GroupMenu, ProfileGroups, ProfileSettings } from "./profile-groups";
 import { LoginOptions, Recovery } from "./account-options";
 
+import { LanguageProvider } from "../language";
+import * as preferences from "./use-preferences";
 import { Account, useProfileFeedback } from "./account";
 
 vi.mock("./account-sessions", () => ({ signOutOthers: vi.fn() }));
@@ -121,4 +123,21 @@ it("takes the background only from the sign-out button, never from a main button
   const rules = css.match(/^[^{}\n]*form button \{[^}]*background: transparent[^}]*\}/gm) ?? [];
   expect(rules).toHaveLength(1);
   expect(rules[0]).toContain(".settings .page:not(.landing,.solo) ");
+});
+
+it.each([
+  ["es", "No se guardó tu nombre."],
+  ["en", "Your name wasn’t saved."],
+] as const)("shows a refused name without connection advice or Retry in %s", (language, message) => {
+  const original = preferences.usePreferences;
+  const spy = vi.spyOn(preferences, "usePreferences").mockImplementation(() => ({ ...original(), failed: "refused" as const }));
+  try {
+    const html = render(<LanguageProvider language={language} theme={null}><ProfileSettings>
+      <Account page email="a@example.test" language={null} theme={null} />
+    </ProfileSettings></LanguageProvider>);
+    expect(html).toContain(message);
+    expect(html).not.toMatch(/Reintentar|Try again|Check your connection|Revisá la conexión/);
+  } finally {
+    spy.mockRestore();
+  }
 });

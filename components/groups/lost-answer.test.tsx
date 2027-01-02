@@ -52,7 +52,7 @@ it.each(["add type", "rename type", "rename group", "rename person"])("%s distin
     update.mockClear();
     await submit();
     const unknown = operation === "rename person" ? "uncertain" : "We couldn’t confirm the save.";
-    const refused = operation === "rename person" ? true : "Couldn’t save. Try again.";
+    const refused = operation === "rename person" ? (outcome === 403 ? "refused" : true) : "Couldn’t save. Try again.";
     if (outcome === "lost") expect(update).toHaveBeenCalledWith(unknown);
     else expect(update).not.toHaveBeenCalledWith(unknown);
     if (outcome === "retry") expect(update).not.toHaveBeenCalledWith(refused);
