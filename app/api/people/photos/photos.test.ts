@@ -1,4 +1,4 @@
-import { readState, updateState } from "@/lib/state";
+import { readFreshState, updateState } from "@/lib/state";
 import sharp from "sharp";
 import { beforeEach, expect, it, vi } from "vitest";
 import { membersOf } from "@/lib/domain/visibility";
@@ -8,7 +8,7 @@ import { canRead, changePhoto, copyGooglePhoto, jpeg } from "./photos";
 
 vi.mock("@/lib/storage", () => ({ deletePhoto: vi.fn(async () => {}), writePhoto: vi.fn(async () => {}) }));
 vi.mock("@/lib/state", () => ({
-  readState: vi.fn(async () => state), updateState: vi.fn(async (change: (s: State) => State) => state = change(state)),
+  readState: vi.fn(async () => state), readFreshState: vi.fn(async () => state), updateState: vi.fn(async (change: (s: State) => State) => state = change(state)),
 }));
 
 let state: State;
@@ -150,9 +150,9 @@ it.each(["stored", "rejected", "unreadable"])("checks the profile after a failed
     if (outcome === "stored") state = change(state);
     throw error;
   });
-  if (outcome === "unreadable") vi.mocked(readState).mockRejectedValueOnce(new Error("offline"));
+  if (outcome === "unreadable") vi.mocked(readFreshState).mockRejectedValueOnce(new Error("offline"));
   await expect(changePhoto(email, "a", bytes, "one")).rejects.toBe(error);
-  expect(readState).toHaveBeenCalledTimes(1);
+  expect(readFreshState).toHaveBeenCalledTimes(1);
   expect(deletePhoto).toHaveBeenCalledTimes(outcome === "rejected" ? 1 : 0);
   if (outcome === "rejected") expect(deletePhoto).toHaveBeenCalledWith(vi.mocked(writePhoto).mock.calls[0][0]);
 });
