@@ -7,7 +7,6 @@ function sampleDate() {
 }
 
 export async function requestTimeZone() {
-  if (sampleDate()) return;
   return (await headers()).get("x-vercel-ip-timezone") ?? "America/Montevideo";
 }
 
