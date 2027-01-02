@@ -1,7 +1,7 @@
 const es = {
-  enable: "Activar cámara", shoot: "Sacar foto", upload: "Subir foto",
+  enable: "Activar cámara", shoot: "Sacar foto", switchCamera: "Cambiar cámara", upload: "Subir foto",
   blocked: "Cámara no disponible. Usá el botón para sacar una foto o subí una.",
-  none: "Sin foto", resume: "Seguir con el entreno", discard: "Descartar borrador",
+  choose: "Elegir una foto", none: "Sin foto", resume: "Seguir con el entreno", discard: "Descartar borrador",
   photo: "Tu foto", replace: "Cambiar foto", once: "Ver una vez", people: "Con quién",
   locked: "Ya vieron la foto. No podés cambiar esta opción.",
   invalid: "No pudimos abrir la foto. Probá con otra en JPG.",
@@ -26,9 +26,9 @@ const es = {
 };
 
 const en: typeof es = {
-  enable: "Enable camera", shoot: "Take photo", upload: "Upload photo",
+  enable: "Enable camera", shoot: "Take photo", switchCamera: "Switch camera", upload: "Upload photo",
   blocked: "Camera unavailable. Tap the shutter or upload a photo.",
-  none: "No photo", resume: "Resume workout", discard: "Discard draft",
+  choose: "Choose a photo", none: "No photo", resume: "Resume workout", discard: "Discard draft",
   photo: "Your photo", replace: "Change photo", once: "View once", people: "With whom",
   locked: "Someone has seen this photo. You can’t change this setting.",
   invalid: "Couldn’t open this photo. Try a JPG.",
