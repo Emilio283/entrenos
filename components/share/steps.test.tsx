@@ -90,3 +90,43 @@ it("does not start an animation in either direction with reduced motion", () => 
     vi.unstubAllGlobals();
   }
 });
+
+it("asks only for unsent changes and unpinned lines, across groups", () => {
+  const other = { ...group, id: "b" };
+  let turn = 0;
+  function Flow() {
+    const steps = useSteps();
+    const sample = steps.unsaved([group, other]);
+    switch (turn++) {
+      case 0:
+        expect(sample).toBeUndefined();
+        steps.edit(other, { sentence: "Updated" });
+        break;
+      case 1:
+        expect(sample).toBe("Updated");
+        steps.edit(other, { sentence: group.sentence });
+        break;
+      case 2:
+        expect(sample).toBeUndefined();
+        steps.edit(group, { line: "My line" });
+        break;
+      case 3:
+        expect(sample).toBe("My line");
+        steps.edit(group, { saved: "My line", manual: true });
+        break;
+      case 4:
+        expect(sample).toBeUndefined();
+        steps.edit(group, { sentence: "Sent" });
+        break;
+      case 5:
+        expect(sample).toBe("Sent");
+        steps.delivered(group.id, steps.draft(group));
+        break;
+      default:
+        expect(sample).toBeUndefined();
+    }
+    return null;
+  }
+  renderToStaticMarkup(<Flow />);
+  expect(turn).toBe(7);
+});

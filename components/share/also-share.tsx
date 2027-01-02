@@ -85,7 +85,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const active = rows.filter(row => row.shared).map(row => row.id);
   const copy = t.share;
   return (
-    <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
+    <section className={styles.groups} aria-busy={busy} data-hold={busy} aria-label={copy.also}>
       <List names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
         const locked = shared && !keepsAccess(required, new Set(active.filter(group => group !== id)));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;

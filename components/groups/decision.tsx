@@ -26,7 +26,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
   const title = person?.invitation ? t.withdraw : action === "destroy" ? name : action === "remove" && person
     ? (!person.joined && person.email ? person.email : person.name) : action === "leave" ? t.leave : t.stepDown;
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <div className={styles.stack}>
+    <div data-hold={busy} data-leave={typed || undefined} className={styles.stack}>
       <h2>{title}</h2>
       {action === "destroy" && <>
         <p>{t.confirm}</p>

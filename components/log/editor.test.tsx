@@ -73,6 +73,17 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+test("only changes to existing workouts need the leave question", () => {
+  expect(render().html).not.toContain("data-leave=");
+  render().button("Bea").onClick!();
+  expect(render().html).toContain("data-leave=");
+  render().button("Bea").onClick!();
+  expect(render().html).not.toContain("data-leave=");
+  hooks.values = [];
+  expect(render("en", { id: "new", people: ["Me"], type: "gym", photo: null, once: false, note: "draft" }).html)
+    .not.toContain("data-leave=");
+});
+
 test("without a photo removal is immediate and closing discards the edit", () => {
   render().button("Bea").onClick!();
   const form = render();

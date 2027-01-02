@@ -126,7 +126,10 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
     }
   }
 
-  return <div className={s.editor}>
+  const dirty = !!preview?.file || zoom !== 1 || (image && frame &&
+    (frame.left !== (image.width - frame.size) / 2 || frame.top !== (image.height - frame.size) / 2));
+  return <div className={s.editor} data-draft={dirty || undefined} data-hold={busy}
+    data-leave={dirty ? t.gallery.change : undefined}>
     <Feedback>{error}</Feedback>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}

@@ -3,7 +3,7 @@
 import field from "@/components/ui/field.module.css";
 import { Feedback } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
-import { useId, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,8 @@ import { addresses, validEmail } from "@/lib/domain/groups";
 import { Avatar } from "../avatar";
 import type { Row } from "./person-menu";
 import { useText } from "../language";
-import { closeForLink, useOverlayBack } from "../ui/track-back";
+import { LeaveButton, LeavePage, useLeave } from "../ui/leave";
+import { afterBack, closeForLink, useOverlayBack } from "../ui/track-back";
 import { canGoBack } from "../gallery/back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
@@ -22,6 +23,7 @@ import styles from "./groups.module.css";
 
 type Props = {
   page?: boolean;
+  standalone?: (destination: string) => void;
   group?: string;
   people?: Row[];
   edit?: (person: Row) => void;
@@ -35,7 +37,18 @@ type Props = {
 
 export function NewGroup({ names, home }: { names: string[]; home: string }) {
   const router = useRouter();
-  return <Editor page names={names} close={() => canGoBack(window) ? router.back() : router.replace(home)} />;
+  const [leaving, setLeaving] = useState(false);
+  useLayoutEffect(() => () => setLeaving(false), []);
+  function exit(destination?: string) {
+    setLeaving(true);
+    void afterBack(() => {
+      if (destination) router.replace(destination);
+      else if (canGoBack(window)) router.back();
+      else router.replace(home);
+    });
+  }
+  if (leaving) return null;
+  return <LeavePage><Editor page standalone={exit} names={names} close={() => exit()} /></LeavePage>;
 }
 
 export function additions(value: string, emails: string[]) {
@@ -43,7 +56,7 @@ export function additions(value: string, emails: string[]) {
   return { fresh: all.filter(a => !emails.includes(a)), duplicates: all.filter(a => emails.includes(a)) };
 }
 
-export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
+export function Editor({ page, standalone, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, camera, person: copy, back: backLabel } } = useText();
   const refresh = useRefresh();
   const router = useRouter();
@@ -87,14 +100,33 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   const warning = naming ? duplicate && t.duplicateName : problem &&
     (emails.includes(problem) ? t.duplicate(problem) : t.check(problem));
   const message = warning || error;
+  const leave = useLeave();
+  const dirty = name !== (rename ?? "") || value !== (person?.email ?? "");
+  useEffect(() => {
+    if (!standalone || !dirty) return;
+    function navigate(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey ||
+        event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || link.target || link.hasAttribute("download") || link.origin !== location.origin ||
+        link.href === location.href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      leave(() => standalone!(link.pathname + link.search + link.hash));
+    }
+    window.addEventListener("click", navigate, true);
+    return () => window.removeEventListener("click", navigate, true);
+  }, [standalone, dirty, leave]);
   const created = useRef<string>(undefined);
   useOverlayBack(() => {
     const destination = created.current;
     if (destination) {
-      setSecond(false);
+      created.current = undefined;
+      if (standalone) return standalone(destination);
+      close();
       queueMicrotask(() => router.replace(destination));
     } else if (!busy) back();
-  }, !!page && second);
+  }, !!page && (second || (!!standalone && dirty)));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -138,7 +170,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
           created.current = destination;
           history.back();
         } else {
-          if (!page) closeForLink(close);
+          if (standalone) return standalone(destination);
+          closeForLink(close);
           router.replace(destination);
         }
       }
@@ -151,23 +184,29 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   }
 
   function back() {
-    if (!second) return close();
-    setError("");
-    setSecond(false);
+    if (busy) return;
+    if (!second) return page ? leave(close) : close();
+    const previous = () => {
+      setError("");
+      setSecond(false);
+    };
+    if (page) leave(previous, true);
+    else previous();
   }
 
-  const dirty = name !== (rename ?? "") || value !== (person?.email ?? "");
-  const form = <form data-draft={dirty || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+  const sample = [name, value].filter(Boolean).join(" · ").trim() || title;
+  const form = <form data-draft={dirty || undefined} data-leave={dirty && (page || !second) ? sample : undefined}
+    data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
     {!page && <h2>{title}</h2>}
     {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
       <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
     {edit && missing.length > 0 && <>
       <h3>{t.already}</h3>
-      <List names={missing.map(p => p.name)}>{missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
+      <List names={missing.map(p => p.name)}>{missing.map(member => <LeaveButton key={member.id} className={styles.candidate} kind="quiet"
         disabled={busy} onClick={() => edit(member)}>
         <Avatar person={member} size={40} />
         <span>{member.name}</span><small>{t.workouts(member.count ?? 0)}</small>
-      </Button>)}</List>
+      </LeaveButton>)}</List>
     </>}
     {person && !person.invitation && <strong>{person.name}</strong>}
     {naming ? <input className={field.field} id={page ? "group-name" : undefined} autoFocus={page} maxLength={40} value={name} aria-label={t.groupName} placeholder={page ? undefined : t.groupName}
@@ -184,9 +223,12 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
     </Button>
   </form>;
   if (page) return <main className={styles.wizard} onKeyDown={event => {
-    if (event.key === "Escape" && !busy && !event.nativeEvent.isComposing) back();
+    if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (!event.repeat) back();
+    }
   }}>
-    <header><IconButton icon={ArrowLeft} label={backLabel} disabled={busy} onClick={back} /><h1>{title}</h1></header>
+    <header><IconButton data-editor-back="" icon={ArrowLeft} label={backLabel} disabled={busy} onClick={back} /><h1>{title}</h1></header>
     {form}
   </main>;
   return <Sheet open title={title} kind="bottom" onClose={back}>{form}</Sheet>;

@@ -20,6 +20,7 @@ import type { Facing } from "./session";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
+import { LeavePage } from "@/components/ui/leave";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
@@ -73,8 +74,8 @@ function Screen({ posts, welcome }: Props) {
     close();
   }
 
-  if (editing || open) return <main ref={form} className={s.form}>
-    <Editor page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
+  if (editing || open) {
+    const editor = <Editor page posts={posts} post={editing} initial={editing ? undefined : draft}
       onBack={next => {
         if (!editing) setDraft(next);
         finishEditing();
@@ -88,10 +89,13 @@ function Screen({ posts, welcome }: Props) {
         finishEditing();
         setDone({ post, file });
         refresh();
-      }}/>
-  </main>;
+      }}/>;
+    return <main ref={form} className={s.form}>{editing ? <LeavePage>{editor}</LeavePage> : editor}</main>;
+  }
 
-  if (done) return <Done {...done} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>;
+  if (done) return <LeavePage onClose={close}>
+    <Done {...done} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>
+  </LeavePage>;
 
   return <main className={s.screen}>
     <Navigation posts={posts}/>

@@ -1,0 +1,42 @@
+dialog.question, dialog.question[open] {
+  position: fixed;
+  inset: var(--visible-top, 0px) 0 var(--visible-bottom, 0px);
+  margin: auto;
+  padding: 0;
+  width: min(440px, 100% - 32px);
+  height: fit-content;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  color: var(--primary-text);
+  background: var(--paper);
+  font: 16px/1.35 "Helvetica Neue", Arial, sans-serif;
+  box-shadow: 0 14px 72px #0004;
+}
+.question::backdrop { background: #0009; }
+.panel { display: flex; flex-direction: column; max-height: calc(var(--visible-height, 100dvh) - 32px); padding: 0 18px; }
+.bar { display: flex; align-items: center; gap: 12px; flex: none; min-height: 64px; }
+.panel .bar h2 { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; margin: 0; }
+.bar .close { margin-right: -6px; border-radius: 50%; background: radial-gradient(circle, var(--wash) 16px, transparent 17px); }
+.scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-top: 4px; }
+.sample { margin-bottom: 18px; padding: 12px; font-size: 15px; background: var(--wash); border-radius: 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.panel footer { flex: none; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.panel footer button { width: 100%; min-height: 48px; padding-inline: 12px; }
+.panel footer .discard { color: var(--error); margin-top: 5px; }
+.discard:hover { background: var(--wash); }
+.grab { display: none; }
+@media (max-width: 700px) {
+  dialog.question[open] { inset-block-start: auto; width: 100%; border-radius: 16px 16px 0 0; }
+  .panel { padding-inline: 16px; max-height: calc(var(--visible-height, 100dvh) - 10px); }
+  .bar { min-height: 52px; }
+  .grab { display: block; height: 18px; flex: none; touch-action: none; }
+  .grab::after { content: ""; display: block; width: 36px; height: 4px; background: var(--divider); margin: 9px auto; border-radius: 6px; }
+}
+@media (max-height: 480px) {
+  .bar { min-height: 44px; }
+  .grab { height: 12px; }
+  .panel footer { padding-bottom: 8px; }
+  .sample { margin-bottom: 10px; }
+}
