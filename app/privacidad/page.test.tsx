@@ -11,7 +11,7 @@ it.each([
   ["en-US", "en", "Privacy", "contact your group admin"],
 ])("opens the public privacy page from signed-out entry for %s", async (browser, language, title, contact) => {
   headers.mockResolvedValue(new Headers({ "accept-language": browser }));
-  const entry = renderToStaticMarkup(await Entry({ denied: false, choose: false, error: false, path: "/" }));
+  const entry = renderToStaticMarkup(await Entry({ choose: false, error: false, path: "/" }));
   expect(entry).toContain('href="/privacidad">' + title + '</a>');
   const page = renderToStaticMarkup(await Privacy());
   expect(page).toContain('lang="' + language + '"');

@@ -60,7 +60,7 @@ test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writ
   ])) expect(response.status).toBe(address ? 403 : 401);
   if (address !== "b@example.test") {
     expect((await GET()).status).toBe(address ? 403 : 401);
-    expect((await preferences(request())).status).toBe(address ? 403 : 401);
+    expect((await preferences(request({ name: "X" }))).status).toBe(address ? 400 : 401);
   }
 });
 

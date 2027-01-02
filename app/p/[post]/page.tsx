@@ -30,7 +30,7 @@ async function Content({ params }: Props) {
     const { language } = await preferences();
     const t = text[language];
     if (!groupsOf(account.state, account.email).length) {
-      return <Entry path={path} explanation={t.share.denied} denied={false} choose={false} error={false} />;
+      return <Entry path={path} explanation={t.share.denied} choose={false} error={false} />;
     }
     return <main className={styles.denied}>
       <div>
