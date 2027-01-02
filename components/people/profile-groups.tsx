@@ -3,11 +3,10 @@
 import { Button } from "@/components/ui/button";
 import { List } from "@/components/ui/list";
 import Link from "next/link";
-import { ChevronDown, Pencil } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { closeForLink } from "@/components/ui/track-back";
 import { useGroup } from "@/components/group/context";
-import { useDesktop } from "@/components/group/phone-only";
 import { useText } from "@/components/language";
 import { Faces } from "@/components/ui/faces";
 import { Overlay } from "@/components/ui/overlay";
@@ -31,11 +30,9 @@ export function useProfileSettings() {
 }
 
 export function ProfileGroups({ person, groups }: { person: string; groups: Group[] }) {
-  const { me } = useGroup();
+  const { id, me } = useGroup();
   const { t } = useText();
   const [open, show] = useState(false);
-  const settings = useProfileSettings();
-  const desktop = useDesktop();
   const mine = person === me.id;
   const title = mine ? t.person.groups : t.person.common;
   const label = mine ? t.gallery.mine : t.gallery.groupProfile;
@@ -44,7 +41,7 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
       e.currentTarget.focus();
       show(true);
     }}>{label}<ChevronDown aria-hidden /></Button> : <span>{label}</span>}
-    {mine && !desktop && <Button kind="quiet" onClick={() => settings.show(true)}>{t.person.settings}<Pencil aria-hidden /></Button>}
+    {mine && <Link data-press="" href={"/g/" + encodeURIComponent(id) + "/ajustes"}>{t.person.settings}</Link>}
     {open && <GroupMenu title={title} person={person} groups={groups} close={() => show(false)} />}
   </header>;
 }
