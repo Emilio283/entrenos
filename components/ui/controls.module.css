@@ -151,7 +151,7 @@
   cursor: default;
 }
 
-.feedback[role=alert] {
+.feedback:is([role=alert], [role=status]) {
   color: var(--error);
   font: 500 14px/19px "Helvetica Neue", Arial, sans-serif;
   overflow-wrap: anywhere;

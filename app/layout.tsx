@@ -1,3 +1,4 @@
+import { PreferenceSaves } from "@/components/people/save-notice";
 import { PageAccount } from "@/components/page-account";
 import { identity, pageAccount } from "@/lib/session";
 import type { Metadata, Viewport } from "next";
@@ -35,7 +36,9 @@ async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">
   const account = await currentAccount();
   const content = account ? <BellProvider key={account.person?.id ?? ""} person={account.person?.id ?? ""}
     today={await today()} timeZone={await requestTimeZone()}
-    initial={account.person ? invitationsFor(account.state, account.email, account.person.id) : []}>{children}</BellProvider> : children;
+    initial={account.person ? invitationsFor(account.state, account.email, account.person.id) : []}>
+    <PreferenceSaves person={account.person?.id ?? ""}>{children}</PreferenceSaves>
+  </BellProvider> : children;
   const lang = language === "es" ? "es" : "en";
   const scheme = theme === "light" || theme === "dark" ? theme : "";
   const stamp = pageAccount((await identity())?.email);

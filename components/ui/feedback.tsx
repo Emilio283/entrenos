@@ -6,11 +6,12 @@ import { Button } from "./button";
 import s from "./controls.module.css";
 import field from "./field.module.css";
 
-export function Feedback({ children, reserve, id, className = "" }: {
+export function Feedback({ children, reserve, id, className = "", role = "alert" }: {
+  role?: "alert" | "status";
   children: ReactNode; reserve?: boolean; id?: string; className?: string;
 }) {
   if (!children && !reserve) return null;
-  return <div className={s.feedback + " " + className} id={id} role="alert" data-reserve={reserve}>{children}</div>;
+  return <div className={s.feedback + " " + className} id={id} role={role} data-reserve={reserve}>{children}</div>;
 }
 
 export function Empty({ children, className = "" }: { children: ReactNode; className?: string }) {

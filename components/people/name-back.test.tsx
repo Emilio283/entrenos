@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import { PreferenceSaves, usePreferenceSaves } from "./save-notice";
 import { Account } from "./account";
 
 const refresh = vi.fn();
@@ -48,11 +49,13 @@ function settings() {
       collect(child.props.children);
     });
   }
+  let saves!: NonNullable<ReturnType<typeof usePreferenceSaves>>;
   function Form() {
+    saves = usePreferenceSaves()!;
     collect(Account({ page: true, email: "a@example.test", theme: null, language: null }));
     return null;
   }
-  renderToStaticMarkup(<Form />);
+  renderToStaticMarkup(<PreferenceSaves person="a"><Form /></PreferenceSaves>);
   const field = { value: "Ana", defaultValue: "Ana", required: true, blur() { input.onBlur?.(event); } };
   const event = { target: field, currentTarget: field } as unknown as React.FocusEvent<HTMLInputElement> & React.ChangeEvent<HTMLInputElement>;
   for (const effect of effects.splice(0)) {
@@ -65,7 +68,7 @@ function settings() {
     input.onChange?.(event);
   }
   return {
-    type, field, fetch, leave: (name: string) => {
+    type, field, fetch, saves, leave: (name: string) => {
       if (name === "back") cleanups.splice(0).forEach(cleanup => cleanup());
       else if (name === "hidden") {
         doc.hidden = true;
@@ -222,4 +225,16 @@ it("does not put a pending name save in the navigation transition", async () => 
   request.resolve(Response.json({}));
   await settle();
   expect(refresh).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])("reports a failed name after Back without repeating it (lost answer: %s)", async lost => {
+  const page = settings();
+  vi.stubGlobal("navigator", { onLine: true });
+  if (lost) page.fetch.mockRejectedValueOnce(new TypeError("lost"));
+  else page.fetch.mockResolvedValueOnce(Response.json({}, { status: 500 }));
+  page.type("  Ada  ");
+  page.leave("back");
+  await settle();
+  expect(page.fetch).toHaveBeenCalledOnce();
+  expect(page.saves.snapshot()).toEqual([{ person: "a", value: "  Ada  ", uncertain: lost }]);
 });

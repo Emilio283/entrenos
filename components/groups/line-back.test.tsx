@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { PreferenceSaves, usePreferenceSaves } from "../people/save-notice";
 import { ForYou } from "./for-you";
 
 vi.mock("../ui/use-refresh", () => ({ useRefresh: () => vi.fn() }));
@@ -22,24 +23,35 @@ function mount() {
   const host = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: doc });
   root = createRoot(host as unknown as HTMLElement);
   let field!: ReturnType<typeof ForYou>["props"];
+  let retry: React.JSX.Element | undefined;
   let bell!: ReturnType<typeof ForYou>["props"];
+  let saves!: NonNullable<ReturnType<typeof usePreferenceSaves>>;
   function Page() {
-    const props = { id: "g", muted: false, line: "Old" };
+    saves = usePreferenceSaves()!;
+    const props = { id: "g", person: "a", muted: false, line: "Old" };
     const parts = ForYou(props).props.children;
+    retry = parts[3];
     bell = parts[1].props.children[1].props;
     field = parts[2].props.children[1].props;
     return null;
   }
-  act(() => root.render(<Page />));
+  act(() => root.render(<PreferenceSaves person="a"><Page /></PreferenceSaves>));
   const target = { value: "Old", blur: () => field.onBlur({ target }) };
   return {
+    saves,
     type: (value: string) => act(() => { target.value = value; field.onChange({ target }); }),
     blur: () => act(target.blur),
     press: (on: boolean) => act(async () => { bell.onChange(on); }),
     get on() { return bell.checked; },
     escape: () => act(() => field.onKeyDown({ key: "Escape", currentTarget: target, nativeEvent: {}, preventDefault() {}, stopPropagation() {} })),
     hide: () => act(() => { window.dispatchEvent(new Event("pagehide")); }),
-    back: () => act(() => root.render(null)),
+    back: () => act(() => root.render(<PreferenceSaves person="a">{null}</PreferenceSaves>)),
+    review: () => act(async () => {
+      saves.review(saves.snapshot()[0], "g");
+      root.render(<PreferenceSaves person="a"><Page /></PreferenceSaves>);
+    }),
+    get value() { return field.value; },
+    get retry() { return retry; },
   };
 }
 
@@ -74,6 +86,7 @@ it.each([200, 500])("Back sends B only after A answers with %i", async status =>
   page.back();
   expect(send).toHaveBeenCalledTimes(1);
   await act(async () => first.resolve(new Response(null, { status })));
+  expect(page.saves.snapshot()).toEqual([]);
   expect(send.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
     { group: "g", line: "A" }, { group: "g", line: "B" },
   ]);
@@ -127,4 +140,47 @@ it("puts the bell switch back when it could not be stored", async () => {
   send.mockResolvedValue(Response.json({}, { status: 500 }));
   await page.press(false);
   expect(page.on).toBe(true);
+});
+
+it.each([false, true])("preserves an empty phrase after Back without retrying (online: %s)", async online => {
+  const page = mount();
+  vi.stubGlobal("navigator", { onLine: online });
+  const reply = Promise.withResolvers<Response>();
+  send.mockReturnValueOnce(reply.promise);
+  page.type("");
+  page.back();
+  await act(async () => reply.reject(new TypeError("lost")));
+  expect(send).toHaveBeenCalledOnce();
+  expect(page.saves.snapshot()).toEqual([{ person: "a", group: "g", value: "", uncertain: online }]);
+});
+
+it("Review restores the exact field and waits for an explicit retry", async () => {
+  const page = mount();
+  const text = "  Run\n🏃";
+  send.mockResolvedValueOnce(Response.json({}, { status: 500 })).mockResolvedValueOnce(Response.json({}));
+  page.type(text);
+  page.back();
+  await act(async () => {});
+  await page.review();
+  expect(page.value).toBe(text);
+  expect(send).toHaveBeenCalledOnce();
+  page.back();
+  expect(send).toHaveBeenCalledOnce();
+  await page.review();
+  await act(async () => page.retry!.props.onClick());
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[1][1].body).toBe(send.mock.calls[0][1].body);
+  expect(page.saves.snapshot()).toEqual([]);
+});
+
+it("a refused phrase remains available to edit without a retry button", async () => {
+  const page = mount();
+  send.mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
+  page.type("Hi");
+  page.back();
+  await act(async () => {});
+  await page.review();
+  expect(page.value).toBe("Hi");
+  expect(page.retry).toBeFalsy();
+  expect(send).toHaveBeenCalledOnce();
 });

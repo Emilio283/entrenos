@@ -1,5 +1,6 @@
 "use client";
 
+import { usePreferenceSaves } from "../people/save-notice";
 import { Feedback, Loading, Retry } from "@/components/ui/feedback";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -48,6 +49,7 @@ type Source = ReturnType<typeof receipt>;
 export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode | ((open: boolean, trigger: ReactNode) => ReactNode) }) {
   const { id } = useGroup();
   const { t } = useText();
+  const saves = usePreferenceSaves();
   const steps = useSteps();
   const { open } = steps;
   const [expanded, expand] = useState(false);
@@ -109,8 +111,11 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     setError("");
     if (saved) {
       setSaving(n => n + 1);
-      void persist(group.id, post.id, saved, () => setError(t.saveFailed),
-        line => steps.edit(group, { saved: line, manual: true })).finally(() => setSaving(n => n - 1));
+      const pinned = saved.line !== undefined ? saves?.begin(saved.line, group.id, true) : undefined;
+      void persist(group.id, post.id, saved, () => setError(t.saveFailed), line => {
+        pinned?.();
+        steps.edit(group, { saved: line, manual: true });
+      }).finally(() => setSaving(n => n - 1));
     }
   }
 

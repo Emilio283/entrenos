@@ -1,5 +1,6 @@
 export const person = {
   es: {
+    unsavedName: "No se guardó tu nombre.", unsavedLine: "No se guardó tu frase de WhatsApp.", review: "Revisar",
     confirmSignOut: "Cerrar sesiones",
     signedOut: "Otras sesiones cerradas",
     accountTitle: "Mi cuenta",
@@ -35,6 +36,7 @@ export const person = {
     resume: "Volvé a entrar con la misma cuenta y regresá acá para publicar.",
   },
   en: {
+    unsavedName: "Your name wasn’t saved.", unsavedLine: "Your WhatsApp message wasn’t saved.", review: "Review",
     confirmSignOut: "Sign out",
     signedOut: "Other devices signed out",
     accountTitle: "My account",

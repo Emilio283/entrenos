@@ -1,5 +1,7 @@
 "use client";
 
+import { usePreferenceSaves, useReview } from "../people/save-notice";
+import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { Feedback } from "@/components/ui/feedback";
 import fields from "@/components/ui/field.module.css";
 import { Bell } from "lucide-react";
@@ -22,7 +24,7 @@ export function useLine(line: string) {
   return { value: draft ?? line, write };
 }
 
-export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: string }) {
+export function ForYou({ id, person, muted, line }: { id: string; person?: string; muted: boolean; line: string }) {
   const { t } = useText();
   const field = useLine(line);
   const { busy: saving, start, refresh } = useSaveTask();
@@ -52,7 +54,16 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
     void start(() => save);
   }
 
+  const saves = usePreferenceSaves();
+  const input = useRef<HTMLTextAreaElement>(null);
   const editing = useRef<string>(undefined);
+  const review = useReview(person, id, id, value => {
+    field.write(value);
+    input.current?.focus();
+  }, value => {
+    editing.current = value;
+    saveLine();
+  });
   const submitted = useRef<string>(undefined);
   const pending = useRef<{ value: string; exit: AbortController }>(undefined);
   const [lineFailed, failLine] = useState(false);
@@ -75,17 +86,19 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) flushLine();
     }, { signal });
-    let failed = false;
+    const finish = saves?.begin(value, id);
+    let failure: unknown;
     try {
-      await setPreferences({ group: id, line: value });
-    } catch {
-      failed = true;
+      await sendSave(() => setPreferences({ group: id, line: value }));
+    } catch (error) {
+      failure = error;
     }
     if (signal.aborted) return;
     active.exit.abort();
     if (submitted.current !== value) return flushLine();
     pending.current = undefined;
-    if (failed) {
+    finish?.(failure ? lostAnswer(failure) ? "uncertain" : true : undefined, failure);
+    if (failure) {
       submitted.current = undefined;
       failLine(true);
     } else void refresh();
@@ -123,20 +136,23 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
       <Switch label={t.responses.bell} checked={choice ?? !muted} onChange={toggle} />
     </div>
     <label>{t.person.line}
-      <textarea className={fields.field} rows={1} value={field.value}
+      <textarea ref={input} className={fields.field} rows={1} value={field.value}
         onChange={event => {
+          review.clear();
           editing.current = limitLine(event.target.value);
           field.write(editing.current);
         }}
         onKeyDown={event => {
           if (event.key !== "Escape") return;
           finishField(event, () => {
+            review.clear();
             editing.current = undefined;
             field.write(submitted.current);
           }, submitted.current ?? line);
         }}
         placeholder={t.person.blank} onBlur={saveLine} />
     </label>
+    {review.button}
     {(failed || lineFailed) && <Feedback>{t.saveFailed}</Feedback>}
   </section>;
 }

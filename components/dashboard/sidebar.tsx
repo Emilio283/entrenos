@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveNotice, usePreferenceSaves } from "../people/save-notice";
 import Link from "next/link";
 import { ReturnLink } from "../ui/return-link";
 import { Layers, RotateCw, Settings } from "lucide-react";
@@ -39,13 +40,16 @@ export function currentPlace([section, person]: string[], me: string): Place {
 let previousMark: number | undefined;
 
 export function GroupShell({ children, initial }: { children: ReactNode; initial?: Groups }) {
-  const { me, id } = useGroup();
+  const { me, id, members } = useGroup();
+  const saves = usePreferenceSaves();
   const segments = useSelectedLayoutSegments();
   const wide = useDesktop();
   const content = useArrival<HTMLDivElement>([id, ...segments].join("/"));
   return <div className={layout.shell}>
     {wide && <Sidebar key={me.id + ":" + id} initial={initial} place={currentPlace(segments, me.id)} />}
     <div ref={content} className={layout.content + " " + s.content + " " + arrival.page}>
+      {saves && initial?.groups.some(g => g.id === id) &&
+        <SaveNotice saves={saves} content={content} viewer={me} members={members} group={id} page={segments[0]} />}
       <GalleryRoute active={segments[0] === "galeria"}>{children}</GalleryRoute>
     </div>
   </div>;

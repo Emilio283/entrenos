@@ -1,5 +1,6 @@
 "use client";
 
+import { useReview } from "./save-notice";
 import { Feedback } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { ChevronRight, Images, LogOut } from "lucide-react";
@@ -59,18 +60,27 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const copy = t.person;
 
   function finish(event: React.KeyboardEvent<HTMLInputElement>) {
-    finishField(event, () => warn(""));
+    finishField(event, () => { review.clear(); warn(""); });
   }
 
   const [account, switchAccount] = useState(false);
   useOverlayBack(close, page && account);
   const [data, load] = useState<Awaited<ReturnType<typeof settingsGroups>>>();
   const [invalid, warn] = useState("");
+  const nameField = useRef<HTMLInputElement>(null);
   const editing = useRef<HTMLInputElement | null>(null);
-  function saveName() {
-    const value = editing.current?.value.trim();
+  const review = useReview(page && !account ? me.id : undefined, id, undefined, value => {
+    const input = nameField.current;
+    if (!input) return;
+    input.value = value;
+    input.focus();
     editing.current = null;
-    if (value && value.length <= 40 && value !== (latestName() ?? profileName)) save({ name: value });
+  }, name => save({ name }));
+  function saveName() {
+    const raw = editing.current?.value;
+    const value = raw?.trim();
+    editing.current = null;
+    if (value && value.length <= 40 && value !== (latestName() ?? profileName)) save({ name: raw });
   }
   const leaving = useEffectEvent((event?: Event) => {
     saveName();
@@ -154,9 +164,10 @@ export function Account({ originalName, email, theme, language, page = false }: 
         <div className={s.profileEdit}>
           <div className={s.portrait}><ChangePhoto onUndoFailure={onUndoFailure} /></div>
           <label className={s.field}>{copy.name}
-            <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
-              onFocus={e => { editing.current = e.currentTarget; }} onBlur={saveName}
+            <input ref={nameField} className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+              onFocus={e => { if (!review.active) editing.current = e.currentTarget; }} onBlur={saveName}
               onChange={e => {
+                review.clear();
                 editing.current = e.currentTarget;
                 const value = e.target.value.trim();
                 fail(false);
@@ -168,6 +179,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
           <span aria-hidden={!!message}>{copy.applies}</span>
           <Feedback>{message}</Feedback>
         </div>
+        {review.button}
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-press="">{email}<ChevronRight aria-hidden /></summary>
           <Button kind="quiet" disabled={closing} onClick={() => { editing.current = null; switchAccount(true); }}>{copy.switch}</Button>
