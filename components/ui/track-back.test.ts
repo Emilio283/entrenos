@@ -167,3 +167,52 @@ it("keeps the viewer when its sheet closes after the page was reloaded with the 
   release();
   await new Promise(done => setTimeout(done, 5));
 });
+
+it("keeps the step that opens again while Back closes the question above it", async () => {
+  const entries: unknown[] = [null];
+  vi.mocked(history.pushState).mockImplementation(state => { Object.assign(history, { state }); entries.push(state); });
+  function pressBack() { entries.pop(); pop(entries.at(-1)); }
+  const message = vi.fn(() => closeMessage());
+  let closeMessage = () => {};
+  const question = vi.fn(() => { closeQuestion(); closeMessage = trackBack(message); });
+  const closeQuestion = trackBack(question);
+  pressBack();
+  await Promise.resolve();
+  expect(question).toHaveBeenCalledOnce();
+  expect(message).not.toHaveBeenCalled();
+  expect(entries).toHaveLength(2);
+  pressBack();
+  await Promise.resolve();
+  expect(message).toHaveBeenCalledOnce();
+  expect(entries).toHaveLength(1);
+  expect(history.back).not.toHaveBeenCalled();
+  await new Promise(done => setTimeout(done));
+});
+
+it("keeps the history in order when Back answers a question and the screen below opens a step", async () => {
+  const entries: unknown[] = [null];
+  vi.mocked(history.pushState).mockImplementation(state => { Object.assign(history, { state }); entries.push(state); });
+  vi.mocked(history.replaceState).mockImplementation(state => { Object.assign(history, { state }); entries[entries.length - 1] = state; });
+  async function pressBack() { entries.pop(); pop(entries.at(-1)); await Promise.resolve(); }
+  let question = true;
+  let closeMessage: (() => void) | undefined;
+  const asked = vi.fn();
+  // The screen has the only step: its question is part of it and resumes the message.
+  trackBack(() => {
+    if (!question) { question = true; asked(); return; }
+    question = false;
+    closeMessage = trackBack(() => closeMessage?.());
+  });
+  const screen = entries.at(-1);
+  await pressBack();
+  expect(closeMessage).toBeDefined();
+  expect(entries).toEqual([null, screen, { overlay: expect.any(Number) }]);
+  expect(entries[2]).not.toEqual(screen);
+  await pressBack();
+  expect(entries).toEqual([null, screen]);
+  expect(asked).not.toHaveBeenCalled();
+  await pressBack();
+  expect(asked).toHaveBeenCalledOnce();
+  expect(entries).toEqual([null, screen]);
+  await new Promise(done => setTimeout(done));
+});
