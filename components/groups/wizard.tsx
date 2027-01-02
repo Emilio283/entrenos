@@ -24,6 +24,7 @@ import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
 import { afterBack, closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
+import { createdGroup } from "./created";
 import { groupPath } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./wizard.module.css";
@@ -218,6 +219,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
       }
       const destination = "/g/" + encodeURIComponent(id);
       if (!finish(() => {
+        createdGroup(id);
         router.replace(destination);
         refreshAfterLeaving(destination, router.refresh);
       })) router.refresh();

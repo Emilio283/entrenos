@@ -81,7 +81,7 @@ export function createGroup(state: State, email: string, value: unknown, id: str
   const group = {
     id, name, photo, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
-  return { ...state, people: profile.people, groups: [...state.groups, group] };
+  return { ...state, people: profile.people, groups: [group, ...state.groups] };
 }
 
 export function replaceGroup(state: State, group: Group) {

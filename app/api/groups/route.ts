@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const create = (state: State, email: string, { name, emails }: Fields, photo?: string) => {
     if (homeAwaitingLink(state, email)) throw new GroupError("forbidden", 403);
     const next = createGroup(state, email, name, id, person, photo);
-    return emails ? addPeople(next, next.groups.at(-1)!, email, emails, person) : next;
+    return emails ? addPeople(next, next.groups.find(group => group.id === id)!, email, emails, person) : next;
   };
   if (!request.headers.get("content-type")?.startsWith("multipart/form-data"))
     return write(request, (state, email, fields) => create(state, email, fields, groupPhotos.find(photo => photo === fields.photo)), { create: id });

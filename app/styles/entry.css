@@ -127,10 +127,10 @@ section.brand-state > svg { color: light-dark(#101010, var(--gold)); }
   color: inherit;
   line-height: inherit;
 }
+.entry-intro .entry-action, .brand-state .entry-action { border-radius: 12px; }
 .entry-intro .entry-action, .brand-state :is(.entry-action, button) {
   width: min(290px, 100%);
   padding: 14px;
-  border-radius: 12px;
   color: #101010;
   font-weight: bold;
 }
