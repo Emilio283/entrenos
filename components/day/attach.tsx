@@ -77,7 +77,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
       <Sheet kind="bottom" open={!!selection} title={t.post.add} onClose={() => !busy && select(undefined)}>
         {selection && <Image data-draft={selection.person} unoptimized className={styles.preview} src={selection.preview} alt={t.day.mine} width={320} height={320} />}
         <Writing value={note} change={write} disabled={busy}/>
-        <Switch label={t.post.once} checked={once} disabled={busy} onChange={setOnce} />
+        <Switch large label={t.post.once} checked={once} disabled={busy} onChange={setOnce} />
         {login && <Button kind="quiet" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>{t.login}</Button>}
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy} onClick={save}>{login ? t.retry : t.save}</Button>
