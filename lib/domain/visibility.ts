@@ -5,7 +5,7 @@ export function currentMembers(group: Group) {
 }
 
 export function leftGroup(group: Group | undefined, id?: string) {
-  return !!id && !!group && !group.deleted && group.people.some(m => m.id === id && m.left);
+  return !!id && !!group && group.people.some(m => m.id === id && (m.left || group.deleted));
 }
 
 export function groupsOf(state: State, email: string) {

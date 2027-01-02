@@ -107,7 +107,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           await refresh();
           return;
         }
-        if (action === "leave" || action === "destroy" || person?.self) {
+        if (action === "leave" || action === "destroy" || (person?.self && action === "remove")) {
           closeForLink(() => setDecision(undefined));
           router.replace("/?groups=1&undo=" + code.undo);
         } else {

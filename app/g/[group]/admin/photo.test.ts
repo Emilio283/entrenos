@@ -112,11 +112,12 @@ test("only the original admin can retry adding or renaming a type without a pict
     groups: state.groups.map(group => ({ ...group, admins: state.people.slice(0, 2).map(p => p.id) })),
   }));
   await startSession(a.id);
-  const add = () => changeType("entrenos", { action: "save", name: "Climb" });
+  const add = (attempt = "first") => changeType("entrenos", { action: "save", name: "Climb", attempt });
   const { id } = await add();
   expect(id).toBeTruthy();
   const added = await readState();
   expect(await add()).toEqual({ id });
+  expect(await add("second")).toEqual({ error: "duplicateType" });
   await startSession(b.id);
   expect(await add()).toEqual({ error: "duplicateType" });
   expect(await readState()).toEqual(added);

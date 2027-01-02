@@ -20,6 +20,8 @@
   font-size: 15px;
 }
 
+.card strong + label { display: block; margin-top: 6px; }
+
 .card [role="alert"] { color: var(--error); }
 
 .card :is(input:not([type]), input[type="text"], select) {
