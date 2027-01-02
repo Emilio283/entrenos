@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
+import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
@@ -28,7 +29,7 @@ export function Camera(props: Props) {
 }
 
 function Screen({ posts, welcome }: Props) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
   const side = useRef<Facing>("environment");
@@ -59,7 +60,13 @@ function Screen({ posts, welcome }: Props) {
   function close() {
     setDone(undefined);
     finishEditing();
-    router.refresh();
+    refresh();
+  }
+
+  function discard() {
+    if (!editing) setDraft(undefined);
+    setOpen(false);
+    close();
   }
 
   if (editing || open) return <main className={s.form}>
@@ -69,18 +76,14 @@ function Screen({ posts, welcome }: Props) {
         finishEditing();
         setOpen(false);
       }}
-      onDeleted={() => {
-        if (!editing) setDraft(undefined);
-        setOpen(false);
-        close();
-      }}
+      onDeleted={discard}
       onSaved={(post, file) => {
         side.current = "environment";
         if (!editing) setDraft(undefined);
         setOpen(false);
         finishEditing();
         setDone({ post, file });
-        router.refresh();
+        refresh();
       }}/>
   </main>;
 
@@ -89,12 +92,12 @@ function Screen({ posts, welcome }: Props) {
   return <main className={s.screen}>
     <Navigation posts={posts}/>
     {welcome}
-    {draft && <div className={s.resume}>
+    {draft && <div data-draft={me.id} className={s.resume}>
       <button onClick={() => setOpen(true)}>
         {draft.photo && <span><Photo file={draft.photo}/></span>}
         {c.resume}
       </button>
-      <IconButton icon={X} label={c.discard} onClick={() => setDraft(undefined)}/>
+      <IconButton icon={X} label={c.discard} onClick={discard}/>
     </div>}
     {error && <p role="alert">{error}</p>}
     {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>

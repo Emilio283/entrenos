@@ -8,9 +8,8 @@ export function submitDraft(group: string, owner: string, draft: Draft, target?:
 
 export function saveRecovery(error: unknown) {
   const code = error instanceof RequestError ? error.code : "network";
-  if (code === "network") return "retry";
+  if (code === "network" || code === "failed") return "retry";
   if (code === "signed_out") return "login";
   if (code === "already_attached") return "attached";
-  if (code === "failed") return "refresh";
   return "error";
 }

@@ -74,6 +74,7 @@ test("retry, replace, leave and undo a shared workout", async () => {
   const post = await (await run("save")).json();
   expect(post.people).toEqual([a.id,b.id]);
   expect(await (await run("save")).json()).toEqual(post);
+  expect((await readState()).workouts).toHaveLength(1);
   expect((await run("edit")).ok).toBe(true);
   expect(await readPhoto("photos/"+post.photos[0].id+".jpg")).toBeNull();
   const conflict = await run("join");
