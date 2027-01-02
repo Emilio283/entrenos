@@ -84,7 +84,7 @@ it("restores a workout on narrower screens and falls back if it was deleted", ()
   expect(galleryPages(posts, "2027-01", "missing", narrow).current.start).toBe(0);
 });
 
-it.each([[284, 3], [315, 3], [316, 4], [358, 4]])("uses the 76px tile boundary at %ipx and keeps the month anchor", (width, columns) => {
+it.each([[284, 3], [324, 3], [339, 3], [351, 3], [352, 4], [354, 4]])("keeps tiles of different days at 75px or more at %ipx and keeps the month anchor", (width, columns) => {
   const size = { ...compact, width };
   const posts = [...workouts(37), ...workouts(6, "2026-11")];
   const { current, older } = galleryPages(posts, "2027-01", posts[36].id, size);
