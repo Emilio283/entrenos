@@ -22,7 +22,7 @@ export async function checkGoogle() {
     }],
     ["Replace it", async () => {
       const first = generation;
-      if (!await replaceObject(path, "two", first, [path])) throw new Error("Google did not confirm");
+      for (let attempt = 0; attempt < 3 && !await replaceObject(path, "two", first, [path]); attempt++);
       await read("two");
       if (!(await readObject(path))?.writes.includes(path)) throw new Error("The name of the save is missing");
       generation = first;

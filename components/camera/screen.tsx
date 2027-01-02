@@ -15,6 +15,7 @@ import { Photo, useCapture } from "@/components/log/photo";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { captureOnce } from "./capture";
+import type { Facing } from "./session";
 import { Lens } from "./lens";
 import { Navigation } from "./navigation";
 import { NewsStack } from "@/components/news/stack";
@@ -32,6 +33,7 @@ function Screen({ posts, welcome }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
+  const side = useRef<Facing>("environment");
   const [started, start] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const editId = useSearchParams().get("edit");
@@ -79,6 +81,7 @@ function Screen({ posts, welcome }: Props) {
       }}
       onDeleted={discard}
       onSaved={(post, file) => {
+        side.current = "environment";
         if (!editing) setDraft(undefined);
         setOpen(false);
         finishEditing();
@@ -100,7 +103,7 @@ function Screen({ posts, welcome }: Props) {
       <IconButton icon={X} label={c.discard} onClick={discard}/>
     </div>}
     {error && <p role="alert">{error}</p>}
-    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens onPhoto={capture} busy={busy || !!draft}>
+    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
   </main>;

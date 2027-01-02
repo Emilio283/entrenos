@@ -8,10 +8,21 @@ Yearly workout counter for Dikran, Javo, Nemo and Fede. The interface supports S
 
 ## Data
 
-Groups and shared workouts live in private `state.json`, with JPEGs under
-`photos/`. Outside production, paths start with `dev/`. Until the first change,
-the app converts `entrenos.json` on read. The original stays untouched.
-Blob writes retry on ETag conflicts. See `lib/storage.ts` and `lib/state.ts`.
+Groups and shared workouts live in `state.json`, with JPEGs under `photos/`.
+Development uses the folder in `LOCAL_DATA_DIR`. Production, and only
+production, uses a private Google Cloud Storage bucket in São Paulo. There is
+no key: Vercel's OIDC token for the production environment is exchanged for a
+Google token (workload identity federation), and that identity may only use
+this one bucket. Renaming the Vercel team or project cuts the app off from its
+data until the provider's condition and the bucket's permission are changed.
+
+Saves only succeed on the version they started from and try again otherwise.
+The bucket keeps replaced versions of `state.json` for 14 days. Photos are
+deleted for good.
+
+**Never revert to a version that uses Vercel Blob, and never use Instant
+Rollback to one.** See `lib/storage.ts`, `lib/google-storage.ts` and, until the
+move is finished, `lib/storage-move.ts`.
 
 ## Access
 

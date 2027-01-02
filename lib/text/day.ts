@@ -1,4 +1,5 @@
 const es = {
+  title: "Actividad",
   fresh: "Nuevo",
   previous: "Día anterior",
   next: "Día siguiente",
@@ -11,6 +12,7 @@ const es = {
 };
 
 const en: typeof es = {
+  title: "Activity",
   fresh: "New",
   previous: "Previous day",
   next: "Next day",

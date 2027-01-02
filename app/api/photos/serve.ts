@@ -44,7 +44,7 @@ export function serve(once: boolean) {
     if (!initial || (once && initial.photo.seenBy.includes(initial.viewer.id))) return denied();
     const path = `photos/${id}.jpg`;
     const locked = !once && privacyLocked(initial.photo);
-    const stream = await readPhoto(path, locked);
+    const stream = await readPhoto(path);
     if (!stream) return denied();
     if (!once && (initial.viewer.id === initial.photo.by || initial.photo.seenBy.includes(initial.viewer.id))) {
       return new Response(stream, { headers: photoHeaders(locked) });
