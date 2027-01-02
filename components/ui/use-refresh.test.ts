@@ -55,3 +55,23 @@ it("shows the result of an action while another workout waits unsaved", async ()
   await refreshIfReachable(refresh);
   expect(refresh).toHaveBeenCalledOnce();
 });
+
+it("waits for the user to finish with their text before removing a refused post", async () => {
+  const refresh = vi.fn();
+  let check!: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal("MutationObserver", class {
+    constructor(callback: () => void) { check = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  querySelector.mockReturnValue({});
+  await refreshIfReachable(refresh, { afterDraft: true });
+  check();
+  expect(refresh).not.toHaveBeenCalled();
+  querySelector.mockReturnValue(null);
+  check();
+  expect(disconnect).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});

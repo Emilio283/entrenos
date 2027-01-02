@@ -1,7 +1,6 @@
 "use client";
 
 import { EmailUndo } from "@/components/people/email-undo";
-import Image from "next/image";
 import { closeForLink } from "@/components/ui/track-back";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
@@ -15,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { PhotoViewer } from "@/components/viewer/photo-viewer";
-import { photoUrl } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { inbox, Notice } from "@/lib/domain/responses";
 import styles from "./bell.module.css";
@@ -351,8 +350,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
             </span>
             {!photo && post.photos.length > 0
               ? <span className={styles.mini}><Eye aria-label={copy.once} size={22} strokeWidth={1.75} /></span>
-              : <Image unoptimized width={48} height={60} alt=""
-                src={photo ? photoUrl(photo.id) : typePicture(post.type, origin.types, origin.id)} />}
+              : <WorkoutImage width={48} height={60} photo={photo?.id}
+                fallback={typePicture(post.type, origin.types, origin.id)} />}
           </button>;
         })}
       </div>

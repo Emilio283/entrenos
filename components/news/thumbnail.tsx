@@ -1,11 +1,10 @@
 import { Eye, EyeClosed } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import styles from "./thumbnail.module.css";
-import Image from "next/image";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { photoUrl } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 
 export function usePhotoInfo(photo?: PostPhoto) {
@@ -39,7 +38,7 @@ export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
       {photo?.once ? <>
         {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
-      </> : <Image unoptimized loading="lazy" fill src={photo ? photoUrl(photo.id) : pictureOf(post.type)} alt="" />}
+      </> : <WorkoutImage fill photo={photo?.id} fallback={pictureOf(post.type)} />}
     </span>
   );
 }

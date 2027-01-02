@@ -10,6 +10,7 @@ import { useUndo } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import { useRefusal } from "./use-refusal";
 import { RemoveSheet } from "./remove-sheet";
 import styles from "./post-menu.module.css";
 
@@ -20,6 +21,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const refresh = useRefresh();
   const { t } = useText();
   const offer = useUndo();
+  const refused = useRefusal();
   const [status, setStatus] = useState<"idle" | "confirm" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
@@ -38,8 +40,10 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
       setStatus("idle");
       onRemoved?.();
       refresh();
-    } catch {
-      setStatus("failed");
+    } catch (error) {
+      const message = refused(error);
+      if (message) offer(message);
+      setStatus(message ? "idle" : "failed");
     }
   }
 

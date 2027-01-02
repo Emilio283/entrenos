@@ -11,7 +11,7 @@ vi.mock("@/components/group/context", () => ({
     history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true, photo: "/api/people/photos/lee" }],
   }),
 }));
-vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
+vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym", pictureOf: () => "/tipos/gym.jpg" }) }));
 
 const photo = { id: "private", by: "b", once: true, opened: false, seenBy: [] };
 const post: Post = {
