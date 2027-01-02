@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
 import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
+import { useOverlayBack } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Avatar } from "@/components/avatar";
@@ -15,7 +16,8 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function Picker({ draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ input, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+  input: RefObject<HTMLInputElement | null>;
   draft: Draft;
   update: (draft: Draft) => void;
   removing?: string;
@@ -30,7 +32,8 @@ export function Picker({ draft, update, removing, cancel, toggle, choose, replac
 }) {
   const { options, nameOf, pictureOf } = useTypes();
   const editing = original !== undefined;
-  const input = useRef<HTMLInputElement>(null);
+  const [zoom, setZoom] = useState(false);
+  const selectedPhoto = !editing && draft.photo;
   const { t } = useText();
   const { me, members } = useGroup();
   const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
@@ -38,13 +41,15 @@ export function Picker({ draft, update, removing, cancel, toggle, choose, replac
   const person = others.find(p => p.id === removing);
   return <>
     <div className={s.preview}>
-      <button className={s.replace} onClick={() => input.current?.click()} aria-label={t.camera.replace}>
-        <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)}/>
+      <button className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
+        onClick={() => selectedPhoto ? setZoom(true) : input.current?.click()}>
+        <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)} contain={!!(photo || draft.photo)}/>
         {editing ? <PhotoIcon size={22} strokeWidth={1.75} aria-hidden/>
           : !photo && !draft.photo && <Plus size={22} strokeWidth={1.75} aria-hidden/>}
       </button>
       {onRemove && <IconButton className={s.remove} label={t.camera.removePhoto} icon={X} onClick={onRemove}/>}
     </div>
+    {zoom && selectedPhoto && <Zoom file={selectedPhoto} close={() => setZoom(false)}/>}
     <Writing value={draft.note} change={note => update({ ...draft, note })}/>
     <input type="file" ref={input} hidden accept="image/*" onChange={event => {
       const file = event.target.files?.[0];
@@ -65,17 +70,18 @@ export function Picker({ draft, update, removing, cancel, toggle, choose, replac
         return <button key={person.id} aria-label={person.name} aria-pressed={selected}
           onClick={() => toggle(person.id)}>
           <Avatar person={person} size={34}/>
-          {selected && <Check size={22} strokeWidth={1.75} aria-hidden/>}
+          {selected && !selectedPhoto && <Check size={22} strokeWidth={1.75} aria-hidden/>}
         </button>;
       })}
     </div>}
+    {selectedPhoto && <h3>{t.home.activity}</h3>}
     <div className={s.types} onPointerDown={event => {
       if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
     }}>
       {pickerTypes(options, original).map(type =>
         <button key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
-          <Image unoptimized src={pictureOf(type)} alt="" width={32} height={32}/>
+          <Image unoptimized src={pictureOf(type)} alt="" width={selectedPhoto ? 34 : 32} height={selectedPhoto ? 34 : 32}/>
           {nameOf(type)}
         </button>)}
     </div>
@@ -93,4 +99,24 @@ export function Once({ draft, update, locked }: {
     </label>
     {locked && <small>{c.locked}</small>}
   </>;
+}
+
+function Zoom({ file, close }: { file: Blob; close: () => void }) {
+  const { t } = useText();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useOverlayBack(close);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return <dialog ref={dialog} className={s.zoom} aria-label={t.camera.photo}
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
+    onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
+    onClick={event => event.stopPropagation()}>
+    <button aria-label={t.ui.close} onClick={close}>
+      <Photo file={file} contain/>
+      <X size={22} strokeWidth={1.75} aria-hidden/>
+    </button>
+  </dialog>;
 }
