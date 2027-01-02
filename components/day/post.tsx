@@ -4,7 +4,8 @@ import { ParticipantNames } from "@/components/group/participant-names";
 import { participants } from "@/components/group/people";
 import { frames } from "@/components/viewer/story";
 import { Caption } from "@/components/post/caption";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { LeaveNetworkError } from "../post/activity-retry";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
 import { canAttach, freshPhoto } from "@/components/news/rules";
@@ -50,8 +51,9 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
   const type = nameOf(post.type);
   const tiles = frames(post);
   const left = useLeft(post.id);
+  const leaveError = useState(false);
   return (
-    <article className={s.post} data-desktop={desktop}>
+    <LeaveNetworkError value={leaveError}><article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
         <Faces people={people} />
         {!desktop && <PhoneHeader people={people} type={type} date={post.createdAt} time={time(post.createdAt)} />}
@@ -76,6 +78,6 @@ export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children
         {canAttach(post, me.id) && <Attach key={me.id} post={post} />}
       </div>
       {children}
-    </article>
+    </article></LeaveNetworkError>
   );
 }

@@ -28,7 +28,7 @@ export function Tile({ post, fresh, person, day, profile, desktop, onOpen }: Pro
   const photo = post.photos.find(item => item.by === who) ?? post.photos[0];
   const type = nameOf(post.type);
   const names = profile ? [] : history.filter(member => post.people.includes(member.id)).map(member => member.name);
-  const { state, label } = usePhotoInfo(photo);
+  const { state, label } = usePhotoInfo(photo, true);
   const summary = state && photo.seenBy.length > (profile && photo.by === me.id ? 0 : 1)
     ? t.gallery.seenByCount(photo.seenBy.length) : state;
   const status = summary && <span className={s.state}>{summary}</span>;
