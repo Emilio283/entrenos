@@ -5,7 +5,7 @@ import { SheetStep } from "@/components/ui/sheet";
 import { useLeave } from "@/components/ui/leave";
 import { Confirmation } from "@/components/ui/confirmation";
 import { frames, framePhoto, previousCount } from "./frame";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
@@ -26,6 +26,25 @@ import { Writing } from "./writing";
 import { saveRecovery, submitDraft } from "./submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
+
+export function TextVersion({ label, text }: { label: string; text: string }) {
+  const { t } = useText();
+  const [expanded, expand] = useState(false);
+  const [clipped, clip] = useState(false);
+  const measure = useCallback((node: HTMLParagraphElement | null) => {
+    if (!node) return;
+    const observer = new ResizeObserver(() => clip(node.scrollHeight > node.clientHeight + 1));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return <>
+    <strong>{label}{clipped && !expanded &&
+      <button type="button" data-press="" onClick={() => expand(true)}>{t.more}</button>}
+    </strong>
+    <p ref={expanded ? undefined : measure} className={expanded ? undefined : s.limited}>{text}</p>
+  </>;
+}
 
 export function Editor({ origin, page = false, posts, post, initial, onDraft, onBack, onSaved, onDeleted }: {
   origin?: DOMRect;
@@ -254,12 +273,9 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       <section className={s.conflict} data-draft={me.id}>
         <div className={s.versions}>
           <h2 role="alert">{title}</h2>
-          {deleting ? <p>{c.changedBeforeDelete}</p> : <>
-            <strong>{c.yourText}</strong>
-            <p>{draft.note?.trim() ? draft.note : c.noText}</p>
-          </>}
-          <strong>{c.savedText}</strong>
-          <p>{conflict || c.noText}</p>
+          {deleting ? <p>{c.changedBeforeDelete}</p> :
+            <TextVersion label={c.yourText} text={draft.note?.trim() ? draft.note : c.noText} />}
+          <TextVersion label={c.savedText} text={conflict || c.noText} />
         </div>
         <Button kind="quiet" ref={firstChoice} onClick={deletingPhoto ? cancel : () => {
           setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
