@@ -11,10 +11,13 @@ export function usePreferences(group?: string) {
   const refresh = useRefresh();
   const savingName = useRef<Changes>(undefined);
   const queued = useRef<Changes>(undefined);
+  const exit = useRef<AbortController>(undefined);
   const [busy, start] = useTransition();
   const [failed, fail] = useState<boolean | "uncertain">(false);
 
   function flushName() {
+    exit.current?.abort();
+    exit.current = undefined;
     const next = queued.current;
     if (!next) return;
     queued.current = savingName.current = undefined;
@@ -25,6 +28,13 @@ export function usePreferences(group?: string) {
     if (changes.name !== undefined) {
       if (savingName.current) {
         queued.current = savingName.current.name === changes.name ? undefined : changes;
+        if (queued.current && !exit.current) {
+          const { signal } = exit.current = new AbortController();
+          window.addEventListener("pagehide", flushName, { signal });
+          document.addEventListener("visibilitychange", () => {
+            if (document.hidden) flushName();
+          }, { signal });
+        }
         return;
       }
       savingName.current = changes;
