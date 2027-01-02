@@ -27,9 +27,10 @@ function mount() {
   let message: string | undefined;
   let bell!: ReturnType<typeof ForYou>["props"];
   let saves!: NonNullable<ReturnType<typeof usePreferenceSaves>>;
+  let line = "Old";
   function Page() {
     saves = usePreferenceSaves()!;
-    const props = { id: "g", person: "a", muted: false, line: "Old" };
+    const props = { id: "g", person: "a", muted: false, line };
     const parts = ForYou(props).props.children;
     retry = parts[3];
     message = parts[4] ? parts[4].props.children : undefined;
@@ -48,7 +49,8 @@ function mount() {
     escape: () => act(() => field.onKeyDown({ key: "Escape", currentTarget: target, nativeEvent: {}, preventDefault() {}, stopPropagation() {} })),
     hide: () => act(() => { window.dispatchEvent(new Event("pagehide")); }),
     back: () => act(() => root.render(<PreferenceSaves person="a">{null}</PreferenceSaves>)),
-    review: () => act(async () => {
+    review: (stored = "Old") => act(async () => {
+      line = stored;
       saves.review(saves.snapshot()[0], "g");
       root.render(<PreferenceSaves person="a"><Page /></PreferenceSaves>);
     }),
@@ -168,6 +170,39 @@ it.each([
   page.blur();
   await act(async () => {});
   expect(page.message).toBe(message);
+});
+
+it("sends again on Retry although the phrase was stored, and the notice goes", async () => {
+  const page = mount();
+  vi.stubGlobal("navigator", { onLine: true });
+  send.mockRejectedValueOnce(new TypeError("lost")).mockResolvedValueOnce(Response.json({}));
+  page.type("New");
+  page.back();
+  await act(async () => {});
+  await page.review("New");
+  await act(async () => page.retry!.props.onClick());
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(page.message).toBeUndefined();
+  expect(page.saves.snapshot()).toEqual([]);
+});
+
+it("sends the old phrase after a lost answer, but not after a refused save", async () => {
+  const page = mount();
+  vi.stubGlobal("navigator", { onLine: true });
+  send.mockRejectedValueOnce(new TypeError("lost")).mockResolvedValue(Response.json({}, { status: 500 }));
+  page.type("New");
+  page.blur();
+  await act(async () => {});
+  page.type("Old");
+  page.blur();
+  await act(async () => {});
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(page.saves.snapshot()).toHaveLength(1);
+  page.type("Old");
+  page.blur();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(page.message).toBeUndefined();
+  expect(page.saves.snapshot()).toEqual([]);
 });
 
 it("Review restores the exact field and waits for an explicit retry", async () => {

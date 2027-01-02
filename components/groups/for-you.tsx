@@ -60,10 +60,7 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
   const review = useReview(person, id, id, value => {
     field.write(value);
     input.current?.focus();
-  }, value => {
-    editing.current = value;
-    saveLine();
-  });
+  }, submitLine);
   const submitted = useRef<string>(undefined);
   const pending = useRef<{ value: string; exit: AbortController }>(undefined);
   const [lineFailed, failLine] = useState<boolean | "uncertain">(false);
@@ -102,17 +99,29 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
     if (outcome) {
       submitted.current = undefined;
       failLine(outcome);
-    } else void refresh();
+    } else {
+      if (value === line) submitted.current = undefined;
+      void refresh();
+    }
   }
 
   function saveLine() {
     const value = editing.current;
     editing.current = undefined;
     if (value === undefined) return;
-    if (value === (submitted.current ?? line)) {
-      if (submitted.current === undefined) field.write(undefined);
+    // After a lost answer the stored phrase is unknown, so the old text is sent as well.
+    if (lineFailed !== "uncertain" && value === (submitted.current ?? line)) {
+      if (submitted.current === undefined) {
+        field.write(undefined);
+        failLine(false);
+        saves?.begin(value, id)();
+      }
       return;
     }
+    submitLine(value);
+  }
+
+  function submitLine(value: string) {
     submitted.current = value;
     failLine(false);
     if (!pending.current) void sendLine(value);
