@@ -70,7 +70,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
             <div className={styles.toast} key={item.id}>
               {item.text}
               {item.undo && (
-                <button className={styles.undo} disabled={item.expires === Infinity}
+                <button data-press="" className={styles.undo} disabled={item.expires === Infinity}
                   type="button" onClick={() => apply(item)}>
                   {t.ui.undo}
                 </button>
