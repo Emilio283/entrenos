@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { commentFocus, keyboardTarget } from "@/components/responses/comments";
 import { keyboardOffset, watchColumn } from "./slide";
-import { PhotoViewer } from "./photo-viewer";
+import { PhotoViewer, watchClose } from "./photo-viewer";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 afterEach(() => vi.unstubAllGlobals());
@@ -135,4 +135,48 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 80);
   cleanup();
+});
+
+it("moves the one close target only while the keyboard cuts into the landscape header", () => {
+  const viewport = new EventTarget() as VisualViewport;
+  let top = "0px";
+  let header = "21px";
+  let pushed = false;
+  const node = {
+    style: { getPropertyValue: () => top },
+    toggleAttribute: (_: string, value: boolean) => { pushed = value; },
+  } as unknown as HTMLDialogElement;
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => header }));
+  const stop = watchClose(node, viewport);
+  expect(pushed).toBe(false);
+  top = "21px";
+  viewport.dispatchEvent(new Event("scroll"));
+  expect(pushed).toBe(false);
+  top = "180px";
+  viewport.dispatchEvent(new Event("scroll"));
+  expect(pushed).toBe(true);
+  header = "";
+  viewport.dispatchEvent(new Event("resize"));
+  expect(pushed).toBe(false);
+  stop();
+  header = "21px";
+  viewport.dispatchEvent(new Event("scroll"));
+  expect(pushed).toBe(false);
+});
+
+it("keeps the field focused through the close press and closes only on click", () => {
+  viewer("Ari", node => {
+    const button = node.props.children.props.children[1].props.children[1];
+    const preventDefault = vi.fn();
+    node.props.ref.current = { hasAttribute: (name: string) => name === "data-pushed" };
+    button.props.onPointerDown({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(button.props.onClick).not.toHaveBeenCalled();
+    button.props.onClick();
+    expect(button.props.onClick).toHaveBeenCalledOnce();
+  });
+  const html = renderToStaticMarkup(<GroupProvider group={group}>
+    <PhotoViewer posts={[post]} start={{ post: post.id }} onClose={vi.fn()} />
+  </GroupProvider>);
+  expect(html.match(/data-viewer-close/g)).toHaveLength(1);
 });
