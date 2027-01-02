@@ -10,10 +10,18 @@ let sequence = 0;
 let leaving = false;
 let returning: Promise<void> | undefined;
 
+// The browser scrolls back to where the layer was opened; undo that before it is painted.
+// history.scrollRestoration cannot do it: a link followed from a layer would leave the page on "manual".
+function keepScroll() {
+  const { scrollX: left, scrollY: top } = window;
+  requestAnimationFrame(() => window.scrollTo({ left, top, behavior: "instant" }));
+}
+
 function back() {
   const layer = layers.at(-1);
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
+  keepScroll();
   flushSync(close);
   if (layer.close) {
     history.pushState({ overlay: layer.id }, "");
@@ -55,6 +63,7 @@ export function trackBack(close: () => void) {
       if (!count) return;
       returning = new Promise(done => window.addEventListener("popstate", () => {
         returning = undefined;
+        keepScroll();
         done();
       }, { once: true }));
       if (count === 1) history.back();
