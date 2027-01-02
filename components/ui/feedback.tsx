@@ -35,9 +35,13 @@ function subscribe(update: () => void) {
   };
 }
 
+export function useOffline() {
+  return useSyncExternalStore(subscribe, () => navigator.onLine === false, () => false);
+}
+
 export function Retry({ retry, children, quiet, message }: { retry: () => void; children?: ReactNode; quiet?: boolean; message?: string }) {
   const { t } = useText();
-  const offline = useSyncExternalStore(subscribe, () => !navigator.onLine, () => false);
+  const offline = useOffline();
   return <div className={s.retry}>
     <Feedback>{message ?? (offline ? t.ui.offline : children ?? t.failed)}</Feedback>
     <Button kind={quiet ? "quiet" : "primary"} style={quiet ? { background: "transparent" } : undefined} onClick={retry}>{t.retry}</Button>

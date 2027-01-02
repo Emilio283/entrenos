@@ -1,4 +1,5 @@
 import { Confirmation } from "@/components/ui/confirmation";
+import { useState } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { FirstPhoto } from "./change-photo";
 import { GroupMenu, ProfileGroups, ProfileSettings } from "./profile-groups";
 import { LoginOptions, Recovery } from "./account-options";
 
-import { Account } from "./account";
+import { Account, useProfileFeedback } from "./account";
 
 vi.mock("./account-sessions", () => ({ signOutOthers: vi.fn() }));
 vi.mock("./settings-groups", () => ({ settingsGroups: vi.fn() }));
@@ -94,4 +95,23 @@ it("replaces the sign-out explanation with the error above stationary buttons", 
   const css = readFileSync(new URL("../ui/confirmation.module.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.helper \{[^}]*min-height: 2lh;/);
   expect(css).toContain(".helper + .actions { margin-top: 16px; }");
+});
+
+it("shows the newest profile error and restores the helper after undo clears", () => {
+  const seen: string[] = [];
+  function Flow() {
+    const [name, setName] = useState<string | false>("Missing name");
+    const { message, onUndoFailure } = useProfileFeedback(name);
+    const current = message || "helper";
+    if (seen.at(-1) !== current) seen.push(current);
+    if (seen.length === 1) onUndoFailure(true);
+    else if (seen.length === 2 && name === "Missing name") {
+      setName("Too long");
+    } else if (seen.length === 3) {
+      setName(false);
+    } else if (seen.length === 4) onUndoFailure(false);
+    return null;
+  }
+  render(<Flow />);
+  expect(seen).toEqual(["Missing name", "Couldn’t undo.", "Too long", "Couldn’t undo.", "helper"]);
 });

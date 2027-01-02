@@ -309,6 +309,7 @@ dialog.viewer .column { margin-inline: -12px; }
   padding-bottom: 12px;
 }
 
+.viewer[data-keyboard]:has(.responses [data-read-error] ~ form input:focus) { --send-error: 44px; }
 [data-keyboard] .footer:has(.responses input:focus) { height: calc(48px + var(--send-error)); }
 
 [data-keyboard] .column:has([data-list] input:focus) + .footer { display: none; }

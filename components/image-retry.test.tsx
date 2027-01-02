@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Past } from "@/app/historial/past";
+import { ReadFailure } from "./responses/responses";
 import { Comments } from "./responses/comments";
 import { useThread } from "./responses/use-thread";
 import { ImagePage, MissingImages } from "./image-retry";
@@ -213,4 +214,34 @@ it("reloads failed viewer comments on reconnect without submitting or clearing t
   expect(field!.props.value).toBe("Still writing");
   await act(async () => { window.dispatchEvent(new Event("online")); });
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it.each([
+  ["offline", false, "Offline"],
+  ["server", true, "Couldn’t load"],
+  ["unknown", undefined, "Couldn’t load"],
+] as const)("labels a failed viewer read (%s) and tracks connection changes", async (cause, onLine, label) => {
+  const post = { id: "read", type: "gym", date: "", createdAt: "", people: ["me"], photos: [], notes: [], mine: true };
+  vi.stubGlobal("navigator", { onLine });
+  const fetch = cause === "server" ? vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
+    : vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+  vi.stubGlobal("fetch", fetch);
+  let message: string | undefined;
+  function Row() {
+    const row = ReadFailure({ retry: vi.fn() });
+    message = row.props.children[0].props.children;
+    return null;
+  }
+  function Viewer() {
+    const thread = useThread(post, true);
+    return thread.failed === "read" ? <Row /> : null;
+  }
+  await act(async () => root.render(<Viewer />));
+  expect(message).toBe(label);
+  vi.stubGlobal("navigator", { onLine: false });
+  act(() => { window.dispatchEvent(new Event("offline")); });
+  expect(message).toBe("Offline");
+  vi.stubGlobal("navigator", { onLine: true });
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(message).toBe("Couldn’t load");
 });

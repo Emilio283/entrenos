@@ -1,18 +1,19 @@
 "use client";
 
-import { Feedback, Retry } from "@/components/ui/feedback";
+import { Feedback, Retry, useOffline } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
 import { ColumnList, type Layer } from "./column-list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { useAllConsumed } from "@/components/news/consumed";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
 import { useDisclosure } from "@/components/ui/disclosure";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
-import { Comments, Denied } from "./comments";
+import { Comments, Denied, keepField } from "./comments";
 import { choose, optimistic, useChoice } from "./reactions";
 import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
@@ -25,6 +26,15 @@ export function Responses(props: Props) {
   const { id, me } = useGroup();
   const { post } = props;
   return <Controls key={JSON.stringify([id, me.id, post.id, post.photos.map(p => p.opened)])} {...props} />;
+}
+
+export function ReadFailure({ retry }: { retry: () => void }) {
+  const { t: { responses: copy } } = useText();
+  const offline = useOffline();
+  return <div data-read-error="" onMouseDown={keepField}>
+    <Feedback>{offline ? copy.offlineLabel : copy.loadFailed}</Feedback>
+    <Button kind="quiet" onClick={retry}>{copy.retry}</Button>
+  </div>;
 }
 
 function Controls({ post, full, column, threads, target, onComments, layer }: Props) {
@@ -50,7 +60,9 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
     return () => clearTimeout(timer);
   }, [denied, full, open, held]);
   const loading = !data && !failed;
-  const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
+  const readError = full && failed === "read";
+  const locked = !useAllConsumed(me.id, post.photos.filter(p => p.once && p.by !== me.id && !p.opened).map(p => p.id));
+  const unlocked = !!data?.comments || (loading && !locked);
   const showing = open && unlocked;
   const canComment = showing || !!full && unlocked;
   const sendError = data && canComment && (failed === "comment" || failed === "offline")
@@ -110,10 +122,10 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
+    {failed && !readError && !sendError && (failed !== "delete" || !data) && (failed === "read" || !data
       ? <Retry quiet={canComment} retry={thread.retry}>{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}</Retry>
       : <Feedback>{t.saveFailed}</Feedback>)}
-    <div className={styles.summary} aria-busy={choice !== undefined}>
+    {readError ? <ReadFailure retry={thread.retry} /> : <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
         aria-pressed={!!mine} disabled={loading || denied?.gone} onClick={() => react(mine ?? "heart")}>
@@ -132,7 +144,7 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
         {viewingComments ? <PhotoIcon aria-hidden /> : bubble}
       </button>
       <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
-    </div>
+    </div>}
     {!full && <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
       aria-label={voters ? copy.reactions : undefined}>
       {who}
@@ -141,14 +153,14 @@ function Controls({ post, full, column, threads, target, onComments, layer }: Pr
       <h2>{copy.reactions + " · " + total}</h2>
       {who}
     </ColumnList>}
-    {(showing || (full && (unlocked || failed === "read"))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
+    {(showing || (full && (unlocked || (failed === "read" && !locked)))) && <Comments column={column} thread={thread} notes={data?.comments ?? []}
       open={panel === "closing" ? "closing" : showing}
       full={full} sendError={sendError} question={question} ask={ask} target={target} show={show}
       onSent={() => layer?.close(false)}>
       {full && denied && !denied.comment && <Denied {...denied} />}
-      {full && unlocked && <div className={styles.choices}>
+      {full && (unlocked || (readError && !data && !locked)) && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
-          aria-pressed={mine === kind} disabled={loading || denied?.gone} onClick={() => react(kind)}>
+          aria-pressed={mine === kind} disabled={!data || denied?.gone} onClick={() => react(kind)}>
           <span className={pulse?.kind === kind ? effect : undefined}>{emoji[kind]}</span>
         </Button>)}
       </div>}
