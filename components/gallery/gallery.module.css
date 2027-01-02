@@ -138,24 +138,19 @@
 }
 .shortMonth, .measure { display: none; }
 @media (min-width: 900px) {
-  .album[data-profile=false] .bar { height: auto; min-height: 48px; gap: 6px; }
+  .album[data-profile=false] .bar { gap: 6px; }
   .album[data-profile=false] .picker {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 16px;
     font-size: 15px;
     line-height: 20px;
   }
   .album[data-profile=false] .picker:first-of-type {
+    display: grid;
+    grid-template-columns: max-content 16px;
     flex: none;
     font-size: 17px;
     letter-spacing: -.4px;
   }
-  .album[data-profile=false] .picker span {
-    grid-area: 1 / 1;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    overflow: visible;
-  }
+  .album[data-profile=false] .picker:first-of-type span { grid-area: 1 / 1; }
   .album[data-profile=false] .picker .measure { display: block; visibility: hidden; }
 }
 @media (900px <= width < 1200px) {

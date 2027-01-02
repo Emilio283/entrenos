@@ -64,7 +64,7 @@ it("reserves the compact month width on one row from 360 through 430px only", ()
   expect(compact).toContain(".picker .shortMonth { display: block;");
 });
 
-it.each([1024, 1440])("reserves the longest labels before changing the desktop selection at %ipx", width => {
+it.each([1024, 1440])("reserves only the month width across desktop selections at %ipx", width => {
   vi.stubGlobal("window", { matchMedia: () => ({ matches: width < 360 }) });
   const months = ["2027-01", "2026-11", "2026-09"];
   for (const language of ["es", "en"] as const) {
@@ -76,7 +76,9 @@ it.each([1024, 1440])("reserves the longest labels before changing the desktop s
         match => match[1]);
       expect(reserved).toContain(language === "es" ? "Noviembre de 2026" : "November 2026");
       expect(reserved).toContain(language === "es" ? "Setiembre de 2026" : "September 2026");
-      expect(reserved).toContain(name);
+      expect(reserved).toHaveLength(months.length);
+      expect(reserved).not.toContain(name);
+      expect(html).toContain('value="tstrength" selected="">' + name + "</option>");
     }
   }
 });
@@ -86,7 +88,10 @@ it("keeps desktop group sizes separate from phone controls and uses the same cap
   const desktop = css.split("@media (min-width: 900px) {")[1].split("\n}")[0];
   expect(desktop).toMatch(/\.album\[data-profile=false\] \.picker \{[^}]*font-size: 15px/);
   expect(desktop).toMatch(/\.picker:first-of-type \{[^}]*flex: none;[^}]*font-size: 17px/);
-  expect(desktop).toMatch(/\.picker span \{[^}]*grid-area: 1 \/ 1;[^}]*overflow-wrap: anywhere/);
+  expect(desktop).toContain(".picker:first-of-type span { grid-area: 1 / 1; }");
+  expect(desktop).not.toMatch(/height: auto|white-space: normal|overflow-wrap: anywhere/);
+  expect(css).toMatch(/\.bar \{[^}]*height: 48px/);
+  expect(css).toMatch(/\.picker span \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;[^}]*overflow: hidden/);
   expect(desktop).toContain(".measure { display: block; visibility: hidden; }");
   const tile = readFileSync(new URL("./tile.module.css", import.meta.url), "utf8");
   expect(tile).toMatch(/\.caption \{[^}]*font-weight: 600/);

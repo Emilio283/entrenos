@@ -41,7 +41,7 @@ function Picker({ label, options, value, choose, multiYear }: {
   return <label className={s.picker} data-years={multiYear}>
     <span aria-hidden>{selected}</span>
     {multiYear && <span aria-hidden className={s.shortMonth}>{selected?.slice(0, 3)} {value.slice(0, 4)}</span>}
-    {(multiYear === undefined ? options : options.slice(0, 12)).map(([key, name]) =>
+    {multiYear !== undefined && options.slice(0, 12).map(([key, name]) =>
       <span key={key} aria-hidden className={s.measure}>{name}</span>)}
     <ChevronDown aria-hidden size={16} strokeWidth={1.75} />
     <select aria-label={label} value={value} onChange={event => choose(event.target.value)}>
