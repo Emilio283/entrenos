@@ -5,7 +5,7 @@ vi.mock("next/navigation", () => ({ useRouter: vi.fn() }));
 const querySelectorAll = vi.fn();
 beforeEach(() => {
   querySelectorAll.mockReturnValue([]);
-  vi.stubGlobal("document", { querySelectorAll });
+  vi.stubGlobal("document", { querySelectorAll, querySelector: (selector: string) => querySelectorAll(selector)[0] ?? null });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -74,6 +74,14 @@ it("waits for the user to finish with their text before removing a refused post"
   check();
   expect(disconnect).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});
+
+it("protects a visible draft after a hidden one", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  querySelectorAll.mockReturnValue([{ getClientRects: () => [] }, { getClientRects: () => [{}] }]);
+  const refresh = vi.fn();
+  await refreshIfReachable(refresh, { keepDraft: true });
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 it("ignores a draft in a hidden Activity", async () => {

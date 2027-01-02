@@ -7,7 +7,11 @@ import { afterBack } from "./track-back";
 type Options = { keepDraft?: boolean; afterDraft?: boolean };
 
 export function hasVisibleDraft() {
-  return Array.from(document.querySelectorAll("[data-draft]")).some(node => node.getClientRects().length > 0);
+  const selector = "[data-draft]";
+  const first = document.querySelector(selector);
+  if (!first) return false;
+  if (first.getClientRects().length) return true;
+  return Array.from(document.querySelectorAll(selector)).some(node => node !== first && node.getClientRects().length > 0);
 }
 
 // When a refresh gets no answer, Next loads the whole page instead: an error page, and what was being written is lost.
