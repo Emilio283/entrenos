@@ -17,14 +17,19 @@ function unchanged(now: unknown, saved: unknown) {
 
 function revert<T>(now: T[], before: T[], saved: T[], key: (item: T) => string) {
   const find = (list: T[], id: string) => list.find(item => key(item) === id);
+  const moved = !same(before.map(key), saved.map(key));
   let result = [...now];
   for (const id of new Set([...before, ...saved].map(key))) {
     const old = find(before, id);
     if (same(old, find(saved, id))) continue;
     unchanged(find(now, id), find(saved, id));
+    if (old && !moved) {
+      result = result.map(item => key(item) === id ? old : item);
+      continue;
+    }
     result = result.filter(item => key(item) !== id);
     if (!old) continue;
-    const ahead = before.slice(0, before.indexOf(old)).map(key);
+    const ahead = before.slice(0, before.indexOf(old)).filter(item => same(item, find(now, key(item)))).map(key);
     result.splice(result.findLastIndex(item => ahead.includes(key(item))) + 1, 0, old);
   }
   return result;

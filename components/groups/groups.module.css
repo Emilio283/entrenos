@@ -342,4 +342,5 @@ button.cover {
   dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
 }
 
-.departure { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 20px 0; }
+.departure { width: min(100% - 36px, 1024px); margin: 0 auto; padding-top: calc(env(safe-area-inset-top) + 8px); }
+.departure + main { padding-top: 0; }

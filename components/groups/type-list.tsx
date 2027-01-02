@@ -42,7 +42,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     const result = await changeType(group, change, data);
     if (result.error) throw new Error(result.error);
     const type = change.action === "hide" && visible.find(item => item.id === change.id);
-    if (result.undo && type) shown.remove(type, { text: t.hidden(name(type.id)), undo: undo(result.undo) });
+    const height = list.current?.querySelector<HTMLElement>(":scope > ." + styles.type)?.offsetHeight;
+    if (result.undo && type) shown.remove(type, { height, text: t.hidden(name(type.id)), undo: undo(result.undo) });
   }
 
   function run(change: TypeChange, file?: Blob) {

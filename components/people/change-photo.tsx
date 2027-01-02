@@ -50,14 +50,19 @@ function PhotoControl({ id, me, choose }: Control) {
   const [open, show] = useState(false);
   const [busy, saving] = useState(false);
   return <>
-    <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
-      {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
-      <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
-    </button>
+    <div className={s.control}>
+      <button type="button" className={s.portrait} aria-label={t.gallery.change} onClick={() => show(true)}>
+        {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
+        <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
+      </button>
+      {revert && <Undo undo={revert.run} close={() => setRevert(undefined)} />}
+    </div>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
-      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run })} />}
+      {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run: async () => {
+        await run();
+        setRevert(undefined);
+      } })} />}
     </Sheet>
-    {revert && <Undo undo={revert.run} close={() => setRevert(undefined)} />}
   </>;
 }
 

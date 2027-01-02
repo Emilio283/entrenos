@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { standardTypes } from "@/lib/domain/group-types";
+import type { State } from "@/lib/domain/types";
+import { remember, reverse } from "./changes";
 import { editTypes } from "./types";
 
 test("custom types keep their id and picture, Other stays last", () => {
@@ -34,4 +36,18 @@ test("a photo save cannot overwrite a newer custom name", () => {
   const types = editTypes(standardTypes, { action: "save", name: "New" }, "custom");
   expect(() => editTypes(types, { action: "save", id: "custom", name: "Old", originalName: "Old" },
     undefined, "picture")).toThrow("conflict");
+});
+
+test.each([["gym", "cardio"], ["cardio", "gym"]])("two hidden types return to their place, %s first", (first, second) => {
+  const group = { id: "g", name: "Group", admins: ["a"], people: [{ id: "a", name: "a" }], types: editTypes(standardTypes, { action: "move", id: "gym", index: 0 }) };
+  let state: State = { people: [], groups: [group], workouts: [] };
+  for (const id of ["gym", "cardio"]) {
+    const [now] = state.groups;
+    state = remember(state, { ...state, groups: [{ ...now, types: editTypes(now.types, { action: "hide", id }) }] }, "g", "a@example.test", id);
+  }
+  const shown = () => state.groups[0].types.filter(type => type.shown).map(type => type.id);
+  state = reverse(state, "a@example.test", first);
+  expect(shown()).toEqual(group.types.map(type => type.id).filter(id => id !== second));
+  state = reverse(state, "a@example.test", second);
+  expect(state.groups).toEqual([group]);
 });

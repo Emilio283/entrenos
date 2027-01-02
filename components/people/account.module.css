@@ -83,8 +83,8 @@
 }
 .preferences .row + .field { margin-top: 1.35em; }
 .portrait { width: 88px; margin-bottom: 12px; }
-.portrait > button > :first-child { width: 88px; height: 88px; }
-.portrait > button > span > svg { color: var(--secondary-text); }
+.portrait > div > button > :first-child { width: 88px; height: 88px; }
+.portrait > div > button > span > svg { color: var(--secondary-text); }
 .portrait canvas { height: auto; max-width: 340px; border-radius: 50%; }
 .portrait input[type=range] { accent-color: var(--gold); }
 .page .primary {

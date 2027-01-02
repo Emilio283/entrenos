@@ -18,7 +18,10 @@ export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => 
 export function useLeft(post?: string) {
   const [left, set] = useState<{ post?: string; undo: Revert }>();
   return {
-    onLeft: (undo: Revert) => set({ post, undo }),
+    onLeft: (undo: Revert) => set({ post, undo: async () => {
+      await undo();
+      set(undefined);
+    } }),
     undo: left?.post === post && left && <Undo undo={left.undo} close={() => set(undefined)} />,
   };
 }

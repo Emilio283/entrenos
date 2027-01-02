@@ -1,5 +1,5 @@
 .undo { display: grid; grid-template-rows: 1fr; min-width: 0; }
-.undo > div { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; overflow: hidden; }
+.undo > div { display: flex; align-items: center; gap: 12px; min-width: 0; box-sizing: border-box; overflow: hidden; }
 .undo span {
   flex: 1;
   min-width: 0;
@@ -9,8 +9,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.undo button { flex: none; width: 44px; height: 44px; color: var(--mark, var(--primary-text)); }
-.undo[data-failed=true] :is(span, button) { color: var(--error); }
+.undo[data-closing] > div > button { flex: none; width: 44px; height: 44px; color: var(--my-mark); }
+.undo[data-closing] > div > button > svg { color: inherit; }
+.undo[data-failed=true] > div > :is(span, button) { color: var(--error); }
 .undo[data-closing=true] { grid-template-rows: 0fr; opacity: 0; }
 .undo[data-closing=true] > div { min-height: 0 !important; height: auto; padding-block: 0; border: 0; }
 @media (prefers-reduced-motion: no-preference) {
