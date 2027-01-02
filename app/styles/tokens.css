@@ -6,7 +6,7 @@
   --hinge: 280ms;
   --press: cubic-bezier(.4,0,.7,1);
   --arrive: cubic-bezier(.2,.8,.2,1);
-  --destructive: #b3322b;
+  --destructive: #b63029;
   --on-destructive: #fff;
   --paper: light-dark(#fafaf7, #121315);
   --primary-text: light-dark(#17202b, #f7f7f5);
@@ -14,7 +14,7 @@
   --group-secondary-text: light-dark(#59616a, #b8bbc0);
   --divider: light-dark(#bec2c4, #35383c);
   --wash: light-dark(#e6e8e8, #25282d);
-  --error: light-dark(#a12616, #ff9988);
+  --error: light-dark(#a12a23, #ff9d91);
   --gold: #ffbf50;
   --on-gold: #131b26;
   --mark: light-dark(#667383, #a4acb6);
@@ -51,12 +51,8 @@
 }
 
 [data-press]:not(:disabled, [aria-disabled="true"]):active {
-  opacity: .73;
-  transition: opacity var(--touch) var(--press);
-}
-
-[data-press="shutter"]:not(:disabled, [aria-disabled="true"]):active {
   opacity: .70;
+  transition: opacity var(--touch) var(--press);
 }
 
 @media (hover: hover) and (pointer: fine) {

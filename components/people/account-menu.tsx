@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Link from "next/link";
 import { ChevronRight, LogOut, UserRound } from "lucide-react";
 import { useRef } from "react";
@@ -29,7 +30,7 @@ export function AccountMenu({ viewer, open, show }: { viewer: Viewer; open: bool
       <div className={s.menu}>
         <div className={s.address}>{viewer.name && <b>{viewer.name}</b>}<span>{viewer.email}</span></div>
         <PreferenceRows language={viewer.language} theme={viewer.theme} busy={busy} save={changes => save(changes)} />
-        {failed && <p role="alert">{t.saveFailed}</p>}
+        {failed && <Feedback>{t.saveFailed}</Feedback>}
         {viewer.past && <Link href="/historial" replace onNavigate={() => closeForLink(close)}>{t.person.past}<ChevronRight aria-hidden /></Link>}
         <a href={viewer.change}><UserRound aria-hidden />{t.person.switch}</a>
         <form action="/api/auth/logout" method="post"><button><LogOut aria-hidden />{t.logout}</button></form>

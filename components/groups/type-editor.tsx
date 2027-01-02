@@ -1,8 +1,10 @@
 "use client";
 
+import field from "@/components/ui/field.module.css";
+import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Camera, Image as Gallery } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useId, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { typePhoto } from "@/lib/photo-size";
 import { shrink } from "@/lib/client/image";
 import { isBuiltIn } from "@/lib/domain/group-types";
@@ -14,11 +16,12 @@ import { IconButton } from "../ui/icon-button";
 import { Sheet } from "../ui/sheet";
 import styles from "./groups.module.css";
 
-export function TypeEditor({ type, picture, title, close, run, busy, error }: {
+export function TypeEditor({ type, picture, title, close, run, busy, error, clearError }: {
   type: GroupType | null; picture: string; title: string; close: () => void;
-  run: (change: TypeChange, photo?: Blob) => void; busy: boolean; error: string;
+  run: (change: TypeChange, photo?: Blob) => void; busy: boolean; error: string; clearError?: () => void;
 }) {
-  const { t: { groups: t } } = useText();
+  const { t: { groups: t, camera: copy } } = useText();
+  const feedback = useId();
   const [name, setName] = useState(type?.name ?? "");
   const [sources, setSources] = useState(false);
   const [image, setImage] = useState<{ url: string; file: Blob }>();
@@ -34,6 +37,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
     const source = input.files?.[0];
     if (!source) return;
     input.value = "";
+    clearError?.();
     setReading(true);
     setInvalid(false);
     try {
@@ -50,6 +54,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   return <Sheet open title={title} kind="bottom" onClose={close}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
+      if (busy || reading || invalid) return;
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
       <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
@@ -63,10 +68,10 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
         <IconButton disabled={reading} icon={Camera} label={t.take} onClick={() => camera.current?.click()} />
         <IconButton disabled={reading} icon={Gallery} label={t.choose} onClick={() => picker.current?.click()} />
       </div>}
-      {custom ? <input aria-label={t.name} placeholder={t.name} maxLength={32}
-        value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
-      {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
-      <Button type="submit" disabled={busy || reading || invalid}>{type ? t.save : t.submit}</Button>
+      {custom ? <input className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
+        value={name} onChange={event => { clearError?.(); setName(event.target.value); }} /> : <h2>{title}</h2>}
+      <Feedback reserve id={feedback}>{invalid ? t.invalidPhoto : error}</Feedback>
+      <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading || invalid}>{type ? t.save : t.submit}</Button>
       {type && type.id !== "otro" && <Button kind="quiet" disabled={busy}
         onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</Button>}
     </form>

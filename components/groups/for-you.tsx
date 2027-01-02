@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
 import { useText } from "../language";
 import { finishField } from "../people/profile-account";
 import { usePreferences } from "../people/use-preferences";
@@ -16,11 +18,11 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
       {muted ? t.person.muted : t.person.alerts}
     </Button>
     <label className={s.field}>{t.person.line}
-      <input onKeyDown={event => finishField(event, () => {})} key={line} defaultValue={line}
+      <input className={field.field} onKeyDown={event => finishField(event, () => {})} key={line} defaultValue={line}
         placeholder={t.person.blank} maxLength={280} onBlur={event => {
           if (line !== event.target.value) save({ line: event.target.value }, { line });
         }} />
     </label>
-    {failed && <p role="alert">{t.saveFailed}</p>}
+    {failed && <Feedback>{t.saveFailed}</Feedback>}
   </section>;
 }

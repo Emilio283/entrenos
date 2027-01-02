@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import { useState } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
@@ -34,7 +35,7 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
     if (!retry) return null;
     const saved = committed(posts, retry.draft, me.id, retry.target?.id);
     return <fieldset data-draft={me.id} className={s.editor} disabled={busy}>
-      <p role="alert">{retry.attached ? c.attached : c.uncertain}</p>
+      <Feedback>{retry.attached ? c.attached : c.uncertain}</Feedback>
       {saved ? <Button onClick={() => onSaved(saved, null)}>{c.viewSaved}</Button>
         : <Button onClick={() => retry.attached ? refresh()
           : run(() => save(retry.draft, retry.target))}>{t.retry}</Button>}

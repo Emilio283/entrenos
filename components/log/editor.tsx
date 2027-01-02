@@ -1,5 +1,6 @@
 "use client";
 
+import { Gone, Loading } from "@/components/ui/feedback";
 import { useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -134,6 +135,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
   </fieldset>;
 
   if (retry) return retry;
+  if (post && error === t.workoutGone) return <Gone back={onDeleted} />;
 
   const editing = post && !erase && !match;
   return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
@@ -142,7 +144,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
       {editing ? <>
         {post?.mine && <IconButton label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
         <PostingError error={error} />
-        <Button disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
+        <Button busyLabel={busy ? c.saving : undefined} disabled={!!removing} onClick={() => submit(draft)}>{t.save}</Button>
       </> : <b>{name}</b>}
     </div>
     {post && !post.mine ? <>
@@ -155,7 +157,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
       <PostingError error={error === t.saveFailed ? c.eraseFailed : error} />
-      <Button onClick={() => run(async () => {
+      <Button kind="danger" busyLabel={busy ? c.saving : undefined} onClick={() => run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
@@ -201,7 +203,7 @@ export function Editor({ page = false, posts, post, initial, onBack, onSaved, on
         }}/>
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
-    {busy && <span role="status">{c.saving}</span>}
+    {busy && !editing && erase !== "workout" && <Loading>{c.saving}</Loading>}
     {!editing && erase !== "workout" && <PostingError error={error} />}
   </fieldset>;
 }

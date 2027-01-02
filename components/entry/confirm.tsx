@@ -1,5 +1,7 @@
 "use client";
 
+import { Loading, Retry } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FirstPhoto } from "../people/change-photo";
@@ -28,7 +30,7 @@ export function OpenInvitation({ id, profile }: { id: string; profile: boolean }
     return () => controller.abort();
   }, [id, profile]);
   return <main className="brand-state" data-opening-invitation role="status">
-    {failed ? <Button onClick={() => location.reload()}>{t.retry}</Button> : t.loading}
+    {failed ? <Retry retry={() => location.reload()}>{t.failed}</Retry> : <Loading />}
   </main>;
 }
 
@@ -49,7 +51,7 @@ export function ConfirmProfile({ id, email, initial, picture, path }: {
       </div>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="returnTo" value={path} />
-      <label>{t.person.name}<input name="name" autoComplete="name" required maxLength={40}
+      <label>{t.person.name}<input className={field.field} name="name" autoComplete="name" required maxLength={40}
         value={name} onChange={event => setName(event.target.value)} /></label>
       <small>{email}</small>
       <Button type="submit" disabled={!name.trim()}>{t.person.enter}</Button>

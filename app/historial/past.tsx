@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -35,7 +36,7 @@ export function Past({ groups }: { groups: Groups }) {
   const row = group?.rows.find(w => w.id === selection?.id);
   const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
   const solo = s.page + " " + s.solo;
-  const error = failed && <p role="alert">{t.saveFailed}</p>;
+  const error = failed && <Feedback>{t.saveFailed}</Feedback>;
   if (!group || !row) return <main className={solo}>
     <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
     <p>{t.person.retained}</p>

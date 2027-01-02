@@ -1,11 +1,13 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
 import { ChevronRight, Ellipsis } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { useEffect, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
 import { settingsGroups } from "./settings-groups";
@@ -30,6 +32,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const { t } = useText();
   const { id, me } = useGroup();
   const profileName = originalName ?? me.name;
+  const feedback = useId();
   const [status, setStatus] = useState("");
   const refresh = useRefresh();
   const router = useRouter();
@@ -104,20 +107,21 @@ export function Account({ originalName, email, theme, language, page = false }: 
     </Heading>
     {menu && <Options close={() => toggle(false)} remove={remove}
       account={() => { toggle(false); switchAccount(true); }} />}
-    {status === "#taken" && <p role="alert">{copy.taken}</p>}
+    {status === "#taken" && <Feedback>{copy.taken}</Feedback>}
     <section>
       <div className={s.portrait}><ChangePhoto /></div>
       <label className={s.field}>{copy.name}
-        <input onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+        <input className={field.field} onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-describedby={feedback} aria-invalid={!!invalid}
           onChange={e => {
             const value = e.target.value.trim();
+            fail(false);
             warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
           }} onBlur={e => {
             const value = e.target.value.trim();
             if (!invalid && value !== profileName) save({ name: value }, { name: profileName });
           }} />
       </label>
-      {(invalid || failed) && <p role="alert">{invalid || t.saveFailed}</p>}
+      <Feedback reserve id={feedback}>{invalid || (failed && t.saveFailed)}</Feedback>
       <p>{copy.applies}</p>
       <button className={s.row} onClick={() => switchAccount(true)}><span>{email}</span><ChevronRight aria-hidden /></button>
       <PreferenceRows language={language} theme={theme} busy={busy} save={save} />

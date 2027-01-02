@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback, Retry } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
 import { namesOf } from "@/lib/text/names";
 import { Check, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -71,10 +73,10 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     }
   }
 
-  if (!data) return failed ? <button type="button" className={styles.action} onClick={() => {
+  if (!data) return failed ? <Retry retry={() => {
     setFailed(false);
     setAttempt(value => value + 1);
-  }}>{t.retry}</button> : null;
+  }} /> : null;
   if (data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
@@ -84,7 +86,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const copy = t.share;
   return (
     <section className={styles.groups} aria-busy={busy} aria-label={copy.also}>
-      {rows.map(({ id, name, others, showNames, count, shared, required }) => {
+      <List names={rows.map(row => row.name)} selected={rows.map(row => row.shared)}>{rows.map(({ id, name, others, showNames, count, shared, required }) => {
         const locked = shared && !keepsAccess(required, new Set(active.filter(group => group !== id)));
         const label = locked ? active.length === 1 ? copy.locked : copy.required : shared ? copy.remove : copy.add;
         const Icon = shared ? Check : Plus;
@@ -101,8 +103,8 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
             </button>
           </div>
         );
-      })}
-      {failed && <div role="alert">{t.saveFailed}</div>}
+      })}</List>
+      {failed && <Feedback>{t.saveFailed}</Feedback>}
     </section>
   );
 }

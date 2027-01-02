@@ -7,7 +7,7 @@
 .slot b, .trigger span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .row { width: 100%; gap: 2px; }
 .row[inert] { position: absolute; inset: 0; visibility: hidden; }
-.slot button, .list button {
+.slot button, .list button[data-label] {
   min-height: 44px;
   min-width: 44px;
   padding: 0 8px;
@@ -36,7 +36,7 @@
   animation: enter var(--surface) var(--arrive);
 }
 
-.list button {
+.list button[data-label] {
   width: 100%;
   padding: 8px;
   grid-template-columns: minmax(0, 1fr);

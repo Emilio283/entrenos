@@ -1,5 +1,6 @@
 "use client";
 
+import { List } from "@/components/ui/list";
 import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -53,7 +54,7 @@ export function GroupMenu({ title, person, groups, close }: {
   return <Overlay title={title} kind="menu" onClose={close}>
       <div className={s.menu}>
         <strong>{title}</strong>
-        {groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}
+        <List names={groups.map(g => g.name)} expanded>{groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}
           replace onNavigate={event => {
             if (g.id === id) {
               event.preventDefault();
@@ -61,7 +62,7 @@ export function GroupMenu({ title, person, groups, close }: {
             } else closeForLink(close);
           }} href={"/g/" + g.id + "/personas/" + person}>
           <strong>{g.name}</strong><Faces people={g.faces} size={32} /><b>{g.count.toLocaleString(locale)}</b>
-        </Link>)}
+        </Link>)}</List>
       </div>
     </Overlay>;
 }

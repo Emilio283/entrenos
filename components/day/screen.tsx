@@ -1,5 +1,6 @@
 "use client";
 
+import { Empty } from "@/components/ui/feedback";
 import { Bell } from "@/components/bell/bell";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
@@ -46,7 +47,7 @@ export function Day({ posts }: { posts: Post[] }) {
         <GroupHome wide={<PeopleLink />} phone={<><GroupTitle>{t.day.title}</GroupTitle><Bell /></>} />
       </div>
       <DayNavigation date={date} select={select} />
-      {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
+      {!list.length && <Empty className={styles.empty}>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post}
           fresh={news.find(item => item.id === post.id)}

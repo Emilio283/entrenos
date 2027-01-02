@@ -32,7 +32,7 @@ it("keeps tabular digits when controls reset their font", () => {
 });
 
 it("aligns the icon glyph without moving the button target", () => {
-  expect(css).toMatch(/\.icon > svg\s*\{[^}]*translate: 0 2px/);
+  expect(css).not.toMatch(/\.icon > svg\s*\{[^}]*translate:/);
 });
 
 it("keeps phone navigation icons at 44px with the shared six-pixel radius", () => {
@@ -43,7 +43,6 @@ it("keeps phone navigation icons at 44px with the shared six-pixel radius", () =
 
 it("uses one press and release timing for controls without shrinking", () => {
   const tokens = readFileSync(new URL("../../app/styles/tokens.css", import.meta.url), "utf8");
-  expect(tokens).toContain("opacity: .73");
   expect(tokens).toContain("opacity: .70");
   expect(tokens).toContain("(hover: hover) and (pointer: fine)");
   for (const [key, ms] of Object.entries({touch: 80, adjust: 160, surface: 240, hinge: 280})) {

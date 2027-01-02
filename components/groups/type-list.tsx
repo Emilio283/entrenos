@@ -1,9 +1,12 @@
 "use client";
 
+import { List, matches, Search } from "../ui/list";
+import lists from "../ui/list.module.css";
+import { Empty, Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { useRef, useState, useTransition, type PointerEvent } from "react";
+import { useId, useRef, useState, useTransition, type PointerEvent } from "react";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { typeName, typePicture } from "@/lib/domain/group-types";
@@ -23,10 +26,15 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
+  const id = useId();
+  const [query, search] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const visible = types.filter(type => type.shown || type.id === "otro");
   const hidden = types.filter(type => !type.shown && type.id !== "otro");
   const name = (id: string) => typeName(id, types, labels.types);
+  const long = visible.length > 8;
+  const filtering = long && !!query.trim();
+  const found = matches(visible.map(type => name(type.id)), filtering ? query : "");
   const number = (n: number) => n.toLocaleString(locale);
 
   function edit(type?: GroupType | null) {
@@ -74,7 +82,10 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     grip.setPointerCapture(event.pointerId);
     row.classList.add(styles.dragging);
     function update() {
-      if (y < 36 || y > innerHeight - 36) window.scrollBy(0, y < 36 ? -8 : 8);
+      const bounds = list.current!.getBoundingClientRect();
+      const top = long ? Math.max(0, bounds.top) : 0;
+      const bottom = long ? Math.min(innerHeight, bounds.bottom) : innerHeight;
+      if (y < top + 36 || y > bottom - 36) (long ? list.current! : window).scrollBy(0, y < top + 36 ? -8 : 8);
       row.style.translate = "";
       row.style.translate = "0 " + (y - offset - row.getBoundingClientRect().top) + "px";
       const next = others.findIndex(item => {
@@ -108,27 +119,32 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
 
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
-    <div ref={list}>
-      {visible.map((type, i) => <div key={type.id} className={styles.type}>
-        <button onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
-        {type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
-          label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
-          aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event, i)}
-          onKeyDown={event => {
-            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-            event.preventDefault();
-            move(i, i + (event.key === "ArrowUp" ? -1 : 1));
-          }} />}
-      </div>)}
+    {long && <Search id={id} query={query} search={search} />}
+    <div ref={list} id={id} className={long ? lists.scroll : undefined}>
+      {!found.length && <Empty>{labels.ui.none}</Empty>}
+      {found.map(i => {
+        const type = visible[i];
+        return <div key={type.id} className={styles.type}>
+          <button onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
+          {!filtering && type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
+            label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
+            aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event, i)}
+            onKeyDown={event => {
+              if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+              event.preventDefault();
+              move(i, i + (event.key === "ArrowUp" ? -1 : 1));
+            }} />}
+        </div>;
+      })}
     </div>
     <button className={styles.add} onClick={() => edit(null)}><span><Plus aria-hidden /></span>{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}
-    {hidden.map(type => <div className={styles.type} key={type.id}>
+    <List names={hidden.map(type => name(type.id))}>{hidden.map(type => <div className={styles.type} key={type.id}>
       <button className={styles.unused} aria-label={t.restore(name(type.id))} onClick={() => run({ action: "restore", id: type.id })}>
         {picture(type)}<span>{name(type.id)}</span><Plus aria-hidden />
       </button>
-    </div>)}
+    </div>)}</List>
     {editing !== undefined ? <TypeEditor picture={source(editing)} type={editing} title={editing ? name(editing.id) : t.addType}
-      close={() => edit()} busy={busy} error={error} run={run} /> : error && <p role="alert">{error}</p>}
+      close={() => edit()} busy={busy} error={error} clearError={() => setError("")} run={run} /> : error && <Feedback>{error}</Feedback>}
   </section>;
 }

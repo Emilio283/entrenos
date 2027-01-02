@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useRef, useState } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useSearchParams } from "next/navigation";
@@ -102,7 +103,7 @@ function Screen({ posts, welcome }: Props) {
       </button>
       <IconButton icon={X} label={c.discard} onClick={discard}/>
     </div>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Feedback>{error}</Feedback>}
     {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}

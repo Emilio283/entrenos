@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import field from "@/components/ui/field.module.css";
+import { Feedback } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
+import { useId, useEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -41,14 +44,16 @@ export function additions(value: string, emails: string[]) {
 }
 
 export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
-  const { t: { groups: t, person: copy, back: backLabel } } = useText();
+  const { t: { groups: t, camera, person: copy, back: backLabel } } = useText();
   const refresh = useRefresh();
   const router = useRouter();
   const offer = useGroupUndo();
+  const feedback = useId();
   const [name, setName] = useState(rename ?? "");
   const [second, setSecond] = useState(false);
   const [value, setValue] = useState(person?.email ?? "");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [error, setError] = useState("");
   const naming = !!rename || (!group && !second);
   const title = naming ? rename ? t.name : t.create : person?.email === null ? t.addEmail : person?.invitation ? t.edit : person ? t.email : t.add;
@@ -93,12 +98,13 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || warning) return;
+    if (sending.current || busy || warning) return;
     if (naming && !name.trim()) return setError(t.missing);
     if (naming && !group) return setSecond(true);
     if ((group && !rename && !list.length) || (person && list.length !== 1)) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
     clearTimeout(timer.current);
+    sending.current = true;
     setBusy(true);
     try {
       await lookup.current?.catch(() => undefined);
@@ -139,6 +145,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
     } catch {
       setError(t.failed);
     } finally {
+      sending.current = !!created.current;
       if (!created.current) setBusy(false);
     }
   }
@@ -156,24 +163,23 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
     {edit && missing.length > 0 && <>
       <h3>{t.already}</h3>
-      {missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
+      <List names={missing.map(p => p.name)}>{missing.map(member => <Button key={member.id} className={styles.candidate} kind="quiet"
         disabled={busy} onClick={() => edit(member)}>
         <Avatar person={member} size={40} />
         <span>{member.name}</span><small>{t.workouts(member.count ?? 0)}</small>
-      </Button>)}
+      </Button>)}</List>
     </>}
     {person && !person.invitation && <strong>{person.name}</strong>}
-    {naming ? <input id={page ? "group-name" : undefined} autoFocus={page} maxLength={40} value={name} aria-label={t.groupName} placeholder={page ? undefined : t.groupName}
-      aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
-      person ? <input type="email" value={value} aria-label={title} autoCapitalize="none"
-        aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
-      <textarea id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
+    {naming ? <input className={field.field} id={page ? "group-name" : undefined} autoFocus={page} maxLength={40} value={name} aria-label={t.groupName} placeholder={page ? undefined : t.groupName}
+      aria-describedby={feedback} aria-invalid={!!message} onChange={event => setName(event.target.value)} /> :
+      person ? <input className={field.field} type="email" value={value} aria-label={title} autoCapitalize="none"
+        aria-describedby={feedback} aria-invalid={!!message} onChange={event => setValue(event.target.value)} /> :
+      <textarea className={field.field} id={page ? "group-emails" : undefined} autoFocus={page} rows={page || adding ? 4 : 3} value={value}
         aria-label={page ? t.optional : title} autoCapitalize="none" spellCheck={false}
-        aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
+        aria-describedby={feedback} aria-invalid={!!message} placeholder={page ? undefined : group ? t.paste : t.optional}
         onChange={event => setValue(event.target.value)} />}
-    {adding && !message && <small aria-live="polite">{info}</small>}
-    {message && <p role="alert">{message}</p>}
-    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)}>
+    <Feedback reserve id={feedback}>{message || (adding && info && <small>{info}</small>)}</Feedback>
+    <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning || (adding && !fresh.length)}>
       {rename || person?.email ? t.save : naming ? t.next : group ? t.submit : t.create}
     </Button>
   </form>;

@@ -108,7 +108,7 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   render().button("Remove").onClick!();
   await render().button("Save").onClick!();
   const failed = render();
-  expect(failed.html).toMatch(/<p role="alert">Couldn’t save[^<]*<\/p><button[^>]*>Save<\/button>/);
+  expect(failed.html).toMatch(/<div[^>]*role="alert">Couldn’t save[^<]*<\/div><button[^>]*>Save<\/button>/);
   expect(failed.button("Ana")["aria-pressed"]).toBe(false);
   expect(onSaved).not.toHaveBeenCalled();
   await failed.button("Save").onClick!();

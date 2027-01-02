@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback, Loading, Retry } from "@/components/ui/feedback";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useGroup } from "@/components/group/context";
@@ -138,17 +139,17 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
         expanded={expanded} onExpand={expand}
         before={<IconButton ref={arrow} icon={ArrowLeft} label={t.back} onClick={back} />} />
       <div key={group?.id} className={s.scroll} hidden={expanded}>
-        {!groups ? <div role="status">{t.share.loading}</div> : group && draft ?
+        {!groups ? <Loading>{t.share.loading}</Loading> : group && draft ?
           <Bubble group={group} draft={draft} link={link} image={photo?.url} update={update} /> :
-          <button type="button" className={s.restore} onClick={() => {
+          <Retry retry={() => {
             setLoaded(undefined);
             retry(n => n + 1);
-          }}>{t.retry}</button>}
+          }} />}
       </div>
-      {!expanded && attach && photo && !file && <div role="alert">{t.share.sendError}</div>}
+      {!expanded && attach && photo && !file && <Feedback>{t.share.sendError}</Feedback>}
       {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
     </section>
-    {!expanded && error && <div className={s.error} role="alert">{error}</div>}
+    {!expanded && error && <Feedback className={s.error}>{error}</Feedback>}
     <button ref={action} type="button" className={s.action} hidden={expanded} data-send={open}
       aria-label={open ? t.share.send : t.share.whatsapp}
       disabled={open && (sending || !group || Boolean(attach && !file))} onClick={confirm}>

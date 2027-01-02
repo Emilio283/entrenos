@@ -1,0 +1,32 @@
+.field {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  margin: 7px 0 0;
+  padding: 12px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  background: var(--wash);
+  color: var(--primary-text);
+  font: 400 16px/22px "Helvetica Neue", Arial, sans-serif;
+}
+.field::placeholder { color: var(--secondary-text); }
+.field[aria-invalid=true] { border-color: var(--error); }
+.field:focus-visible, .row > button:focus-visible { outline: 2px solid #5f95d6; outline-offset: -2px; }
+.row {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  min-width: 0;
+}
+.row > :is(input, button) {
+  box-sizing: border-box;
+  margin: 0;
+  height: 44px;
+  min-height: 44px;
+  line-height: 22px;
+}
+.row > input { flex: 1 1 0; min-width: 0; padding-block: 0; }
+.row > button { flex: 0 0 auto; white-space: nowrap; padding-block: 0; }

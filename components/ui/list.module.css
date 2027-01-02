@@ -1,0 +1,39 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding-block: 4px;
+  background: var(--paper);
+}
+.scroll {
+  height: clamp(88px, var(--visible-height, 100dvh) - 280px, 388px);
+  min-height: 72px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scroll-padding: 4px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--secondary-text);
+}
+.actions:empty { display: none; }
+.actions > button:last-child { margin-left: auto; }
+.actions > .selection, .actions > .selection[data-press]:disabled {
+  flex: 1.35;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.actions > .selection + button { flex: 1; min-width: 0; }

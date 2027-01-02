@@ -68,14 +68,15 @@ it("replaces an existing card without letting its cleanup cancel a newer one", (
   last!();
 });
 
-it("blocks double submission, releases after failure and allows retry", async () => {
+it("blocks a double submit, then allows a retry and a second successful save", async () => {
   const lock = { current: false };
   const action = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(true);
   const first = submitOnce(lock, action);
   await submitOnce(lock, action);
   expect(action).toHaveBeenCalledOnce();
   expect(await first).toBe(false);
-  expect(await submitOnce(lock, action)).toBe(true);
+  for (let save = 0; save < 2; save++) expect(await submitOnce(lock, action)).toBe(true);
+  expect(action).toHaveBeenCalledTimes(3);
 });
 
 it("keeps confirmation and validation in place without opening a dialog", () => {

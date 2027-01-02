@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
@@ -116,7 +117,7 @@ export function Dashboard({ posts, welcome }: Props) {
       </header>
       <DashboardNotice />
       {welcome}
-      {error && <p role="alert">{error}</p>}
+      {error && <Feedback>{error}</Feedback>}
       {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
           <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />

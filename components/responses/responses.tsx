@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback, Retry } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -64,9 +66,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   }
   const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
   return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
-      {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
-    </div>}
+    {failed && (failed !== "delete" || !data) && (failed === "read" || !data
+      ? <Retry retry={thread.retry}>{failed === "read" ? copy.readFailed : t.saveFailed}</Retry>
+      : <Feedback>{t.saveFailed}</Feedback>)}
     <div className={styles.summary} aria-busy={choice !== undefined}>
       {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
@@ -88,13 +90,13 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     </div>
     <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
       aria-label={voters ? copy.reactions : undefined}>
-      {reactions.map(({ by, kind }) => {
+      <List names={reactions.map(r => members.find(m => m.id === r.by)?.name ?? "")} expanded>{reactions.map(({ by, kind }) => {
         const person = members.find(m => m.id === by);
         return person && <div className={styles.person} key={by}>
           <Avatar person={person} size={32} />{person.name}
           <span role="img" aria-label={copy.names[kind]}>{emoji[kind]}</span>
         </div>;
-      })}
+      })}</List>
     </div>
     {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
       full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>

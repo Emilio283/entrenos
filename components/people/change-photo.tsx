@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -126,9 +127,10 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   }
 
   return <div className={s.editor}>
+    <Feedback>{error}</Feedback>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
-      <Button disabled={!ready || busy} onClick={() => save()}>{t.save}</Button>
+      <Button busyLabel={busy ? t.camera.saving : undefined} disabled={!ready} onClick={() => save()}>{t.save}</Button>
     </div>
     <div className={s.square}>
       <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
@@ -158,6 +160,5 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
       <input hidden type="file" accept="image/*" ref={library} onChange={e => select(e.target)} />
       <IconButton label={t.gallery.pick} icon={ImagePlus} disabled={busy} onClick={() => library.current?.click()} />
     </div>
-    {error && <p role="alert">{error}</p>}
   </div>;
 }

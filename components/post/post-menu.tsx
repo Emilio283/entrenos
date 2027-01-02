@@ -1,5 +1,6 @@
 "use client";
 
+import { Retry } from "@/components/ui/feedback";
 import { useState } from "react";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
@@ -7,7 +8,6 @@ import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { Button } from "@/components/ui/button";
 import { useUndo } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
@@ -66,9 +66,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
     <div className={styles.trigger}>
       <Menu label={t.post.options} items={items} />
       {!post.mine && status === "failed" && (
-        <div role="alert" className={styles.error}>
-          {t.saveFailed} <Button kind="quiet" onClick={remove}>{t.retry}</Button>
-        </div>
+        <div className={styles.error}><Retry retry={remove}>{t.saveFailed}</Retry></div>
       )}
     </div>
   );

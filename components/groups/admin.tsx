@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import { List } from "@/components/ui/list";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -114,7 +116,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       {me && <ForYou id={id} line={line} muted={muted} />}
       <section>
         <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-        {people.map(person => (
+        <List key={share} expanded={!!share} names={people.map(p => [p.name, p.email].join(" "))}>{people.map(person => (
           <div key={person.invitation ?? person.id} data-waiting={person.invitation ? true : undefined} className={styles.person}>
             <Avatar person={person} size={40} />
             <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
@@ -128,9 +130,9 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
             {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
             {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
-        ))}
+        ))}</List>
         {types && <button className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
-        {error && !decision && <p role="alert">{error}</p>}
+        {error && !decision && <Feedback>{error}</Feedback>}
       </section>
       {types && <TypeList group={id} types={types} />}
       <div className={styles.end}>

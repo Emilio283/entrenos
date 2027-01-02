@@ -54,9 +54,13 @@ it.each(["invite", "edit"])("closes the form before refreshing after %s", async 
     return null;
   }
   renderToStaticMarkup(<Form/>);
-  await submit!();
+  await Promise.all([submit!(), submit!()]);
   expect(close).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  fetch.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response());
+  await submit!();
+  expect(close).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
 });
 
 it.each([

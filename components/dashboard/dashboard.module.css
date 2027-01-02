@@ -161,7 +161,6 @@
 }
 
 .daily > div:has(> h2) > button svg,
-.daily article > div:first-child button[aria-haspopup=menu] svg { translate: 0 2px; }
 .daily:has(.recent) { --day-photo-height: 136px; }
 .daily article > div:first-child { flex-wrap: nowrap; }
 .daily article > div:first-child > div:has(+ small) {

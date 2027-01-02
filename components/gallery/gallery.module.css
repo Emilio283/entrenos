@@ -50,6 +50,7 @@
 .more { grid-column: 1 / -1; align-self: start; }
 .album, .year, .breakdown { min-width: 0; color: var(--primary-text); }
 .album { line-height: 1.4; }
+.album .row > :is(h1,h2) { margin-block: 14px; }
 .album h2 a { color: inherit; text-decoration: none; }
 .album select, .top select, .year select {
   min-width: 44px;

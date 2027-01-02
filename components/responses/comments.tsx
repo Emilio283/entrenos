@@ -1,3 +1,5 @@
+import { Empty } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -100,7 +102,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
 
   return <>
     {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite">
-      {thread.data?.count === 0 && !sending && <p>{copy.empty}</p>}
+      {thread.data?.count === 0 && !sending && <Empty>{copy.empty}</Empty>}
       {notes.map(note => {
         const author = members.find(m => m.id === note.by);
         return author && <div key={note.id} id={note.id} className={styles.note} data-target={focus === note.id}>
@@ -126,11 +128,11 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
       </div>}
     </div>}
     {children}
-    <form data-draft={draft.text ? me.id : undefined} className={styles.compose} data-no-swipe="" onSubmit={e => {
+    <form data-draft={draft.text ? me.id : undefined} className={styles.compose + " " + field.row} data-no-swipe="" onSubmit={e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);
     }}>
-      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
+      <input className={field.field} ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
         aria-label={copy.comment} placeholder={copy.compose} value={draft.text}
         onChange={e => {
           const text = e.target.value;

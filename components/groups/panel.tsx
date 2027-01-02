@@ -1,5 +1,6 @@
 "use client";
 
+import { List } from "@/components/ui/list";
 import { useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Plus, Users } from "lucide-react";
@@ -52,8 +53,8 @@ export function Panel({ menu, close, create, phone = false, open = true, anchor 
             <IconButton icon={ArrowLeft} label={copy.back} onClick={close} />
             <h1>{title}</h1>
           </header>}
-          {menu.groups.map(group => (
-            <div className={phone ? undefined : styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
+          <List names={menu.groups.map(g => g.name)} expanded>{menu.groups.map(group => (
+            <div className={phone ? s.group : styles.line} key={group.id} aria-current={group.id === id ? "true" : undefined}>
               <Link data-press="" href={"/g/" + encodeURIComponent(group.id)} replace onNavigate={event => {
                 if (group.id === id && location.pathname === "/g/" + encodeURIComponent(id)) {
                   event.preventDefault();
@@ -71,7 +72,7 @@ export function Panel({ menu, close, create, phone = false, open = true, anchor 
                 {!phone && group.admin ? <Pencil aria-hidden /> : <Users aria-hidden />}
               </Link>
             </div>
-          ))}
+          ))}</List>
           {menu.creator && <button ref={createButton} data-press="" className={styles.create} onClick={create ?? (() => setCreating(true))}><Plus aria-hidden />{t.create}</button>}
         </div>}
       </Sheet>

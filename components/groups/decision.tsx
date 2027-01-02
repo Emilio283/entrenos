@@ -1,5 +1,8 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import field from "@/components/ui/field.module.css";
+import { List } from "@/components/ui/list";
 import { useState } from "react";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
@@ -14,7 +17,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
   decision: Decision; name: string; people: Row[]; close: () => void;
   run: (replacement?: string) => void; busy: boolean; error: string;
 }) {
-  const { t: { groups: t } } = useText();
+  const { t: { groups: t, camera } } = useText();
   const [typed, setTyped] = useState("");
   const { action, person } = decision;
   const others = people.filter(p => !p.self && !p.invitation);
@@ -27,17 +30,17 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
       <h2>{title}</h2>
       {action === "destroy" && <>
         <p>{t.confirm}</p>
-        <input aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
+        <input className={field.field} aria-label={t.groupName} value={typed} onChange={event => setTyped(event.target.value)} />
       </>}
       {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
       {action === "leave" && <p>{t.yours}</p>}
-      {error && <p role="alert">{error}</p>}
+      <Feedback reserve={action === "destroy"}>{error}</Feedback>
       {handover ? <>
         <p>{choices.length ? t.handover : t.wait}</p>
-        {choices.map(p => <Button className={styles.candidate} key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
+        <List names={choices.map(p => p.name)} expanded>{choices.map(p => <Button className={styles.candidate} key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
           <Avatar person={p} size={40} /><span>{p.name}</span>
-        </Button>)}
-      </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
+        </Button>)}</List>
+      </> : <Button kind="danger" busyLabel={busy ? camera.saving : undefined} disabled={action === "destroy" && typed !== name} onClick={() => run()}>
         {person?.invitation ? t.revoke : action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
       </Button>}
     </div>

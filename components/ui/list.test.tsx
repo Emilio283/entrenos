@@ -1,0 +1,80 @@
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { LanguageProvider } from "../language";
+import { List, matches, Search } from "./list";
+import { Empty, Feedback, Gone, Loading, Retry } from "./feedback";
+
+function people(count: number, expanded = false, countSelected = 2) {
+  const names = Array.from({ length: count }, (_, i) => "Persona " + (i + 1));
+  return render(<LanguageProvider language="es" theme={null}>
+    <List names={names} expanded={expanded} selected={names.map((_, i) => i < countSelected)}>
+      {names.map(name => <b key={name}>{name}</b>)}
+    </List>
+  </LanguageProvider>);
+}
+
+it.each([0, 1, 3, 4])("leaves %i people visible without search", count => {
+  const html = people(count);
+  expect(html.match(/<b>/g) ?? []).toHaveLength(count);
+  expect(html).not.toMatch(/<input|<button/);
+});
+
+it.each([20, 30, 37, 60])("previews four of %i people and gives search its own row", count => {
+  const preview = people(count);
+  expect(preview.match(/<b>/g)).toHaveLength(4);
+  expect(preview).toContain("Ver los " + count);
+  expect(preview).toContain("2 elegidos");
+  const all = people(count, true);
+  expect(all.match(/<b>/g)).toHaveLength(count);
+  expect(all).toContain('type="search"');
+  expect(all).toContain("Ver selección · 2");
+  expect(people(count, true, 0)).toMatch(/<button[^>]*disabled[^>]*>Ver selección · 0/);
+});
+
+it("preserves row identity and order for accents, duplicates and empty results", () => {
+  const names = ["Ángel", "Ana", "Angel", "Paz"];
+  expect(matches(names, "  ANGEL ")).toEqual([0, 2]);
+  expect(matches(names, "angel", [false, true, true, false])).toEqual([2]);
+  expect(matches(names, "", names.map(() => false))).toEqual([]);
+  expect(matches(names, "Él")).toEqual([0, 2]);
+  expect(matches(names, "Bea")).toEqual([]);
+  expect(matches(names, "")).toEqual([0, 1, 2, 3]);
+});
+
+it("search never submits the parent form and Escape clears the search first", () => {
+  const search = vi.fn();
+  function Form() {
+    const input = Search({ id: "people", query: "Ana", search }).props.children;
+    for (const key of ["Enter", "Escape"]) {
+      const event = { key, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+      input.props.onKeyDown(event);
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+      expect(event.stopPropagation).toHaveBeenCalledTimes(Number(key === "Escape"));
+    }
+    return null;
+  }
+  render(<Form />);
+  expect(search).toHaveBeenCalledWith("");
+});
+
+it("keeps the composer controls on the same border box and reserves two lines of feedback", () => {
+  const fields = readFileSync(new URL("./field.module.css", import.meta.url), "utf8");
+  expect(fields).toMatch(/\.row > :is\(input, button\)[^{]*\{[^}]*box-sizing: border-box;[^}]*margin: 0;[^}]*height: 44px;[^}]*line-height: 22px/);
+  const css = readFileSync(new URL("./controls.module.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.feedback\[data-reserve\][^{]*\{[^}]*min-height: 54px/);
+  expect(css).toMatch(/\[data-press\]:disabled[^}]*opacity: 1;[^}]*background: var\(--wash\)/);
+  expect(render(<Feedback reserve id="name-error">{null}</Feedback>)).toContain('id="name-error"');
+});
+
+it("distinguishes loading, empty, failed and unavailable in both languages", () => {
+  for (const language of ["es", "en"] as const) {
+    const html = render(<LanguageProvider language={language} theme={null}>
+      <Loading /><Empty>0</Empty><Retry retry={vi.fn()} /><Gone back={vi.fn()} />
+    </LanguageProvider>);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('role="status"');
+    expect(html).toContain(language === "es" ? "Reintentar" : "Try again");
+    expect(html).toContain(language === "es" ? "Volver al grupo" : "Back to group");
+  }
+});

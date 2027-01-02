@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import { useRefusal } from "@/components/post/use-refusal";
 import { useEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
@@ -55,8 +56,8 @@ export function useFailure() {
 
 export function PostingError({ error }: { error: string }) {
   const { t } = useText();
-  return error && <p role="alert">{error === t.login
-    ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</p>;
+  return error && <Feedback>{error === t.login
+    ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</Feedback>;
 }
 
 export function Photo({ file, photo, url: fallback }: {

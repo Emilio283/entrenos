@@ -30,7 +30,7 @@ html:has(.page), body:has(.page) { background: var(--paper); }
 .page a, .header a, .menu a { display: flex; align-items: center; text-decoration: none; color: inherit; }
 .page a[aria-label] { min-width: 44px; min-height: 44px; }
 .page button, .header button, .stack button { min-height: 44px; }
-:is(.page, .stack, .header, .menu) :focus-visible { outline: 3px solid var(--primary-text); outline-offset: -3px; }
+:is(.page, .stack, .header, .menu) :focus-visible { outline: 2px solid #5f95d6; outline-offset: -2px; }
 :is(.page, .stack, .header, .menu, .personMenu) svg:global(.lucide) {
   width: 22px;
   height: 22px;
@@ -114,7 +114,6 @@ dialog[data-kind="panel"]:has(> div > .menu) > div:first-child { display: none; 
 .person button[data-kind="quiet"] { flex: none; padding-inline: 10px; font-size: 14px; }
 .person small { margin-top: 3px; }
 .stack > small { overflow-wrap: anywhere; color: var(--secondary-text); font-size: 14px; }
-.stack:has(> textarea[rows="4"]) > button[data-kind="primary"] { border-radius: 12px; font-weight: 700; }
 .person > :global(.avatar) { margin-right: 4px; }
 .person[data-waiting] > :global(.avatar) { opacity: .55; }
 .person:has(.rail) { gap: 4px; }
@@ -190,13 +189,6 @@ dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before {
 .wizard h1 { font-size: 23px; letter-spacing: -1px; }
 .wizard .stack { margin-block: 26px; }
 .wizard .stack h2 { margin: 0 0 18px; white-space: normal; }
-.wizard .stack :is(input:not([hidden]), textarea) {
-  padding: 12px;
-  margin-top: 8px;
-  border: 1px solid var(--divider);
-  background: var(--paper);
-  border-radius: 6px;
-}
 .stack > h2 {
   font-size: 21px;
   letter-spacing: -.8px;
@@ -204,38 +196,12 @@ dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before {
   margin: -44px 54px 0 0;
   pointer-events: none;
 }
-.stack input:not([hidden]), .stack textarea {
-  display: block;
-  min-width: 0;
-  width: 100%;
-  min-height: 44px;
-  margin: 14px 0;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--wash);
-  color: inherit;
-  border: none;
-  font: inherit;
-}
 .stack textarea { resize: vertical; }
 .stack > button:has(> :global(.avatar)) > span:has(> svg:global(.lucide-camera)) {
   background: var(--wash);
   color: var(--primary-text);
 }
 .stack > button > span > svg:global(.lucide-camera) { color: inherit; }
-.stack [role=alert] { font-size: 14px; margin: 8px 0; }
-.stack [data-kind="primary"] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 50px;
-  width: 100%;
-  margin-top: 12px;
-  border-radius: 10px;
-  font-weight: 600;
-  color: var(--on-gold);
-  background: var(--gold);
-}
 .stack .candidate {
   width: 100%;
   padding: 0;
@@ -284,8 +250,6 @@ button.cover {
   border-radius: 50%;
 }
 .stack.typeForm > h2 { margin: 0 0 16px; font-size: 19px; text-align: center; letter-spacing: normal; line-height: 1.35; }
-.stack.typeForm input:not([hidden]) { font-weight: 600; margin: 0 0 16px; padding: 12px; border-radius: 10px; }
-.stack.typeForm [data-kind="primary"] { margin: 0; }
 .stack.typeForm [data-kind="quiet"] {
   display: flex;
   margin: 12px auto 0;
@@ -297,7 +261,7 @@ button.cover {
 }
 .sources { margin-bottom: 12px; }
 @media (hover: hover) {
-  :is(.page, .stack, .menu, .header) :is(button, a):hover { opacity: .76; }
+  :is(.page, .stack, .menu, .header) :is(button:not([data-press]), a):hover { opacity: .76; }
   .page .type button:hover, .page .add:hover, .stack.typeForm [data-kind="quiet"]:hover { opacity: 1; background: var(--wash); }
 }
 @media (width < 900px) {
@@ -341,3 +305,15 @@ button.cover {
   }
   dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
 }
+
+.stack > button:is([data-kind=primary], [data-kind=danger]) {
+  width: 100%;
+  min-height: 48px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 16px var(--paper);
+}
+.stack > textarea { min-height: 82px; }
+.stack > [role=alert] small { color: var(--secondary-text); }
+.menu .switchGroup > :first-child { white-space: normal; overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Empty } from "@/components/ui/feedback";
 import { useEffect, useRef, useState } from "react";
 import { useText } from "@/components/language";
 import type { OpenStory } from "@/components/news/viewer";
@@ -50,7 +51,7 @@ export function Grid({ posts, news, person, profile, openStory, showMonth, dashb
     return () => observer.disconnect();
   }, [pages, visible.length, posts.length]);
 
-  if (!posts.length) return <p>{t.gallery.empty}</p>;
+  if (!posts.length) return <Empty>{t.gallery.empty}</Empty>;
   return <div ref={grid} className={s.grid}>
     {visible.map((post, index) => <Tile fresh={unread.get(post.id)} key={post.id} autoFocus={index === focus} post={post} person={person} profile={profile}
       day={format.format(new Date(post.date))}

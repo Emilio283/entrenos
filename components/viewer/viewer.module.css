@@ -279,7 +279,6 @@
 
   .viewer::backdrop { background: #0008; }
 
-  .row button svg, .byline [aria-haspopup=menu] svg { translate: 0 2px; }
 
   .strip { margin-block: -2px 2px; }
   .strip > label:has(input[type=file]) { flex: 0 0 46px; height: 46px; }

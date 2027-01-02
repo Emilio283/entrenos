@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import { useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -67,7 +68,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
             opened ? <Picture source={opened.photo} onReady={() => setPending(false)} alt={author ? t.post.photo(author.name) : t.post.viewer} /> :
             mode === "cover" ? (
               <div className={styles.cover}>
-                {failed && <span role="alert">{t.post.failed}</span>}
+                {failed && <Feedback>{t.post.failed}</Feedback>}
                 <Button disabled={pending} onClick={reveal}>{t.post.once}</Button>
               </div>
             ) : <span>{t.post.seen}</span>}
