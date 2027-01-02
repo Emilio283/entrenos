@@ -77,10 +77,10 @@
     --from: translateX(-12px) scale(.82, .58);
     transform-origin: 0 calc(var(--top) - 22px);
     opacity: 0;
-    transition: transform var(--surface) var(--arrive), opacity var(--surface) var(--arrive),
+    transition: transform var(--surface) var(--leave), opacity var(--surface) var(--leave),
       overlay var(--surface) allow-discrete, display var(--surface) allow-discrete;
   }
-  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 1; }
+  .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 1; transition-timing-function: var(--arrive); }
   @starting-style {
     .anchor[data-sidebar=true] > dialog[data-kind=panel][open] { opacity: 0; }
   }
