@@ -4,7 +4,7 @@ import { useLayoutEffect, useState, type ReactNode, type RefCallback } from "rea
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
-import { openOnce } from "@/lib/client/workouts";
+import { openOnce, RequestError } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access, viewerPeople } from "./story";
 import { Caption } from "@/components/post/caption";
@@ -111,8 +111,9 @@ export function Slide({ frame, loading, note, slideId, pending, setPending, post
       const data = await openOnce(photo.id);
       setOpened(data);
       if (!own) mark(photo.id);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      if (!own && error instanceof RequestError && error.code === "already_seen") mark(photo.id);
+      else setFailed(true);
       setPending(false);
     } finally {
       onReveal();
@@ -120,7 +121,7 @@ export function Slide({ frame, loading, note, slideId, pending, setPending, post
   }
 
   const description = opened?.note ?? note;
-  const current = opened && !own
+  const current = (opened || consumed) && !own
     ? { ...post, photos: post.photos.map(p => p.id === photo?.id ? { ...p, opened: true } : p) }
     : post;
 
