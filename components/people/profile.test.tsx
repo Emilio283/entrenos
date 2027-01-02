@@ -4,7 +4,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/components/language";
 import { Profile } from "./profile";
-import { undoPhotoRemoval } from "./change-photo";
+import { ChangePhoto, undoPhotoRemoval } from "./change-photo";
 import type { Post } from "@/lib/domain/posts";
 
 const me = { id: "me", name: "Sam", photo: null, joined: true };
@@ -80,4 +80,17 @@ it("places the full type list title in the panel header beside Close", () => {
   const html = render(<OpenTypes />);
   expect(html).toMatch(/<h2[^>]*>By type<\/h2>.*aria-label="Close"/);
   expect(html.match(/By type<\/h2>/g)).toHaveLength(1);
+});
+
+it("anchors the photo sheet to the actual change button without relying on browser focus", () => {
+  function Visit() {
+    const control = ChangePhoto({});
+    const view = control.type(control.props);
+    const [row, sheet] = view.props.children;
+    const portrait = row.props.children[0];
+    expect(portrait.props.ref).toBeDefined();
+    expect(sheet.props.anchor).toBe(portrait.props.ref);
+    return null;
+  }
+  render(<Visit />);
 });

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useDesktop } from "@/components/group/phone-only";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
@@ -49,6 +50,13 @@ export function Past({ groups: source }: { groups: Groups }) {
     if (busy) return;
     confirm(false);
     fail(false);
+  }
+  const desktop = useDesktop();
+  useOverlayBack(() => { if (!busy) select(undefined); }, !desktop && !!row);
+  function backToList() {
+    if (desktop) select(undefined);
+    // A type refresh can erase the overlay marker, but its history entry is still there.
+    else if (!busy) window.history.back();
   }
   useOverlayBack(cancelDelete, deleting && !!row);
   const solo = s.page + " " + s.solo;
@@ -98,7 +106,7 @@ export function Past({ groups: source }: { groups: Groups }) {
   return <main className={s.page}>
     <div className={s.split}>
       <section>
-        <Heading title={group.name} back={() => select(undefined)} />
+        <Heading title={group.name} back={backToList} />
         <p>{date(row.date)}</p>
         {[...options].map(value => <button key={value} className={s.row} aria-disabled={busy}
           aria-pressed={value === row.type} onClick={() => { if (!busy) change(value); }}>

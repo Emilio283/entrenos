@@ -115,3 +115,10 @@ it("shows the newest profile error and restores the helper after undo clears", (
   render(<Flow />);
   expect(seen).toEqual(["Missing name", "Couldn’t undo.", "Too long", "Couldn’t undo.", "helper"]);
 });
+
+it("takes the background only from the sign-out button, never from a main button on the account pages", () => {
+  const css = readFileSync(new URL("./account.module.css", import.meta.url), "utf8");
+  const rules = css.match(/^[^{}\n]*form button \{[^}]*background: transparent[^}]*\}/gm) ?? [];
+  expect(rules).toHaveLength(1);
+  expect(rules[0]).toContain(".settings .page:not(.landing,.solo) ");
+});
