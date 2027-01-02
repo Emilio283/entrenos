@@ -57,3 +57,21 @@ export function viewerPeople(group: { members: Member[]; history?: Participant[]
   const history = group.history ?? group.members;
   return ids.flatMap(id => history.filter(person => person.id === id));
 }
+
+// The answer for a one-time photo can arrive after its viewer has closed.
+export function refreshOnceLeft(refresh: () => void) {
+  let left = false;
+  let revealed = false;
+  return {
+    enter() { left = false; },
+    reveal() {
+      if (left) refresh();
+      else revealed = true;
+    },
+    leave() {
+      left = true;
+      if (revealed) refresh();
+      revealed = false;
+    },
+  };
+}
