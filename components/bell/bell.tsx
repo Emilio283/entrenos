@@ -87,7 +87,7 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
   const number = unread.toLocaleString(locale);
   return <div className={styles.anchor}>
     <button data-press="" type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
-      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
+      aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : t.responses.bell}
       onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
       <span className={styles.symbol}>
         <BellGlyph arrival={controls?.arrival ?? 0} />

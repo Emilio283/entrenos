@@ -135,3 +135,19 @@ it("leaves the scroll to the browser when a link closes the menu", async () => {
   await new Promise(done => setTimeout(done, 5));
   expect(window.scrollTo).not.toHaveBeenCalled();
 });
+
+it("keeps the viewer when its sheet closes after the page was reloaded with the viewer open", async () => {
+  Object.assign(history, { state: { overlay: 1 } });
+  vi.resetModules();
+  const fresh = await import("./track-back");
+  const viewer = vi.fn();
+  const release = fresh.trackBack(viewer);
+  const first = history.state;
+  fresh.trackBack(vi.fn())();
+  await Promise.resolve();
+  expect(history.back).toHaveBeenCalledOnce();
+  pop(first);
+  expect(viewer).not.toHaveBeenCalled();
+  release();
+  await new Promise(done => setTimeout(done, 5));
+});
