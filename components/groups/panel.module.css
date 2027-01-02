@@ -1,0 +1,28 @@
+.host { display: contents; }
+.host > dialog[data-kind=full] { overflow-x: clip; }
+.host > dialog[data-kind=full]:not([open]) { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .host > dialog[data-kind=full][open] { transform: translateX(18px); }
+  }
+}
+.host > dialog[data-kind=full]::backdrop { background: transparent; }
+.host > dialog[data-kind=full] > :first-child { display: none; }
+.host > dialog[data-kind=panel] { border-radius: 16px; }
+.groups { padding-inline: 16px; }
+.groups > div > a:first-child > :global(.avatar) { width: 40px; height: 40px; }
+.groups > div > a:last-child { justify-content: center; }
+.groups header, .groups > div, .groups a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.groups header { min-height: 56px; }
+.groups header h1 { margin: 0; font: 700 22px/1.2 "Helvetica Neue", Arial, sans-serif; letter-spacing: -1px; }
+.groups > div { padding: 4px 0; border-bottom: 1px solid var(--divider); }
+.groups a { min-width: 44px; min-height: 44px; color: inherit; text-decoration: none; border-radius: 6px; }
+.groups a:first-child { flex: 1; min-width: 0; padding: 6px; font-weight: 600; }
+.groups a[aria-current] { background: var(--wash); }
+.groups a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.groups a :global(.avatar) { flex: none; border-radius: 6px; }
+.groups a:last-child svg { width: 22px; height: 22px; stroke-width: 1.75; }

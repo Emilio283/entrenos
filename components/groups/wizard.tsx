@@ -28,7 +28,7 @@ export function NewGroupLink({ creation, href, className, current, close }: {
   const { t: { groups: t } } = useText();
   if (creation === "none") return null;
   if (creation === "full") return <div className={styles.limit} data-limit><FlipNumber value={GROUP_LIMIT} tiles pad />{t.groupLimit}</div>;
-  return <Link className={styles.create + " " + (className ?? "")} href={href} replace={!!close}
+  return <Link data-press="" className={styles.create + " " + (className ?? "")} href={href} replace={!!close}
     aria-current={current ? "page" : undefined} onClick={close && (() => closeForLink(close))}><Plus aria-hidden />{t.create}</Link>;
 }
 
