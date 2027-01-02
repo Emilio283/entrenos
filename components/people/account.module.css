@@ -60,7 +60,7 @@
 .nameHelp > [aria-hidden=true] { visibility: hidden; }
 .settings .row { font-weight: 400; }
 .settings .row:last-of-type svg:last-child { margin-left: auto; }
-.settings .page section > form { margin-top: 24px; }
+.settings .page:not(.landing,.solo) section > form { margin-top: 24px; }
 .settings .page:not(.landing,.solo) section > form button { gap: 10px; padding: 0; background: transparent; }
 .settings summary {
   display: flex;
