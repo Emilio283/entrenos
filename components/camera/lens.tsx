@@ -1,25 +1,14 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { CameraOff, Image } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
+import { CameraOff, Image, SwitchCamera } from "lucide-react";
 import { useText } from "@/components/language";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
-import { crop } from "./crop";
+import { drawFrame } from "./crop";
+import { cameraSession, type Facing, type Mode } from "./session";
 import s from "./screen.module.css";
 
-const key = "entrenos:camera";
-
-function remembered() {
-  try { return localStorage.getItem(key) === "1"; } catch { return false; }
-}
-
-function remember(allowed: boolean) {
-  try {
-    if (allowed) localStorage.setItem(key, "1");
-    else localStorage.removeItem(key);
-  } catch {}
-}
-
-export function Lens({ onPhoto, busy, children }: {
+export function Lens({ side, onPhoto, busy, children }: {
+  side: { current: Facing };
   onPhoto: (file: () => Promise<Blob | null>) => void;
   busy: boolean;
   children: ReactNode;
@@ -28,76 +17,33 @@ export function Lens({ onPhoto, busy, children }: {
   const video = useRef<HTMLVideoElement>(null);
   const native = useRef<HTMLInputElement>(null);
   const upload = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<"first" | "starting" | "live" | "blocked">("first");
-  const [enabled, setEnabled] = useState(false);
+  const [mode, setMode] = useState<Mode>("first");
+  const session = useRef<ReturnType<typeof cameraSession> | null>(null);
 
   useEffect(() => {
-    const element = video.current!;
-    let active = true;
-    let stream: MediaStream | undefined;
-    let generation = 0;
-    function stop() {
-      generation++;
-      stream?.getTracks().forEach(track => track.stop());
-      element.srcObject = null;
+    const camera = cameraSession(video.current!, setMode, side);
+    session.current = camera;
+    function visibility() {
+      if (document.hidden) camera.stop();
+      else void camera.start();
     }
-    async function start() {
-      stop();
-      if (document.hidden) return;
-      const current = generation;
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) return setMode("blocked");
-        if (!enabled && !remembered()) {
-          const permission = await navigator.permissions.query({ name: "camera" });
-          if (!active || generation !== current) return;
-          if (permission.state !== "granted") {
-            setMode(permission.state === "denied" ? "blocked" : "first");
-            return;
-          }
-        }
-        setMode("starting");
-        const source = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1600 }, height: { ideal: 1600 } },
-        });
-        if (generation !== current) return source.getTracks().forEach(track => track.stop());
-        stream = source;
-        source.getVideoTracks().forEach(track => track.addEventListener("ended", () => {
-          if (generation === current) void start();
-        }));
-        element.srcObject = source;
-        await element.play();
-        if (generation !== current) return;
-        remember(true);
-        setMode("live");
-      } catch {
-        if (generation !== current) return;
-        stop();
-        remember(false);
-        setMode(enabled ? "blocked" : "first");
-      }
-    }
-    void start();
-    document.addEventListener("visibilitychange", start);
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
     return () => {
-      active = false;
-      stop();
-      document.removeEventListener("visibilitychange", start);
+      document.removeEventListener("visibilitychange", visibility);
+      camera.stop();
+      session.current = null;
     };
-  }, [enabled]);
+  }, [side]);
 
   function shoot() {
-    if (mode === "first") return setEnabled(true);
+    if (mode === "first") return void session.current?.start("enable");
+    if (mode === "blocked") return native.current?.click();
     const source = video.current!;
-    if (mode !== "live" || !source.videoWidth) return native.current?.click();
+    if (!session.current?.live() || !source.videoWidth) return;
     onPhoto(async () => {
       const canvas = document.createElement("canvas");
-      const { width, height } = source.getBoundingClientRect();
-      const context = canvas.getContext("2d");
-      if (!width || !height || !context) throw new Error();
-      const frame = crop(source.videoWidth, source.videoHeight, width, height);
-      canvas.width = Math.round(frame[2]);
-      canvas.height = Math.round(frame[3]);
-      context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
+      drawFrame(source, canvas);
       return new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/jpeg", 0.95);
       });
@@ -116,19 +62,41 @@ export function Lens({ onPhoto, busy, children }: {
       <div className={s.frame}><i/><i/><i/><i/></div>
       {mode === "first" && !busy && <Button className={s.enable} kind="quiet" onClick={shoot}>{c.enable}</Button>}
       {mode === "blocked" && <p>{c.blocked}</p>}
-    </div>
-    <div className={s.controls}>
-      {children}
-      <button className={s.shutter} disabled={busy || mode === "starting"} aria-label={c.shoot} onClick={shoot}/>
-      <div>
-        <IconButton label={c.upload} icon={Image} disabled={busy} onClick={() => upload.current?.click()}/>
+      <div className={s.corners}>
+        {children}
         <button className={s.none} disabled={busy} onClick={() => onPhoto(async () => null)}>
-          <CameraOff size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
+          <CameraOff size={18} strokeWidth={1.75} aria-hidden/>
           {c.none}
         </button>
       </div>
+    </div>
+    <div className={s.controls}>
+      <CameraControls mode={mode} busy={busy} shoot={shoot}
+        switchCamera={() => session.current?.switchCamera()} upload={() => upload.current?.click()}/>
       <input hidden ref={native} type="file" accept="image/*" capture="environment" onChange={select}/>
       <input hidden ref={upload} type="file" accept="image/*" onChange={select}/>
     </div>
+  </>;
+}
+
+export function CameraControls({ mode, busy, shoot, switchCamera, upload }: {
+  mode: Mode;
+  busy: boolean;
+  shoot: () => void;
+  switchCamera: () => void;
+  upload: () => void;
+}) {
+  const { t: { camera: c } } = useText();
+  const switching = mode === "switching";
+  const [turns, turn] = useState(0);
+  return <>
+    <IconButton className={s.round} label={c.choose} icon={Image} disabled={busy} onClick={upload}/>
+    <button className={s.shutter} disabled={busy || mode === "starting"} aria-disabled={switching} aria-label={c.shoot} onClick={shoot}/>
+    {(mode === "multiple" || switching) && <IconButton className={s.round} label={c.switchCamera} icon={SwitchCamera}
+      style={{ "--rotation": turns * 180 + "deg" } as CSSProperties}
+      disabled={busy} aria-disabled={switching} onClick={switching ? undefined : () => {
+        turn(value => value + 1);
+        switchCamera();
+      }}/>}
   </>;
 }
