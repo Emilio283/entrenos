@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { Camera } from "./screen";
 import { Lens } from "./lens";
+import { Resume } from "@/components/log/draft";
 import { Editor } from "@/components/log/editor";
-import { IconButton } from "@/components/ui/icon-button";
 import type { Draft } from "@/lib/client/workouts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
@@ -40,11 +40,9 @@ test("Back and discard keep the front camera until saving resets the visit", () 
         break;
       case 2: {
         expect(props?.side.current).toBe("user");
-        const banner = children.find(child => isValidElement(child) && child.type === "div");
-        if (!isValidElement<{ children: React.ReactNode }>(banner)) throw new Error();
-        const discard = Children.toArray(banner.props.children).find(child => isValidElement(child) && child.type === IconButton);
-        if (!isValidElement<{ onClick: () => void }>(discard)) throw new Error();
-        discard.props.onClick();
+        const banner = children.find(child => isValidElement(child) && child.type === Resume);
+        if (!isValidElement<{ discard: () => void }>(banner)) throw new Error();
+        banner.props.discard();
         break;
       }
       case 3:

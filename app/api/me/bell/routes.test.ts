@@ -161,9 +161,24 @@ test("a confirmed account can open an empty bell after declining its only invita
   }
 });
 
+const nothing = { unread: 0, groups: [], rows: [], invitations: [], entries: [], corrections: [], read: "" };
+
+test("an account without a person gets an empty bell and leaves no trace", async () => {
+  state.workouts[0].people = ["a", "c"];
+  state.people = state.people.filter(p => p.id !== "b");
+  const before = structuredClone(state);
+  for (const read of [GET, POST]) {
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(nothing);
+  }
+  expect(state).toEqual(before);
+});
+
 test("removed accounts cannot read or change anything", async () => {
   state.groups = [];
-  for (const handler of [GET, POST, notes.GET, notes.POST, notes.DELETE, notes.PATCH, PUT])
+  for (const read of [GET, POST]) expect(await (await read()).json()).toEqual(nothing);
+  for (const handler of [notes.GET, notes.POST, notes.DELETE, notes.PATCH, PUT])
     expect((await (handler as typeof PUT)(req({}), context())).status).toBe(403);
 });
 
@@ -225,7 +240,7 @@ test("tags use the actor and event time, grouped reactions clear on opening", as
 test("access is checked again when the write retries", async () => {
   vi.mocked(updateState).mockImplementation(async change => change({ ...state, groups: [] }));
   expect((await notes.POST(req({ text: "test" }), context())).status).toBe(403);
-  expect((await POST()).status).toBe(403);
+  expect(await (await POST()).json()).toEqual(nothing);
 });
 
 test("changing and withdrawing a reaction leaves no notification", async () => {
