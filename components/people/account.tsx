@@ -73,16 +73,16 @@ export function Account({ originalName, email, theme, language, page = false }: 
     if (value && value.length <= 40 && value !== profileName) save({ name: value });
   }
   const leaving = useEffectEvent(saveName);
+  // Next hides the page before other popstate listeners run, so Back is caught in the cleanup.
   useLayoutEffect(() => {
-    if (!page || account) return;
-    window.addEventListener("popstate", leaving, true);
+    if (!page) return;
     window.addEventListener("pagehide", leaving);
     return () => {
-      window.removeEventListener("popstate", leaving, true);
       window.removeEventListener("pagehide", leaving);
-      editing.current = null;
+      leaving();
     };
-  }, [page, account, me.id, profileName]);
+  }, [page]);
+  useLayoutEffect(() => () => { editing.current = null; }, [account, me.id, profileName]);
 
   const nameError = invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed);
   const { message, onUndoFailure } = useProfileFeedback(nameError);

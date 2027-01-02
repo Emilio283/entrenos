@@ -63,13 +63,16 @@ function settings() {
     input.onChange?.(event);
   }
   return {
-    type, field, fetch, leave: (name: string) => browser.dispatchEvent(new Event(name)),
+    type, field, fetch, leave: (name: string) => {
+      if (name === "hidden") cleanups.splice(0).forEach(cleanup => cleanup());
+      else browser.dispatchEvent(new Event(name));
+    },
     escape: () => input.onKeyDown?.({ ...event, key: "Escape", nativeEvent: {}, preventDefault() {}, stopPropagation() {} } as unknown as React.KeyboardEvent<HTMLInputElement>),
     logout: () => logout.onSubmit?.({} as React.SubmitEvent<HTMLFormElement>), switchAccount,
   };
 }
 
-it.each(["popstate", "pagehide", "blur"])("saves a changed name once on %s and refreshes after success", async action => {
+it.each(["hidden", "pagehide", "blur"])("saves a changed name once on %s and refreshes after success", async action => {
   const page = settings();
   page.type("  Ada  ");
   if (action === "blur") page.field.blur();
@@ -78,7 +81,7 @@ it.each(["popstate", "pagehide", "blur"])("saves a changed name once on %s and r
     method: "PATCH", keepalive: true, body: JSON.stringify({ name: "Ada" }),
   }));
   page.field.blur();
-  page.leave("popstate");
+  page.leave("hidden");
   page.leave("pagehide");
   await Promise.all(tasks);
   expect(page.fetch).toHaveBeenCalledOnce();
@@ -91,7 +94,7 @@ it.each(["", "   ", " Ana ", "x".repeat(41), "escape", "logout", "switch"])("doe
   if (action === "escape") page.escape();
   if (action === "logout") page.logout();
   if (action === "switch") page.switchAccount();
-  page.leave("popstate");
+  page.leave("hidden");
   page.leave("pagehide");
   expect(page.fetch).not.toHaveBeenCalled();
 });
@@ -103,7 +106,7 @@ it("does not send a second copy when the field regains focus during a save", asy
   page.type("Ada");
   page.field.blur();
   page.type("Ada");
-  page.leave("popstate");
+  page.leave("hidden");
   expect(page.fetch).toHaveBeenCalledOnce();
   expect(refresh).not.toHaveBeenCalled();
   pending.resolve(Response.json({}));
@@ -115,7 +118,7 @@ it("a failed Back save leaves the same name available to retry on blur", async (
   const page = settings();
   page.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
   page.type("Ada");
-  page.leave("popstate");
+  page.leave("hidden");
   await Promise.all(tasks);
   expect(refresh).not.toHaveBeenCalled();
   page.type("Ada");
@@ -128,7 +131,7 @@ it("a failed Back save leaves the same name available to retry on blur", async (
 it("still saves on blur when typing went on after a Back that kept the page", async () => {
   const page = settings();
   page.type("Ana");
-  page.leave("popstate");
+  page.leave("pagehide");
   page.type("Ada", false);
   page.field.blur();
   await Promise.all(tasks);
