@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { markRead } from "./use-news";
 import type { Post } from "@/lib/domain/posts";
-import { freshPhoto, visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
+import { photoKey, freshPhoto, visibleSlide, readKey, markWhenViewed, canAttach, editable, firstAvailable, storyPosts, initialRead, latestPersonal, newsSince } from "./rules";
 
 const tagged: Post = {
   id: "tag", people: ["a", "b"], mine: false, type: "gym",
@@ -172,4 +172,13 @@ it("reading a standalone note leaves a closed photo new and its caption attached
   expect(freshPhoto(news)).toBe(false);
   expect(freshPhoto(news, post.photos[0])).toBe(true);
   expect(news.notes).toEqual([post.notes[1]]);
+});
+
+it("removes only the revealed photo from a shared stack before refresh", () => {
+  const other = { ...tagged.photos[0], by: "b", id: "next" };
+  const post = { ...tagged, photos: [...tagged.photos, other] };
+  const read = new Set([photoKey("photo")]);
+  expect(newsSince([post], read, "c")[0].photos).toEqual([other]);
+  read.add(photoKey("next"));
+  expect(newsSince([post], read, "c")).toEqual([]);
 });

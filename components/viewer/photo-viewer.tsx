@@ -5,8 +5,9 @@ import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { useGroup } from "@/components/group/context";
+import { markConsumed, useConsumed } from "@/components/news/consumed";
 import { markRead } from "@/components/news/use-news";
-import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
+import { photoKey, markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu } from "@/components/post/post-menu";
@@ -19,6 +20,8 @@ import { useKeyboard } from "@/components/ui/use-keyboard";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
+import { nextIndex } from "./movement";
+import { arrive, openViewer } from "./transition";
 import { Slide } from "./slide";
 import { typing } from "./stage";
 import { locate, navigate, refreshOnceLeft, slidesFor, type Cursor, viewerPeople } from "./story";
@@ -46,19 +49,20 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const dialog = useRef<HTMLDialogElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<Cursor | null>(start);
-  const [seen, setSeen] = useState<string[]>([]);
+  const direction = useRef(0);
   const slides = slidesFor(posts);
   const target = cursor ? locate(slides, cursor) : -1;
   const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
+  const consumed = useConsumed(me.id, slide?.photo?.id);
   const refresh = useRefresh();
   const [visit] = useState(() => refreshOnceLeft(refresh));
   useEffect(() => {
     visit.enter();
     return visit.leave;
   }, [visit]);
-  const visiblePost = visibleSlide(slide?.photo) || (slide?.photo && seen.includes(slide.photo.id))
+  const visiblePost = visibleSlide(slide?.photo) || consumed
     ? slide?.post : undefined;
   useEffect(() => {
     if (!visiblePost) return;
@@ -79,19 +83,20 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
 
   useLayoutEffect(() => {
     const node = dialog.current;
-    if (!node) return;
-    const previous = document.activeElement;
-    node.showModal();
-    return () => {
-      node.close();
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
-    };
+    if (node) return openViewer(node);
   }, []);
 
   useLayoutEffect(() => {
     const node = dialog.current;
+    const stage = (node ?? detail.current)?.querySelector<HTMLElement>(`.${styles.stage}`);
+    if (stage && direction.current) {
+      node?.querySelector(`.${styles.flight}`)?.remove();
+      node?.getAnimations?.().forEach(animation => animation.cancel());
+      arrive(stage, direction.current);
+      direction.current = 0;
+    }
     if (node && document.activeElement === document.body) node.focus({ preventScroll: true });
-  }, [index, slide?.photo?.id]);
+  }, [index, slide?.id, slide?.post.id]);
 
   useEffect(() => {
     if (index < 0) close();
@@ -107,14 +112,17 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   function footer(current: Post) {
     return <>
       {extra?.(current)}
-      <Responses post={current} full threads={threads} target={current.id === start.post ? start.comment : undefined} />
+      <Responses post={current} full threads={threads} target={cursor?.comment} />
     </>;
   }
 
   function move(step: number) {
-    const next = slides[target + step];
-    if (next) go({ post: next.post.id, photo: next.id });
-    else if (step > 0) go(null);
+    const position = nextIndex(target, step, slides.length, !!cursor?.opening);
+    if (position === target) return false;
+    direction.current = step;
+    const next = slides[position];
+    go({ post: next.post.id, photo: next.id });
+    return true;
   }
 
   function keyDown(e: KeyboardEvent<HTMLElement>) {
@@ -133,7 +141,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
-        {!inline && <IconButton label={t.close} icon={X} onClick={onClose} />}
+        {!inline && <IconButton data-viewer-close="" label={t.close} icon={X} onClick={onClose} />}
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
@@ -147,14 +155,30 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
-        consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
+        consumed={consumed} mark={photoId => {
+          markConsumed(me.id, photoId);
+          markRead(id, me.id, photoKey(photoId));
+        }}
         onReveal={visit.reveal}
-        move={move} footer={footer}>
-        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
+        move={slides.length > 1 ? move : undefined} footer={footer}>
+        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => {
+          if (cursor.opening) return;
+          const next = { post: post.id, photo: id };
+          direction.current = Math.sign(locate(slides, next) - index);
+          go(next);
+        }} />
       </Slide>
   </>;
   if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
-  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer} onPointerDown={startPress}
+  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
+    onClickCapture={e => {
+      if (e.target instanceof Element && e.target.closest("a, button:not([data-viewer-close])") &&
+        e.currentTarget.querySelector(`.${styles.flight}`)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }}
+    onPointerDownCapture={startPress}
     onClick={e => { if (pressedOutside(e)) onClose(); }}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
 }
