@@ -6,12 +6,14 @@ import { useGroup } from "@/components/group/context";
 import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
 import { useUndo } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import { useDeleteConfirmation } from "./remove-sheet";
 import { useRefusal } from "./use-refusal";
-import { RemoveSheet } from "./remove-sheet";
 import styles from "./post-menu.module.css";
 
 export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void };
@@ -22,11 +24,13 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const { t } = useText();
   const offer = useUndo();
   const refused = useRefusal();
-  const [status, setStatus] = useState<"idle" | "confirm" | "busy" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
+  const confirm = useDeleteConfirmation(busy);
+
   async function remove() {
-    if (busy) return;
+    if (busy) return false;
     setStatus("busy");
     try {
       if (post.mine) await removeWorkout(id, post.id);
@@ -44,6 +48,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
       const message = refused(error);
       if (message) offer(message);
       setStatus(message ? "idle" : "failed");
+      if (post.mine && !message) throw error;
     }
   }
 
@@ -51,18 +56,20 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   if (onEdit && canEdit(post, me.id)) items.push({ label: t.edit, icon: Pencil, onSelect: onEdit });
   if (post.mine) {
     if (onGroups) items.push({ label: t.post.groups, icon: LayoutGrid, onSelect: onGroups });
-    items.push({ label: t.delete, icon: Trash2, onSelect: () => setStatus("confirm") });
+    items.push({ label: t.delete, icon: Trash2, onSelect: remove, confirm });
   } else if (post.people.includes(me.id)) {
     items.push({ label: t.post.leave, icon: UserMinus, onSelect: remove });
   }
-  const menu = <Menu label={t.post.options} items={items} />;
+  if (!items.length) return null;
+  if (!post.mine && busy) return <IconButton icon={UserMinus} label={t.post.leave} busyLabel={t.camera.saving} />;
   return (
-    <>
-      {post.mine || !items.length ? menu : <div className={styles.leave}>{menu}</div>}
-      {(status === "failed" || (post.mine && status !== "idle")) && (
-        <RemoveSheet mine={post.mine} busy={busy} failed={status === "failed"}
-          onRemove={remove} onClose={() => { if (!busy) setStatus("idle"); }} />
+    <div className={styles.trigger}>
+      <Menu label={t.post.options} items={items} />
+      {!post.mine && status === "failed" && (
+        <div role="alert" className={styles.error}>
+          {t.saveFailed} <Button kind="quiet" onClick={remove}>{t.retry}</Button>
+        </div>
       )}
-    </>
+    </div>
   );
 }
