@@ -89,7 +89,6 @@
   .page { padding-inline: 16px; }
   .spread {
     gap: 16px;
-    --types: 116px;
     --gap: 10px;
   }
 }
@@ -161,24 +160,6 @@
 
 .daily > div:has(> h2) > button svg,
 .daily:has(.recent) { --day-photo-height: 136px; }
-.daily article > div:first-child { flex-wrap: nowrap; }
-.daily article > div:first-child > div:has(+ small) {
-  flex: 1 0 44px;
-  min-width: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
-}
-.daily article > div:first-child > div:has(+ small) > * { flex: none; }
-.daily article > div:first-child > small {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow-x: visible;
-}
-.daily article small time { white-space: nowrap; }
-
 .page > dialog[data-kind="bottom"]:has(> div > .receipt) {
   padding: 0;
   max-height: 96dvh;

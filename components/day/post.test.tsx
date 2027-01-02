@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { DayPost } from "./post";
+import { DayPost, needsTwoLines } from "./post";
 import s from "./day.module.css";
 
 const history = ["Damián", "Jano"].map((name, i) => ({ name, id: String(i), joined: true, photo: null }));
@@ -33,4 +33,22 @@ it("keeps only the original dashboard header on the server", () => {
   const html = header(true);
   expect(html).not.toContain('class="' + s.details + '"');
   expect(html.match(/<time /g)).toHaveLength(1);
+});
+
+it("uses the available space for both names and type with time, including when widening again", () => {
+  const names = { scrollWidth: 120, clientWidth: 58 };
+  const info = { scrollWidth: 121, clientWidth: 121 };
+  const row = {
+    dataset: {},
+    querySelector(selector: string) {
+      expect(row.dataset).toHaveProperty("measuring");
+      return selector === "." + s.names ? names : info;
+    },
+  } as unknown as HTMLElement;
+  expect(needsTwoLines(row)).toBe(true);
+  names.clientWidth = 120;
+  expect(needsTwoLines(row)).toBe(false);
+  info.scrollWidth = 122;
+  expect(needsTwoLines(row)).toBe(true);
+  expect(row.dataset).not.toHaveProperty("measuring");
 });

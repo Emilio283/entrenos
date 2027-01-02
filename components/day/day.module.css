@@ -185,6 +185,19 @@
 @media (width >= 480px) {
   .details { display: none; }
 }
+.post[data-desktop=true] .names {
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+}
+.post[data-desktop=true] .names > * { flex: none; }
+.post[data-desktop=true] .row:has(> .details) { min-height: 44px; }
+.post[data-desktop=true] .details { display: block; }
+.post[data-desktop=true] .row:not([data-measuring]):has(> .details) > :is(.names, small),
+.post[data-desktop=true] .row:not([data-measuring]):has(> .details) > span[aria-hidden] > b {
+  display: none;
+}
+.post[data-desktop=true] .row[data-measuring] .details { position: absolute; }
 .details {
   flex: 1;
   min-width: 0;

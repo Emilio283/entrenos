@@ -64,7 +64,7 @@ function Results({ posts, member, period, heading, compact }: Props & { period: 
       {(!compact || posts.length > 0) && <div className={s.options}>
         {options.map(option => <button key={option.type ?? ""} aria-pressed={option.type === type}
           onClick={() => reorder(option.type)}>
-          {label(option.type)} <b>{option.count.toLocaleString(locale)}</b>
+          <span>{label(option.type)}</span> <b>{option.count.toLocaleString(locale)}</b>
         </button>)}
       </div>}
       <div>

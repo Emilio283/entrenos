@@ -276,7 +276,14 @@
   font-size: 14px;
 }
 .year[data-dashboard=true] .race { font-size: 14px; }
-.year[data-dashboard=true] .options button { padding: 0 8px; min-height: 36px; }
+.year[data-dashboard=true] .options button {
+  padding: 0 8px;
+  min-height: 36px;
+  gap: 8px;
+  overflow-wrap: normal;
+}
+.year[data-dashboard=true] .options span { overflow: hidden; text-overflow: ellipsis; }
+.year[data-dashboard=true] .options b { flex: none; white-space: nowrap; text-align: right; }
 .race .expand {
   width: 100%;
   justify-content: flex-start;
