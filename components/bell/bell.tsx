@@ -22,6 +22,10 @@ import styles from "./bell.module.css";
 
 type Inbox = ReturnType<typeof inbox>;
 
+export function isArrival(previous: number | undefined, total: number, reading: boolean) {
+  return !reading && previous !== undefined && total > previous;
+}
+
 export function when(at: string, locale: string, now = new Date()) {
   const date = new Date(at);
   const minutes = Math.max(0, Math.floor((+now - +date) / 60000));
@@ -51,7 +55,7 @@ export function invitationError(error: AnswerError | undefined, items: Invitatio
 
 const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
-  unread: number; dot: boolean; shortcut: ReactNode;
+  arrival: number; unread: number; dot: boolean; shortcut: ReactNode;
   linked: (id: string) => ReactNode;
   invitations: Invitations; busy: boolean; error?: "inactive" | "failed";
   answer: (id: string, action: Action) => void;
@@ -62,17 +66,31 @@ export function useBellOpen() {
   return !!useContext(Controls)?.open;
 }
 
+export function BellGlyph({ arrival }: { arrival: number }) {
+  const icon = useRef<SVGSVGElement>(null);
+  const seen = useRef<number>(undefined);
+  useLayoutEffect(() => () => { seen.current = undefined; }, []);
+  useLayoutEffect(() => {
+    const node = icon.current!;
+    if (seen.current !== undefined && arrival > seen.current) node.classList.add(styles.ring);
+    seen.current = arrival;
+    return () => node.classList.remove(styles.ring);
+  }, [arrival]);
+  return <BellIcon ref={icon} key={arrival} aria-hidden size={22} strokeWidth={1.75}
+    onAnimationEnd={event => event.currentTarget.classList.remove(styles.ring)} />;
+}
+
 export function Bell({ label, className = "" }: { label?: boolean; className?: string } = {}) {
   const controls = useContext(Controls);
   const { t, locale } = useText();
   const unread = controls?.unread ?? 0;
   const number = unread.toLocaleString(locale);
   return <div className={styles.anchor}>
-    <button type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
+    <button data-press="" type="button" ref={controls?.button} className={styles.bell + " " + className} aria-haspopup="dialog"
       aria-expanded={!!controls?.open} aria-label={unread ? t.responses.unread(number) : label ? t.responses.bell : t.groups.notices}
       onClick={event => { event.currentTarget.focus(); controls?.show(); }}>
       <span className={styles.symbol}>
-        <BellIcon aria-hidden size={22} strokeWidth={1.75} />
+        <BellGlyph arrival={controls?.arrival ?? 0} />
         {controls?.dot ? <span className={styles.dot} /> : unread > 0 && <sup>{number}</sup>}
       </span>
       {label && <span data-label>{t.responses.bell}</span>}
@@ -151,6 +169,9 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLButtonElement>(null);
+  const [loading, setLoading] = useState(false);
+  const [arrival, ring] = useState(0);
+  const lastUnread = useRef<number>(undefined);
   const version = useRef(0);
   const load = useCallback(async (mark: boolean) => {
     const current = ++version.current;
@@ -172,6 +193,9 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         setInvitations(mark ? items.map(i => ({ ...i, deferred: true })) : items);
         setNewEntry(!mark && !!data.newEntry);
         if (mark) setList(data);
+        const total = (mark ? 0 : data.unread) + items.length;
+        if (isArrival(lastUnread.current, total, mark || button.current?.getAttribute("aria-expanded") === "true")) ring(value => value + 1);
+        lastUnread.current = total;
         setCount(mark ? 0 : data.unread);
         setFailed(false);
         return items;
@@ -210,6 +234,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   }, [open, detail]);
 
   function close() {
+    ++version.current;
+    setLoading(false);
     notice.current = null;
     select(undefined);
     setOpen(false);
@@ -231,12 +257,17 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   const showing = !open && invitations.some(i => !i.deferred);
   function show() {
-    if (busy) return;
     if (open) return close();
+    if (busy) return;
     setOpen(true);
     setError(undefined);
-    setPending(true);
-    void load(true).finally(() => setPending(false));
+    setFailed(false);
+    setLoading(true);
+    const request = load(true);
+    const current = version.current;
+    void request.finally(() => {
+      if (current === version.current) setLoading(false);
+    });
   }
 
   function navigate(path: string) {
@@ -278,7 +309,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
 
   const dot = !!invitations.length || newEntry;
   const arrow = <ChevronRight aria-hidden size={22} strokeWidth={1.75} />;
-  const shortcut = !showing && invitations.length > 0 && <button type="button" className={styles.shortcut} onClick={show}>
+  const shortcut = !showing && invitations.length > 0 && <button data-press="" type="button" className={styles.shortcut} onClick={show}>
     {t.groups.invites(invitations.length)}{arrow}
   </button>;
   function linked(id: string) {
@@ -295,35 +326,38 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     {!open && error === "inactive" && <section className={styles.card} data-sidebar={sidebar} role="alert">{t.groups.inactive}</section>}
     {showing && error !== "inactive" && <section className={styles.card} data-sidebar={sidebar} aria-live="polite">
       {invitations.length === 1 ? <InviteRow item={invitations[0]} inside={false} busy={busy} answer={answer} /> :
-        <button type="button" className={styles.line} onClick={show}>
+        <button data-press="" type="button" className={styles.line} onClick={show}>
           <Avatar person={{ name: invitations[0].by, photo: null }} size={40} />
           <span>{t.groups.invites(invitations.length)}</span>{arrow}
         </button>}
       {error && <small role="alert">{t.saveFailed}</small>}
     </section>}
   </>;
-  return <Controls value={{ button, show, open, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
+  return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
-    <div className={styles.anchor} hidden={!open} data-sidebar={sidebar}>
-    <Sheet anchor={button} title={sidebar ? copy.bell : t.groups.notices} kind={wide ? "panel" : "full"} open={open}
+    <div className={styles.anchor} data-sidebar={sidebar}>
+    <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>
       <h2 className={styles.heading}>
         {detail ? <>
-          <IconButton autoFocus icon={ArrowLeft} label={t.back} onClick={() => select(undefined)} />
+          <IconButton key="detail" autoFocus icon={ArrowLeft} label={t.back} onClick={() => select(undefined)} />
           <span>{source.name}</span>
-        </> : sidebar ? copy.bell : t.groups.notices}
+        </> : <>
+          {!wide && <IconButton icon={ArrowLeft} label={t.back} onClick={close} />}
+          <span>{copy.bell}</span>
+        </>}
       </h2>
       <div className={styles.list} inert={detail}>
         {failed && <Button kind="quiet" onClick={() => load(true)}>{t.retry}</Button>}
         {error && <p role="alert">{error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
         {invitations.map(item => <div key={item.id} className={styles.invite}>
-          <InviteRow item={item} inside busy={busy} answer={answer} />
+          <InviteRow item={item} inside busy={busy || loading} answer={answer} />
         </div>)}
         {list?.entries.map(entry => {
           const origin = list.groups.find(g => g.id === entry.group);
           if (!origin || !entry.who) return null;
-          return <button key={entry.id} type="button" className={styles.notice} data-new={entry.unread}
+          return <button data-press="" key={entry.id} type="button" className={styles.notice} data-new={entry.unread}
             onClick={() => navigate(peopleHref(entry.group))}>
             <Avatar person={{ name: entry.who, photo: null }} size={32} />
             <span><b>{entry.who}</b> {t.groups.firstEntry(origin.name)}
@@ -348,7 +382,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
           const photo = post.photos.find(p => !p.once);
           const description = note ? copy.said(kind === "reply", note.text)
             : kind === "tag" ? copy.tag(type) : copy.reacted(type, more ? number.format(more) : undefined);
-          return <button type="button" className={styles.notice} key={JSON.stringify([origin.id, post.id, kind, note?.id])}
+          return <button data-press="" type="button" className={styles.notice} key={JSON.stringify([origin.id, post.id, kind, note?.id])}
             data-new={row.unread} onClick={event => {
               notice.current = event.currentTarget;
               select(row);
