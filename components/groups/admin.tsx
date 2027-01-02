@@ -13,13 +13,14 @@ import { canGoBack } from "../gallery/back";
 import { EmailUndo } from "../people/email-undo";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
-import { closeForLink } from "../ui/track-back";
+import { afterBack, closeForLink } from "../ui/track-back";
 import { ShareInvitation } from "./share-invitation";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, destination, type Decision } from "./decision";
-import { SheetSlot } from "../ui/sheet";
+import { peopleHref, type GroupMenu } from "./panel";
+import { Sheet, SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
@@ -46,21 +47,24 @@ function Identity({ person, group }: { person: Row; group: string }) {
     </Link> : <div className={styles.identity}>{details}</div>;
 }
 
-export function Admin({ link, leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
+export function Admin({ link, leave, edit, creation, id, name, people, types: editable, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
   link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
+  const [loss, setLoss] = useState<"open" | "closed">();
+  const types = loss ? undefined : editable;
   const me = people.find(person => person.self);
   const { t: labels } = useText();
   const t = labels.groups;
   const { busy, start, refresh } = useSaveTask();
   const router = useRouter();
   const undo = useGroupUndo();
-  const members = people.filter(person => !person.invitation);
+  const members = people.filter(person => !person.invitation).map(person => loss
+    ? { ...person, admin: !person.self && person.admin, email: null, undo: undefined } : person);
   const invited = people.filter(person => person.invitation);
   const memberRows = useGone(members, person => person.id);
   const invitedRows = useGone(invited, person => person.invitation!);
-  const toEdit = () => people.find(person => person.id === edit && !person.email);
+  const toEdit = () => types && people.find(person => person.id === edit && !person.email);
   const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const submitting = useRef(false);
@@ -84,6 +88,32 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
     };
   }, [refresh, types]);
 
+  async function onForbidden() {
+    try {
+      const response = await fetch("/api/groups", { cache: "no-store" });
+      if (!response.ok) return false;
+      const { groups }: GroupMenu = await response.json();
+      if (groups.find(group => group.id === id)?.admin !== false) return false;
+    } catch {
+      return false;
+    }
+    setLoss("open");
+    setEditing(current => current === "rename" ? current : undefined);
+    setDecision(undefined);
+    setError("");
+    return true;
+  }
+
+  function closeLoss() {
+    setLoss("closed");
+    setEditing(undefined);
+    const path = peopleHref(id);
+    void afterBack(() => {
+      if (location.pathname + location.search === path) router.refresh();
+      else router.replace(path);
+    });
+  }
+
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     if (busy || submitting.current) return;
     submitting.current = true;
@@ -95,6 +125,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: person.invitation, action: "withdraw" }),
           });
+          if (response.status === 403 && await onForbidden()) return;
           if (!response.ok) throw new Error();
           const result = await response.json();
           if (result.undo) invitedRows.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
@@ -105,6 +136,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         const code = action === "destroy" ? await deleteGroup(id, name)
           : await changeRole(id, person!.id, action, replacement);
         if (typeof code === "string") {
+          if (code === "forbidden" && action !== "leave" && await onForbidden()) return;
           setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
           await refresh();
           return;
@@ -178,7 +210,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
           {error && !decision && <Feedback>{error}</Feedback>}
         </section>
-        {types && <TypeList group={id} types={types} />}
+        {types && <TypeList group={id} types={types} onForbidden={onForbidden} />}
       </div>
       <div className={styles.end}>
         {me && <button data-press="" hidden={decision?.action === "leave"} aria-expanded={decision?.action === "leave"}
@@ -196,11 +228,17 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         </button>}
         {decision?.action === "destroy" && question}
       </div>
-      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      <SheetSlot>{editing ? <Editor lostAdmin={!!loss} onForbidden={onForbidden} key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         anchor={editing === "rename" ? renameButton : undefined}
         person={typeof editing === "object" ? editing : undefined}
         people={people.filter(p => p !== editing)}
-        close={() => setEditing(undefined)} />}</SheetSlot>
+        close={loss ? closeLoss : () => setEditing(undefined)} /> : loss === "open" &&
+        <Sheet open title={name} kind="bottom" onClose={closeLoss}>
+          <div className={styles.stack}>
+            <Feedback>{t.lostAdmin}</Feedback>
+            <Button onClick={closeLoss}>{labels.ui.close}</Button>
+          </div>
+        </Sheet>}</SheetSlot>
     </main>
   );
 }

@@ -17,14 +17,16 @@ type Props = {
   names?: string[];
   rename?: string;
   anchor?: RefObject<HTMLButtonElement | null>;
+  lostAdmin?: boolean;
+  onForbidden?: () => Promise<boolean>;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
   people?: Recipient[];
   close: () => void;
 };
 
-export function Editor({ group, added, names = [], rename, anchor, person, people = [], close }: Props) {
-  const { t: { groups: t, person: copy, camera } } = useText();
+export function Editor({ group, added, onForbidden, lostAdmin, names = [], rename, anchor, person, people = [], close }: Props) {
+  const { t: { groups: t, person: copy, camera, ui } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
   const feedback = useId();
@@ -41,7 +43,7 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (closing || submitting.current || busy || warning) return;
+    if (lostAdmin || closing || submitting.current || busy || warning) return;
     if (rename && !value.trim()) return setError(t.missing);
     if (person && list.length !== 1) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
@@ -56,6 +58,7 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
         method: person?.invitation ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       }));
+      if (response.status === 403 && await onForbidden?.()) return;
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 409) refresh();
@@ -83,16 +86,17 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
     field?.select();
   }, []);
 
-  const dirty = value !== initial;
+  const dirty = !lostAdmin && value !== initial;
   return <Sheet open anchor={anchor} title={title} kind="bottom" onClose={close}>
     <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
       <input className={field.field} aria-describedby={feedback} type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
         placeholder={person ? undefined : t.groupName} autoCapitalize={person && "none"}
-        aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
-      <Feedback reserve id={feedback}>{message}</Feedback>
-      <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>
+        readOnly={lostAdmin} aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
+      <Feedback reserve id={feedback}>{lostAdmin ? t.lostAdmin : message}</Feedback>
+      {lostAdmin ? <Button onClick={close}>{ui.close}</Button> :
+        <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>}
     </form>
   </Sheet>;
 }

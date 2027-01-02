@@ -21,7 +21,7 @@ import { useGone } from "../ui/undo";
 import { lift, type Move, reorder, settle } from "./sorting";
 import styles from "./groups.module.css";
 
-export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
+export function TypeList({ group, types, onForbidden }: { group: string; types: GroupType[]; onForbidden?: () => Promise<boolean> }) {
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const { busy, start, refresh } = useSaveTask();
@@ -40,7 +40,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const visible = moves.reduce(reorder<GroupType>, types.filter(type => type.shown || type.id === "otro"));
   const shown = useGone(visible, type => type.id);
   const order = visible.map(type => type.id).join(",");
-  const saves = useRef(Promise.resolve());
+  const saves = useRef(Promise.resolve(true));
   useLayoutEffect(() => () => cancel.current?.(), [order]);
   useLayoutEffect(() => {
     if (before.current) settle(before.current);
@@ -62,10 +62,12 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     const data = file ? new FormData() : undefined;
     if (file && data) data.set("photo", file);
     const result = await sendSave(() => changeType(group, change, data));
+    if (result.error === "forbidden" && await onForbidden?.()) return false;
     if (result.error) throw new Error(result.error);
     const type = change.action === "hide" && visible.find(item => item.id === change.id);
     const height = list.current?.querySelector<HTMLElement>(":scope > ." + styles.type)?.offsetHeight;
     if (result.undo && type) shown.remove(type, { height, text: t.hidden(name(type.id)), undo: undo(result.undo) });
+    return true;
   }
 
   function run(change: TypeChange, file?: Blob) {
@@ -75,10 +77,10 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
         const move = { id: change.id, index: change.index };
         setMoves(previous => [...previous, move]);
       }
-      const save = saves.current.then(() => apply(change, file));
-      saves.current = save.catch(() => {});
+      const save = saves.current.then(allowed => allowed && apply(change, file));
+      saves.current = save.catch(() => true);
       try {
-        await save;
+        if (!await save) return;
         if (change.action !== "move") edit();
         await refresh();
       } catch (reason) {
