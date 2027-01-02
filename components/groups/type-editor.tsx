@@ -69,7 +69,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
       {custom ? <input aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
       {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
-      <Button type="submit" disabled={busy || reading || invalid}>{type ? t.save : t.submit}</Button>
+      <Button type="submit" disabled={busy || reading}>{type ? t.save : t.submit}</Button>
       {type && type.id !== "otro" && <LeaveButton kind="quiet" disabled={busy}
         onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</LeaveButton>}
     </form>
