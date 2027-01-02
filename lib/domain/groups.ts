@@ -151,9 +151,11 @@ export function markDeleted(state: State, id: string, email: string, name: strin
   return replaceGroup(state, { ...group, deleted: true });
 }
 
-export function renameGroup(state: State, group: Group, fields: Fields, email: string) {
+export function renameGroup(state: State, group: Group, fields: Fields, email: string, nameSave?: string) {
+  if (nameSave && group.nameSave === nameSave && group.name === nameOf(fields.name)) return state;
   if (fields.originalName !== group.name) throw new GroupError("conflict", 409);
-  return replaceGroup(state, { ...group, name: groupName(state, email, fields.name, group.id) });
+  const name = groupName(state, email, fields.name, group.id);
+  return name === group.name ? state : replaceGroup(state, { ...group, name, nameSave });
 }
 
 export function validEmail(email: string) {
