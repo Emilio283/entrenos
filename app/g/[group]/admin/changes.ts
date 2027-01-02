@@ -7,7 +7,10 @@ import { deletePhoto } from "@/lib/storage";
 
 export const undoWindow = 30_000;
 
-type Change = { correctedInvite?: string; token: string; email: string; expires: number; before: Group; saved: Group };
+type Change = {
+  correctedInvite?: string; token: string; email: string; expires: number; before: Group; saved: Group;
+  restoredAccounts?: { id: string; email: string | null }[];
+};
 type Stored = State & { groupChanges?: Change[] };
 
 export function saveKey(fields: unknown[], photo?: ArrayBuffer) {
@@ -72,6 +75,13 @@ function withoutChange(later: Change, undone: Change): Change {
   }
 }
 
+function restoredAccounts(before: Group, saved: Group, state: State) {
+  const members = new Set(saved.people.filter(p => !p.left).map(p => p.id));
+  const admins = new Set(saved.admins);
+  return before.people.filter(p => !p.left && (!members.has(p.id) || (before.admins.includes(p.id) && !admins.has(p.id))))
+    .map(({ id }) => ({ id, email: state.people.find(p => p.id === id)?.email?.toLowerCase() ?? null }));
+}
+
 export function remember(state: State, next: Stored, group: string, email: string, token: string, correctedInvite?: string): Stored {
   const before = state.groups.find(g => g.id === group)!;
   const saved = next.groups.find(g => g.id === group)!;
@@ -83,7 +93,8 @@ export function remember(state: State, next: Stored, group: string, email: strin
   const actor = state.people.find(p => p.email?.toLowerCase() === email);
   const original = !before.admins.length && actor && before.people.some(p => p.id === actor.id && !p.left)
     ? { ...before, admins: [actor.id] } : before;
-  const change = { token, email, correctedInvite, expires: Date.now() + undoWindow, before: original, saved };
+  const change = { token, email, correctedInvite, expires: Date.now() + undoWindow, before: original, saved,
+    restoredAccounts: restoredAccounts(original, saved, state) };
   return { ...next, groupChanges: [...active, change] };
 }
 
@@ -102,6 +113,7 @@ export function reverse(state: Stored, email: string, token: string, bootstrap =
   const leaving = active(before) && !active(change.saved);
   if (!leaving && !administers(state, { ...group, deleted: undefined }, email, bootstrap)) throw new GroupError("forbidden", 403);
   const reverted = revertGroup(group, before, change.saved);
+  unchanged(restoredAccounts(reverted, group, state), change.restoredAccounts ?? []);
   const added = group.types.filter(t => !before.types.some(old => old.id === t.id));
   const invited = group.people.filter(p => !before.people.some(old => old.id === p.id));
   if (state.workouts.some(w => added.some(t => t.id === w.type) ||
