@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Undo, type Revert } from "@/components/ui/undo";
@@ -152,10 +153,14 @@ function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Cont
     }
   }
 
-  return <div className={s.editor}>
+  const dirty = !!preview?.file || zoom !== 1 || (image && frame &&
+    (frame.left !== (image.width - frame.size) / 2 || frame.top !== (image.height - frame.size) / 2));
+  return <div className={s.editor} data-draft={dirty || undefined} data-hold={busy}
+    data-leave={dirty ? t.gallery.change : undefined}>
+    <Feedback reserve>{error}</Feedback>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
-      <Button disabled={!ready || busy} onClick={() => save()}>{t.save}</Button>
+      <Button busyLabel={busy ? t.camera.saving : undefined} disabled={!ready} onClick={() => save()}>{t.save}</Button>
     </div>
     <div className={s.square}>
       <canvas ref={canvas} width={512} height={512} hidden={!image} tabIndex={0} aria-label={t.gallery.move}
@@ -185,6 +190,5 @@ function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Cont
       <input hidden type="file" accept="image/*" ref={library} onChange={e => select(e.target)} />
       <IconButton label={t.gallery.pick} icon={ImagePlus} disabled={busy} onClick={() => library.current?.click()} />
     </div>
-    {error && <p role="alert">{error}</p>}
   </div>;
 }

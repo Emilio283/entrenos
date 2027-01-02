@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import Link from "next/link";
 import { privacy } from "@/lib/text/privacy";
 import Image from "next/image";
@@ -68,7 +69,7 @@ export async function Entry({ email, invite, title, explanation, action, choose,
           <h1>{t.denied}</h1>
           <Email address={email} />
           <p>{t.ask}</p>
-          {error && <p role="alert">{t.loginError}</p>}
+          {error && <Feedback>{t.loginError}</Feedback>}
           <a className="entry-action" href={href}>{t.retryAccount}</a>
         </section>
       </main>
@@ -84,7 +85,7 @@ export async function Entry({ email, invite, title, explanation, action, choose,
         <h1><Brand name={t.brand} /></h1>
         {title && <strong>{title}</strong>}
         <p>{explanation || t.intro}</p>
-        {error && <p role="alert">{t.loginError}</p>}
+        {error && <Feedback>{t.loginError}</Feedback>}
         <a className="entry-action" href={action?.href ?? href}>{action?.label ?? (explanation ? t.groups.switchAccount : t.login)}</a>
         <Link className="entry-privacy" href="/privacidad">{privacy[language].title}</Link>
       </section>

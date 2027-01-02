@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -28,6 +29,6 @@ export function EmailUndo({ id, mine, done }: { id: string; mine?: boolean; done
         wait(false);
       }
     }}>{t.ui.undo}</button>
-    {error && <small role="alert">{error}</small>}
+    {error && <Feedback>{error}</Feedback>}
   </>;
 }

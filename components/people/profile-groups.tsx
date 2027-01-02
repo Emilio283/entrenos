@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { List } from "@/components/ui/list";
 import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -38,11 +40,11 @@ export function ProfileGroups({ person, groups }: { person: string; groups: Grou
   const title = mine ? t.person.groups : t.person.common;
   const label = mine ? t.gallery.mine : t.gallery.groupProfile;
   return <header className={profile.title}>
-    {groups.length > 1 ? <button aria-expanded={open} onClick={e => {
+    {groups.length > 1 ? <Button kind="quiet" aria-expanded={open} onClick={e => {
       e.currentTarget.focus();
       show(true);
-    }}>{label}<ChevronDown aria-hidden /></button> : <span>{label}</span>}
-    {mine && !desktop && <button type="button" onClick={() => settings.show(true)}>{t.person.settings}<Pencil aria-hidden /></button>}
+    }}>{label}<ChevronDown aria-hidden /></Button> : <span>{label}</span>}
+    {mine && !desktop && <Button kind="quiet" onClick={() => settings.show(true)}>{t.person.settings}<Pencil aria-hidden /></Button>}
     {open && <GroupMenu title={title} person={person} groups={groups} close={() => show(false)} />}
   </header>;
 }
@@ -55,7 +57,7 @@ export function GroupMenu({ title, person, groups, close }: {
   return <Overlay title={title} kind="menu" onClose={close}>
       <div className={s.menu}>
         <strong>{title}</strong>
-        {groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}
+        <List names={groups.map(g => g.name)} expanded>{groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}
           replace onNavigate={event => {
             if (g.id === id) {
               event.preventDefault();
@@ -63,7 +65,7 @@ export function GroupMenu({ title, person, groups, close }: {
             } else closeForLink(close);
           }} href={"/g/" + g.id + "/personas/" + person}>
           <strong>{g.name}</strong><Faces people={g.faces} size={32} /><b>{g.count.toLocaleString(locale)}</b>
-        </Link>)}
+        </Link>)}</List>
       </div>
     </Overlay>;
 }

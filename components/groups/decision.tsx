@@ -1,5 +1,6 @@
 "use client";
 
+import field from "@/components/ui/field.module.css";
 import { useState, type RefObject } from "react";
 import { useText } from "../language";
 import { Confirmation } from "../ui/confirmation";
@@ -47,7 +48,7 @@ export function Confirm({ decision, name, people, close, run, busy, error, retur
     {destroy && <>
       <p>{t.keeps}</p>
       <label>{t.typeGroupName}
-        <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
+        <input className={field.field} data-hold={busy} data-leave={value || undefined} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={name}
           value={value} onChange={event => setValue(event.target.value)} />
       </label>
     </>}

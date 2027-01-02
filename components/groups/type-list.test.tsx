@@ -64,3 +64,13 @@ test.each([true, false])("two drags update immediately and save in order, first 
   if (failed) expect(update).toHaveBeenCalledExactlyOnceWith("Couldn’t save. Try again.");
   else expect(update).not.toHaveBeenCalled();
 });
+
+test("long type lists keep every row and search on the page", () => {
+  const types = [...Array.from({ length: 9 }, (_, i) => "Type " + i), "Football", "Remo", "otro"]
+    .map(id => ({ id, name: id, photo: null, shown: true }));
+  const html = renderToStaticMarkup(<TypeList group="g" types={types} />);
+  expect(html).toContain('type="search"');
+  expect(html.match(/aria-keyshortcuts=/g)).toHaveLength(types.length - 1);
+  expect(html).toContain(">otro</span>");
+  expect(html).not.toContain("scroll");
+});

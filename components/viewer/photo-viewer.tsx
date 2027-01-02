@@ -53,7 +53,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const direction = useRef(0);
   const slides = slidesFor(posts);
   const target = cursor ? locate(slides, cursor) : -1;
-  const { frame, index, note } = usePicture(slides, target);
+  const { frame, index, note, loading } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
   const consumed = useConsumed(me.id, slide?.photo?.id);
@@ -158,7 +158,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
-      <Slide key={photo?.once ? photo.id : "public"} frame={frame} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
+      <Slide key={photo?.once ? photo.id : "public"} frame={frame} loading={loading} note={note} slideId={slide.id ?? post.id} post={post} photo={photo} close={onClose}
         pending={!!cursor.opening} setPending={opening => setCursor({ ...cursor, opening })}
         consumed={consumed} mark={photoId => {
           markConsumed(me.id, photoId);

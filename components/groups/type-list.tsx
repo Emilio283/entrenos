@@ -1,5 +1,7 @@
 "use client";
 
+import { List, matches, Search } from "../ui/list";
+import { Empty, Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
@@ -27,6 +29,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
+  const id = useId();
+  const [query, search] = useState("");
   const [status, announce] = useState("");
   const help = useId();
   const cancel = useRef<() => void>(undefined);
@@ -42,6 +46,9 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   });
   const hidden = types.filter(type => !type.shown && type.id !== "otro" && !shown.has(type));
   const name = (id: string) => typeName(id, types, labels.types);
+  const long = visible.length > 8;
+  const filtering = long && !!query.trim();
+  const found = matches(visible.map(type => name(type.id)), filtering ? query : "");
   const number = (n: number) => n.toLocaleString(locale);
 
   function edit(type?: GroupType | null) {
@@ -103,10 +110,12 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
 
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
-    <div ref={list} className={styles.sortList}>
-      {shown.render((type, i) => <div className={styles.type}>
+    {long && <Search id={id} query={query} search={search} />}
+    <div ref={list} id={id} className={styles.sortList}>
+      {!found.length && <Empty>{labels.ui.none}</Empty>}
+      {shown.render((type, i) => (!filtering || found.includes(i)) && <div className={styles.type}>
         <button data-press="" onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
-        {type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
+        {!filtering && type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
           label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
           aria-describedby={help} aria-pressed={false} aria-keyshortcuts="Space Enter ArrowUp ArrowDown Escape"
           onPointerDown={event => pick(event.currentTarget, i, event.nativeEvent)}
@@ -121,13 +130,13 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     <span className="sr-only" role="status">{status}</span>
     <button data-press="" className={styles.add} onClick={() => edit(null)}><Plus aria-hidden />{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}
-    {hidden.map(type => <div className={styles.type} key={type.id}>
+    <List page expanded names={hidden.map(type => name(type.id))}>{hidden.map(type => <div className={styles.type} key={type.id}>
       <button data-press="" className={styles.unused} aria-label={t.restore(name(type.id))} onClick={() => run({ action: "restore", id: type.id })}>
         {picture(type)}<span>{name(type.id)}</span><Plus aria-hidden />
       </button>
-    </div>)}
+    </div>)}</List>
     <SheetSlot>{editing !== undefined && <TypeEditor picture={source(editing)} type={editing} title={editing ? name(editing.id) : t.addType}
-      close={() => edit()} busy={busy} error={error} run={run} />}</SheetSlot>
-    {editing === undefined && error && <p role="alert">{error}</p>}
+      close={() => edit()} busy={busy} error={error} clearError={() => setError("")} run={run} />}</SheetSlot>
+    {editing === undefined && error && <Feedback>{error}</Feedback>}
   </section>;
 }

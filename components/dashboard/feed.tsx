@@ -1,3 +1,4 @@
+import { Empty } from "@/components/ui/feedback";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { DayNavigation, useDates } from "@/components/day/date";
@@ -50,7 +51,7 @@ export function Feed({ list, news, day, latest, move, open, edit }: Props) {
     <section className={s.daily}>
       {!!unseen.length && <Recent news={unseen} open={open} />}
       <DayNavigation date={day} latest={latest} select={move} compact />
-      {!list.length && <p>{t.day.empty}</p>}
+      {!list.length && <Empty>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post} desktop timeZone={timeZone}
           fresh={news.find(item => item.id === post.id)}

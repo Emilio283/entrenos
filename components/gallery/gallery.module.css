@@ -49,6 +49,7 @@
 }
 .album, .year, .breakdown { min-width: 0; color: var(--primary-text); }
 .album { line-height: 1.4; }
+.album .row > :is(h1,h2) { margin-block: 14px; }
 .album h2 a { color: inherit; text-decoration: none; }
 .top select, .year select {
   min-width: 44px;
@@ -61,6 +62,16 @@
   font-weight: 600;
   cursor: pointer;
   text-overflow: ellipsis;
+}
+.area { position: relative; }
+.progress {
+  position: absolute;
+  top: 50dvh;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  pointer-events: none;
 }
 .album[data-dashboard=true] {
   margin-top: 6px;
@@ -114,7 +125,7 @@
   cursor: pointer;
   font-size: 16px;
 }
-.picker:has(:focus-visible) { outline: 3px solid var(--primary-text); }
+.picker:has(:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; }
 .turns { margin-left: auto; flex: none; }
 .turns button { width: 44px; height: 44px; border-radius: 50%; color: inherit; }
 .turns button:disabled { opacity: .26; }
@@ -157,6 +168,7 @@
 .album[data-dashboard=true] .grid { min-height: 114px; height: calc(100dvh - 510px); }
 .track, .leaf { position: absolute; inset: 0; }
 .track { right: -12px; }
+.leaf .empty { padding: 48px 0; }
 .leaf { width: calc(100% - 12px); }
 .year { font-size: 14px; line-height: 1.3; }
 .screen .year { margin-top: 16px; border-top: 1px solid var(--divider); }
@@ -264,10 +276,6 @@
 .stat .row { overflow-wrap: anywhere; }
 .stat i { display: block; background: var(--primary-text); height: 3px; margin: 4px 0 12px; }
 .year small { color: var(--secondary-text); font-size: 14px; }
-.screen :focus-visible, .album :focus-visible, .year :focus-visible {
-  outline: 3px solid var(--primary-text);
-  outline-offset: -3px;
-}
 :is(.screen,.album,.year) :is(a,button,select):hover { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
   .race :is(a,button):active, .today:active { transform: scale(.97); }

@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ui/feedback";
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useText } from "@/components/language";
 import { reducedMotion } from "@/components/ui/motion";
@@ -93,7 +94,7 @@ export function Picture({ source, alt, onReady }: { source: Blob; alt: string; o
     return () => URL.revokeObjectURL(url);
   }, [source]);
 
-  if (failed) return <span role="alert">{t.post.failed}</span>;
+  if (failed) return <Feedback>{t.post.failed}</Feedback>;
   return (
     <picture>
       <img ref={ref} draggable={false}

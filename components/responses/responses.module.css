@@ -15,7 +15,7 @@
   overscroll-behavior: contain;
 }
 
-.summary, .choices, .compose, .person, .note {
+.summary, .choices, .person, .note {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -47,10 +47,6 @@
   color: var(--secondary-text);
 }
 
-.root :focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: -2px;
-}
 
 .summary .heart { width: 44px; font-size: 21px; line-height: 1; }
 .summary .total { flex: none; padding: 0; justify-content: flex-start; }
@@ -89,24 +85,12 @@
 .person { min-height: 44px; padding-inline: 6px; overflow-wrap: anywhere; }
 .person + .person { border-top: 1px solid var(--divider); }
 .person > [role=img] { margin-left: auto; }
+.inlineList { display: flex; flex-direction: column; }
+.inlineList .thread { min-height: 0; overflow: auto; }
+.sendError { flex: none; }
 .compose { scroll-margin-bottom: 80px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
-.compose input {
-  box-sizing: border-box;
-  min-width: 0;
-  height: 44px;
-  flex: 1;
-  border: 1px solid var(--divider);
-  border-radius: 6px;
-  font: inherit;
-  font-size: 16px;
-  line-height: normal;
-  padding: 0 12px;
-  color: var(--primary-text);
-  background: var(--paper);
-}
-.compose input::placeholder { color: var(--secondary-text); }
-.compose button { background: var(--gold); color: var(--on-gold); }
+.compose button:is(:enabled, [aria-busy=true]) { background: var(--gold); color: var(--on-gold); }
 .thread { position: relative; padding-top: 4px; }
 .root[data-full=true] :is(.thread, .voters) {
   flex: 1;
@@ -120,15 +104,14 @@
 .note {
   min-height: 44px;
   flex-wrap: wrap;
+  align-items: flex-start;
   overflow-wrap: anywhere;
   animation: arrive var(--adjust) var(--arrive);
 }
 @keyframes arrive { from { opacity: .25; transform: translateY(6px); } }
-.note > :first-child { flex: none; }
-.note > p { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; font-size: 15px; }
+.note > :first-child { flex: none; margin-top: 6px; }
+.note > p { flex: 1; min-width: 0; margin: 11px 0; line-height: 22px; white-space: pre-wrap; font-size: 15px; }
 .note[data-target=true] { background: var(--wash); border-radius: 6px; }
-.thread > p { margin: 0; padding: 12px 8px; text-align: center; color: var(--secondary-text); }
-.root > [role=alert] { color: var(--error); }
 .root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
 
 @media (max-height: 690px) {

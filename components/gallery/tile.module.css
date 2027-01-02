@@ -55,9 +55,10 @@ span.caption { pointer-events: none; }
   .cover img { transition: transform var(--surface) var(--arrive); }
   :is(.tile,.profile):hover img { transform: scale(1.045); }
 }
-.tile button:focus-visible .cover, .profile button:focus-visible .cover, .tile a:focus-visible {
-  outline: 3px solid white;
-  outline-offset: -3px;
+:is(.tile, .profile) :focus-visible { outline: none; }
+:is(.tile, .profile):has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 @media (min-width: 900px) {
   .caption { font-size: 14px; padding-left: 8px; }

@@ -18,9 +18,9 @@ export function hasVisibleDraft() {
 export async function refreshIfReachable(refresh: () => void, options?: Options) {
   try {
     const answer = await fetch("/api/me/bell", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (answer.status >= 500) return;
+    if (answer.status >= 500) return false;
   } catch {
-    return;
+    return false;
   }
   await afterBack(() => {
     if (options?.afterDraft && hasVisibleDraft()) {
@@ -34,6 +34,7 @@ export async function refreshIfReachable(refresh: () => void, options?: Options)
     }
     if (!options?.keepDraft || !hasVisibleDraft()) refresh();
   });
+  return true;
 }
 
 export function useRefresh() {

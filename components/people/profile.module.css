@@ -11,7 +11,7 @@ main.page.page {
 .crumb { height: 54px; gap: 10px; }
 .crumb > button { margin-left: -10px; width: 44px; height: 44px; }
 .title { flex: 1; justify-content: space-between; font-size: 15px; font-weight: 600; }
-.title > button, .head button { min-height: 44px; font-weight: 600; }
+.title > button, .head button { min-height: 44px; font-weight: 600; padding: 0; background: transparent; color: inherit; }
 .title > button:not([aria-expanded]), .head button { font-size: 14px; }
 .title > button:not([aria-expanded]) svg { display: none; }
 .title > button svg { width: 18px; height: 18px; stroke-width: 1.75; }
@@ -72,21 +72,13 @@ main.page.page {
   height: 35px;
   font-size: 14px;
 }
-.types small { grid-column: 1/-1; line-height: 24px; }
+.types .inactive { grid-column: 1/-1; line-height: 24px; font-size: 14px; padding: 0; text-align: left; }
 .line { min-height: 24px; }
 .line span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .track { height: 5px; background: var(--divider); border-radius: 6px; margin-top: 6px; }
 .track div { height: 100%; border-radius: inherit; background: var(--my-mark); }
 .all { padding: 0 18px 18px; }
-.all input {
-  margin-top: 10px;
-  width: 100%;
-  height: 44px;
-  padding: 10px;
-  border-radius: 6px;
-  border: 1px solid var(--divider);
-  background: var(--wash);
-}
+.all input { margin-top: 10px; min-height: 44px; height: 44px; padding: 10px; }
 .all > div { margin-top: 10px; max-height: 55dvh; overflow: auto; }
 .all .line { min-height: 44px; border-bottom: 1px solid var(--divider); overflow-wrap: anywhere; font-size: 15px; }
 @media (max-width: 365px) {

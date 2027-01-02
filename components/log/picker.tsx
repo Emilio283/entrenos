@@ -1,7 +1,8 @@
+import { List } from "@/components/ui/list";
 import { Switch } from "@/components/ui/switch";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
-import { Image as PhotoIcon, Plus, X } from "lucide-react";
+import { Check, Image as PhotoIcon, Plus, X } from "lucide-react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -26,7 +27,7 @@ export function focusParticipant(previous: { current?: string }, removing: strin
   previous.current = removing;
 }
 
-export function Picker({ input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ page, input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   input: RefObject<HTMLInputElement | null>;
   saving: boolean;
   draft: Draft;
@@ -39,6 +40,7 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
   photo?: PostPhoto;
   onRemove?: () => void;
   locked: boolean;
+  page?: boolean;
   original?: WorkoutType;
 }) {
   const { options, nameOf, pictureOf } = useTypes();
@@ -49,6 +51,7 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
   const { me, members } = useGroup();
   const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
   const { people } = draft;
+  const types = pickerTypes(options, original);
   const person = others.find(p => p.id === removing);
   const previous = useRef<string>(undefined);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -80,7 +83,15 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
       <div><b>{person.name}</b><small role="status">{t.camera.theirPhoto}</small></div>
       <Button ref={cancelButton} kind="quiet" onClick={cancel}>{t.camera.cancel}</Button>
       <Button kind="quiet" className={s.danger} onClick={() => toggle(person.id)}>{t.camera.removePerson}</Button>
-    </div> : others.length > 0 && <div className={s.people}>
+    </div> : others.length > 4 ? <>
+      <b>{t.camera.people}</b>
+      <List names={others.map(p => p.name)} selected={others.map(p => people.includes(p.id))}>
+        {others.map(p => <Button kind="row" key={p.id} aria-pressed={people.includes(p.id)} onClick={() => toggle(p.id)}>
+          <Avatar person={p} size={34}/><span>{p.name}</span>
+          {people.includes(p.id) && <Check size={22} strokeWidth={1.75} aria-hidden/>}
+        </Button>)}
+      </List>
+    </> : others.length > 0 && <div className={s.people}>
       <b>{t.camera.people}</b>
       {others.map(person => {
         const selected = people.includes(person.id);
@@ -94,15 +105,15 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
       })}
     </div>}
     {selectedPhoto && <h3>{t.home.activity}</h3>}
-    <div className={s.types} onPointerDown={event => {
-      if (document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
+    <div onPointerDown={event => {
+      if (document.activeElement instanceof HTMLTextAreaElement && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     }}>
-      {pickerTypes(options, original).map(type =>
+      <List page={page} names={types.map(type => nameOf(type))} preview={8} className={s.types}>{types.map(type =>
         <button data-press="" aria-busy={saving && type === draft.type} key={type} onClick={() => choose(type)}
           aria-pressed={editing ? type === draft.type : undefined}>
           <Image unoptimized src={pictureOf(type)} alt="" width={selectedPhoto ? 34 : 32} height={selectedPhoto ? 34 : 32}/>
           <span>{saving && type === draft.type ? t.camera.saving : nameOf(type)}</span>
-        </button>)}
+        </button>)}</List>
     </div>
   </>;
 }
@@ -112,7 +123,7 @@ export function Once({ draft, update, locked }: {
 }) {
   const { t: { camera: c } } = useText();
   return <>
-    <Switch label={c.once} checked={draft.once} disabled={locked}
+    <Switch large label={c.once} checked={draft.once} disabled={locked}
       onChange={once => update({ ...draft, once })}/>
     {locked && <small>{c.locked}</small>}
   </>;

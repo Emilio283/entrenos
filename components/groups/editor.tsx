@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import field from "@/components/ui/field.module.css";
+import { Feedback } from "@/components/ui/feedback";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
@@ -22,6 +24,7 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
+  const feedback = useId();
   const initial = rename ?? person?.email ?? "";
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -79,14 +82,15 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
     field?.select();
   }, []);
 
+  const dirty = value !== initial;
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form ref={fields} data-draft={value !== initial || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+    <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
-      <input type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
+      <input className={field.field} aria-describedby={feedback} type={person ? "email" : "text"} maxLength={person ? undefined : 40} value={value} aria-label={person ? title : t.groupName}
         placeholder={person ? undefined : t.groupName} autoCapitalize={person && "none"}
         aria-invalid={!!message} onChange={event => setValue(event.target.value)} />
-      {message && <p role="alert">{message}</p>}
+      <Feedback reserve id={feedback}>{message}</Feedback>
       <Button type="submit" busyLabel={busy ? camera.saving : undefined} disabled={!!warning}>{rename || person?.email ? t.save : t.submit}</Button>
     </form>
   </Sheet>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useGroup } from "@/components/group/context";
@@ -125,19 +126,19 @@ export function Dashboard({ posts, welcome, people }: Props) {
       </header>
       <DashboardNotice />
       {welcome}
-      {error && <p role="alert">{error}</p>}
-        <div ref={spread} className={s.spread}>
-          {empty ? <section className={s.daily}>
-            <DayNavigation latest={posts[0]?.date} date={day} select={move} compact />
-            <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} />
-          </section> : <Feed latest={posts[0]?.date} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />}
-          <div className={s.annual}>
-            <Year posts={posts} compact />
-            {empty ? <section className={s.noPhotos}><h2>{t.gallery.title}</h2><small>{t.groups.noPhotos}</small></section> :
-              <Album news={news} dashboard posts={posts} open={open} />}
-            {people}
-          </div>
+      {error && <Feedback>{error}</Feedback>}
+      <div ref={spread} className={s.spread}>
+        {empty ? <section className={s.daily}>
+          <DayNavigation latest={posts[0]?.date} date={day} select={move} compact />
+          <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} />
+        </section> : <Feed latest={posts[0]?.date} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />}
+        <div className={s.annual}>
+          <Year posts={posts} compact />
+          {empty ? <section className={s.noPhotos}><h2>{t.gallery.title}</h2><small>{t.groups.noPhotos}</small></section> :
+            <Album news={news} dashboard posts={posts} open={open} />}
+          {people}
         </div>
+      </div>
       {viewer}
       <Sheet open={!!(post || initial || upload.done)} kind="bottom"
         title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}

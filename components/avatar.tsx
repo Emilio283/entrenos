@@ -1,15 +1,28 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { initial } from "@/lib/text/limits";
 import styles from "./avatar.module.css";
 import Image from "next/image";
 import type { Member } from "@/lib/domain/types";
 
 export function Avatar({ person, size, loading = "eager" }: { person: Pick<Member, "name" | "photo">; size: number; loading?: "lazy" | "eager" }) {
-  if (person.photo) {
+  const [failed, setFailed] = useState<string>();
+  useEffect(() => {
+    if (!failed) return;
+    const retry = () => setFailed(undefined);
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [failed]);
+
+  const photo = person.photo;
+  if (photo && failed !== photo) {
     return (
       <Image
         className={`avatar ${styles.avatar}`}
-        src={person.photo}
-        unoptimized={person.photo.startsWith("/api/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
+        src={photo}
+        onError={() => setFailed(photo)}
+        unoptimized={photo.startsWith("/api/") || photo.startsWith("https://lh3.googleusercontent.com/")}
         alt=""
         width={size}
         height={size}

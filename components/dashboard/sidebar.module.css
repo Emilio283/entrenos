@@ -56,7 +56,6 @@
 .bar .compact { display: none; }
 .full .row { gap: 9px; font-size: 14px; }
 .full > .row:not([aria-current]) { color: var(--secondary-text); }
-.bar :is(.row, .brand):focus-visible { outline: 2px solid light-dark(#356bb0, #5f95d6); outline-offset: -2px; }
 .bar :is(.row, .compact) { position: relative; }
 .bar :is([aria-current], [aria-haspopup][aria-expanded=true], [data-group-active]) {
   --hover-wash: transparent;

@@ -1,5 +1,7 @@
 "use client";
 
+import { Feedback } from "@/components/ui/feedback";
+import fields from "@/components/ui/field.module.css";
 import { Bell } from "lucide-react";
 import { useActionState, useOptimistic, useState, startTransition } from "react";
 import { setPreferences } from "@/lib/client/preferences";
@@ -43,7 +45,7 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
         onChange={checked => startTransition(() => { toggle(checked); save({ muted: !checked }); })} />
     </div>
     <label>{t.person.line}
-      <textarea rows={1} value={field.value} onChange={event => field.write(limitLine(event.target.value))}
+      <textarea className={fields.field} rows={1} value={field.value} onChange={event => field.write(limitLine(event.target.value))}
         onKeyDown={event => { if (event.key === "Escape") finishField(event, () => field.write(undefined), line); }}
         placeholder={t.person.blank} onBlur={event => {
           const value = event.target.value;
@@ -51,6 +53,6 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
           else field.write(undefined);
         }} />
     </label>
-    {failed && <p role="alert">{t.saveFailed}</p>}
+    {failed && <Feedback>{t.saveFailed}</Feedback>}
   </section>;
 }

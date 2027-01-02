@@ -1,5 +1,6 @@
 "use client";
 
+import { Empty } from "@/components/ui/feedback";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -46,7 +47,7 @@ export function Day({ posts }: { posts: Post[] }) {
         <PeopleLink />
       </div>} />
       <DayNavigation date={date} latest={latest} select={select} />
-      {!list.length && <p className={styles.empty}>{t.day.empty}</p>}
+      {!list.length && <Empty className={styles.empty}>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post} phone={phone}
           fresh={news.find(item => item.id === post.id)}

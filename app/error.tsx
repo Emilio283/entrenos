@@ -1,7 +1,7 @@
 "use client";
 
 import { useText } from "@/components/language";
-import { Button } from "@/components/ui/button";
+import { Retry } from "@/components/ui/feedback";
 
 export default function ErrorPage() {
   const { t } = useText();
@@ -9,8 +9,7 @@ export default function ErrorPage() {
     <main className="entry">
       <section className="entry-content">
         <h1>{t.failed}</h1>
-        <p>{t.safe}</p>
-        <Button onClick={() => window.location.reload()}>{t.retry}</Button>
+        <Retry retry={() => window.location.reload()}>{t.safe}</Retry>
       </section>
     </main>
   );
