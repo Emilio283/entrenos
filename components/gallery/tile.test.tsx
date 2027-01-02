@@ -5,7 +5,8 @@ import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
 import GalleryLayout from "@/app/g/[group]/galeria/layout";
 import GalleryLoading from "@/app/g/[group]/galeria/loading";
-import { loadingRow } from "./progress";
+import GroupLoading from "@/app/g/[group]/loading";
+import { GalleryRoute, loadingRow, openingProgress } from "./progress";
 import { Grid } from "./grid";
 import { Tile } from "./tile";
 
@@ -160,4 +161,32 @@ it("centers the sign in the nearest visible photo band with room between loaded 
   expect(loadingRow([middle, loaded], 100, 800)).toBeUndefined();
   expect(loadingRow([middle, { ...loaded, left: 130 }], 100, 800)).toBe(395);
   expect(loadingRow([below, { ...middle, bottom: 380 }], 100, 450)).toBeUndefined();
+});
+
+it("uses the same 26px overlay for the group fallback, gallery fallback and first grid", () => {
+  const grid = <Grid posts={[post]} news={[]} openStory={vi.fn()} profile={false} month="2026-11" anchor={null} turn={vi.fn()}>{null}</Grid>;
+  for (const stage of [<GroupLoading key="group" />, <GalleryLayout key="gallery"><GalleryLoading /></GalleryLayout>,
+    <GalleryLayout key="grid">{grid}</GalleryLayout>]) {
+    const html = render(<GalleryRoute active>{stage}</GalleryRoute>);
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).toContain('data-overlay="true"');
+    expect(html).toContain("width:26px;height:26px");
+    expect(html).not.toContain("width:28px");
+  }
+  const other = render(<GalleryRoute active={false}><GroupLoading /></GalleryRoute>);
+  expect(other).toContain("width:28px;height:28px");
+  expect(other).not.toContain("data-gallery-progress");
+});
+
+it("keeps the opening position until photos arrive and only picks rows on later pages", () => {
+  const opening = openingProgress();
+  const image = { complete: false };
+  const first = { querySelector: () => image } as unknown as Element;
+  const next = { querySelector: () => ({ complete: false }) } as unknown as Element;
+  expect(opening([first, next])).toBe(true);
+  image.complete = true;
+  expect(opening([first, next])).toBe(false);
+  expect(opening([next])).toBeUndefined();
+  expect(opening([first, next])).toBeUndefined();
+  expect(openingProgress()([])).toBe(false);
 });

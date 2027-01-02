@@ -72,6 +72,7 @@
   transition: transform var(--surface) var(--arrive);
 }
 
+.content:has(> [data-gallery-progress]) { position: relative; }
 .content.content { display: block; min-width: 0; background: var(--paper); }
 :global(body):has(.content) { overflow-x: clip; }
 @media (prefers-reduced-motion: no-preference) {
