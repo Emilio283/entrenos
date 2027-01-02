@@ -31,6 +31,7 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
       </>}
       {action === "remove" && <p>{person?.invitation ? (person.joined ? t.revokeAccount : t.revokeInfo)(person.email!) : t.warning}</p>}
       {action === "leave" && <p>{t.yours}</p>}
+      {error && <p role="alert">{error}</p>}
       {handover ? <>
         <p>{choices.length ? t.handover : t.wait}</p>
         {choices.map(p => <Button className={styles.candidate} key={p.id} disabled={busy} kind="quiet" onClick={() => run(p.id)}>
@@ -39,7 +40,6 @@ export function Confirm({ decision, name, people, close, run, busy, error }: {
       </> : <Button disabled={busy || (action === "destroy" && typed !== name)} onClick={() => run()}>
         {person?.invitation ? t.revoke : action === "leave" ? t.exit : action === "demote" ? t.stepDown : t[action]}
       </Button>}
-      {error && <p role="alert">{error}</p>}
     </div>
   </Sheet>;
 }
