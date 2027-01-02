@@ -2,8 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { comparePhotos, copyPhotos, moveBack } from "./storage-move";
-import { deletePhoto, readDocument, readPhoto, updateDocument, writePhoto } from "./storage";
 import { fakeGoogle } from "./testing/google-storage";
 
 const blobs = new Map<string, { body: string; etag: string }>();
@@ -30,13 +28,18 @@ vi.mock("@vercel/blob", async original => {
 type Data = { names: string[] };
 const before: Data = { names: ["old", "used"] };
 let google: ReturnType<typeof fakeGoogle>;
+let { deletePhoto, readDocument, readPhoto, updateDocument, writePhoto }: typeof import("./storage") = {} as never;
+let { cancelMove, comparePhotos, copyPhotos, moveBack, stayWithGoogle }: typeof import("./storage-move") = {} as never;
 const read = () => readDocument<Data | null>("state.json", null);
 const add = (name: string) => updateDocument<Data>("state.json", async () => ({ names: [] }), s => ({ names: [...s.names, name] }));
 const old = (path: string, body: string) => blobs.set(path, { body, etag: JSON.stringify(crypto.randomUUID()) });
 const text = async (path: string) => new Response(await readPhoto(path)).text();
 const bytes = (value: string) => new TextEncoder().encode(value).buffer as ArrayBuffer;
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ deletePhoto, readDocument, readPhoto, updateDocument, writePhoto } = await import("./storage"));
+  ({ cancelMove, comparePhotos, copyPhotos, moveBack, stayWithGoogle } = await import("./storage-move"));
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) => setImmediate(run)) as never);
@@ -71,7 +74,7 @@ test("the first save moves everything and seals Blob", async () => {
   expect(await read()).toEqual({ names: ["old", "used", "new"] });
   expect(JSON.parse(blobs.get("state.json")!.body)).toEqual({ moved: expect.any(String), state: before });
   expect([...google.files.keys()].sort()).toEqual(["moved.txt", "state.json"]);
-  expect(google.kept).toEqual(["state.json"]);
+  expect(google.kept.filter(path => !path.startsWith("test-"))).toEqual(["state.json"]);
 });
 
 test("a save by the old version during the move is taken along", async () => {
@@ -92,11 +95,9 @@ test("Blob stays as it is when Google cannot store", async () => {
 });
 
 test("a failed Google sign-in is named and nothing is saved anywhere", async () => {
-  vi.resetModules();
-  const fresh = await import("./storage");
   google.signIn = false;
-  await expect(fresh.readDocument("state.json", null)).rejects.toThrow("Google sign-in failed: 400 {\"error\":\"invalid_grant\"}");
-  await expect(fresh.updateDocument<Data>("state.json", async () => before, s => ({ ...s }))).rejects.toThrow("Google sign-in failed");
+  await expect(readDocument("state.json", null)).rejects.toThrow("Google sign-in failed: 400 {\"error\":\"invalid_grant\"}");
+  await expect(updateDocument<Data>("state.json", async () => before, s => ({ ...s }))).rejects.toThrow("Google sign-in failed");
   expect(JSON.parse(blobs.get("state.json")!.body)).toEqual(before);
   expect(google.files.size).toBe(0);
 });
@@ -194,10 +195,38 @@ test("the way back gives Blob everything and stops this version", async () => {
   await expect(read()).rejects.toThrow("moved back");
 });
 
-test("a way back that Blob refuses changes nothing", async () => {
+test("after a way back that Blob refuses, the app can go on with Google or try again", async () => {
   await add("new");
   const { put } = await import("@vercel/blob");
   vi.mocked(put).mockRejectedValueOnce(new Error("closed"));
   await expect(moveBack()).rejects.toThrow("closed");
+  await expect(read()).rejects.toThrow("moved back");
+  expect(await comparePhotos()).toMatchObject({ moved: true, back: true });
+  await stayWithGoogle();
   expect((await add("still")).names).toEqual(["old", "used", "new", "still"]);
+  await moveBack();
+  expect(JSON.parse(blobs.get("state.json")!.body).names).toEqual(["old", "used", "new", "still"]);
+  await expect(stayWithGoogle()).rejects.toThrow("Blob is open again");
+});
+
+test("a move that Google keeps refusing can be cancelled, but never once Google has data", async () => {
+  google.faults.push({ method: "PUT", path: "state.json", status: 403 });
+  await expect(add("lost")).rejects.toThrow("403");
+  google.signIn = false;
+  const late = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2 * 60 * 60 * 1000);
+  await expect(cancelMove()).rejects.toThrow("more than an hour ago");
+  late.mockRestore();
+  await cancelMove();
+  expect(JSON.parse(blobs.get("state.json")!.body)).toEqual(before);
+  google.signIn = true;
+  await add("new");
+  await expect(cancelMove()).rejects.toThrow("Google has the data");
+});
+
+test("a photo deleted after the copy does not come back from Blob", async () => {
+  old("photos/used.jpg", "picture");
+  await add("new");
+  await copyPhotos();
+  await deletePhoto("photos/used.jpg");
+  expect(await readPhoto("photos/used.jpg")).toBeNull();
 });

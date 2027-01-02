@@ -1,7 +1,7 @@
 import "server-only";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { checkGoogle } from "./google-check";
-import { createObject, listPhotos, readObject, replaceObject } from "./google-storage";
+import { createObject, listObjects, pause, readObject, replaceObject } from "./google-storage";
 
 // Temporary, for the move from Vercel Blob. Remove it with app/api/storage once the copy is checked.
 // The first save marks Blob's state as moved, so that an older deployment fails instead of saving there.
@@ -15,6 +15,17 @@ const now = () => new Date().toISOString();
 const encode = (value: unknown) => JSON.stringify(value);
 
 async function readBlob(key: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readBlobOnce(key);
+    } catch (error) {
+      if (attempt >= 2) throw error;
+      await pause(attempt);
+    }
+  }
+}
+
+async function readBlobOnce(key: string) {
   const result = await get(key, { access: "private", useCache: false });
   if (result && result.statusCode !== 200) throw new Error("Unexpected Blob response");
   return result && { bytes: await new Response(result.stream).arrayBuffer(), etag: result.blob.etag.replace(/^W\//, "") };
@@ -80,7 +91,7 @@ const decode = (bytes: ArrayBuffer) => JSON.parse(new TextDecoder().decode(bytes
 const plain = (value: ReturnType<typeof decode>) => value.moved === undefined ? value : value.state;
 
 export async function comparePhotos() {
-  const [stored, old, current] = await Promise.all([readObject("state.json"), oldPhotos(), listPhotos()]);
+  const [stored, old, current] = await Promise.all([readObject("state.json"), oldPhotos(), listObjects("photos/")]);
   const used = stored ? new TextDecoder().decode(stored.bytes) : encode(await readOldState());
   // A file nobody refers to was deleted in the app, or should have been. It stays behind.
   const wanted = [...old].filter(([path]) => used.includes(path.slice("photos/".length, -".jpg".length)));
@@ -112,7 +123,7 @@ export async function moveBack() {
   const value = decode(stored.bytes);
   const state = plain(value);
   const old = await oldPhotos();
-  for (const path of (await listPhotos()).keys()) {
+  for (const path of (await listObjects("photos/")).keys()) {
     const photo = old.has(path) ? null : await readObject(path);
     if (photo) await put(path, photo.bytes, { access: "private", contentType: "image/jpeg", allowOverwrite: true });
   }
@@ -145,6 +156,11 @@ async function openBlob(state?: unknown) {
 export async function cancelMove() {
   const stored = await readObject("state.json").catch(() => null);
   if (stored) throw new Error("Google has the data. Use Go back instead");
+  const blob = await readBlob("state.json");
+  const { moved } = blob ? decode(blob.bytes) : {};
+  // Google may be refusing just now and still have newer data. An hour later that is likely.
+  if (moved && Date.now() - Date.parse(moved) > 60 * 60 * 1000)
+    throw new Error("The move began more than an hour ago. Google may have newer data, see the steps by hand");
   await openBlob();
 }
 

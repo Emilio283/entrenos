@@ -15,7 +15,7 @@ import { editWorkout } from "./domain/workouts";
 import type { State } from "./domain/types";
 
 vi.mock("@/components/day/screen", () => ({ Day: () => null }));
-vi.mock("./google-storage", () => ({ readObject: vi.fn(), replaceObject: vi.fn(), deleteObject: vi.fn(async () => {}) }));
+vi.mock("./google-storage", () => ({ readObject: vi.fn(), replaceObject: vi.fn(), createObject: vi.fn(), deleteObject: vi.fn(async () => {}) }));
 
 let renderCache: Map<unknown, unknown> | undefined;
 vi.mock("react", async original => ({
@@ -46,7 +46,7 @@ beforeEach(async () => {
       photos: [{ id: "photo", by: "a", once: false, seenBy: ["b"] }] }],
   };
   vi.mocked(get).mockImplementation(async key => ({
-    generation: "1", write: null,
+    generation: "1", writes: [],
     bytes: new TextEncoder().encode(key === path ? JSON.stringify(state) : "jpeg").buffer as ArrayBuffer,
   }));
   vi.mocked(replaceObject).mockImplementation(async (_, json) => {
