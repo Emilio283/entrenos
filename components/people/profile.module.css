@@ -16,9 +16,9 @@ main.page.page {
 .title > a, .head button { min-height: 44px; font-size: 14px; font-weight: 600; padding: 0; background: transparent; color: inherit; }
 .title > a { margin-left: auto; min-width: 44px; justify-content: center; text-decoration: none; border-radius: 6px; }
 @media (hover: hover) { .title > a:hover { background: var(--wash); } }
-@media (min-width: 821px) { .title > a { display: none; } }
-@media (max-width: 820px) { .crumb { height: 54px; } }
-@media (max-width: 820px) and (max-height: 700px) { .crumb { height: 44px; } }
+@media (width >= 900px) { .title > a { display: none; } }
+@media (width < 900px) { .crumb { height: 54px; } }
+@media (width < 900px) and (max-height: 700px) { .crumb { height: 44px; } }
 .card {
   padding: 16px 16px 24px;
   margin-bottom: 18px;

@@ -49,7 +49,7 @@ it("keeps the Back target and the unboxed profile switch aligned with option A",
   expect(css).toContain(".crumb > button { margin-left: -10px; width: 44px; height: 44px; }");
   expect(css).toMatch(/\.title > button \{[^}]*min-height: 44px;[^}]*background: transparent/);
   expect(css).toMatch(/\.title > button svg \{[^}]*color: var\(--secondary-text\)/);
-  expect(css).toContain("@media (min-width: 821px) { .title > a { display: none; } }");
+  expect(css).toContain("@media (width >= 900px) { .title > a { display: none; } }");
 });
 
 it("distinguishes the new Google address step", () => {
