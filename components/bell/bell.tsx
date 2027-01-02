@@ -309,7 +309,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
     if (relinked) return location.replace(path);
     setPending({ id });
     startNavigation(() => navigate(path));
-    refreshAfterLeaving(path, router.refresh);
+    refreshAfterLeaving(path, refreshPage);
   }
 
   async function answer(id: string, action: Action, linked = false, refreshed?: Invitations) {

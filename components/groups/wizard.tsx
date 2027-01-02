@@ -26,6 +26,7 @@ import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
 import { afterBack, closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
+import { useRefresh } from "../ui/use-refresh";
 import { createdGroup } from "./created";
 import { lostAdminRights, LossActions } from "./admin-loss";
 import { groupPath, peopleHref } from "./panel";
@@ -149,6 +150,7 @@ export function CreateGroup(props: Creating) {
 function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const { t: { groups: t, camera } } = useText();
   const router = useRouter();
+  const refresh = useRefresh();
   const [second, setSecond] = useState<boolean>();
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<string>(groupPhotos[0]);
@@ -222,7 +224,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
       if (!finish(() => {
         createdGroup(id);
         router.replace(destination);
-        refreshAfterLeaving(destination, router.refresh);
+        refreshAfterLeaving(destination, refresh);
       })) router.refresh();
     } catch {
       setError(t.failed);
@@ -282,6 +284,7 @@ export function AddPeople(props: Adding) {
 function AddForm({ id, member, name, photo, people, missing, left, finish }: Adding & Finish) {
   const { t: { groups: t } } = useText();
   const router = useRouter();
+  const refresh = useRefresh();
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -336,7 +339,12 @@ function AddForm({ id, member, name, photo, people, missing, left, finish }: Add
   }
 
   if (lost) {
-    const close = () => router.replace(peopleHref(id));
+    const close = () => {
+      const path = peopleHref(id);
+      router.replace(path);
+      // The admin page behind this one is kept, and would come back with its tools.
+      refreshAfterLeaving(path, refresh);
+    };
     return <Frame title={t.add} back={close} busy={false} finish={finish}>
       <Identity name={name} photo={photo} />
       <label>{t.gmail}<textarea className={field.field} rows={4} value={fields.value} readOnly /></label>
