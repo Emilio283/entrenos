@@ -25,6 +25,10 @@ type Props = {
 
 type Drag = { id: number; x: number; y: number; time: number; offset?: number };
 
+export function galleryKeysBlocked() {
+  return !!document.querySelector("dialog[open], [aria-haspopup=menu][aria-expanded=true]");
+}
+
 function slide(track: HTMLElement, from: number) {
   track.style.transform = "";
   const timing = motion("surface");
@@ -86,10 +90,11 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
-        !["ArrowLeft", "ArrowRight"].includes(event.key) || document.querySelector("dialog[open], [role=menu]") ||
+        !["ArrowLeft", "ArrowRight"].includes(event.key) || galleryKeysBlocked() ||
         !(event.target instanceof Element) || event.target.closest("input,textarea,select,[contenteditable=true]")) return;
       const album = track.current!.closest("section")!;
-      if (event.target !== document.body && !album.contains(event.target)) return;
+      if (event.target !== document.body && !album.contains(event.target) &&
+        !event.target.closest("[aria-haspopup=menu][aria-expanded=false]")) return;
       const rect = album.getBoundingClientRect();
       if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
       event.preventDefault();
