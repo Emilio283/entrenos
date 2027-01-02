@@ -1,3 +1,5 @@
+import { PageAccount } from "@/components/page-account";
+import { identity, pageAccount } from "@/lib/session";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { BellProvider } from "@/components/bell/bell";
@@ -30,11 +32,13 @@ async function DocumentSettings({ children }: Pick<LayoutProps<"/">, "children">
     initial={account.person ? invitationsFor(account.state, account.email, account.person.id) : []}>{children}</BellProvider> : children;
   const lang = language === "es" ? "es" : "en";
   const scheme = theme === "light" || theme === "dark" ? theme : "";
+  const stamp = pageAccount((await identity())?.email);
   const script = `document.documentElement.lang='${lang}';document.documentElement.dataset.theme='${scheme}'`;
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: script }} />
-      <LanguageProvider language={language} theme={theme}>{content}</LanguageProvider>
+      <PageAccount account={stamp} />
+      <LanguageProvider key={stamp} language={language} theme={theme}>{content}</LanguageProvider>
     </>
   );
 }

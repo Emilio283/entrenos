@@ -490,6 +490,9 @@ test("retries with one submission id create one comment and reject conflicting r
   const send = (text: string) => notes.POST(req({ text, id }), context());
   await Promise.all([send("hello"), send("hello")]);
   expect((await (await send("hello")).json()).comments).toHaveLength(1);
+  const retry = await notes.POST(req({ id, text: "hello", replyTo: "c" }), context());
+  expect(retry.status).toBe(200);
+  expect((await retry.json()).comments).toEqual([expect.objectContaining({ id, text: "hello", replyTo: null })]);
   expect((await send("different")).status).toBe(409);
   login("c");
   expect((await send("hello")).status).toBe(409);
