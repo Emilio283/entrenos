@@ -27,7 +27,8 @@ export function focusParticipant(previous: { current?: string }, removing: strin
   previous.current = removing;
 }
 
-export function Picker({ page, input, saving, attempted, photoOnly, draft, update, removing, cancel, toggle, choose, photo, locked, original, onRemove }: {
+export function Picker({ page, photoButton, input, saving, attempted, photoOnly, draft, update, removing, cancel, toggle, choose, photo, locked, original, onRemove }: {
+  photoButton?: RefObject<HTMLButtonElement | null>;
   input: RefObject<HTMLInputElement | null>;
   saving: boolean;
   attempted?: boolean;
@@ -62,7 +63,7 @@ export function Picker({ page, input, saving, attempted, photoOnly, draft, updat
   }, [person?.id]);
   return <>
     <div className={s.preview}>
-      <button data-press="" className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
+      <button ref={photoButton} data-press="" className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
         onClick={() => selectedPhoto ? setZoom(true) : input.current?.click()}>
         <Photo file={draft.photo} photo={photo} url={pictureOf(draft.type)} contain={!!(photo || draft.photo)}/>
         {editing ? <PhotoIcon size={22} strokeWidth={1.75} aria-hidden/>

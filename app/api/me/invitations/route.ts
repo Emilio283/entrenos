@@ -2,10 +2,29 @@ import { remember, receipt } from "@/app/g/[group]/admin/changes";
 import { bootstrapAdmin } from "@/lib/access";
 import { GroupError } from "@/lib/domain/groups";
 import { findInvitation, respond, withdraw } from "@/lib/domain/invitations";
+import type { State } from "@/lib/domain/types";
 import { groupsOf } from "@/lib/domain/visibility";
 import { formOrigin } from "@/lib/login";
 import { identity, startSession } from "@/lib/session";
 import { HOME_GROUP, updateState } from "@/lib/state";
+
+function acceptedGroup(state: State, email: string, person: string | undefined, id: string) {
+  return groupsOf(state, email).find(g => g.people.some(m => m.id === person && !m.left && m.accepted === id))?.id;
+}
+
+export async function GET(request: Request) {
+  const user = await identity();
+  if (!user?.person) return new Response(null, { status: 401 });
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) return new Response(null, { status: 400 });
+  const { state, email, person } = user;
+  const found = findInvitation(state, id, email);
+  const group = acceptedGroup(state, email, person.id, id);
+  return Response.json({
+    pending: !!found, deferred: found?.invite.deferred, group, person: group ? person.id : undefined,
+    profile: found && !person.name && user.invite === id || undefined,
+  }, { headers: { "Cache-Control": "private, no-store" } });
+}
 
 export async function POST(request: Request) {
   const user = await identity();
@@ -35,8 +54,7 @@ export async function POST(request: Request) {
       return respond(state, id, email, action);
     });
     const now = result.people.find(p => p.email?.toLowerCase() === email);
-    const group = action === "accept" ? groupsOf(result, email).find(g =>
-      g.people.some(m => m.id === now?.id && m.accepted === id))?.id : undefined;
+    const group = action === "accept" ? acceptedGroup(result, email, now?.id, id) : undefined;
     const relinked = !!now && !!person && now.id !== person.id;
     if (relinked) await startSession(email, { id: now.id, version, name: user.name, picture: user.picture });
     return Response.json({ group, relinked: relinked || undefined, undo: receipt(result, token)?.token });

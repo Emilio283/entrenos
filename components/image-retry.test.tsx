@@ -326,9 +326,12 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
 it.each([390, 899, 900, 1440])("only phone Back returns from a past workout to the list at %ipx", async width => {
   Object.assign(window, {
     matchMedia: (query: string) => Object.assign(new EventTarget(), { matches: query === "(min-width: 900px)" && width >= 900 }),
-    scrollTo: vi.fn(),
+    scrollX: 0, scrollY: 500,
+    scrollTo: vi.fn(({ top }: ScrollToOptions) => Object.assign(window, { scrollY: top })),
   });
-  vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
+  const frames: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => frames.push(run));
+  const paint = () => frames.splice(0).forEach(run => run());
   const stack: unknown[] = [null];
   const history = {
     get state() { return stack.at(-1); },
@@ -352,17 +355,29 @@ it.each([390, 899, 900, 1440])("only phone Back returns from a past workout to t
   act(() => root.render(<History />));
   act(open);
   expect(stack).toHaveLength(width < 900 ? 2 : 1);
+  paint();
+  expect.soft(window.scrollY).toBe(width < 900 ? 0 : 500);
+  Object.assign(window, { scrollY: 125 });
+  window.dispatchEvent(new Event("scroll"));
   act(() => detail()[3].props.onClick());
   act(() => history.back());
+  paint();
   expect(detail()[0].props.title).toBe("Club");
   if (width < 900) act(() => history.back());
   else await act(async () => detail()[0].props.back());
   expect(stack).toHaveLength(1);
+  paint();
+  expect.soft(window.scrollY).toBe(width < 900 ? 500 : 125);
+  Object.assign(window, { scrollY: 348 });
   act(open);
+  paint();
+  expect.soft(window.scrollY).toBe(width < 900 ? 0 : 348);
   // A type change refreshes the route and can replace the current history state.
   stack[stack.length - 1] = null;
   await act(async () => detail()[0].props.back());
   expect(stack).toHaveLength(1);
+  paint();
+  expect.soft(window.scrollY).toBe(348);
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
 
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));

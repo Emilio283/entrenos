@@ -9,7 +9,7 @@ import { signOutOthers } from "./account-sessions";
 import Link from "next/link";
 import { ReturnLink } from "../ui/return-link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions } from "./account-options";
 import { settingsGroups } from "./settings-groups";
@@ -66,6 +66,24 @@ export function Account({ originalName, email, theme, language, page = false }: 
   useOverlayBack(close, page && account);
   const [data, load] = useState<Awaited<ReturnType<typeof settingsGroups>>>();
   const [invalid, warn] = useState("");
+  const editing = useRef<HTMLInputElement | null>(null);
+  function saveName() {
+    const value = editing.current?.value.trim();
+    editing.current = null;
+    if (value && value.length <= 40 && value !== profileName) save({ name: value });
+  }
+  const leaving = useEffectEvent(saveName);
+  // Next hides the page before other popstate listeners run, so Back is caught in the cleanup.
+  useLayoutEffect(() => {
+    if (!page) return;
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      leaving();
+    };
+  }, [page]);
+  useLayoutEffect(() => () => { editing.current = null; }, [account, me.id, profileName]);
+
   const nameError = invalid || (failed === "uncertain" ? t.camera.uncertain : failed && t.saveFailed);
   const { message, onUndoFailure } = useProfileFeedback(nameError);
   useEffect(() => {
@@ -134,13 +152,12 @@ export function Account({ originalName, email, theme, language, page = false }: 
           <div className={s.portrait}><ChangePhoto onUndoFailure={onUndoFailure} /></div>
           <label className={s.field}>{copy.name}
             <input className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+              onFocus={e => { editing.current = e.currentTarget; }} onBlur={saveName}
               onChange={e => {
+                editing.current = e.currentTarget;
                 const value = e.target.value.trim();
                 fail(false);
                 warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
-              }} onBlur={e => {
-                const value = e.target.value.trim();
-                if (!invalid && value !== profileName) save({ name: value });
               }} />
           </label>
         </div>
@@ -150,7 +167,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
         </div>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-press="">{email}<ChevronRight aria-hidden /></summary>
-          <Button kind="quiet" disabled={closing} onClick={() => switchAccount(true)}>{copy.switch}</Button>
+          <Button kind="quiet" disabled={closing} onClick={() => { editing.current = null; switchAccount(true); }}>{copy.switch}</Button>
           <Button kind="quiet" ref={trigger} hidden={confirm} aria-expanded={confirm} onClick={() => { setNotice(""); ask(true); }}>
             {copy.signOutOthers}
           </Button>
@@ -163,7 +180,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
         </details>
         <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
         {data?.past && <ReturnLink data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></ReturnLink>}
-        <form action="/api/auth/logout" method="post">
+        <form action="/api/auth/logout" method="post" onSubmit={() => { editing.current = null; }}>
           <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>
         </form>
       </section>

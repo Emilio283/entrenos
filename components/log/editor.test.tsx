@@ -104,6 +104,20 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+test.each([true, false])("removing a photo moves focus without scrolling, photo button present=%s", present => {
+  const own = { ...post, photos: [{ ...post.photos[0], by: "Me" }] };
+  const form = render("en", undefined, [own], own);
+  const photo = vi.fn();
+  const save = vi.fn();
+  const ref = form.button("Change photo").ref;
+  if (present && ref) ref.current = { focus: photo } as unknown as HTMLButtonElement;
+  form.button("Save").ref!.current = { focus: save } as unknown as HTMLButtonElement;
+  form.button("Remove photo").onClick!();
+  expect(present ? photo : save).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  expect(present ? save : photo).not.toHaveBeenCalled();
+  expect(render("en", undefined, [own], own).button("Remove photo")).toBeUndefined();
+});
+
 test("the private photo question opens with Cancel enabled and returns focus to Save", async () => {
   const own = { ...post, photos: [{ ...post.photos[0], by: "Me" }], notes: [{ by: "Me", text: "Private" }] };
   const form = () => render("en", undefined, [own], own);

@@ -1,6 +1,7 @@
 "use client";
 
-import { Loading, Retry } from "@/components/ui/feedback";
+import { answerInvitation } from "../bell/answer";
+import { Feedback, Loading, Retry } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -14,23 +15,22 @@ import s from "../groups/groups.module.css";
 
 export function OpenInvitation({ id, profile }: { id: string; profile: boolean }) {
   const { t } = useText();
-  const [failed, fail] = useState(false);
+  const [failed, fail] = useState<"inactive" | "failed">();
   useEffect(() => {
     const controller = new AbortController();
     async function open() {
-      const response = await fetch("/api/me/invitations", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-        body: JSON.stringify({ id, action: profile ? "link" : "accept" }),
-      });
-      if (!response.ok) throw new Error();
-      const result = await response.json();
-      location.replace(result.profile ? "/" : "/g/" + encodeURIComponent(result.group) + "?welcome=1");
+      const result = await answerInvitation(id, profile ? "link" : "accept", undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.inactive) return fail("inactive");
+      if (result.profile) return location.replace("/");
+      if (!result.group) throw new Error();
+      location.replace("/g/" + encodeURIComponent(result.group) + "?welcome=1");
     }
-    open().catch(() => { if (!controller.signal.aborted) fail(true); });
+    open().catch(() => { if (!controller.signal.aborted) fail("failed"); });
     return () => controller.abort();
   }, [id, profile]);
   return <main className="brand-state" data-opening-invitation>
-    {failed ? <Retry retry={() => location.reload()}>{t.failed}</Retry> : <Loading />}
+    {failed === "inactive" ? <Feedback>{t.groups.inactive}</Feedback> : failed ? <Retry retry={() => location.reload()}>{t.failed}</Retry> : <Loading />}
   </main>;
 }
 
