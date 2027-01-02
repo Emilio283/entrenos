@@ -56,7 +56,9 @@ test("only enabled group types can be selected, but edits can retain hidden type
   expect((await submit("save", "gym")).status).toBe(400);
   expect((await submit("save", "rowing")).ok).toBe(true);
   await setTypes(false);
-  expect((await submit("save", "rowing", "new")).status).toBe(400);
+  const hidden = await submit("save", "rowing", "new");
+  expect(hidden.status).toBe(400);
+  expect(await hidden.json()).toEqual({ error: "type_removed" });
   expect((await submit("edit", "rowing")).ok).toBe(true);
   expect((await submit("edit", "otro")).ok).toBe(true);
   expect((await submit("edit", "rowing")).status).toBe(400);
