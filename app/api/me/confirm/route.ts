@@ -53,14 +53,19 @@ export async function POST(request: Request) {
       first = !owner.joined;
       previous = owner.photo;
       applied = true;
-      const profile = { ...owner, name, joined: true, photo: bytes ? prefix + key : owner.photo };
+      const profile = { ...owner, name, joined: true, photo: bytes ? prefix + key : owner.photo,
+        bellReadAt: owner.bellReadAt ?? (first ? new Date().toISOString() : undefined) };
       const next = { ...state, people: state.people.map(p => p === owner ? profile : p) };
       accepted = linked ? linked.invite.id : undefined;
       return accepted ? respond(next, accepted, user.email, "accept") : next;
     });
-    if (!applied && user.invite && !findInvitation(result, user.invite, user.email))
-      return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
-    if (!applied) return denied();
+    if (!applied) {
+      const confirmed = !reject && result.people.some(p => p.id === form.get("id") && p.joined && p.name &&
+        p.email?.toLowerCase() === user.email && (p.version ?? "") === user.version);
+      if (user.invite && (confirmed || !findInvitation(result, user.invite, user.email)))
+        return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
+      return confirmed ? Response.redirect(new URL(path, origin), 303) : denied();
+    }
     if (reject) {
       await endSession();
       return Response.redirect(new URL("/no-soy", origin), 303);
