@@ -1,6 +1,6 @@
 "use client";
 
-import { Feedback } from "@/components/ui/feedback";
+import { Feedback, Retry } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { List } from "@/components/ui/list";
 import Link from "next/link";
@@ -75,7 +75,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   const [menu, showMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState(false);
+  const [reachable, setReachable] = useState<boolean>();
   const visits = useSyncExternalStore(subscribe,
     () => groups.map(group => visit(person ?? "", group.id)).join(","), () => null);
   const invitation = !groups.length && !link ? inbox?.invitations[0] : undefined;
@@ -84,7 +84,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
 
   function go(next?: Panel) {
     setError("");
-    setChecked(false);
+    setReachable(undefined);
     setPanel(next);
   }
   function back() {
@@ -114,9 +114,9 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   async function check() {
     if (inbox) return inbox.show();
     setBusy(true);
-    await refresh();
+    setReachable(undefined);
+    setReachable(await refresh());
     setBusy(false);
-    setChecked(true);
   }
 
   const alert = error && <Feedback>{error}</Feedback>;
@@ -128,8 +128,9 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         {clipboard.result === "copied" ? t.copied : t.copy}
         {clipboard.result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
-      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={check}>{copy.check}</Button>
-      <p role="status">{clipboard.result === "failed" ? t.copyError : checked && t.groups.noNotices}</p>
+      {reachable === false ? <Retry retry={check} /> :
+        <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={check}>{copy.check}</Button>}
+      <p role="status">{clipboard.result === "failed" ? t.copyError : reachable && t.groups.noNotices}</p>
     </Step>;
     if (panel === "decline" && invitation) return <Step key="decline" title={copy.declining} body={copy.again(inviter, invitation.group)} back={back}>
       <Button onClick={back}>{copy.keep}<ArrowLeft aria-hidden /></Button>

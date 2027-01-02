@@ -22,7 +22,7 @@ it("refreshes once the server answers", async () => {
 it("keeps the page as it is without an answer", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
   const refresh = vi.fn();
-  await refreshIfReachable(refresh);
+  expect(await refreshIfReachable(refresh)).toBe(false);
   expect(refresh).not.toHaveBeenCalled();
 });
 
@@ -30,7 +30,7 @@ it.each([[200, 1], [401, 1], [403, 1], [500, 0], [503, 0]])("with a %i from the 
   const fetch = vi.fn().mockResolvedValue(new Response(null, { status }));
   vi.stubGlobal("fetch", fetch);
   const refresh = vi.fn();
-  await refreshIfReachable(refresh);
+  expect(await refreshIfReachable(refresh)).toBe(times === 1);
   expect(fetch).toHaveBeenCalledWith("/api/me/bell", expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) }));
   expect(refresh).toHaveBeenCalledTimes(times);
 });
