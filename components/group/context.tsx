@@ -45,7 +45,7 @@ export function GroupProvider({ group, children }: { group: Group; children: Rea
     if (today !== group.today) void refresh({ keepDraft: true });
   }, [today, group.today, refresh]);
   useEffect(() => {
-    const update = () => document.visibilityState === "visible" && !document.querySelector("[data-draft]") && refresh({ keepDraft: true });
+    const update = () => document.visibilityState === "visible" && refresh({ keepDraft: true });
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, [refresh]);

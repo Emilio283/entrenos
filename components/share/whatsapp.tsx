@@ -145,7 +145,9 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
             retry(n => n + 1);
           }}>{t.retry}</button>}
       </div>
-      {!expanded && attach && photo && !file && <div role="alert">{t.share.sendError}</div>}
+      {!expanded && attach && photo?.retry && <div role="alert">{t.share.sendError}
+        <button type="button" className={s.restore} onClick={photo.retry}>{t.retry}</button>
+      </div>}
       {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
     </section>
     {!expanded && error && <div className={s.error} role="alert">{error}</div>}
