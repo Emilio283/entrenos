@@ -74,7 +74,8 @@ export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const root = "/g/" + encodeURIComponent(id);
   const Switch = activity ? Camera : GalleryVertical;
   return <header className={styles.phone}>
-    <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}>
+    <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}
+      onNavigate={() => { document.documentElement.dataset.toGroups = ""; }}>
       <Logo size={28} />
       <b>{name}</b>
       <ChevronDown size={17} strokeWidth={1.75} aria-hidden />
