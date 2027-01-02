@@ -37,7 +37,9 @@ export async function readDocument<T>(path: string, empty: T): Promise<Document<
   if (file) return readLocal(file, empty);
   const result = await readBlob(key);
   if (!result) return { value: empty, etag: null };
-  return { value: await new Response(result.stream).json(), etag: result.blob.etag };
+  // The CDN marks compressed answers as weak (W/"x"), but the store only accepts "x" in ifMatch.
+  const etag = result.blob.etag.replace(/^W\//, "");
+  return { value: await new Response(result.stream).json(), etag };
 }
 
 export async function updateDocument<T>(
