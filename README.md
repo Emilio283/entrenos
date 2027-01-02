@@ -21,8 +21,9 @@ The bucket keeps replaced versions of `state.json` for 14 days. Photos are
 deleted for good.
 
 **Never revert to a version that uses Vercel Blob, and never use Instant
-Rollback to one.** See `lib/storage.ts`, `lib/google-storage.ts` and, until the
-move is finished, `lib/storage-move.ts`.
+Rollback to one.** They fail, because the data moved on 1 January 2027. See
+`lib/storage.ts` and `lib/google-storage.ts`. To repair a broken `state.json`,
+restore one of its earlier versions in the bucket.
 
 ## Access
 
