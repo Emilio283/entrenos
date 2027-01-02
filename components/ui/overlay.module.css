@@ -58,6 +58,14 @@
 
 .dialog[data-kind="full"] .header { padding-inline: 16px; }
 
+/* The row sticks below the sheet's top padding: cover that strip too, so the list cannot be seen or pressed there. */
+.dialog[data-kind="bottom"] .header::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 100%;
+  background: inherit;
+}
+
 .header .close {
   background: var(--wash);
   border-radius: 50%;
