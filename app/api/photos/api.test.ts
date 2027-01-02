@@ -18,9 +18,8 @@ const state: State = {
 let email = "c";
 const writes = vi.fn();
 const deleted = vi.fn(async (path:string) => path);
-vi.mock("@/lib/session",()=>({getSession:async()=>({email})}));
+vi.mock("@/lib/session",()=>({getSession:async()=>({email,state})}));
 vi.mock("@/lib/state",()=>({
-  readState:async()=>state,
   updateState: async (change: (s: State) => State) => {
     writes();
     return Object.assign(state, change(state));

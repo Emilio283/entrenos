@@ -11,11 +11,10 @@ export type PersonContext = { params: Promise<{ group: string; id: string }> };
 export async function write(request: Request | null, change: (state: State, email: string, fields: Fields) => State,
   options: { group?: string; create?: string } = {}) {
   try {
-    const session = await getSession();
+    const session = options.group ? await requireAdmin(options.group, "route") : await getSession();
     if (!session) throw new GroupError("signed_out", 401);
     const { email } = session;
     if (options.create && !canCreate(email, process.env.GROUP_CREATORS)) throw new GroupError("forbidden", 403);
-    if (options.group) await requireAdmin(options.group, "route");
     const raw = await request?.text();
     let fields;
     try {

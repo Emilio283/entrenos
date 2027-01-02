@@ -9,7 +9,7 @@ import { displayedIndex, type Cursor, type slidesFor, viewerPeople } from "./sto
 type Ready = Cursor & { image: HTMLImageElement | null };
 
 export function usePicture(slides: ReturnType<typeof slidesFor>, target: number) {
-  const { pictureOf } = useTypes();
+  const { nameOf, pictureOf } = useTypes();
   const group = useGroup();
   const { t } = useText();
   const [load] = useState(() => imageLoader(decodeImage));
@@ -35,7 +35,7 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
   const index = displayedIndex(slides, target, ready);
   const slide = slides[index];
   const author = slide?.photo && viewerPeople(group, [slide.photo.by])[0];
-  const alt = author ? t.post.photo(author.name) : t.post.empty;
+  const alt = author ? t.post.photo(author.name) : slide ? nameOf(slide.post.type) : "";
   const image = ready && slide?.post.id === ready.post && slide.id === ready.photo ? ready.image : undefined;
   const frame = useCallback((node: HTMLSpanElement | null) => {
     if (!node) return;

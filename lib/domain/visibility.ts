@@ -4,6 +4,10 @@ export function currentMembers(group: Group) {
   return group.deleted ? [] : group.people.filter(person => !person.left);
 }
 
+export function leftGroup(group: Group | undefined, id?: string) {
+  return !!id && !!group && !group.deleted && group.people.some(m => m.id === id && m.left);
+}
+
 export function groupsOf(state: State, email: string) {
   const address = email.toLowerCase();
   const person = state.people.find((profile) => profile.email?.toLowerCase() === address);

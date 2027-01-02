@@ -126,11 +126,11 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
       </div>}
     </div>}
     {children}
-    <form className={styles.compose} data-no-swipe="" onSubmit={e => {
+    <form data-draft={draft.text ? me.id : undefined} className={styles.compose} data-no-swipe="" onSubmit={e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);
     }}>
-      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data} readOnly={pending}
+      <input ref={input} maxLength={280} autoComplete="off" disabled={!thread.data && !draft.text} readOnly={pending || !thread.data}
         aria-label={copy.comment} placeholder={copy.compose} value={draft.text}
         onChange={e => {
           const text = e.target.value;

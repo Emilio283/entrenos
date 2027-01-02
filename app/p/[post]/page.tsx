@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Entry } from "@/components/entry/entry";
 import { UndoProvider } from "@/components/ui/undo";
 import { GroupProvider } from "@/components/group/context";
 import { currentAccount, requireMember } from "@/lib/access";
@@ -22,16 +23,20 @@ type Props = { params: Promise<{ post: string }> };
 async function Content({ params }: Props) {
   const { post } = await params;
   const account = await currentAccount();
-  if (!account) redirect("/?returnTo="+encodeURIComponent("/p/"+encodeURIComponent(post)));
+  const path = "/p/"+encodeURIComponent(post);
+  if (!account) redirect("/?returnTo="+encodeURIComponent(path));
   const id = postGroup(account.state, account.email, post);
   if (!id) {
     const { language } = await preferences();
     const t = text[language];
+    if (!groupsOf(account.state, account.email).length) {
+      return <Entry path={path} explanation={t.share.denied} choose={false} error={false} />;
+    }
     return <main className={styles.denied}>
-      {groupsOf(account.state, account.email).length ? <div>
+      <div>
         <p>{t.share.unavailable}</p>
         <Link href="/?groups=1">{t.groups.title}</Link>
-      </div> : t.share.denied}
+      </div>
     </main>;
   }
   const { state, group, me } = await requireMember(id);

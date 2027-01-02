@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useOverlayBack } from "@/components/ui/track-back";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { namesOf } from "@/lib/text/names";
@@ -22,9 +23,10 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
   posts: Post[];
   post?: Post;
+  page?: boolean;
   initial?: Draft;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
@@ -34,7 +36,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const { t, locale } = useText();
   const c = t.camera;
   const failure = useFailure();
-  const router = useRouter();
+  const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
@@ -57,6 +59,20 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
+  const retry = recovery(busy, run);
+  function back() {
+    setError("");
+    if (erase) {
+      if (erase === "private") setRemovePhoto(false);
+      setErase(undefined);
+    } else if (match) setMatches([]);
+    else onBack(draft);
+  }
+  useOverlayBack(() => {
+    if (busy || retry) return;
+    if (resume) setResume(undefined);
+    else back();
+  }, page);
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -72,8 +88,12 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
         setErase("private");
       } else if (err instanceof RequestError && err.code === "same_day") {
         setMatches(err.matches);
-        router.refresh();
-      } else setError(failure(err, image));
+        refresh();
+      } else {
+        if (err instanceof RequestError && err.code === "type_removed")
+          update(current => ({ ...current, type: post?.type ?? "otro" }));
+        setError(failure(err, image));
+      }
     } finally {
       setBusy(false);
     }
@@ -113,17 +133,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  const retry = recovery(busy, run);
   if (retry) return retry;
-
-  function back() {
-    setError("");
-    if (erase) {
-      if (erase === "private") setRemovePhoto(false);
-      setErase(undefined);
-    } else if (match) setMatches([]);
-    else onBack(draft);
-  }
 
   const editing = post && !erase && !match;
   return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
@@ -144,13 +154,17 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
+      <PostingError error={error === t.saveFailed ? c.eraseFailed : error} />
       <Button onClick={() => run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : match ? <>
-      {preview && <div className={s.preview}><Photo photo={preview}/></div>}
+      {(preview || draft.photo) && <div className={s.preview}>
+        {preview && <Photo photo={preview}/>}
+        {draft.photo && <div className={preview && s.chosen} role="img" aria-label={c.photo}><Photo file={draft.photo}/></div>}
+      </div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
       <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
@@ -188,6 +202,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    {!editing && <PostingError error={error} />}
+    {!editing && erase !== "workout" && <PostingError error={error} />}
   </fieldset>;
 }

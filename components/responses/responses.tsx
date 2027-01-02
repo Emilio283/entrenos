@@ -96,9 +96,9 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         </div>;
       })}
     </div>
-    {(full || showing) && unlocked && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
+    {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
       full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
-      {full && <div className={styles.choices}>
+      {full && unlocked && <div className={styles.choices}>
         {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading} onClick={() => react(kind)}>
           <span className={pulse?.kind === kind ? effect : undefined}>{emoji[kind]}</span>

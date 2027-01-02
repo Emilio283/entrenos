@@ -8,10 +8,10 @@ import { Tile } from "./tile";
 vi.mock("@/components/group/context", () => ({
   useGroup: () => ({
     id: "club", me: { id: "a" },
-    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true }],
+    history: [{ id: "a", name: "Kai" }, { id: "b", name: "Sam" }, { id: "c", name: "Lee", left: true, photo: "/api/people/photos/lee" }],
   }),
 }));
-vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
+vi.mock("@/components/group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym", pictureOf: () => "/tipos/gym.jpg" }) }));
 
 const photo = { id: "private", by: "b", once: true, opened: false, seenBy: [] };
 const post: Post = {
@@ -32,11 +32,12 @@ it("uses the selected participant's cover without requesting view-once images", 
   expect(tile({ ...post, photos: [{ ...photo, opened: true }] }, "b")).toContain("Already viewed");
 });
 
-it("keeps the profile caption in the same action and labels missing pictures", () => {
+it("keeps the profile caption in the same action and shows the type picture without a photo", () => {
   const empty = tile({ ...post, photos: [] }, "a", true);
-  expect(empty).toContain("No photo");
+  expect(empty).toContain('src="/tipos/gym.jpg"');
+  expect(empty).toContain('aria-label="Gym"');
+  expect(empty).not.toContain("undefined");
   expect(empty).toContain("Gym · 24");
-  expect(empty).not.toContain("<img");
   expect(empty).not.toContain("href=");
 });
 
@@ -85,4 +86,12 @@ it.each([
   const shared = renderOwn(["b", "c"]);
   expect(shared).toContain(`>${many}</span>`);
   expect(shared).toContain(`${full}"`);
+});
+
+it("defers gallery images including portraits on closed tiles", () => {
+  expect(tile(post)).toContain('loading="lazy"');
+  const closed = tile({ ...post, people: ["c"], photos: [{ ...photo, by: "c" }] });
+  expect(closed).toContain('loading="lazy"');
+  expect(closed).toContain("/api/people/photos/lee");
+  expect(closed).not.toContain("/api/photos/private");
 });

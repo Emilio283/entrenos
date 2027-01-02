@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useRefusal } from "@/components/post/use-refusal";
+import { useUndo } from "@/components/ui/undo";
+import { requestError } from "@/lib/client/workouts";
 import { useGroup } from "@/components/group/context";
 import type { Post } from "@/lib/domain/posts";
 import type { Summary } from "@/lib/domain/responses";
@@ -69,6 +72,8 @@ export async function writeInOrder(key: string, save: () => Promise<boolean>) {
 
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
+  const refused = useRefusal();
+  const notify = useUndo();
   const key = JSON.stringify([id, me.id, post.id]);
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
@@ -132,14 +137,18 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
         const result = await fetch(url + (reaction ? "reaction" : "comments"), {
           method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
         });
-        if (!result.ok) throw result;
+        if (!result.ok) throw await requestError(result);
         const summary = await result.json();
         window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
         return true;
       });
     } catch (error) {
-      setData(previous => afterReadFailure(previous, error));
-      setFailed(method === "DELETE" ? "delete" : "write");
+      const message = refused(error);
+      if (message) {
+        notify(message);
+        setAttempt(value => value + 1);
+      }
+      setFailed(message ? undefined : method === "DELETE" ? "delete" : "write");
       return false;
     } finally {
       if (!reaction) setPending(false);

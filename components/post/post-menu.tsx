@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { LayoutGrid, Pencil, Trash2, UserMinus } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canEdit } from "@/components/news/rules";
@@ -10,18 +9,21 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { useUndo } from "@/components/ui/undo";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { useDeleteConfirmation } from "./remove-sheet";
+import { useRefusal } from "./use-refusal";
 import styles from "./post-menu.module.css";
 
 export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void };
 
 export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const { id, me } = useGroup();
+  const refresh = useRefresh();
   const { t } = useText();
   const offer = useUndo();
-  const router = useRouter();
+  const refused = useRefusal();
   const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
@@ -36,15 +38,17 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
         await leaveWorkout(id, post.id);
         offer(t.post.left, async () => {
           await rejoinWorkout(id, post.id);
-          router.refresh();
+          refresh();
         });
       }
       setStatus("idle");
       onRemoved?.();
-      router.refresh();
+      refresh();
     } catch (error) {
-      setStatus("failed");
-      if (post.mine) throw error;
+      const message = refused(error);
+      if (message) offer(message);
+      setStatus(message ? "idle" : "failed");
+      if (post.mine && !message) throw error;
     }
   }
 

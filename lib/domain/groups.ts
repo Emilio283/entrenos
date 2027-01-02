@@ -162,7 +162,8 @@ export function validEmail(email: string) {
 }
 
 export function addresses(value: string) {
-  return [...new Set(value.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
+  const plain = value.replace(/(?<![^\s,;])(?:"[^"\n]{0,99}"[ \t]*|(?:[^\s,;<>"@]+[ \t]+){0,8})<([^<>\s]+@[^<>\s]+)>/g, " $1 ");
+  return [...new Set(plain.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
 }
 
 export function addPeople(state: State, group: Group, actor: string, value: unknown, seed: string) {
@@ -268,7 +269,8 @@ export function undoEmail(state: State, email: string, key: string) {
 }
 
 export function savePreferences(state: State, email: string, fields: Fields) {
-  if (!groupsOf(state, email).length) throw new GroupError("forbidden", 403);
+  if (!groupsOf(state, email).length && (!state.people.some(person => person.email?.toLowerCase() === email) ||
+    Object.keys(fields).some(field => field !== "language" && field !== "theme"))) throw new GroupError("forbidden", 403);
   if (typeof fields.undo === "string") return undoEmail(state, email, fields.undo);
   const { language, theme, group, line, muted } = fields;
   const name = fields.name === undefined ? undefined : nameOf(fields.name);

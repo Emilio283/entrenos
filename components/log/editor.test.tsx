@@ -1,7 +1,8 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import { editWorkout, RequestError } from "@/lib/client/workouts";
+import { useSubmit } from "./use-submit";
+import { editWorkout, joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
 import { Editor } from "./editor";
@@ -18,14 +19,16 @@ vi.mock("react", async original => ({
     }];
   },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/client/workouts", async original => ({
-  ...await original<typeof import("@/lib/client/workouts")>(), editWorkout: vi.fn(),
+  ...await original<typeof import("@/lib/client/workouts")>(), editWorkout: vi.fn(), joinWorkout: vi.fn(), saveWorkout: vi.fn(),
 }));
 vi.mock("@/components/group/context", () => ({ useGroup: () => ({
-  id: "g", members, me: members[0], types: [], today: post.date,
+  id: "g", members, me: members[0], types, today: post.date,
 }) }));
 
+const types = [{ id: "rowing", name: "Rowing", photo: null, own: true, shown: false }];
 const members = ["Me", "Ana", "Bea"].map(name => ({ name, id: name, photo: null, joined: true }));
 const post: Post = {
   id: "w", date: "2027-01-01", createdAt: "", type: "gym", mine: true,
@@ -40,25 +43,29 @@ type Action = {
   disabled?: boolean; onClick?: () => void | Promise<void>;
 };
 
-function render(language: "en" | "es" = "en") {
+function render(language: "en" | "es" = "en", initial?: Draft) {
+  let picker!: Parameters<typeof Picker>[0];
   hooks.index = 0;
   const buttons = new Map<string, Action>();
   function collect(node: ReactNode) {
     Children.forEach(node, child => {
       if (!isValidElement<Action>(child)) return;
-      if (child.type === Picker) return collect(Picker(child.props as Parameters<typeof Picker>[0]));
+      if (child.type === Picker) {
+        picker = child.props as typeof picker;
+        return collect(Picker(picker));
+      }
       const props = child.props;
       if (props.onClick) buttons.set(props["aria-label"] ?? props.label ?? String(props.children), props);
       collect(props.children);
     });
   }
   function Form() {
-    const editor = Editor({ post, posts: [post], onBack, onSaved, onDeleted: vi.fn() });
+    const editor = Editor({ initial, post: initial ? undefined : post, posts: initial ? [] : [post], onBack, onSaved, onDeleted: vi.fn() });
     collect(editor);
     return editor;
   }
   const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Form /></LanguageProvider>);
-  return { html, button: (name: string) => buttons.get(name)! };
+  return { html, picker, button: (name: string) => buttons.get(name)! };
 }
 
 beforeEach(() => {
@@ -109,4 +116,75 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
     remove: ["Ana"], removePhotos: ["photo"],
   }), "Me");
   expect(onSaved).toHaveBeenCalledWith(saved, null);
+});
+
+test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
+  const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
+  vi.stubGlobal("document", { querySelector: () => ({}) });
+  vi.stubGlobal("fetch", fetch);
+  const discard = vi.fn();
+  let save: ReturnType<typeof useSubmit>["save"];
+  let click: Action["onClick"];
+  function retry(posts: Post[]) {
+    hooks.index = 0;
+    function Flow() {
+      const submit = useSubmit(posts, onSaved, discard);
+      save = submit.save;
+      const form = submit.recovery(false, action => action());
+      Children.forEach(form?.props.children, child => {
+        if (isValidElement<Action>(child) && child.props.onClick && child.props.onClick !== discard) click = child.props.onClick;
+      });
+      return form;
+    }
+    return renderToStaticMarkup(<Flow/>);
+  }
+  try {
+    retry([]);
+    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("failed"))
+      .mockRejectedValueOnce(new RequestError("already_attached"));
+    await save!(draft, post);
+    expect(retry([])).toContain('data-draft="Me"');
+    await click!();
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me");
+    expect(retry([])).toContain('data-draft="Me"');
+    expect(fetch).not.toHaveBeenCalled();
+    await click!();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    fetch.mockResolvedValueOnce(new Response());
+    await click!();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/me/bell", "/api/me/bell"]);
+    expect(refresh).toHaveBeenCalledOnce();
+    const saved = { ...post, photos: [{ ...post.photos[0], by: "Me" }] };
+    expect(retry([saved])).toContain("View saved workout");
+    await click!();
+    expect(onSaved).toHaveBeenCalledWith(saved, null);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a removed type refreshes the open picker without discarding the draft", async () => {
+  const initial = { id: "new", note: "Keep this", photo: new Blob(["image"]), once: true,
+    type: "rowing", people: ["Me", "Ana"] };
+  types[0].shown = true;
+  refresh.mockImplementationOnce(() => { types[0].shown = false; });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  vi.mocked(saveWorkout).mockRejectedValueOnce(new RequestError("type_removed"));
+  try {
+    const before = render("en", initial);
+    expect(before.html).toContain("Rowing");
+    before.picker.choose("rowing");
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    const { html, picker } = render("en", initial);
+    expect(html).toContain("That type is no longer available.");
+    expect(html).not.toContain("Rowing");
+    expect(picker.draft).toEqual({ ...initial, type: "otro" });
+    expect(picker.draft.photo).toBe(initial.photo);
+  } finally {
+    types[0].shown = false;
+    vi.unstubAllGlobals();
+  }
 });

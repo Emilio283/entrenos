@@ -6,6 +6,7 @@ import { en } from "./en";
 import { es } from "./es";
 import { gallery } from "./gallery";
 import { groups } from "./groups";
+import { home } from "./home";
 import { post } from "./post";
 import { responses } from "./responses";
 import { share } from "./share";
@@ -17,6 +18,7 @@ export const text = {
     ui: ui.es,
     post: post.es,
     groups: groups.es,
+    home: home.es,
     camera: camera.es,
     day: day.es,
     gallery: gallery.es,
@@ -29,6 +31,7 @@ export const text = {
     ui: ui.en,
     post: post.en,
     groups: groups.en,
+    home: home.en,
     camera: camera.en,
     day: day.en,
     gallery: gallery.en,

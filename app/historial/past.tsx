@@ -4,6 +4,7 @@ import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
 import { Heading } from "@/components/people/account-options";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ function picture(row: Row, group: string) {
 
 export function Past({ groups }: { groups: Groups }) {
   const { t, locale } = useText();
+  const refresh = useRefresh();
   const router = useRouter();
   const undo = useUndo();
   const [busy, start] = useTransition();
@@ -56,14 +58,14 @@ export function Past({ groups }: { groups: Groups }) {
       undo(type ? t.person.saved : t.person.deleted, async () => {
         await updatePast({ undo: key });
         mark("");
-        router.refresh();
+        await refresh();
       });
       if (!type) {
         mark(group.id);
         confirm(false);
         select(undefined);
       }
-      router.refresh();
+      await refresh();
     } catch { fail(true); }
   });
 

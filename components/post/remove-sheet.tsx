@@ -8,6 +8,7 @@ export function useDeleteConfirmation(busy: boolean): NonNullable<MenuItem["conf
     cancelLabel: t.post.cancel,
     confirmLabel: t.delete,
     busyLabel: busy ? t.camera.saving : undefined,
+    failure: t.camera.eraseFailed,
     children: <p>{t.post.consequences}</p>,
   };
 }
