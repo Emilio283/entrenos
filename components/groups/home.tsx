@@ -24,7 +24,7 @@ export type Choice = {
 };
 type Candidate = { id: string; name: string; count: number };
 export type Unlinked = { id: string; name: string; count: number; people: Candidate[] };
-type Panel = "help" | "link" | "decline" | Candidate;
+type Panel = "help" | "link" | "new" | "decline" | Candidate;
 
 function subscribe(update: () => void) {
   window.addEventListener("storage", update);
@@ -83,19 +83,18 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     setPanel(next);
   }
   function back() {
-    if (!busy) go(typeof panel === "object" ? "link" : undefined);
+    if (!busy) go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
   useOverlayBack(back, panel !== undefined);
 
-  async function join(group: Unlinked, candidate?: Candidate) {
+  async function join(group: Unlinked, name: string, candidate?: Candidate) {
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/api/groups/" + encodeURIComponent(group.id) + "/people" +
         (candidate ? "/" + encodeURIComponent(candidate.id) : ""), {
         method: candidate ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: candidate?.name ?? viewer.email.split("@")[0].slice(0, 40),
-          originalEmail: candidate && null, email: viewer.email }),
+        body: JSON.stringify({ name, originalEmail: candidate && null, email: viewer.email }),
       });
       if (response.ok) return location.replace("/");
       const { error: code } = await response.json();
@@ -138,12 +137,26 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         <Avatar person={{ name: candidate.name, photo: null }} size={36} /><span>{candidate.name}</span>
         <small>{t.groups.workouts(candidate.count)}</small><ChevronRight aria-hidden />
       </button>)}
-      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => join(link)}>{copy.missing}</Button>
+      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => go("new")}>{copy.missing}</Button>
       {alert}
+    </Step>;
+    if (panel === "new") return <Step key="new" title={copy.join(link.name)} body={copy.seen} back={back}>
+      <form noValidate onChange={() => setError("")} onSubmit={event => {
+        event.preventDefault();
+        const name = String(new FormData(event.currentTarget).get("name")).trim();
+        if (!name) return setError(t.person.missing);
+        if (link.people.some(person => person.name.toLowerCase() === name.toLowerCase())) return setError(copy.taken);
+        join(link, name);
+      }}>
+        <label className={styles.field}>{t.person.name}
+          <input name="name" defaultValue={viewer.name.slice(0, 40)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
+        {alert}
+        <Button type="submit" disabled={busy}>{copy.link}</Button>
+      </form>
     </Step>;
     if (typeof panel === "object") return <Step key={panel.id} title={copy.sure(panel.name)}
       body={copy.result(panel.count, panel.name, link.name)} back={back}>
-      <Button disabled={busy} onClick={() => join(link, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
+      <Button disabled={busy} onClick={() => join(link, panel.name, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={back}>{copy.another}</Button>
       {alert}
     </Step>;
