@@ -8,6 +8,7 @@ type Layer = { id: number; position: ScrollToOptions; previous?: number; close?:
 const layers: Layer[] = [];
 let sequence = 0;
 let leaving = false;
+let closing = false;
 let returning: Promise<void> | undefined;
 
 // The browser scrolls back to where the layer was opened; undo that before it is painted.
@@ -25,10 +26,16 @@ function back() {
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
   const before = position();
-  flushSync(close);
+  closing = true;
+  try {
+    flushSync(close);
+  } finally {
+    closing = false;
+  }
   if (layer.close) {
     keepScroll(layer.position);
-    history.pushState({ overlay: layer.id }, "");
+    // A step opened meanwhile has restored this entry below its own.
+    if (layers.at(-1) === layer) history.pushState({ overlay: layer.id }, "");
     return;
   }
   keepScroll(before);
@@ -43,7 +50,9 @@ export function trackBack(close: () => void) {
   const top = layers.at(-1);
   const reuse = top && !top.close && history.state?.overlay === top.id;
   if (top?.close && history.state?.overlay !== top.id) {
-    history.replaceState({ ...history.state, overlay: top.id }, "");
+    // Back is already on the entry before this layer; a refresh only erased the mark.
+    if (closing) history.pushState({ overlay: top.id }, "");
+    else history.replaceState({ ...history.state, overlay: top.id }, "");
   }
   const layer = reuse ? top : { id: ++sequence, position: position(), previous: history.state?.overlay, close };
   layer.close = close;
