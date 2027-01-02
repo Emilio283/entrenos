@@ -221,9 +221,11 @@ test("only a former member gets a departure explanation and a link to their grou
   const props = { group: "club", signedIn: true, wrong: false, error: false };
   const group = { id: "club", people: [{ id: "a", left: true }] };
   account.mockResolvedValueOnce({ person: { id: "a" }, state: { groups: [group] } });
-  const former = renderToStaticMarkup(await Invitation(props));
+  const page = await Invitation(props);
+  const former = renderToStaticMarkup(await Entry(page.props));
   expect(former).toContain("Ya no estás en este grupo.");
   expect(former).toContain('href="/?groups=1"');
+  expect(former).not.toContain("Cambiar cuenta");
   for (const groups of [[group], []]) {
     account.mockResolvedValueOnce({ person: { id: "b" }, state: { groups } });
     expect((await Invitation(props)).props.explanation).toContain("Usaste otra cuenta");

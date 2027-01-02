@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { currentAccount } from "@/lib/access";
 import { leftGroup } from "@/lib/domain/visibility";
 import { Entry } from "../entry/entry";
@@ -13,10 +12,8 @@ export async function Invitation({ group, invite, title, signedIn, wrong, error,
   if (group && signedIn) {
     const account = await currentAccount();
     if (leftGroup(account?.state.groups.find(g => g.id === group), account?.person?.id)) {
-      return <main className="entry"><section className="entry-content">
-        <h1>{text[language].leftGroup}</h1>
-        <Link href="/?groups=1" className="entry-action">{text[language].person.groups}</Link>
-      </section></main>;
+      return <Entry path="/" denied={false} choose={false} error={false} explanation={text[language].leftGroup}
+        action={{ href: "/?groups=1", label: text[language].person.groups }} />;
     }
   }
   const path = group ? "/?" + new URLSearchParams({ group, ...(title && { title }), tried: "1" }) : "/";
