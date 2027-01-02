@@ -23,6 +23,7 @@ type Props = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  align?: "start";
   anchor?: RefObject<HTMLButtonElement | null>;
 };
 
@@ -56,7 +57,7 @@ function block(event: React.SyntheticEvent) {
   event.stopPropagation();
 }
 
-export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor }: Props) {
+export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor, align }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
@@ -74,16 +75,16 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     else if (isDesktop()) node.querySelector<HTMLElement>("[data-write-first]")?.focus();
     const stop = (kind === "menu" || kind === "panel") && button && button !== document.body
-      ? followAnchor(node, button, kind) : undefined;
+      ? followAnchor(node, button, kind, align) : undefined;
     return () => {
       stop?.();
       closeDialog(node, trigger);
     };
-  }, [active, anchor, kind, onExited]);
+  }, [active, anchor, align, kind, onExited]);
 
   return (
     <dialog ref={dialog} inert={!active} aria-label={prompt ? t.ui.unsaved : title}
-      data-kind={prompt ? "question" : kind} className={prompt ? leaveStyles.question : styles.dialog}
+      data-align={align} data-kind={prompt ? "question" : kind} className={prompt ? leaveStyles.question : styles.dialog}
       onFocusCapture={focus}
       onSubmitCapture={active ? undefined : block}
       onClickCapture={active ? undefined : block}

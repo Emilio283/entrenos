@@ -51,7 +51,7 @@ export function GroupMenu({ title, person, groups, close }: {
 }) {
   const { id } = useGroup();
   const { locale } = useText();
-  return <Overlay title={title} kind="menu" onClose={close}>
+  return <Overlay title={title} kind="menu" align="start" onClose={close}>
       <div className={s.menu}>
         <strong>{title}</strong>
         <List names={groups.map(g => g.name)} expanded>{groups.map(g => <Link key={g.id} aria-current={g.id === id ? "page" : undefined}

@@ -62,6 +62,7 @@ it("puts the group name before 32px faces and a fixed right-aligned count", () =
   const faces = [{ id: "b", name: "Ana", photo: null, joined: true }];
   const groups = [{ id: "g", name: "Team", faces, count: 12 }, { id: "h", name: "Club", faces, count: 3 }];
   const html = render(<GroupMenu person="a" title="My groups" groups={groups} close={vi.fn()} />);
+  expect(html).toContain('data-align="start"');
   expect(html).toMatch(/aria-current="page"[^>]*href="\/g\/g\/personas\/a"/);
   expect(html).toContain('href="/g/h/personas/a"');
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
