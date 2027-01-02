@@ -1,6 +1,19 @@
 export type Mode = "first" | "starting" | "live" | "multiple" | "switching" | "blocked";
 export type Facing = "environment" | "user";
 
+const key = "entrenos:camera";
+
+function remembered() {
+  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+}
+
+function remember(allowed: boolean) {
+  try {
+    if (allowed) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {}
+}
+
 function release(stream?: MediaStream) {
   stream?.getTracks().forEach(track => track.stop());
 }
@@ -68,7 +81,7 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
       clearFrame();
       return show("blocked");
     }
-    if (!enabled) {
+    if (!enabled && !remembered()) {
       const permission = await navigator.permissions?.query({ name: "camera" }).catch(() => undefined);
       if (current !== generation) return;
       if (permission?.state !== "granted") return show(permission?.state === "denied" ? "blocked" : "first");
@@ -85,6 +98,9 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
         });
         if (current !== generation) return release(next);
         stream = next;
+        next.getVideoTracks().forEach(track => track.addEventListener?.("ended", () => {
+          if (current === generation) void start();
+        }));
         video.srcObject = next;
         await video.play();
         if (current !== generation) return;
@@ -93,6 +109,7 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
         video.style.transform = side.current === "user" ? "scaleX(-1)" : "";
         video.style.opacity = "";
         enabled = true;
+        remember(true);
         if (switching) {
           if (frozen) frozen.dataset.fading = "";
           return show("multiple");
@@ -110,7 +127,8 @@ export function cameraSession(video: HTMLVideoElement, publish: (mode: Mode) => 
       return;
     }
     clearFrame();
-    show("blocked");
+    remember(false);
+    show(enabled ? "blocked" : "first");
   }
 
   return {

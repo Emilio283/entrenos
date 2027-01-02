@@ -1,6 +1,7 @@
 import { formatMessage } from "@/lib/domain/share";
-import { persist } from "./draft";
+import { messageDraft, persist, type Draft } from "./draft";
 import { afterEach, expect, it, vi } from "vitest";
+import { savedChanges } from "./steps";
 import { canAttach, send } from "./send";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,4 +39,23 @@ it("reports a failed pinned-line flush even after the sheet closes", async () =>
   await persist("g", "w", { line: "Pinned" }, failed);
   expect(failed).toHaveBeenCalledOnce();
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ line: "Pinned" });
+});
+
+it("retries the typed line after an offline pin and keeps a failed unpin pinned", async () => {
+  const group = { id: "g", name: "Club", sentence: "", list: "", photo: undefined,
+    line: "", once: false, fromNote: false, style: { line: "", photo: true, list: true } };
+  const fetch = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ ok: true })
+    .mockResolvedValue({ ok: false });
+  vi.stubGlobal("fetch", fetch);
+  let draft: Draft = { ...messageDraft(group), manual: true, line: "Mi línea" };
+  async function toggle() {
+    const changes = savedChanges({ pinned: !draft.pinned }, draft.line)!;
+    await persist("g", "w", changes, vi.fn(), saved => { draft.saved = saved; });
+    draft = messageDraft(group, draft);
+    return draft;
+  }
+  expect(await toggle()).toMatchObject({ line: "Mi línea", pinned: false });
+  expect(await toggle()).toMatchObject({ line: "Mi línea", pinned: true });
+  expect(await toggle()).toMatchObject({ line: "Mi línea", pinned: true });
+  expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body).line)).toEqual(["Mi línea", "Mi línea", ""]);
 });

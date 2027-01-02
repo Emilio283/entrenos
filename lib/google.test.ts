@@ -280,7 +280,7 @@ test.each([true, false])("first login succeeds with picture available: %s", asyn
   const accepted = await confirm(new Request(origin + "/api/me/confirm", { method: "POST", headers: { origin },
     body: new URLSearchParams({ id: "a", name: "A", returnTo: "/?group=entrenos" }) }));
   expect(accepted.status).toBe(303);
-  expect(await getSession()).toEqual({ email });
+  expect(await getSession()).toMatchObject({ email });
   expect(state.people[0].joined).toBe(true);
   expect(state.people[0].photo).toEqual(available ? expect.stringMatching(/^\/api\/people\/photos\//) : null);
   expect(exchange.mock.calls.filter(([url]) => String(url) === claims.picture)).toHaveLength(1);

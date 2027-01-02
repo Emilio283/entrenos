@@ -32,6 +32,10 @@ export function Album({ posts, news = [], profile, open, dashboard, onFilter, ..
   const select = onFilter ?? ((month: string, person: string) => setLocal({ month, person }));
   const format = new Intl.DateTimeFormat(locale.startsWith("es") ? "es" : locale, { month: "long", timeZone: "UTC",
     year: months[0].slice(0,4) !== months.at(-1)?.slice(0,4) ? "numeric" : undefined });
+  const monthName = (month: string) => {
+    const name = format.format(new Date(month + "-01"));
+    return name[0].toLocaleUpperCase(locale) + name.slice(1);
+  };
   const Heading = profile || dashboard ? "h2" : "h1";
   return <section className={s.album} data-profile={!!profile} data-dashboard={dashboard} data-large={members.length > 4}>
     <div className={s.row}>
@@ -45,7 +49,7 @@ export function Album({ posts, news = [], profile, open, dashboard, onFilter, ..
       <select aria-label={t.gallery.month} value={month} onChange={e => select(e.target.value, person)}>
         {dashboard && <option value="">{t.gallery.months}</option>}
         {months.map(date => <option key={date} value={date}>
-          {format.format(new Date(date + "-01"))}
+          {monthName(date)}
         </option>)}
       </select>
     </div>

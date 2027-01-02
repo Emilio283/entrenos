@@ -77,6 +77,12 @@
   opacity: .35;
 }
 
+.button:disabled { opacity: 1; }
+
+.button[data-kind]:disabled { color: var(--secondary-text); }
+
+.button[data-kind="primary"]:disabled { background: var(--wash); }
+
 @media (hover: hover) {
   .icon:enabled:hover { opacity: .76; }
   .item:enabled:hover { background: var(--wash); }

@@ -11,12 +11,12 @@ export function changedDigits(previous: number, value: number) {
     digit === before.at(-1 - place) ? [] : [place]);
 }
 
-export function FlipNumber({ value, tiles = false }: { value: number; tiles?: boolean }) {
+export function FlipNumber({ value, tiles = false, pad = false }: { value: number; tiles?: boolean; pad?: boolean }) {
   const { locale } = useText();
   const [last, setLast] = useState({ value, changed: [] as number[] });
   if (last.value !== value) setLast({ value, changed: changedDigits(last.value, value) });
   const total = value.toLocaleString(locale);
-  const digits = tiles ? Array.from(value.toLocaleString(locale, { useGrouping: false })) : [total];
+  const digits = tiles ? Array.from(value.toLocaleString(locale, { useGrouping: false, minimumIntegerDigits: pad ? 2 : 1 })) : [total];
   return (
     <strong aria-live="polite" aria-label={total} className={tiles ? styles.score : undefined}>
       {digits.map((digit, index) => (

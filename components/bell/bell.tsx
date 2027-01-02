@@ -53,6 +53,8 @@ const Controls = createContext<{
   button: RefObject<HTMLButtonElement | null>; show: () => void; open: boolean;
   unread: number; dot: boolean; shortcut: ReactNode;
   linked: (id: string) => ReactNode;
+  invitations: Invitations; busy: boolean; error?: "inactive" | "failed";
+  answer: (id: string, action: Action) => void;
   dashboardNotice: ReactNode;
 } | null>(null);
 
@@ -80,6 +82,10 @@ export function Bell({ label, className = "" }: { label?: boolean; className?: s
 
 export function LinkedInvitation({ id }: { id: string }) {
   return useContext(Controls)?.linked(id) ?? null;
+}
+
+export function useInvitations() {
+  return useContext(Controls);
 }
 
 export function DashboardNotice() {
@@ -294,7 +300,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       {error && <small role="alert">{t.saveFailed}</small>}
     </section>}
   </>;
-  return <Controls value={{ button, show, open, unread, dot, shortcut, linked, dashboardNotice: dashboard && card }}>
+  return <Controls value={{ button, show, open, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
     <div className={styles.anchor} hidden={!open} data-sidebar={sidebar}>

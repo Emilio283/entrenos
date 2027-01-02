@@ -153,7 +153,7 @@
 
 .cover button { border-radius: 6px; }
 
-.stage img, .strip img {
+.stage img, .strip > button img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -314,3 +314,9 @@
   box-shadow: none;
 }
 .viewer[data-inline] .row { margin: 0; height: 32px; }
+
+.viewer[data-keyboard] {
+  inset: var(--visible-top) 0 var(--visible-bottom);
+  height: var(--visible-height);
+  padding-bottom: 12px;
+}
