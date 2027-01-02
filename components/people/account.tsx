@@ -33,7 +33,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const [status, setStatus] = useState("");
   const refresh = useRefresh();
   const router = useRouter();
-  const { busy, start, failed, fail, save } = usePreferences(undefined, language);
+  const { busy, start, failed, fail, save } = usePreferences();
   const { open, show } = useProfileSettings();
   const desktop = useDesktop();
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
@@ -114,7 +114,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
             warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
           }} onBlur={e => {
             const value = e.target.value.trim();
-            if (!invalid && value !== profileName) save({ name: value }, { name: profileName });
+            if (!invalid && value !== profileName) save({ name: value });
           }} />
       </label>
       {(invalid || failed) && <p role="alert">{invalid || t.saveFailed}</p>}

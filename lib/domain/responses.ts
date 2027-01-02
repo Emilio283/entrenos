@@ -124,7 +124,7 @@ export function respond(state: State, group: string, workout: string, me: string
       if (!note) throw new ResponseError(404);
       if (note.by !== me) throw new ResponseError(403);
       next.comments = next.comments.filter(c => c !== note);
-      next.deleted.push({ note: { ...note, text: "" }, digest: digest(note.text), until: new Date(Date.parse(at) + 15000).toISOString() });
+      next.deleted.push({ note: { ...note, text: "" }, digest: digest(note.text), until: new Date(Date.parse(at) + 30_000).toISOString() });
       break;
     }
     case "restore": {

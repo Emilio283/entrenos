@@ -22,7 +22,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Entry } from "@/components/entry/entry";
 import { Invitation } from "@/components/groups/invitation";
-import { UndoProvider } from "@/components/ui/undo";
 import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
 import { Home } from "@/components/groups/home";
 import { Management } from "@/components/groups/management";
@@ -49,7 +48,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   const account = await currentAccount();
   const change = account && typeof params.undo === "string" ? receipt(account.state, params.undo) : null;
   const notice = change && change.email === account?.email
-    ? <DepartureUndo token={change.token} /> : null;
+    ? <DepartureUndo key={change.token} token={change.token} name={change.before.name} deleted={!!change.saved.deleted} /> : null;
   const linked = params.group ?? params.grupo;
   const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
   const path = typeof params.returnTo === "string"
@@ -154,5 +153,5 @@ async function Start({ searchParams }: PageProps<"/">) {
 }
 
 export default function Page(props: PageProps<"/">) {
-  return <Suspense fallback={<Loading />}><UndoProvider><Start {...props} /></UndoProvider></Suspense>;
+  return <Suspense fallback={<Loading />}><Start {...props} /></Suspense>;
 }

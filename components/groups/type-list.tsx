@@ -9,6 +9,7 @@ import type { TypeChange } from "@/app/g/[group]/admin/types";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import type { GroupType } from "@/lib/domain/types";
 import { useText } from "../language";
+import { useGone } from "../ui/undo";
 import { IconButton } from "../ui/icon-button";
 import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
@@ -19,13 +20,14 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const { t: labels, locale } = useText();
   const t = labels.groups;
   const refresh = useRefresh();
-  const offer = useGroupUndo();
+  const undo = useGroupUndo();
   const [editing, setEditing] = useState<GroupType | null>();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const visible = types.filter(type => type.shown || type.id === "otro");
-  const hidden = types.filter(type => !type.shown && type.id !== "otro");
+  const shown = useGone(visible, type => type.id);
+  const hidden = types.filter(type => !type.shown && type.id !== "otro" && !shown.has(type));
   const name = (id: string) => typeName(id, types, labels.types);
   const number = (n: number) => n.toLocaleString(locale);
 
@@ -39,7 +41,8 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
     if (file && data) data.set("photo", file);
     const result = await changeType(group, change, data);
     if (result.error) throw new Error(result.error);
-    if (result.undo) offer(result.undo);
+    const type = change.action === "hide" && visible.find(item => item.id === change.id);
+    if (result.undo && type) shown.remove(type, { text: t.hidden(name(type.id)), undo: undo(result.undo) });
   }
 
   function run(change: TypeChange, file?: Blob) {
@@ -64,7 +67,7 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   function drag(event: PointerEvent<HTMLButtonElement>, from: number) {
     if (busy || !event.isPrimary || event.button !== 0) return;
     const grip = event.currentTarget;
-    const rows = Array.from(list.current!.children) as HTMLElement[];
+    const rows = Array.from(list.current!.querySelectorAll<HTMLElement>(":scope > ." + styles.type));
     const row = rows[from];
     const others = rows.filter(item => item !== row);
     const offset = event.clientY - row.getBoundingClientRect().top;
@@ -109,17 +112,18 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   return <section aria-busy={busy}>
     <h2>{t.types}</h2>
     <div ref={list}>
-      {visible.map((type, i) => <div key={type.id} className={styles.type}>
+      {shown.render(type => <div className={styles.type}>
         <button onClick={() => edit(type)}>{picture(type)}<span>{name(type.id)}</span></button>
         {type.id !== "otro" && <IconButton icon={GripVertical} className={styles.grip}
-          label={t.move(name(type.id), number(i + 1), number(visible.length - 1))}
-          aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event, i)}
+          label={t.move(name(type.id), number(visible.indexOf(type) + 1), number(visible.length - 1))}
+          aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event, visible.indexOf(type))}
           onKeyDown={event => {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
+            const i = visible.indexOf(type);
             move(i, i + (event.key === "ArrowUp" ? -1 : 1));
           }} />}
-      </div>)}
+      </div>, styles.type)}
     </div>
     <button className={styles.add} onClick={() => edit(null)}><span><Plus aria-hidden /></span>{t.addType}</button>
     {hidden.length > 0 && <h3>{t.unused}</h3>}

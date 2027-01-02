@@ -14,7 +14,6 @@ import { closeForLink, useOverlayBack } from "../ui/track-back";
 import { canGoBack } from "../gallery/back";
 import { Sheet } from "../ui/sheet";
 import { Button } from "../ui/button";
-import { useGroupUndo } from "./undo";
 import styles from "./groups.module.css";
 
 type Props = {
@@ -44,7 +43,6 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   const { t: { groups: t, person: copy, back: backLabel } } = useText();
   const refresh = useRefresh();
   const router = useRouter();
-  const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
   const [second, setSecond] = useState(false);
   const [value, setValue] = useState(person?.email ?? "");
@@ -122,7 +120,6 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       }
       if (group) {
         if (result.share) added?.(result.share);
-        if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
         close();
         refresh();
       } else {

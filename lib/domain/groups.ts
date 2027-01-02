@@ -180,7 +180,7 @@ function correctionScope(state: State & { groupChanges?: { expires: number; befo
   const active = state.groupChanges?.filter(change => change.expires > now);
   if (!active?.length) return state;
   return { ...state, groups: state.groups.map(group => group.deleted
-    ? active.find(change => change.before.id === group.id)?.before ?? group : group) };
+    ? active.findLast(change => change.before.id === group.id)?.before ?? group : group) };
 }
 
 function checkEmailChange(state: State, group: Group, id: string) {

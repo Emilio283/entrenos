@@ -12,13 +12,13 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
   return <section id="preferences" className={s.preferences}>
     <h2>{t.groups.forYou}</h2>
     <Button kind="quiet" className={s.row} disabled={busy} role="switch" aria-checked={!muted}
-      onClick={() => save({ muted: !muted }, { muted })}>
+      onClick={() => save({ muted: !muted })}>
       {muted ? t.person.muted : t.person.alerts}
     </Button>
     <label className={s.field}>{t.person.line}
       <input onKeyDown={event => finishField(event, () => {})} key={line} defaultValue={line}
         placeholder={t.person.blank} maxLength={280} onBlur={event => {
-          if (line !== event.target.value) save({ line: event.target.value }, { line });
+          if (line !== event.target.value) save({ line: event.target.value });
         }} />
     </label>
     {failed && <p role="alert">{t.saveFailed}</p>}

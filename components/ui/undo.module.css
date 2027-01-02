@@ -1,0 +1,20 @@
+.undo { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.undo > div { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; overflow: hidden; }
+.undo span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--secondary-text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo button { flex: none; width: 44px; height: 44px; color: var(--mark, var(--primary-text)); }
+.undo[data-failed=true] :is(span, button) { color: var(--error); }
+.undo[data-closing=true] { grid-template-rows: 0fr; opacity: 0; }
+.undo[data-closing=true] > div { min-height: 0 !important; height: auto; padding-block: 0; border: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .undo { transition: grid-template-rows .26s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+  .undo > div { animation: appear .22s cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes appear { from { opacity: 0; } }

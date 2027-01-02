@@ -6,20 +6,24 @@ import { useGroup } from "@/components/group/context";
 import { canEdit } from "@/components/news/rules";
 import { useText } from "@/components/language";
 import { Menu, type MenuItem } from "@/components/ui/menu";
-import { useUndo } from "@/components/ui/undo";
+import { Undo, type Revert } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { RemoveSheet } from "./remove-sheet";
 import styles from "./post-menu.module.css";
 
-export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void };
+export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => void; onRemoved?: () => void; onLeft: (undo: Revert) => void };
 
-export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
+export function useLeft() {
+  const [revert, set] = useState<{ run: Revert }>();
+  return { onLeft: (run: Revert) => set({ run }), undo: revert && <Undo undo={revert.run} close={() => set(undefined)} /> };
+}
+
+export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenuProps) {
   const { id, me } = useGroup();
   const refresh = useRefresh();
   const { t } = useText();
-  const offer = useUndo();
   const [status, setStatus] = useState<"idle" | "confirm" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
@@ -27,16 +31,17 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
     if (busy) return;
     setStatus("busy");
     try {
-      if (post.mine) await removeWorkout(id, post.id);
-      else {
+      if (post.mine) {
+        await removeWorkout(id, post.id);
+        onRemoved?.();
+      } else {
         await leaveWorkout(id, post.id);
-        offer(t.post.left, async () => {
+        onLeft(async () => {
           await rejoinWorkout(id, post.id);
-          refresh();
+          await refresh();
         });
       }
       setStatus("idle");
-      onRemoved?.();
       refresh();
     } catch {
       setStatus("failed");

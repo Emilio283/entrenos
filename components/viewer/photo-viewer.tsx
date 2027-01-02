@@ -8,7 +8,7 @@ import { useGroup } from "@/components/group/context";
 import { markRead } from "@/components/news/use-news";
 import { markWhenViewed, readKey, visibleSlide } from "@/components/news/rules";
 import { useText } from "@/components/language";
-import { PostMenu } from "@/components/post/post-menu";
+import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
@@ -139,8 +139,9 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
         <div className={styles.names} key={`names:${post.id}`}>
           <ParticipantNames people={people} onNavigate={() => closeForLink(onNavigate ?? onClose)} />
         </div>
+        {left.undo}
         <small>{nameOf(post.type)}</small>
-        <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose}
+        <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose} onLeft={left.onLeft}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
       </div>
