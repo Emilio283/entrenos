@@ -151,6 +151,7 @@ dialog.viewer .media { margin-inline: -12px; }
 .stage:has(img), .viewer:has(> .flight) .stage { background: transparent; }
 .media[data-once=true] .stage:has(img) { background: #101010; }
 .viewer:has(> .flight) .stage img { visibility: hidden; }
+.viewer:has(> .flight) :is(a, button:not([data-viewer-close])) { pointer-events: none; }
 
 .flight {
   position: fixed;
