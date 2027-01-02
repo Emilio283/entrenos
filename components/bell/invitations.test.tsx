@@ -8,7 +8,7 @@ import { Bell, BellProvider, DashboardNotice, invitationError, invitationStatus,
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/"), useRouter: () => ({}) }));
 vi.mock("../group/phone-only", () => ({ useDesktop: vi.fn(() => false) }));
 
-const guest = { id: "one", group: "Rowers", by: "Ana Santos", deferred: false, count: 48 };
+const guest = { id: "one", group: "Rowers", by: "Ana Santos", deferred: false, count: 48, total: 90 };
 function render(invitations: typeof guest[], language: "es" | "en" = "es") {
   return renderToStaticMarkup(<LanguageProvider language={language} theme="dark">
     <BellProvider person="guest" today="2027-01-01" initial={invitations}>

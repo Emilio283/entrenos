@@ -17,12 +17,12 @@ test("the plain group name and desktop faces both open the people view", () => {
 });
 
 test.each([["es", "Personas"], ["en", "People"]] as const)("menu links follow each group role in %s", (language, label) => {
-  const menu = { creator: false, groups: [
-    { id: "one", name: "Gym", admin: true, members: [] },
-    { id: "two", name: "Run", admin: false, members: [] },
+  const menu = { creation: "none" as const, groups: [
+    { id: "one", name: "Gym", photo: null, admin: true, members: [] },
+    { id: "two", name: "Run", photo: null, admin: false, members: [] },
   ] };
   const html = render(<LanguageProvider language={language} theme={null}>
-    <Panel menu={menu} close={vi.fn()} create={vi.fn()} />
+    <Panel menu={menu} close={vi.fn()} />
   </LanguageProvider>);
   expect(html).toMatch(/href="\/g\/one\/admin"[^>]*><svg[^>]*lucide-pencil/);
   expect(html).toContain('aria-label="' + label + '"');

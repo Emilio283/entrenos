@@ -1,29 +1,31 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus } from "lucide-react";
+import type { Creation } from "@/lib/access";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
-import { Bell, InvitationShortcut, useInvitations } from "../bell/bell";
-import { useCopy } from "../entry/use-copy";
+import { InvitationShortcut, useInvitations } from "../bell/bell";
 import { useText } from "../language";
-import { Logo } from "../logo";
-import { AccountMenu, type Viewer } from "../people/account-menu";
+import type { Viewer } from "../people/account-menu";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
+import { IconButton } from "../ui/icon-button";
 import { useOverlayBack } from "../ui/track-back";
-import { CreateGroup } from "./editor";
+import { HomeHeader } from "./home-header";
 import { Hero, pictures, Shown, type Shot } from "./hero";
+import { NewGroupLink } from "./wizard";
 import controls from "../ui/controls.module.css";
 import styles from "./home.module.css";
 
 export type Choice = {
-  id: string; name: string; admin: boolean; count: number;
-  photos: Shot[]; activity: number[]; authors?: string[]; others?: string[];
+  id: string; name: string; photo: string | null; count: number; started: boolean; alone: boolean; pending: number;
+  photos: Shot[]; activity: number[];
 };
 type Candidate = { id: string; name: string; photo: string | null; count: number };
 export type Unlinked = { id: string; name: string; count: number; people: Candidate[]; names: string[] };
-type Panel = "help" | "link" | "new" | "decline" | Candidate;
+type Panel = "link" | "new" | { invite: string; declining?: boolean } | Candidate;
 
 function subscribe(update: () => void) {
   window.addEventListener("storage", update);
@@ -38,12 +40,9 @@ function visit(person: string, id: string) {
   }
 }
 
-export function nameList(names: string[], locale: string, more: (count: number) => string) {
-  const shown = names.length > 3 ? [...names.slice(0, 2), more(names.length - 2)] : names;
-  return new Intl.ListFormat(locale).format(shown);
-}
-
-function Step({ title, body, back, children }: { title: string; body: string; back: () => void; children: ReactNode }) {
+function Step({ title, body, label, back, children }: {
+  title: string; body: string; label?: string; back: () => void; children: ReactNode;
+}) {
   const { t } = useText();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -51,37 +50,42 @@ function Step({ title, body, back, children }: { title: string; body: string; ba
     heading.current?.focus({ preventScroll: true });
   }, []);
   return <section className={styles.panel}>
-    <button type="button" className={styles.back} onClick={back}><ArrowLeft aria-hidden />{t.groups.title}</button>
-    <h2 ref={heading} tabIndex={-1}>{title}</h2>
+    {label ? <div className={styles.top}><IconButton icon={ArrowLeft} label={label} onClick={back} /><h2 ref={heading} tabIndex={-1}>{title}</h2></div> : <>
+      <button type="button" className={styles.back} onClick={back}><ArrowLeft aria-hidden />{t.groups.title}</button>
+      <h2 ref={heading} tabIndex={-1}>{title}</h2>
+    </>}
     <p>{body}</p>
     {children}
   </section>;
 }
 
-export function Home({ viewer, person, groups, link, waiting, manage, creator, failed }: {
+export function Home({ viewer, person, groups, link, waiting, manage, creation, failed }: {
   viewer: Viewer; person?: string; groups: Choice[]; link?: Unlinked; waiting?: string;
-  manage?: { id: string; name: string }; creator: boolean; failed: boolean;
+  manage?: { id: string; name: string }; creation: Creation; failed: boolean;
 }) {
   const { t, locale } = useText();
   const copy = t.home;
   const inbox = useInvitations();
-  const clipboard = useCopy(viewer.email);
   const [panel, setPanel] = useState<Panel>();
-  const [menu, showMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const visits = useSyncExternalStore(subscribe,
     () => groups.map(group => visit(person ?? "", group.id)).join(","), () => null);
-  const invitation = !groups.length && !link ? inbox?.invitations[0] : undefined;
+  const chosen = typeof panel === "object" && "invite" in panel ? panel : undefined;
+  const invitation = chosen ? inbox?.invitations.find(item => item.id === chosen.invite)
+    : !groups.length && !link ? inbox?.invitations[0] : undefined;
 
-  const inviter = invitation?.by.trim().split(/\s+/)[0] ?? "";
+  const first = (name = "") => name.trim().split(/\s+/)[0];
+  const inviter = first(invitation?.by);
 
   function go(next?: Panel) {
     setError("");
     setPanel(next);
   }
   function back() {
-    if (!busy) go(typeof panel === "object" || panel === "new" ? "link" : undefined);
+    if (busy) return;
+    if (chosen) go(chosen.declining && groups.length ? { invite: chosen.invite } : undefined);
+    else go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
   useOverlayBack(back, panel !== undefined);
 
@@ -104,22 +108,16 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   }
 
   const alert = error && <p role="alert">{error}</p>;
-  const create = creator && <CreateGroup className={styles.secondary} names={groups.map(group => group.name)} />;
+  const create = <NewGroupLink creation={creation} href="/nuevo" className={styles.secondary} />;
 
   function step() {
-    if (panel === "help") return <Step key="help" title={copy.request} body={copy.send} back={back}>
-      <Button onClick={async () => { if (!await clipboard.copy()) showMenu(true); }}>
-        {clipboard.result === "copied" ? t.copied : t.copy}
-        {clipboard.result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
-      </Button>
-      <Button kind="quiet" className={styles.secondary} onClick={() => inbox?.show()}>{copy.check}</Button>
-      <p role="status">{clipboard.result === "failed" && t.copyError}</p>
-    </Step>;
-    if (panel === "decline" && invitation) return <Step key="decline" title={copy.declining} body={copy.again(inviter, invitation.group)} back={back}>
-      <Button onClick={back}>{copy.keep}<ArrowLeft aria-hidden /></Button>
-      <Button kind="quiet" className={styles.secondary} disabled={inbox?.busy}
-        onClick={() => { go(); inbox?.answer(invitation.id, "decline"); }}>{copy.refuse}</Button>
-    </Step>;
+    if (chosen) return invitation && (chosen.declining
+      ? <Step key="decline" title={copy.declining} body={copy.again(inviter, invitation.group)} label={t.back} back={back}>
+        <Button onClick={back}>{t.back}<ArrowLeft aria-hidden /></Button>
+        <Button kind="quiet" className={styles.secondary} disabled={inbox?.busy}
+          onClick={() => { go(); inbox?.answer(invitation.id, "decline"); }}>{copy.decline}</Button>
+      </Step>
+      : <div className={styles.content}><h1>{t.groups.title}</h1>{offer()}</div>);
     if (!link) return;
     if (panel === "link") return <Step key="link" title={copy.which} body={copy.pick(link.name)} back={back}>
       {link.people.map(candidate => <button type="button" key={candidate.id} className={styles.line} disabled={busy}
@@ -144,12 +142,24 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         <Button type="submit" disabled={busy}>{copy.link}</Button>
       </form>
     </Step>;
-    if (typeof panel === "object") return <Step key={panel.id} title={copy.sure(panel.name)}
+    if (typeof panel === "object" && "name" in panel) return <Step key={panel.id} title={copy.sure(panel.name)}
       body={copy.result(panel.count, panel.name, link.name)} back={back}>
       <Button disabled={busy} onClick={() => join(link, panel.name, panel)}>{copy.yes(panel.name)}<Check aria-hidden /></Button>
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={back}>{copy.another}</Button>
       {alert}
     </Step>;
+  }
+
+  function offer() {
+    return invitation && <Hero count={invitation.total} caption={copy.total} tag={copy.from(inviter)} title={invitation.group}
+      body={invitation.count ? t.groups.history(invitation.count) : undefined}>
+      <Button disabled={inbox?.busy} onClick={() => inbox?.answer(invitation.id, "accept")}>{copy.accept}<ArrowRight aria-hidden /></Button>
+      <div className={styles.choice}>
+        <Button kind="quiet" disabled={inbox?.busy} onClick={() => go({ invite: invitation.id, declining: true })}>{copy.decline}</Button>
+        {creation === "open" && <Link href="/nuevo"><Plus aria-hidden />{t.groups.createTitle}</Link>}
+      </div>
+      {inbox?.error && <p role="alert">{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
+    </Hero>;
   }
 
   function content() {
@@ -159,18 +169,9 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
       {create}
       <InvitationShortcut />
     </Hero>;
-    if (invitation) return <Hero count={invitation.count || 1} caption={invitation.count ? copy.before : copy.example}
-      tag={copy.from(inviter)} title={invitation.group}
-      body={invitation.count ? t.groups.history(invitation.count) : copy.come}>
-      <Button disabled={inbox?.busy} onClick={() => inbox?.answer(invitation.id, "accept")}>{copy.accept}</Button>
-      <Button kind="quiet" className={styles.secondary} disabled={inbox?.busy} onClick={() => go("decline")}>{copy.decline}</Button>
-      {create}
-      {inbox?.error && <p role="alert">{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</p>}
-    </Hero>;
-    if (!groups.length) return <Hero count={1} caption={copy.example} tag={copy.first} title={copy.who}
-      body={waiting ? t.groups.askAdmin(waiting) : copy.ask}>
-      <Button onClick={() => go("help")}>{copy.how}<Mail aria-hidden /></Button>
-      {create}
+    if (invitation) return offer();
+    if (!groups.length) return <Hero by="Mora" count={1} caption={t.groups.firstOf} title={copy.who} body={waiting && t.groups.askAdmin(waiting)}>
+      {creation === "open" ? <Link className={controls.button} data-kind="primary" href="/nuevo">{t.groups.createTitle}<Plus aria-hidden /></Link> : create}
     </Hero>;
     const times = (visits ?? "").split(",").map(Number);
     const choices = groups.map((group, i) => {
@@ -179,44 +180,38 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     }).sort((a, b) => b.last - a.last);
     const extra = manage && <Link className={styles.secondary} href={"/?manage=" + manage.id}>{t.groups.manage} · {manage.name}</Link>;
     const [only] = choices;
+    const summary = (group: typeof only) => group.news ? t.groups.news(group.news, locale)
+      : group.pending ? t.groups.waiting(group.pending) : group.alone ? t.groups.just : copy.upToDate;
+    const notice = inbox?.invitations.map(item => <button type="button" key={item.id} className={styles.notice} onClick={() => go({ invite: item.id })}>
+      <Mail aria-hidden />{[copy.from(first(item.by)), item.group].join(" · ")}<ChevronRight aria-hidden />
+    </button>);
     if (choices.length === 1) {
-      const authors = [...new Set(only.authors?.filter((name, i) => name && only.activity[i] > only.last))];
-      const others = only.others ?? [];
-      const names = (list: string[]) => nameList(list, locale, copy.more);
-      const news = t.groups.news(only.news, locale);
-      const body = only.news ? authors.length ? copy.shared(names(authors), authors.length > 1, news) : news + "."
-        : others.length ? copy.together(names(others), others.length > 1) : copy.alone;
-      return <Hero photos={only.photos} count={only.count} caption={copy.mine} tag={copy.yours} title={only.name} body={body}>
+      return <>{notice}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
+        caption={copy.mine} tag={copy.yours} title={only.name} body={summary(only)}>
         <Link className={controls.button} data-kind="primary" href={"/g/" + only.id}>{copy.enter}<ArrowRight aria-hidden /></Link>
-        {only.admin && <Link className={styles.secondary} href={"/g/" + only.id + "/admin"}>{t.groups.manage}</Link>}
         {extra}{create}
-      </Hero>;
+      </Hero></>;
     }
-    return <section className={styles.entries}>
+    return <>{notice}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
       {choices.map(group => <Link key={group.id} className={styles.entry} href={"/g/" + group.id}>
-        <span className={styles.stack}>{pictures(group.photos, 2).map(picture =>
-          <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}</span>
+        <span className={styles.stack}>
+          {(group.started || !group.photo) && pictures(group.photos, 2).slice(0, group.photo ? 1 : 2).map(picture =>
+            <Shown key={picture.photo?.id ?? picture.type} picture={picture} />)}
+          {group.photo && <Image unoptimized width={94} height={92} alt="" src={group.photo} />}
+        </span>
         <span className={styles.name}><strong>{group.name}</strong>
-          <small>{group.news ? t.groups.news(group.news, locale) : copy.upToDate}</small></span>
+          <small>{summary(group)}</small></span>
         <FlipNumber value={group.count} tiles pad />
         <ChevronRight aria-hidden />
       </Link>)}
       {extra}{create}
-    </section>;
+    </section></>;
   }
 
   const open = step();
   return <main className={styles.home} data-linked-invitation={invitation && true}>
-    <header>
-      <Link href="/?groups=1" className={styles.brand} onNavigate={event => {
-        if (!open) return;
-        event.preventDefault();
-        if (!busy) go();
-      }}><Logo size={26} />{t.brand}</Link>
-      {inbox && <Bell />}
-      <AccountMenu viewer={viewer} open={menu} show={showMenu} />
-    </header>
+    <HomeHeader viewer={viewer} leave={open ? () => { if (!busy) go(); } : undefined} />
     {failed && <p role="alert">{t.loginError}</p>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
       <h1>{t.groups.title}</h1>

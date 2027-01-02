@@ -60,7 +60,7 @@ test("a pending account can only see its invitation and cannot interact with pos
   for (const handler of [GET, POST]) {
     const result = await (await handler()).json();
     expect(JSON.stringify(result)).not.toMatch(/heart|secret|joinedAt/);
-    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, deferred: false }]);
+    expect(result.invitations).toEqual([{ id, group: "g", by: "a", count: 0, total: expect.any(Number), deferred: false }]);
     if (handler === GET) expect(result).toEqual({ unread: 0, invitations: result.invitations });
     else expect(result).toMatchObject({ groups: [], rows: [], entries: [], unread: 0 });
   }

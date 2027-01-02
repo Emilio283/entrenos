@@ -11,7 +11,7 @@ import { useGroupUndo } from "./undo";
 import { Confirm } from "./decision";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
-import { additions, Editor } from "./editor";
+import { Editor } from "./editor";
 
 const account = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/access", () => ({ currentAccount: account }));
@@ -77,18 +77,6 @@ test("legacy members get the group link only once an email is assigned", () => {
   expect(sharePath("home", "token")).toBe("/?invite=token");
 });
 
-test("the add sheet puts existing members with no address before the new addresses", () => {
-  const ana = { id: "ana", name: "Ana", joined: false, email: null, photo: null, self: false, admin: false, count: 48 };
-  const render = (email: string | null) => renderToStaticMarkup(<Editor group="home" close={vi.fn()}
-    people={[{ ...ana, email }, { ...ana, name: "Bea", id: "b", email: "b@example.test" }]} edit={vi.fn()} />);
-  const html = render(null);
-  expect(html).toContain("Already in the group?");
-  expect(html).toContain("48 workouts");
-  expect(html.indexOf("Ana")).toBeLessThan(html.indexOf("<textarea"));
-  expect(html).not.toContain("Bea");
-  expect(render("ana@example.test")).not.toContain("Already in the group?");
-});
-
 type Control = {
   children?: ReactNode; onClick?: () => void;
   href?: string; onNavigate?: (event: { preventDefault: () => void }) => void; value?: string;
@@ -143,15 +131,12 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   vi.stubGlobal("fetch", submit);
   let form: Control | undefined;
   function Page() {
-    const page = Admin({ id: "home", name: "Home", people: [ana], names: [], types: [] });
+    const page = Admin({ edit: entry === "Add people" ? "ana" : undefined, id: "home", name: "Home", people: [ana], names: [], types: [] });
     const editor = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === Editor);
     const props = isValidElement<ComponentProps<typeof Editor>>(editor) ? editor.props : undefined;
-    const fields = controls(Editor(props ?? { close: vi.fn() }));
+    const fields = controls(Editor(props ?? { group: "home", close: vi.fn() }));
     if (!props) {
       controls(page).find(c => c.onClick && Children.toArray(c.children).includes(entry))!.onClick!();
-    } else if (!props.person) {
-      fields.find(c => c.onClick && Children.toArray(c.children).some(child =>
-        isValidElement<Control>(child) && child.props.children === "Ana"))!.onClick!();
     } else {
       const input = fields.find(field => field.value !== undefined)!;
       if (!input.value) input.onChange!({ target: { value: address } });
@@ -187,11 +172,6 @@ test("mail opens an addressed draft with encoded subject and body", () => {
   expect(decodeURIComponent(draft.pathname)).toBe("a+b@example.test");
   expect(draft.searchParams.get("subject")).toBe("Team & friends");
   expect(draft.searchParams.get("body")).toBe("Join https://example.test/?invite=one");
-});
-
-test("mixed pasted emails report existing members and add each new address once", () => {
-  expect(additions("A@example.test; B@example.test b@example.test", ["a@example.test"]))
-    .toEqual({ fresh: ["b@example.test"], duplicates: ["a@example.test"] });
 });
 
 test("sign-in carries only the explicit link and handles revoked invitations", async () => {

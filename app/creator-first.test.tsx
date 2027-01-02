@@ -25,7 +25,7 @@ it.each([
   { scenario: "unlinked original left", manage: true, create: true },
   { scenario: "empty installation", manage: true, create: true },
   { scenario: "deleted home", manage: false, create: true },
-  { scenario: "non-creator", manage: false, create: false },
+  { scenario: "non-creator", manage: false, create: true },
 ])("the page and POST for $scenario", async ({ scenario, manage, create }) => {
   const email = "creator@example.test";
   vi.stubEnv("GROUP_CREATORS", scenario === "non-creator" ? "" : email);
@@ -58,14 +58,13 @@ it.each([
   const html = await new Response(stream).text();
   expect(html.includes("/?manage=entrenos")).toBe(manage);
   expect(html.includes("Vincular mi nombre")).toBe(manage);
-  expect(html.includes("Crear grupo")).toBe(create);
+  expect(html.includes('href="/nuevo"')).toBe(create);
   expect(html.includes("Pedile a quien administra Equipo que agregue tu correo.")).toBe(scenario === "second creator");
   const before = state;
   const response = await POST(new Request("https://example.test/api/groups", {
     method: "POST", body: JSON.stringify({ name: "New" }),
   }));
-  const allowed = create || scenario === "non-creator";
-  expect(response.status).toBe(allowed ? 200 : 403);
-  if (!allowed) expect(state).toBe(before);
+  expect(response.status).toBe(create ? 200 : 403);
+  if (!create) expect(state).toBe(before);
   if (linked) expect(state.groups.at(-1)?.admins).toEqual([owner]);
 });

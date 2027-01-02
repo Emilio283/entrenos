@@ -59,7 +59,7 @@ export async function discardUnused(...photos: string[]) {
   if (!state) return;
   await Promise.all(photos.map(async photo => {
     const attached = (entry: { photos: Photo[] }) => entry.photos.some(p => p.id === photo);
-    const used = (group: Group) => group.types.some(t => t.photo === photo);
+    const used = (group: Group) => group.photo === photo || group.types.some(t => t.photo === photo);
     if (state.people.some(p => p.photo === photoPrefix + photo) ||
         state.workouts.some(attached) || state.departures?.some(attached) ||
         state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;

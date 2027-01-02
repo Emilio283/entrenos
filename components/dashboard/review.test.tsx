@@ -9,7 +9,7 @@ import { Day } from "@/components/day/screen";
 import { Year } from "@/components/year/year";
 import { Dashboard } from "./screen";
 import { GroupShell, Sidebar, currentPlace } from "./sidebar";
-import { NewGroup } from "../groups/editor";
+import { CreateGroup } from "../groups/wizard";
 import { Feed } from "./feed";
 import type { Post } from "@/lib/domain/posts";
 
@@ -40,8 +40,8 @@ it.each([["settings", "/ajustes"], ["profile", "/personas/5"]] as const)("marks 
 });
 
 it("renders the creation page once without mounting the sidebar before hydration", () => {
-  const html = renderToStaticMarkup(<GroupShell><NewGroup names={[]} home="/g/g" /></GroupShell>);
-  expect(html).toMatch(/<main.*<form.*group-name/);
+  const html = renderToStaticMarkup(<GroupShell><CreateGroup names={[]} email="a@example.test" left={30} home="/g/g" /></GroupShell>);
+  expect(html).toMatch(/<form.*Group name/);
   expect(html).not.toContain("lucide-bell");
   expect(html.match(/<form/g)).toHaveLength(1);
   expect(html).not.toContain("<dialog");
@@ -57,7 +57,7 @@ it("selects the active destination across group routes", () => {
 });
 
 it("has all groups and creation permission on the first render after switching", () => {
-  const initial = { groups: [{ id: "a", name: "Swim" }, group], creator: true };
+  const initial = { groups: [{ id: "a", name: "Swim", photo: null }, { ...group, photo: null }], creation: "open" as const };
   const html = renderToStaticMarkup(<Sidebar initial={initial} />);
   expect(html).toContain('href="/g/a"');
   expect(html).toContain('href="/g/g/nuevo"');
@@ -123,9 +123,8 @@ it.each([1, 2, 12])("keeps the year and gallery together beside %i posts", count
 });
 
 it("invites an empty group to add its first workout", () => {
-  const html = renderToStaticMarkup(<Dashboard posts={[]} />);
-  expect(html).toContain("brand-state");
-  expect(html).not.toContain("<ol");
+  const html = renderToStaticMarkup(<Dashboard posts={[]} people="people block" />);
+  expect(html).toMatch(/brand-state.*<ol.*No photos yet.*people block/);
 });
 
 function feed(list: Post[], news: Post[]) {

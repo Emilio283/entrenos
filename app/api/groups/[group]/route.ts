@@ -19,7 +19,7 @@ export async function GET(request: Request, context: Context) {
   const target = state.groups.find(item => item.id === group);
   const bootstrap = bootstrapAdmin(group, email);
   if (!photo || !target || (!groupsOf(state, email).includes(target) && !administers(state, target, email, bootstrap)) ||
-      !typesIn(state, target).some(type => type.photo === photo)) {
+      (target.photo !== photo && !typesIn(state, target).some(type => type.photo === photo))) {
     return new Response(null, { status: 403, headers: noStore });
   }
   const bytes = await readPhoto("photos/" + photo + ".jpg");

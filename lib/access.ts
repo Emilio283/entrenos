@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { PEOPLE } from "./data";
-import { administers, canCreate } from "./domain/groups";
+import { administers, canCreate, createdBy, GROUP_LIMIT } from "./domain/groups";
 import type { State } from "./domain/types";
 import { currentMembers, groupsOf, leftGroup, membersOf, workoutsIn } from "./domain/visibility";
 import { getSession } from "./session";
@@ -103,4 +103,11 @@ export async function memberRoute(
     if (!(error instanceof AccessError)) throw error;
     return Response.json({ error: error.message }, { status: error.status });
   }
+}
+
+export type Creation = "open" | "full" | "none";
+
+export function creation(state: State, email: string): Creation {
+  if (homeAwaitingLink(state, email)) return "none";
+  return createdBy(state, email) >= GROUP_LIMIT ? "full" : "open";
 }

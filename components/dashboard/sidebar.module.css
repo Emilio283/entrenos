@@ -72,3 +72,5 @@
   .brand svg { width: 28px; height: 28px; }
   .brand span, a.row span, .row [data-label] { display: none; }
 }
+
+.list img { border-radius: 6px; }

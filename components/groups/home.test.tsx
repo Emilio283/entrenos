@@ -5,7 +5,7 @@ import { BellProvider } from "../bell/bell";
 import { LanguageProvider } from "../language";
 import { groupChoice, unlinkedGroup } from "./choice";
 import { pictures } from "./hero";
-import { Home, nameList } from "./home";
+import { Home } from "./home";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 
@@ -24,15 +24,14 @@ const state: State = {
 const render = (props: Partial<Parameters<typeof Home>[0]>, invitations: Parameters<typeof BellProvider>[0]["initial"] = []) =>
   renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
     <BellProvider person="ari" today="2027-01-01" initial={invitations}>
-      <Home viewer={viewer} person="ari" groups={[]} creator={false} failed={false} {...props} />
+      <Home viewer={viewer} person="ari" groups={[]} creation="open" failed={false} {...props} />
     </BellProvider>
   </LanguageProvider>);
 
 it("never offers a one-time photo and names who took each of the others", () => {
   const choice = groupChoice(state, state.groups[0], "ari", "2027", true);
-  expect(choice).toMatchObject({ admin: true, count: 1, photos: [{ id: "photo-3", by: "Mora" }, { id: "photo-1", by: "Ari" }],
-    authors: ["Mora", "Mora"], others: ["Mora", "Teo"] });
-  expect(groupChoice(state, state.groups[0], "ari", "2027", false)).not.toHaveProperty("authors");
+  expect(choice).toMatchObject({ count: 1, photo: null, started: true, alone: false, pending: 0, photos: [{ id: "photo-3", by: "Mora" }, { id: "photo-1", by: "Ari" }] });
+  expect(choice.activity).toHaveLength(2);
 });
 
 it("fills missing photos with drawn ones", () => {
@@ -54,18 +53,33 @@ it("puts linking before managing and keeps the address in the menu", () => {
   expect(html).not.toContain("/api/photos/");
 });
 
-it("shows an invitation with drawn pictures, no group numbers and no tick", () => {
-  const html = render({}, [{ id: "i", group: "Remeros", by: "Mora Paz", deferred: true, count: 0 }]);
-  expect(html).toMatch(/Invitación de Mora.*Remeros.*Aceptar invitación<\/button>.*Rechazar invitación/);
-  expect(html).toContain("Ejemplo · Un entreno, un punto");
+it("shows an invitation with drawn pictures, the group count and no tick", () => {
+  const html = render({}, [{ id: "i", group: "Remeros", by: "Mora Paz", deferred: true, count: 0, total: 42 }]);
+  expect(html).toMatch(/Entrenos del grupo este año.*Invitación de Mora.*Remeros.*Aceptar invitación<svg[^>]*arrow-right.*Rechazar.*href="\/nuevo".*Crear grupo/);
   expect(html).not.toContain("/api/photos/");
   expect(html).toContain("data-linked-invitation");
-  expect(render({}, [{ id: "i", group: "Remeros", by: "", deferred: true, count: 48 }])).toContain("Tus 48 entrenos siguen ahí.");
+  expect(render({}, [{ id: "i", group: "Remeros", by: "", deferred: true, count: 48, total: 90 }])).toContain("Tus 48 entrenos siguen ahí.");
 });
 
-it("joins names the way each language does and shortens long lists", () => {
-  const more = (n: number) => n + " más";
-  expect(nameList(["Mora"], "es", more)).toBe("Mora");
-  expect(nameList(["Mora", "Teo", "Cata"], "es", more)).toBe("Mora, Teo y Cata");
-  expect(nameList(["Mora", "Teo", "Cata", "Luz"], "es", more)).toBe("Mora, Teo y 2 más");
+const fresh = { id: "n", name: "Nuevo", photo: "/tipos/gym.jpg", count: 0, started: false, alone: true, pending: 0, photos: [], activity: [] };
+
+it("says what is going on in a group: news, then invitations, then only you", () => {
+  expect(render({ groups: [fresh] })).toMatch(/gym\.jpg.*Solo vos.*Entrar al grupo.*Nuevo grupo/);
+  expect(render({ groups: [{ ...fresh, pending: 2 }] })).toContain("2 invitaciones pendientes");
+  expect(render({ groups: [{ ...fresh, alone: false }] })).toContain("Al día");
+});
+
+it("replaces the new group button with the limit, also beside an invitation", () => {
+  const invitation = { id: "i", group: "Remeros", by: "Mora Paz", deferred: true, count: 0, total: 42 };
+  const full = render({ groups: [fresh, { ...fresh, id: "m" }], creation: "full" }, [invitation]);
+  expect(full).toContain("Ya creaste 5 grupos.");
+  expect(full).toContain("Invitación de Mora · Remeros");
+  expect(full).not.toContain('href="/nuevo"');
+  expect(render({ creation: "full" }, [invitation])).not.toContain("Crear grupo");
+});
+
+it("starts somebody without a group with one button", () => {
+  const html = render({});
+  expect(html).toMatch(/El primer entreno de Mora.*¿Con quién entrenás\?.*href="\/nuevo".*Crear grupo/);
+  expect(html).not.toContain("Cómo recibir");
 });

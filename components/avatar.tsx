@@ -8,7 +8,7 @@ export function Avatar({ person, size, loading = "eager" }: { person: Pick<Membe
       <Image
         className={`avatar ${styles.avatar}`}
         src={person.photo}
-        unoptimized={person.photo.startsWith("/api/people/photos/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
+        unoptimized={person.photo.startsWith("/api/") || person.photo.startsWith("https://lh3.googleusercontent.com/")}
         alt=""
         width={size}
         height={size}

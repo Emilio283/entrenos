@@ -22,14 +22,14 @@ import { NewsStack } from "@/components/news/stack";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
-type Props = { posts: Post[]; welcome?: React.ReactNode };
+type Props = { posts: Post[]; welcome?: React.ReactNode; people?: React.ReactNode };
 
 export function Camera(props: Props) {
   const { id, me } = useGroup();
   return <Screen key={JSON.stringify([id, me.id])} {...props}/>;
 }
 
-function Screen({ posts, welcome }: Props) {
+function Screen({ posts, welcome, people }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
@@ -92,7 +92,7 @@ function Screen({ posts, welcome }: Props) {
 
   if (done) return <Done {...done} posts={posts} onEdit={() => setEditing(done.post)} onClose={close}/>;
 
-  return <main className={s.screen}>
+  const screen = <main className={s.screen} data-empty={(!posts.length && !started) || undefined}>
     <Navigation posts={posts}/>
     {welcome}
     {draft && <div data-draft={me.id} className={s.resume}>
@@ -106,5 +106,7 @@ function Screen({ posts, welcome }: Props) {
     {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
+    {!posts.length && !started && people}
   </main>;
+  return posts.length && people ? <>{screen}{people}</> : screen;
 }

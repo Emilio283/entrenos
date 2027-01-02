@@ -201,3 +201,5 @@
   height: var(--visible-height);
   scroll-padding: 60px 0 12px;
 }
+
+.screen[data-empty] { height: auto; min-height: 100dvh; }

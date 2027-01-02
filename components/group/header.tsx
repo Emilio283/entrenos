@@ -9,7 +9,6 @@ import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
-import { Editor } from "../groups/editor";
 import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
@@ -52,16 +51,15 @@ function GroupName() {
   const { name, id } = useGroup();
   const { t } = useText();
   const { menu, retry } = useGroupMenu();
-  const [open, setOpen] = useState<"menu" | "create" | null>(null);
-  const close = () => setOpen(null);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return <>
     <Link href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
     {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
-    {menu && (menu.creator || menu.groups.length > 1) &&
-      <IconButton icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open !== null}
-        onClick={event => { event.currentTarget.focus(); setOpen("menu"); }} />}
-    {menu && open === "menu" && <Panel menu={menu} close={close} create={() => setOpen("create")} />}
-    {menu && open === "create" && <Editor names={menu.groups.map(item => item.name)} close={close} />}
+    {menu && (menu.creation !== "none" || menu.groups.length > 1) &&
+      <IconButton icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open}
+        onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
+    {menu && open && <Panel menu={menu} close={close} />}
   </>;
 }
 

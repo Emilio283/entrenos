@@ -1,7 +1,7 @@
 import { canUndoEmail } from "@/lib/domain/people";
 import { after } from "next/server";
 import { updateState } from "@/lib/state";
-import { bootstrapAdmin, currentAccount, requireAdmin, requireMember } from "@/lib/access";
+import { bootstrapAdmin, creation, currentAccount, requireAdmin, requireMember } from "@/lib/access";
 import { administers, enter, hasEntered, pending } from "@/lib/domain/groups";
 import { countFor } from "@/lib/domain/workouts";
 import { groupsOf, membersOf, workoutsIn } from "@/lib/domain/visibility";
@@ -9,7 +9,9 @@ import { typesIn } from "@/lib/domain/group-types";
 import type { Row } from "./person-menu";
 import { Admin } from "./admin";
 
-export async function Management({ id, view = false, leave }: { id: string; leave?: boolean; view?: boolean }) {
+export async function Management({ id, view = false, leave, edit }: {
+  id: string; leave?: boolean; view?: boolean; edit?: string;
+}) {
   const access = view ? await requireMember(id) : await requireAdmin(id);
   const { state, group } = access;
   const account = "email" in access ? access.email : (await currentAccount())?.email;
@@ -41,6 +43,6 @@ export async function Management({ id, view = false, leave }: { id: string; leav
   const names = email ? groupsOf(state, email).map(item => item.name) : [];
   const self = people.find(member => member.self);
   const viewer = self && state.people.find(person => person.id === self.id);
-  return <Admin leave={leave} id={id} name={group.name} people={people} types={types} names={names}
+  return <Admin leave={leave} edit={edit} creation={view && account ? creation(state, account) : undefined} id={id} name={group.name} people={people} types={types} names={names}
     line={viewer?.messages[id]?.line} muted={viewer?.muted?.includes(id)} />;
 }

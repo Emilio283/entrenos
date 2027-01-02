@@ -1,4 +1,4 @@
-import { pastGroups } from "./historial/history";
+import { viewerOf } from "@/components/people/viewer";
 import { Bell, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
@@ -27,8 +27,8 @@ import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
 import { Home } from "@/components/groups/home";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
-import { bootstrapAdmin, currentAccount, homeAwaitingLink } from "@/lib/access";
-import { administers, canCreate, soleGroup } from "@/lib/domain/groups";
+import { bootstrapAdmin, creation, currentAccount, homeAwaitingLink } from "@/lib/access";
+import { administers, soleGroup } from "@/lib/domain/groups";
 import { groupsOf, hasInvitation } from "@/lib/domain/visibility";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
@@ -107,9 +107,8 @@ async function Start({ searchParams }: PageProps<"/">) {
     </KeyboardPage>;
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
-  const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const waiting = creator && account ? homeAwaitingLink(account.state, account.email) : undefined;
-  const home = creator && account ? account.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length &&
+  const waiting = account ? homeAwaitingLink(account.state, account.email) : undefined;
+  const home = account ? account.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length &&
     administers(account.state, group, account.email, bootstrapAdmin(group.id, account.email))) : undefined;
   if (account && !choose) {
     const pending = account.person && account.state.groups.find(g => !g.deleted && g.id === linked)
@@ -138,19 +137,14 @@ async function Start({ searchParams }: PageProps<"/">) {
       error={params.error === "login"} path={path} />
     {!account && !choose && <Recovery />}</>;
   const { state, email, person } = account;
-  const { chosen, theme } = await preferences();
   const year = (await today()).slice(0, 4);
   const link = home && !groups.length ? home : undefined;
   return <>{notice}<Home person={person?.id} failed={params.error === "login"}
-    viewer={{
-      name: person?.name ?? user?.name ?? "", email, photo: person?.photo ?? null, language: chosen, theme,
-      past: !!person && pastGroups(state, person.id).some(group => group.rows.length > 0),
-      change: localAccounts().length && !process.env.GOOGLE_CLIENT_ID ? "/?local=1" : "/api/auth/google",
-    }}
+    viewer={await viewerOf(account, user?.name)}
     groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
     link={link && unlinkedGroup(state, link, person, year)}
     manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
-    waiting={home ? undefined : waiting?.name} creator={creator && !waiting} /></>;
+    waiting={home ? undefined : waiting?.name} creation={creation(state, email)} /></>;
 }
 
 export default function Page(props: PageProps<"/">) {

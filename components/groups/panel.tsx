@@ -2,12 +2,14 @@
 
 import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Users } from "lucide-react";
+import { Pencil, Users } from "lucide-react";
 import type { Member } from "@/lib/domain/types";
 import { useGroup } from "../group/context";
 import { useText } from "../language";
 import { Faces } from "../ui/faces";
 import { Sheet } from "../ui/sheet";
+import type { Creation } from "@/lib/access";
+import { NewGroupLink } from "./wizard";
 import { closeForLink } from "../ui/track-back";
 import styles from "./groups.module.css";
 
@@ -16,11 +18,11 @@ export function peopleHref(id: string) {
 }
 
 export type GroupMenu = {
-  groups: { name: string; id: string; admin: boolean; members: Member[] }[];
-  creator: boolean;
+  groups: { name: string; id: string; photo: string | null; admin: boolean; members: Member[] }[];
+  creation: Creation;
 };
 
-export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => void; create: () => void }) {
+export function Panel({ menu, close }: { menu: GroupMenu; close: () => void }) {
   const { t: { groups: t } } = useText();
   const { id } = useGroup();
   const panel = useRef<HTMLDivElement>(null);
@@ -50,7 +52,7 @@ export function Panel({ menu, close, create }: { menu: GroupMenu; close: () => v
             </Link>
           </div>
         ))}
-        {menu.creator && <button className={styles.create} onClick={create}><Plus aria-hidden />{t.create}</button>}
+        <NewGroupLink creation={menu.creation} className={styles.create} href={"/g/" + encodeURIComponent(id) + "/nuevo"} close={close} />
       </div>
     </Sheet>
   );

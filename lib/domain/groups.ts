@@ -61,12 +61,24 @@ function groupName(state: State, email: string, value: unknown, except?: string)
 export const GROUP_LIMIT = 5;
 export const INVITE_LIMIT = 30;
 
-export function createGroup(state: State, email: string, value: unknown, id: string, personId: string) {
+export function createdBy(state: State, email: string) {
+  const person = state.people.find(p => p.email?.toLowerCase() === email);
+  return person ? state.groups.filter(group => group.creator === person.id).length : 0;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function invitesLeft(state: State, email: string) {
+  const invites = state.people.find(p => p.email?.toLowerCase() === email)?.invites;
+  return INVITE_LIMIT - (invites?.day === today() ? invites.count : 0);
+}
+
+export function createGroup(state: State, email: string, value: unknown, id: string, personId: string, photo?: string) {
   const name = groupName(state, email, value);
   const profile = withProfile(state, email, personId, true);
-  if (state.groups.filter(group => group.creator === profile.id).length >= GROUP_LIMIT) throw new GroupError("groupLimit", 403);
+  if (createdBy(state, email) >= GROUP_LIMIT) throw new GroupError("groupLimit", 403);
   const group = {
-    id, name, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
+    id, name, photo, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
@@ -200,10 +212,9 @@ function checkEmailChange(state: State, group: Group, id: string) {
 function invite(state: State, group: Group, actor: string, fields: Pick<Invitation, "person" | "email" | "name" | "claims">) {
   const sender = state.people.find(p => p.email?.toLowerCase() === actor);
   const at = new Date().toISOString();
-  const day = at.slice(0, 10);
-  const count = sender?.invites?.day === day ? sender.invites.count : 0;
-  if (count >= INVITE_LIMIT) throw new GroupError("inviteLimit", 429);
-  const people = state.people.map(p => p === sender ? { ...p, invites: { day, count: count + 1 } } : p);
+  const left = invitesLeft(state, actor);
+  if (left <= 0) throw new GroupError("inviteLimit", 429);
+  const people = state.people.map(p => p === sender ? { ...p, invites: { day: today(), count: INVITE_LIMIT - left + 1 } } : p);
   const others = (group.invitations ?? []).filter(i => i.person !== fields.person && (!fields.claims || i.claims !== fields.claims));
   return replaceGroup({ ...state, people }, { ...group,
     invitations: [...others, { id: crypto.randomUUID(), ...fields, by: sender?.id, at }] });

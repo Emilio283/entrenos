@@ -157,7 +157,7 @@ test("group menu only includes memberships, faces and per-group permissions", as
   state.groups.push({ ...group, id: "other", admins: ["b"] },
     { ...group, id: "hidden", people: [group.people[1]] });
   const menu = await (await GET()).json();
-  expect(menu.creator).toBe(false);
+  expect(menu.creation).toBe("open");
   expect(menu.groups.map(({ id, admin }: { id: string; admin: boolean }) => [id, admin]))
     .toEqual([["g", true], ["other", false]]);
   expect(menu.groups[0].members).toEqual([

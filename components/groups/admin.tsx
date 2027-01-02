@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { ArrowLeft, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, LogOut, Pencil, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
 import { canGoBack } from "../gallery/back";
@@ -20,32 +20,32 @@ import { Confirm, type Decision } from "./decision";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
+import { Invitations, PeopleHeading } from "./people-block";
 import { useGroupUndo } from "./undo";
+import type { Creation } from "@/lib/access";
+import { NewGroupLink } from "./wizard";
 import styles from "./groups.module.css";
 
-export function Admin({ leave, id, name, people, types, names, line = "", muted = false }: {
+export function Admin({ leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
-  leave?: boolean; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+  leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
   const me = people.find(person => person.self);
-  const { t: labels, locale } = useText();
+  const { t: labels } = useText();
   const t = labels.groups;
   const refresh = useRefresh();
   const router = useRouter();
   const offer = useGroupUndo();
-  const [editing, setEditing] = useState<Row | "add" | "rename">();
+  const [editing, setEditing] = useState<Row | "rename" | undefined>(() => people.find(person => person.id === edit && !person.email));
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
   const href = "/g/" + id;
+  const members = people.filter(person => !person.invitation);
+  const invited = people.filter(person => person.invitation);
 
   useEffect(() => {
-    const auto = sessionStorage.getItem("share:" + id);
-    if (auto) {
-      sessionStorage.removeItem("share:" + id);
-      queueMicrotask(() => setShare(auto));
-    }
     if (!types) return;
     const update = () => { if (!document.hidden) refresh({ keepDraft: true }); };
     window.addEventListener("focus", update);
@@ -54,7 +54,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       window.removeEventListener("focus", update);
       clearInterval(timer);
     };
-  }, [id, refresh, types]);
+  }, [refresh, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     setError("");
@@ -113,23 +113,25 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       </div>
       {me && <ForYou id={id} line={line} muted={muted} />}
       <section>
-        <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-        {people.map(person => (
-          <div key={person.invitation ?? person.id} data-waiting={person.invitation ? true : undefined} className={styles.person}>
+        <PeopleHeading id={id} count={members.length} admin={!!types} />
+        {members.map(person => (
+          <div key={person.id} className={styles.person}>
             <Avatar person={person} size={40} />
-            <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
-              {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
-              <small>{person.invitation ? t.awaiting : !person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
+            <span><strong>{person.self ? t.you(person.name) : person.name}</strong>
+              {!person.joined && person.email && <small>{person.email}</small>}
+              <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
             </span>
             {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
             {types && !person.joined && person.email &&
-              <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
-                auto={share === (person.invitation ?? person.id)} />}
+              <ShareInvitation group={id} email={person.email} name={name}
+                auto={share === person.id} />}
             {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
             {types && <PersonMenu person={person} select={action => select(person, action)} />}
           </div>
         ))}
-        {types && <button className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+        {types && <Invitations id={id} name={name} items={invited} auto={share}
+          menu={person => <PersonMenu person={person} select={action => select(person, action)} />} />}
+        {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
         {error && !decision && <p role="alert">{error}</p>}
       </section>
       {types && <TypeList group={id} types={types} />}
@@ -141,8 +143,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
             <Trash2 aria-hidden />{t.destroy}
           </button>}
       </div>
-      {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
-        people={people} edit={person => select(person, "edit")} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
         close={() => setEditing(undefined)} />}
