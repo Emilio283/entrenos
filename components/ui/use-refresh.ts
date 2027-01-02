@@ -10,7 +10,7 @@ type Options = { keepDraft?: boolean };
 export async function refreshIfReachable(refresh: () => void, options?: Options) {
   try {
     const answer = await fetch("/api/me/bell", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (!answer.ok) return;
+    if (answer.status >= 500) return;
   } catch {
     return;
   }
