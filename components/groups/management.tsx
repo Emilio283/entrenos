@@ -26,7 +26,8 @@ export async function Management({ id, view = false, leave }: { id: string; leav
     const self = "me" in access ? member.id === access.me.id : address?.toLowerCase() === email;
     const admin = group.admins.includes(member.id) || (!group.admins.length && self && !!email);
     const count = email && !address ? countFor(workouts, member.id) : undefined;
-    return { ...member, count, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self };
+    return { ...member, count, undo, joined: self || hasEntered(state, group, member.id), email: address, admin, self,
+      fixed: !!group.creator && !!address };
   }).sort((a, b) => Number(b.self) - Number(a.self));
   if (email) {
     for (const invite of group.invitations ?? []) {

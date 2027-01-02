@@ -102,6 +102,8 @@ test.each([["created openly", "account"], ["from before", undefined]])("changing
   state.groups[1] = { ...state.groups[1], creator, people: [...state.groups[1].people, { id: "member", name: "Mora", accepted: "i" }] };
   vi.mocked(getSession).mockImplementation(async () => ({ email: "old@example.test", state }));
   const before = state;
+  const page = await Management({ id: "own" });
+  expect(page.props.people.find((p: { id: string }) => p.id === "member").fixed).toBe(!!creator);
   const answers = [];
   for (const email of ["taken@example.test", "free@example.test"]) {
     const response = await link(request({ name: "Mora", originalEmail: "member@example.test", email }), at("own", "member"));
