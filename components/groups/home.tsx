@@ -86,7 +86,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     if (!busy) go(typeof panel === "object" || panel === "new" ? "link" : undefined);
   }
   useOverlayBack(back, panel !== undefined);
-  useEffect(() => () => { delete document.documentElement.dataset.toGroups; }, []);
 
   async function join(group: Unlinked, name: string, candidate?: Candidate) {
     setBusy(true);
@@ -214,7 +213,9 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   }).sort((a, b) => b.last - a.last);
   const open = step();
   const camera = !desktop && !open && choices[0];
-  return <main className={styles.home} data-linked-invitation={invitation && true}>
+  return <main className={styles.home} data-linked-invitation={invitation && true} onAnimationEnd={event => {
+    if (event.target === event.currentTarget) delete document.documentElement.dataset.toGroups;
+  }}>
     <header>
       <Link href={camera ? "/g/" + encodeURIComponent(camera.id) : "/?groups=1"} aria-label={t.brand} className={styles.brand} onNavigate={event => {
         if (!open) return;
