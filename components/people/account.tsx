@@ -4,6 +4,7 @@ import { ChevronRight, Ellipsis } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions, Options } from "./account-options";
@@ -20,7 +21,7 @@ import { isDesktop, useDesktop } from "@/components/group/phone-only";
 import { PreferenceRows } from "./preference-rows";
 import { usePreferences } from "./use-preferences";
 import type { Language, Theme } from "@/lib/domain/types";
-import { ChangePhoto, useRemovePhoto } from "./change-photo";
+import { ChangePhoto } from "./change-photo";
 import s from "./account.module.css";
 
 type Props = { originalName?: string; email: string; theme: Theme | null; language: Language | null };
@@ -30,7 +31,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const { id, me } = useGroup();
   const profileName = originalName ?? me.name;
   const [status, setStatus] = useState("");
-  const removePhoto = useRemovePhoto(id, me.id);
+  const refresh = useRefresh();
   const router = useRouter();
   const { busy, start, failed, fail, save } = usePreferences(undefined, language);
   const { open, show } = useProfileSettings();
@@ -78,7 +79,10 @@ export function Account({ originalName, email, theme, language, page = false }: 
     fail(false);
     start(async () => {
       try {
-        await removePhoto();
+        const result = await fetch("/api/people/photos?" + new URLSearchParams({ group: id, person: me.id }),
+          { method: "DELETE" });
+        if (!result.ok) throw new Error();
+        await refresh();
       } catch { fail(true); }
     });
   }

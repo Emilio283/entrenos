@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
-import { useUndo } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -13,24 +12,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { canSaveCrop, crop, decodeCrop, drawCrop } from "./crop";
 import s from "./photo.module.css";
-
-export function useRemovePhoto(group: string, person: string) {
-  const { t } = useText();
-  const refresh = useRefresh();
-  const offer = useUndo();
-  return async () => {
-    const url = "/api/people/photos?" + new URLSearchParams({ group, person });
-    const result = await fetch(url, { method: "DELETE" });
-    if (!result.ok) throw new Error();
-    const { undo } = await result.json();
-    offer(t.gallery.removed, async () => {
-      const restored = await fetch(url + "&undo=" + encodeURIComponent(undo), { method: "PATCH" });
-      if (!restored.ok) throw new Error();
-      await refresh();
-    });
-    void refresh();
-  };
-}
 
 type Subject = { id: string; name: string; photo: string | null };
 export function ChangePhoto() {
@@ -75,7 +56,6 @@ type Props = { busy: boolean; saving: (value: boolean) => void; close: () => voi
 function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
   const { t } = useText();
   const refresh = useRefresh();
-  const removePhoto = useRemovePhoto(id, me.id);
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -125,21 +105,16 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
     if (!remove && !ready) return;
     saving(true);
     try {
-      if (remove) {
-        await removePhoto();
-        close();
-        return;
-      }
-      const body = await new Promise<Blob | null>(resolve =>
+      const body = remove ? null : await new Promise<Blob | null>(resolve =>
         canvas.current!.toBlob(resolve,"image/jpeg",.92));
       if (choose && body) {
         choose(body);
         close();
         return;
       }
-      if (!body) throw new Error();
+      if (!remove && !body) throw new Error();
       const params = new URLSearchParams({group:id, person:me.id});
-      const result = await fetch("/api/people/photos?" + params, { method: "PUT", body });
+      const result = await fetch("/api/people/photos?" + params, { method: remove ? "DELETE" : "PUT", body });
       if (!result.ok) throw new Error();
       refresh();
       close();
