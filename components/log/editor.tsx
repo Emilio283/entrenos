@@ -1,11 +1,7 @@
 "use client";
 
-<<<<<<< HEAD
 import { useRef, useState } from "react";
-=======
-import { useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
->>>>>>> origin/main
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";

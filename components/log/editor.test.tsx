@@ -166,7 +166,6 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
   }
 });
 
-<<<<<<< HEAD
 test("a new photo can be enlarged separately from changing it, even when marked view once", () => {
   const initial = { id: "new", people: ["Me"], type: "gym", photo: new Blob(["photo"]), once: true };
   const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
@@ -186,7 +185,8 @@ test("editing a stored one-time photo keeps the switch locked and never loads a 
   expect(html).toContain("Remove photo");
   expect(html).toMatch(/role="switch"[^>]*disabled/);
   expect(html).not.toMatch(/Enlarge photo|\/api\/photos\//);
-=======
+});
+
 test("a removed type refreshes the open picker without discarding the draft", async () => {
   const initial = { id: "new", note: "Keep this", photo: new Blob(["image"]), once: true,
     type: "rowing", people: ["Me", "Ana"] };
@@ -208,5 +208,4 @@ test("a removed type refreshes the open picker without discarding the draft", as
     types[0].shown = false;
     vi.unstubAllGlobals();
   }
->>>>>>> origin/main
 });
