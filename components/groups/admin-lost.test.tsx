@@ -219,6 +219,7 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
   act(() => actions.props.close());
   await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/g/g/admin?view=people"));
   refresh.mockClear();
+  send.mockResolvedValueOnce(Response.json({}));
   window.dispatchEvent(new Event("popstate"));
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 });
