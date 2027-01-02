@@ -117,7 +117,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         const code: string = result.error;
         setError(code === "anotherGroup" || code === "isAdmin" ? copy[code] :
           code === "duplicateEmail" ? copy.taken : code === "duplicateName" || code === "invalidEmail" ||
-          code === "conflict" ? t[code] : t.failed);
+          code === "conflict" || code === "groupLimit" ? t[code] : t.failed);
         return;
       }
       if (group) {

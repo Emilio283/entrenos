@@ -51,9 +51,10 @@ afterEach(() => {
 test.each(["b@example.test", "x@example.test", null])("rejects unauthorized writes by %s", async address => {
   vi.mocked(getSession).mockResolvedValue(address ? { email: address } : null);
   for (const response of await Promise.all([
-    create(request()), rename(request(), context), POST(request(), context),
+    rename(request(), context), POST(request(), context),
     PATCH(request(), context), DELETE(request(), context),
   ])) expect(response.status).toBe(address ? 403 : 401);
+  expect((await create(request())).status).toBe(address ? 400 : 401);
   if (address !== "b@example.test") {
     expect((await GET()).status).toBe(address ? 403 : 401);
     expect((await preferences(request({ name: "X" }))).status).toBe(address ? 400 : 401);
@@ -195,13 +196,12 @@ test("an additional bootstrap option keeps the selector visible", () => {
   expect(soleGroup([home], home)).toBe(home);
 });
 
-test("only joined members can become admins and admin rights do not allow creation", async () => {
+test("only joined members can become admins", async () => {
   state.people[1].joined = false;
   expect(await changeRole("g", "b", "promote")).toBe("not_joined");
   state.people[1].joined = true;
   expect(await changeRole("g", "b", "promote")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a", "b"]);
-  expect((await create(request({ name: "Three" }))).status).toBe(403);
   expect(await changeRole("g", "b", "remove")).toMatchObject({ undo: expect.any(String) });
   expect(state.groups[0].admins).toEqual(["a"]);
   expect(membersOf(state, "g").map(p => p.id)).toEqual(["a"]);

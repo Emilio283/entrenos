@@ -58,11 +58,14 @@ function groupName(state: State, email: string, value: unknown, except?: string)
   return name;
 }
 
+export const GROUP_LIMIT = 5;
+
 export function createGroup(state: State, email: string, value: unknown, id: string, personId: string) {
   const name = groupName(state, email, value);
   const profile = withProfile(state, email, personId, true);
+  if (state.groups.filter(group => group.creator === profile.id).length >= GROUP_LIMIT) throw new GroupError("groupLimit", 403);
   const group = {
-    id, name, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
+    id, name, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }

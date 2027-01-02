@@ -26,7 +26,7 @@ it.each([
   { scenario: "empty installation", manage: true, create: true },
   { scenario: "deleted home", manage: false, create: true },
   { scenario: "non-creator", manage: false, create: false },
-])("home and POST agree for $scenario", async ({ scenario, manage, create }) => {
+])("the page and POST for $scenario", async ({ scenario, manage, create }) => {
   const email = "creator@example.test";
   vi.stubEnv("GROUP_CREATORS", scenario === "non-creator" ? "" : email);
   const owner = PEOPLE[0].id;
@@ -64,7 +64,8 @@ it.each([
   const response = await POST(new Request("https://example.test/api/groups", {
     method: "POST", body: JSON.stringify({ name: "New" }),
   }));
-  expect(response.status).toBe(create ? 200 : 403);
-  if (!create) expect(state).toBe(before);
+  const allowed = create || scenario === "non-creator";
+  expect(response.status).toBe(allowed ? 200 : 403);
+  if (!allowed) expect(state).toBe(before);
   if (linked) expect(state.groups.at(-1)?.admins).toEqual([owner]);
 });

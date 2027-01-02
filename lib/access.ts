@@ -56,7 +56,9 @@ export function bootstrapAdmin(group: string, email: string) {
   return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
 }
 
+// Only the founders are asked to link first: nobody else may learn that the home group exists.
 export function homeAwaitingLink(state: State, email: string) {
+  if (!canCreate(email, process.env.GROUP_CREATORS)) return;
   if (state.people.some(person => person.email?.toLowerCase() === email)) return;
   const home = state.groups.find(group => group.id === HOME_GROUP && !group.deleted);
   if (!home) return;

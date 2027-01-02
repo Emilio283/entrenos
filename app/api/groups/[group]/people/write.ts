@@ -1,6 +1,6 @@
 import { remember, receipt } from "@/app/g/[group]/admin/changes";
 import { bootstrapAdmin, requireAdmin } from "@/lib/access";
-import { administers, canCreate, claimGroup, GroupError, type Fields } from "@/lib/domain/groups";
+import { administers, claimGroup, GroupError, type Fields } from "@/lib/domain/groups";
 import type { State, Group } from "@/lib/domain/types";
 import { getSession } from "@/lib/session";
 import { updateState } from "@/lib/state";
@@ -14,7 +14,6 @@ export async function write(request: Request | null, change: (state: State, emai
     const session = await getSession();
     if (!session) throw new GroupError("signed_out", 401);
     const { email } = session;
-    if (options.create && !canCreate(email, process.env.GROUP_CREATORS)) throw new GroupError("forbidden", 403);
     if (options.group) await requireAdmin(options.group, "route");
     const raw = await request?.text();
     let fields;

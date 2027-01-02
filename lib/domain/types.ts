@@ -51,6 +51,7 @@ export type Group = {
   id: string;
   name: string;
   deleted?: true;
+  creator?: string;
   invitations?: Invitation[];
   entries?: { id: string; person: string; inviter?: string; by?: string; at: string }[];
   admins: string[];
