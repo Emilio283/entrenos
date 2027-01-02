@@ -81,3 +81,12 @@ export function useOverlayBack(onClose: () => void, active = true) {
     if (active) return trackBack(() => dismiss());
   }, [active]);
 }
+
+// Back shows pages as they were before the person joined this group.
+export function refreshAfterLeaving(path: string, refresh: () => void) {
+  window.addEventListener("popstate", function left() {
+    if (location.pathname === path) return;
+    window.removeEventListener("popstate", left);
+    setTimeout(refresh);
+  });
+}

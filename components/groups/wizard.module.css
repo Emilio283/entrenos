@@ -36,7 +36,7 @@
 .problem, .quota { margin: 0; padding: 6px 0; font-size: 14px; color: var(--error); }
 .problem { height: 38px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .quota { min-height: 56px; line-height: 20px; }
-.quota[data-hint] { color: var(--secondary-text); }
+.wizard :is(.problem, .quota:not([data-hint])) { color: var(--error); }
 .wizard form > button { width: 100%; min-height: 48px; border-radius: 6px; font-weight: 600; }
 .wizard form > button:disabled { opacity: 1; background: var(--wash); color: var(--secondary-text); }
 

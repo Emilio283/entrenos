@@ -17,7 +17,7 @@ import { useText } from "../language";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { IconButton } from "../ui/icon-button";
-import { closeForLink, useOverlayBack } from "../ui/track-back";
+import { closeForLink, refreshAfterLeaving, useOverlayBack } from "../ui/track-back";
 import { groupPath } from "./panel";
 import type { Row } from "./person-menu";
 import styles from "./wizard.module.css";
@@ -100,6 +100,13 @@ function useFresh() {
   return { key, finish };
 }
 
+async function findGroup(name: string): Promise<string | undefined> {
+  const response = await fetch("/api/groups");
+  if (!response.ok) return;
+  const { groups }: { groups: { id: string; name: string }[] } = await response.json();
+  return groups.find(group => group.name.toLowerCase() === name.toLowerCase())?.id;
+}
+
 type Finish = { finish: () => boolean };
 type Creating = { names: string[]; email: string; left: number; home: string };
 
@@ -122,12 +129,16 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
   const fields = useEmails([email], left);
   const input = useRef<HTMLInputElement>(null);
   const created = useRef<string>(undefined);
+  const unanswered = useRef("");
 
   useOverlayBack(() => {
     const destination = created.current;
     if (destination) {
       setSecond(false);
-      queueMicrotask(() => router.replace(destination));
+      queueMicrotask(() => {
+        router.replace(destination);
+        refreshAfterLeaving(destination, router.refresh);
+      });
     } else if (!busy) back();
   }, second);
 
@@ -171,16 +182,20 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
         body.set("emails", emails);
         body.set("photo", own.file, "photo.jpg");
       }
+      const repeated = unanswered.current === title;
+      unanswered.current = title;
       const response = await fetch("/api/groups", { method: "POST", body });
       const result = await response.json();
-      if (!response.ok) {
-        const code: string = result.error;
+      const code: string | undefined = result.error;
+      const id: string | undefined = repeated && code === "duplicateName" ? await findGroup(title) : result.id;
+      unanswered.current = "";
+      if (!id) {
         if (code === "duplicateName" || code === "invalidPhoto") setSecond(false);
         return setError(code === "duplicateName" || code === "groupLimit" || code === "inviteLimit" ? t[code] :
           code === "invalidPhoto" ? t.otherPhoto : t.failed);
       }
-      if (!finish()) return;
-      created.current = "/g/" + encodeURIComponent(result.id);
+      if (!finish()) return router.refresh();
+      created.current = "/g/" + encodeURIComponent(id);
       history.back();
     } catch {
       setError(t.failed);
@@ -189,7 +204,7 @@ function CreateForm({ names, email, left, home, finish }: Creating & Finish) {
     }
   }
 
-  return <Frame title={t.createTitle} step={second ? 2 : 1} back={back} busy={busy}>
+  return <Frame title={second ? t.add : t.createTitle} step={second ? 2 : 1} back={back} busy={busy}>
     <form key={second ? "people" : "name"} noValidate onSubmit={submit} data-draft={!!name || !!own || !!fields.value || undefined}>
       {second ? <>
         <Identity name={title} photo={custom && own ? own.url : `/tipos/${preset}.jpg`} />
