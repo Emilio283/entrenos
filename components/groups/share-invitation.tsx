@@ -69,7 +69,10 @@ export function ShareInvitation({ group, invitation, email, name, auto }: {
   return <>
     <div ref={rail} className={s.rail} role="group" aria-label={email} data-open={open}
       onBlur={event => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) expand(false);
+        const next = event.relatedTarget;
+        if (!next || event.currentTarget.contains(next)) return;
+        // Only the keyboard closes it here: a press closes it on its click. The next element shows its focus a frame later.
+        requestAnimationFrame(() => { if (next.matches(":focus-visible")) expand(false); });
       }}
       onKeyDown={event => {
         if (!open) return;
