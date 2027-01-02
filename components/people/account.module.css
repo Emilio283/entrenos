@@ -90,6 +90,7 @@
 .settings details > button[hidden] { display: none; }
 .settings details > [role=group] { margin: 12px 0; }
 .portrait { flex: none; min-width: 64px; }
+.profileEdit .portrait { min-width: 124px; }
 :is(.portrait, .portrait > div) > button > :first-child { width: 64px; height: 64px; }
 :is(.portrait, .portrait > div) > button > span > svg { color: var(--secondary-text); }
 .portrait canvas { height: auto; max-width: 340px; border-radius: 50%; }
@@ -169,6 +170,7 @@ dialog[data-kind="menu"]:has(> div > .menu) {
   .settings .head { border-bottom: 1px solid var(--divider); padding-bottom: 14px; margin-bottom: 24px; }
   .settings .head h1 { font-size: 26px; line-height: 1.15; }
   .portrait { min-width: 86px; }
+  .profileEdit .portrait { min-width: 146px; }
   :is(.portrait, .portrait > div) > button > :first-child { width: 86px; height: 86px; }
 }
 @media (min-width: 768px) {

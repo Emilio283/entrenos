@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
 import { LanguageProvider } from "@/components/language";
-import { Comments, Denied, revealDeleteError } from "./comments";
+import { Comments, Denied, keepField, revealDeleteError } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -237,4 +237,10 @@ test("a refused reply is never retried as an ordinary comment after losing acces
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test.each([true, false])("pressing in the list keeps the field's focus only for buttons: %s", button => {
+  const preventDefault = vi.fn();
+  keepField({ target: { closest: () => button ? {} : null } as unknown as EventTarget, preventDefault });
+  expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });
