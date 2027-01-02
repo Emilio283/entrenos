@@ -112,7 +112,7 @@ export function Once({ draft, update, locked }: {
 }) {
   const { t: { camera: c } } = useText();
   return <>
-    <Switch label={c.once} checked={draft.once} disabled={locked}
+    <Switch large label={c.once} checked={draft.once} disabled={locked}
       onChange={once => update({ ...draft, once })}/>
     {locked && <small>{c.locked}</small>}
   </>;
