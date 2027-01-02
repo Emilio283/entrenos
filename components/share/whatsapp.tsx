@@ -103,10 +103,11 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
 
   function update(changes: Partial<Draft>) {
     if (!group || !draft) return;
-    steps.edit(group, changes);
+    if (!("pinned" in changes)) steps.edit(group, changes);
     const saved = savedChanges(changes, draft.line);
     setError("");
-    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed));
+    if (saved) void persist(group.id, post.id, saved, () => setError(t.saveFailed),
+      line => steps.edit(group, { saved: line, manual: true }));
   }
 
   async function confirm() {
