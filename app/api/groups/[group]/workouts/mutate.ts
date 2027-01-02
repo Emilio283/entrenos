@@ -4,7 +4,7 @@ import { changeShares, ShareError } from "@/lib/domain/share";
 import { postsIn } from "@/lib/domain/posts";
 import { syncResponses } from "@/lib/domain/responses";
 import type { Photo, State } from "@/lib/domain/types";
-import { currentMembers, preserveHistory, workoutsIn } from "@/lib/domain/visibility";
+import { currentMembers, leftGroup, preserveHistory, workoutsIn } from "@/lib/domain/visibility";
 import { editWorkout, joinWorkout, leaveWorkout, logWorkout, ownsWorkout, setNote } from "@/lib/domain/workouts";
 import { personalType } from "./personal";
 import { departure, prune, restore } from "./undo";
@@ -31,7 +31,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     const personal = !members.has(me.id);
     if (personal && !((action === "edit" || action === "remove" || action === "leave") &&
         workoutsIn(current, group).some(w => w.id === postId && w.people.includes(me.id)))) {
-      fail("forbidden", 403);
+      fail(leftGroup(activeGroup, me.id) ? "left_group" : "forbidden", 403);
     }
     return { activeGroup, members, personal };
   }
@@ -60,7 +60,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       const { activeGroup, members, personal } = access(current);
       resultId = id!;
       if (personal && action === "edit" && (!data.type || data.add || data.remove || data.shares ||
-        data.bytes !== undefined || data.note !== undefined || data.once !== undefined)) fail("forbidden", 403);
+        data.bytes !== undefined || data.note !== undefined || data.once !== undefined)) fail(leftGroup(activeGroup, me.id) ? "left_group" : "forbidden", 403);
       for (const ids of [data.people, data.add, data.remove]) {
         if (ids?.some(person => !members.has(person))) fail("invalid");
       }
@@ -74,7 +74,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (action === "save") {
         if (old && old.createdBy !== by) fail("forbidden", 403);
         if (old) return current;
-        if (!canLog(activeGroup, data.type!)) fail("invalid");
+        if (!canLog(activeGroup, data.type!)) fail("type_removed");
         const tagged = visible.filter(w => w.people.some(person => data.people?.includes(person)));
         const mine = visible.filter(w => w.createdBy !== by && w.people.includes(by) &&
           !w.photos.some(p => p.by === by));
@@ -92,7 +92,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (personal) {
         if (action !== "edit") workouts = leaveWorkout(list, old.id, by);
         else {
-          if (data.type !== old.type && !canLog(activeGroup, data.type!)) fail("invalid");
+          if (data.type !== old.type && !canLog(activeGroup, data.type!)) fail("type_removed");
           if (data.type === old.type) return current;
           if (old.people.length > 1) resultId = personalId;
           workouts = personalType(list, old, by, data.type!, personalId);
@@ -115,7 +115,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
         if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
           old.photos.some(p => p.by === by && p.once)) fail("private_note", 409);
         if (action === "edit" && data.type !== undefined && data.type !== old.type &&
-          !canLog(activeGroup, data.type)) fail("invalid");
+          !canLog(activeGroup, data.type)) fail("type_removed");
         workouts = action === "remove" ? list.filter(w => w !== old) :
           editWorkout(list, old.id, by, {
             type: data.type, once: data.once,

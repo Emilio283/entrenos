@@ -71,14 +71,14 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         </div>;
       })}
     </Sheet>
-    {full && unlocked && <Comments thread={thread} notes={data?.comments ?? []} open={open}
+    {full && (unlocked || failed === "read") && <Comments thread={thread} notes={data?.comments ?? []} open={open}
       target={target} show={() => setOpen(true)}>
-      <div className={styles.choices}>
+      {unlocked && <div className={styles.choices}>
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>
           {emoji[kind]}
         </button>)}
-      </div>
+      </div>}
     </Comments>}
   </div>;
 }

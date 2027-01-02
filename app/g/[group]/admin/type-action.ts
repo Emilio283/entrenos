@@ -2,7 +2,8 @@
 
 import { discardUnused, remember, undoWindow } from "@/app/g/[group]/admin/changes";
 import { after } from "next/server";
-import sharp from "sharp";
+import { cleanPhoto } from "@/lib/clean-photo";
+import { typePhoto } from "@/lib/photo-size";
 import { bootstrapAdmin, currentAccount } from "@/lib/access";
 import { administers, claimGroup, GroupError } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
@@ -37,12 +38,11 @@ export async function changeType(groupId: string, change: TypeChange, upload?: F
   try {
     if (photo) {
       apply(account.state);
-      if (change.action !== "save" || !(file instanceof Blob) || file.type !== "image/jpeg" || file.size > 950000) {
+      if (change.action !== "save" || !(file instanceof Blob) || file.type !== "image/jpeg" || file.size > typePhoto.bytes) {
         throw new GroupError("invalidPhoto");
       }
-      const bytes = await sharp(await file.arrayBuffer(), { limitInputPixels: 4000000 })
-        .rotate().resize(960, 960, { fit: "inside", withoutEnlargement: true }).jpeg().toBuffer()
-        .catch(() => { throw new GroupError("invalidPhoto"); });
+      const bytes = await cleanPhoto(await file.arrayBuffer(), typePhoto).catch(() => undefined);
+      if (!bytes) throw new GroupError("invalidPhoto");
       await writePhoto(path(photo), new Uint8Array(bytes).buffer);
       uploaded = true;
     }
