@@ -7,12 +7,13 @@ export type Draft = {
   type: WorkoutType;
   people: string[];
   confirmed?: string[];
+  attempt?: { target?: string; date?: string; attached?: boolean; missingPhoto?: boolean };
   once: boolean;
   photo: Blob | null;
   note?: string;
 };
 
-export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
+export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed" | "attempt">> & {
   shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
@@ -47,10 +48,12 @@ type Api = {
   openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
 };
 
-export async function requestError(response: Response) {
-  if (response.status >= 500) return new RequestError("failed");
+export async function requestError(response: Response, requireCode = false) {
+  const { status } = response;
+  if (status === 413) return new RequestError("too_large");
+  if (status < 400 || status >= 500 || status === 408 || status === 429) return new RequestError("failed");
   const data = await response.json().catch(() => null);
-  const fallback = response.status === 413 ? "too_large" : response.status === 401 ? "signed_out" : "refused";
+  const fallback = !requireCode && status === 401 ? "signed_out" : "refused";
   return new RequestError(data?.error ?? fallback, data?.matches);
 }
 
@@ -58,7 +61,7 @@ async function request(url: string, method: string, body?: FormData, author?: st
   const response = await fetch(url, { method, body, ...(author && { headers: { "X-Author": author } }) }).catch(() => {
     throw new RequestError("network");
   });
-  if (!response.ok) throw await requestError(response);
+  if (!response.ok) throw await requestError(response, !!body);
   return response;
 }
 

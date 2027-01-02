@@ -18,12 +18,11 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
-import { candidates, changes, missingCompanions, privateNote } from "./rules";
+import { candidates, changes, committed, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
 import { Photo, PostingError, useFailure } from "./photo";
 import { Writing } from "./writing";
-import { saveRecovery } from "./submit";
-import { useSubmit } from "./use-submit";
+import { saveRecovery, submitDraft } from "./submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
@@ -50,12 +49,15 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     note: post!.notes.find(n => n.by === me.id)?.text,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
-  function update(next: Draft) {
+  function store(next: Draft) {
+    setError("");
     setDraft(next);
     if (!post) onDraft?.(next);
   }
-  const [matches, setMatches] = useState(() =>
-    initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : []);
+  const [matches, setMatches] = useState(() => {
+    if (initial?.attempt) return initial.attempt.target ? [initial.attempt.target] : [];
+    return initial?.photo ? candidates(posts, today, me.id, undefined, initial.confirmed).map(post => post.id) : [];
+  });
   const [asked, setAsked] = useState(false);
   const [shares, setShares] = useState<Record<string, boolean>>({});
   const [erase, setErase] = useState<"workout" | "private">();
@@ -81,20 +83,30 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     });
     onSaved(saved, file);
   }
-  const { save, recovery } = useSubmit(posts, finish, onDeleted);
+  const [retryEdit, setRetryEdit] = useState<() => Promise<void>>();
   const [resume, setResume] = useState<() => Promise<void>>();
   const [pending, setPending] = useState<"image" | "save">();
   const busy = !!pending;
   const [error, setError] = useState("");
-  const match = posts.find(post => post.id === matches[0] && post.date === today);
+  const [beforeRefresh, setBeforeRefresh] = useState<Post[]>();
+  const attempt = draft.attempt;
+  const locked = !!attempt || !!retryEdit;
+  function update(next: Draft) {
+    if (!locked) store(next);
+  }
+  const saved = attempt && committed(posts, draft, me.id, attempt.target);
+  const refreshed = !!beforeRefresh && beforeRefresh !== posts;
+  const chooseAgain = !!attempt?.missingPhoto && !saved && (!attempt.target || refreshed);
+  const warning = attempt?.attached ? c.attached : locked ? c.uncertain : "";
+  const message = error || (chooseAgain ? c.chooseAgain : refreshed || saved ? "" : warning);
+  const match = posts.find(post => post.id === matches[0] && (attempt || post.date === today));
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], history);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
   const leave = useLeave();
-  // eslint-disable-next-line react-hooks/refs -- run reads its lock only when a button is pressed
-  const retry = recovery(busy, run);
   function back() {
+    if (locked || (!post && error === t.saveFailed)) return leave(() => onBack(draft));
     setError("");
     if (erase) {
       if (erase === "private") setRemovePhoto(false);
@@ -103,32 +115,49 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     else leave(() => onBack(draft));
   }
   useOverlayBack(() => {
-    if (busy || retry) return;
+    if (busy) return;
     if (resume) setResume(undefined);
     else back();
   }, page);
   if (post && !post.mine && !original) return null;
 
-  async function run(action: () => Promise<void>, image = false) {
+  async function run(action: () => Promise<void>, image = false, request?: Draft) {
     if (lock.current) return;
     lock.current = true;
     setResume(undefined);
     setPending(image ? "image" : "save");
-    setError("");
+    if (!request || locked) setError("");
     try {
+      if (request && globalThis.navigator?.onLine === false) {
+        if (!locked) setError(t.saveFailed);
+        return;
+      }
       await action();
     } catch (err) {
-      if (saveRecovery(err) === "login") {
-        setResume(() => action);
+      const mode = saveRecovery(err);
+      if (request && (mode === "retry" || (mode === "attached" && !post))) {
+        if (post) setRetryEdit(() => action);
+        else store({ ...request, attempt: { ...request.attempt, attached: mode === "attached" } });
+        return;
+      }
+      if (request) {
+        setRetryEdit(undefined);
+        // Being signed out on a retry says nothing about whether the earlier try was stored.
+        if (!post) store({ ...request, attempt: mode === "login" ? attempt : undefined });
+      }
+      if (mode === "login") {
+        if (request && !erase) setError(t.login);
+        else setResume(() => action);
       } else if (err instanceof RequestError && err.code === "private_note") {
         setErase("private");
       } else if (err instanceof RequestError && (err.code === "same_day" || err.code === "day_changed")) {
+        setError("");
         setMatches(err.matches);
         setAsked(true);
         refresh();
       } else {
         if (err instanceof RequestError && err.code === "type_removed")
-          update({ ...draft, type: post?.type ?? "otro" });
+          store({ ...draft, attempt: undefined, type: post?.type ?? "otro" });
         setError(failure(err, image));
       }
     } finally {
@@ -148,13 +177,19 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   }
 
   function submit(next: Draft, target?: Post) {
+    if (retryEdit) return run(retryEdit, false, next);
+    const request = target && !next.attempt ? { ...next, attempt: { target: target.id, date: target.date } } : next;
     return run(async () => {
-      if (target && target.date !== currentDay(today, timeZone)) {
+      if (!attempt && target && target.date !== currentDay(today, timeZone)) {
         setMatches([]);
         await refresh({ keepDraft: true });
         return;
       }
-      if (!post) return save(next, target);
+      if (!post) {
+        onDraft?.({ ...request, attempt: request.attempt ?? {} });
+        const saved = await submitDraft(id, me.id, request);
+        return finish(saved, attempt ? null : next.photo);
+      }
       const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
       if (removal === "photo" && privateNote(post, me.id, next)) {
         setErase("private");
@@ -167,7 +202,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       }, me.id);
       if (saved) finish(saved, removal ? null : next.photo);
       else onDeleted();
-    });
+    }, false, request);
   }
 
   const note = post?.notes.find(n => n.by === me.id)?.text ?? "";
@@ -182,75 +217,99 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     <Button kind="quiet" data-editor-back="" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  if (retry) return retry;
   if (post && error === t.workoutGone) return <Gone back={onDeleted} />;
 
   const saving = pending === "save" ? c.saving : undefined;
+  const retry = locked || error === t.saveFailed || error === t.login;
+  const action = !match ? t.save : omitted ? c.without(omitted) :
+    attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type));
+  function primary() {
+    if (saved) return finish(saved, null);
+    if (chooseAgain) return input.current?.click();
+    if (attempt?.attached || attempt?.missingPhoto) return run(async () => {
+      if (await refresh() && attempt.missingPhoto) setBeforeRefresh(posts);
+    });
+    setBeforeRefresh(undefined);
+    return submit(draft, match);
+  }
+
+  const submitButton = <div className={s.save}>
+    <PostingError reserve error={message}/>
+    <Button disabled={!!removing} busyLabel={saving} onClick={primary}>
+      {saved ? c.viewSaved : chooseAgain ? c.choose : retry ? t.retry : action}
+    </Button>
+  </div>;
   const photoForm = !post && !match && !!draft.photo;
   return <fieldset ref={form} data-draft={me.id} data-leave={sample} data-hold={busy} className={s.editor} data-photo-form={photoForm || undefined} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={back}/>
       <b>{name}</b>
-      {post?.mine && <IconButton ref={trigger} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
-      {photoForm && <IconButton label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
+      {post?.mine && <IconButton disabled={locked} ref={trigger} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
+      {photoForm && <IconButton disabled={locked} label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
-    {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
-      cancelLabel={c.cancel} confirmLabel={erase === "private" ? c.removeBoth : t.delete}
-      returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : error}
-      onConfirm={() => erase === "private" ? submit(draft) : run(async () => {
-        await removeWorkout(id, post.id, me.id);
-        onDeleted();
-      })}>
-      {erase === "workout" && <p>{c.warning}</p>}
-    </Confirmation> : post && !post.mine ? <>
-      <div className={s.preview}><Photo photo={original}/></div>
-      <Writing value={draft.note} change={note => update({ ...draft, note })}/>
-    </> : match ? <>
-      {(draft.photo || preview) && <div className={s.preview}>
-        {draft.photo ? <Photo file={draft.photo}/> : <Photo photo={preview}/>}
-      </div>}
-      <Writing value={draft.note} change={note => update({ ...draft, note })}/>
-      {draft.photo && <Once draft={draft} update={update}/>}
-      <p className={s.match}>
-        {draft.photo && preview && <span><Photo photo={preview}/></span>}
-        {(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}
-      </p>
-      <h2>{c.same}</h2>
-      <Button onClick={() => submit(draft, match)}>{omitted ? c.without(omitted) : attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type))}</Button>
-      <Button kind="quiet" onClick={() => {
+    <input type="file" ref={input} hidden accept="image/*" disabled={locked && !chooseAgain} onChange={event => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file || (locked && !chooseAgain)) return;
+      return run(async () => {
+        const photo = await shrink(file);
+        if (chooseAgain) store({ ...draft, photo, attempt: { target: attempt.target, date: attempt.date } });
+        else update({ ...draft, photo });
+        setRemovePhoto(false);
+      }, true);
+    }}/>
+    <div className={s.fields} inert={locked && !erase && !(chooseAgain && !match)}>
+      {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
+        cancelLabel={c.cancel} confirmLabel={erase === "private" ? retry ? t.retry : c.removeBoth : t.delete}
+        returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : message}
+        onConfirm={() => erase === "private" ? submit(draft) : run(async () => {
+          await removeWorkout(id, post.id, me.id);
+          onDeleted();
+        })}>
+        {erase === "workout" && <p>{c.warning}</p>}
+      </Confirmation> : post && !post.mine ? <>
+        <div className={s.preview}><Photo photo={original}/></div>
+        <Writing value={draft.note} change={note => update({ ...draft, note })}/>
+      </> : match ? <>
+        {(draft.photo || preview) && <div className={s.preview}>
+          {draft.photo ? <Photo file={draft.photo}/> : <Photo photo={preview}/>}
+        </div>}
+        <Writing value={draft.note} change={note => update({ ...draft, note })}/>
+        {draft.photo && <Once draft={draft} update={update}/>}
+        <p className={s.match}>
+          {draft.photo && preview && <span><Photo photo={preview}/></span>}
+          {(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}
+        </p>
+        <h2>{c.same}</h2>
+      </> : <>
+        <Picker photoOnly={chooseAgain} page={page} input={input} saving={!post && !retry && !!saving} attempted={retry} draft={draft} update={update} original={post?.type}
+          removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
+          photo={removePhoto ? undefined : original}
+          onRemove={original && !removePhoto ? () => {
+            update({ ...draft, photo: null });
+            setRemovePhoto(true);
+          } : undefined}
+          locked={!!original?.seenBy.length && !draft.photo}
+          choose={type => {
+            const next = { ...draft, type };
+            update(next);
+            if (post) return;
+            const options = candidates(posts, today, me.id, next);
+            if (options.length) setMatches(options.map(post => post.id));
+            else void submit(next);
+          }}/>
+        {post && <AlsoShare postId={post.id} changes={shares} stage={value => { setError(""); setShares(value); }}/>}
+      </>}
+    </div>
+    {pending === "image" && <Loading>{c.saving}</Loading>}
+    {!erase && (post || match || retry ? submitButton : <PostingError error={error}/>)}
+    {match && (
+      <Button disabled={locked} kind="quiet" onClick={() => {
         const next = { ...draft, confirmed: [...draft.confirmed ?? [], match.id] };
-        setError("");
         update(next);
         setMatches(matches.slice(1));
         if (matches.length === 1 && (asked || !(attach && draft.photo))) void submit(next);
       }}>{c.different}</Button>
-    </> : <>
-      <Picker page={page} input={input} saving={!post && !!saving} draft={draft} update={update} original={post?.type}
-        removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
-        photo={removePhoto ? undefined : original}
-        onRemove={original && !removePhoto ? () => {
-          update({ ...draft, photo: null });
-          setRemovePhoto(true);
-        } : undefined}
-        locked={!!original?.seenBy.length && !draft.photo}
-        replace={file => run(async () => {
-          update({ ...draft, photo: await shrink(file) });
-          setRemovePhoto(false);
-        }, true)}
-        choose={type => {
-          const next = { ...draft, type };
-          update(next);
-          if (post) return;
-          const options = candidates(posts, today, me.id, next);
-          if (options.length) setMatches(options.map(post => post.id));
-          else void submit(next);
-        }}/>
-      {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
-    </>}
-    {busy && (match || pending === "image") && <Loading>{c.saving}</Loading>}
-    {!erase && (post ? <div className={s.save}>
-      <PostingError reserve error={error}/>
-      <Button disabled={!!removing} busyLabel={saving} onClick={() => submit(draft)}>{t.save}</Button>
-    </div> : <PostingError error={error}/>)}
+    )}
   </fieldset>;
 }

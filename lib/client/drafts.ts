@@ -77,7 +77,7 @@ function prune(all = false) {
 export function storeDraft(key: string, draft?: Draft, previous?: Draft): void {
   try {
     if (!draft) return remove(key);
-    const { id, people, type, once, note, confirmed } = draft;
+    const { id, people, type, once, note, confirmed, attempt } = draft;
     const existing = stored(key);
     const first = previous?.id === id ? starts.get(previous) : undefined;
     const start = first ?? (existing?.id === id ? existing.start : Date.now());
@@ -86,7 +86,7 @@ export function storeDraft(key: string, draft?: Draft, previous?: Draft): void {
     const photo = once ? null : draft.photo;
     const changed = !photo || photo !== previous?.photo || previous.once || previous.id !== id;
     if (changed) clearPhoto(key);
-    sessionStorage.setItem(key, JSON.stringify({ start, id, people, type, once, note, confirmed }));
+    sessionStorage.setItem(key, JSON.stringify({ start, id, people, type, once, note, confirmed, attempt, needsPhoto: attempt && (!!draft.photo || attempt.missingPhoto) }));
     if (!photo || !changed) return;
     const reader = new FileReader();
     pending.set(key, reader);
@@ -122,7 +122,9 @@ export function readDraft(key: string): Draft | undefined {
       ? new Blob([Uint8Array.from(atob(url.slice(jpeg.length)), c => c.charCodeAt(0))], { type: "image/jpeg" })
       : null;
     const { id, people, type, once, note, confirmed } = data;
-    const draft = { id, people, type, once, note, confirmed, photo };
+    const draft: Draft = { id, people, type, once, note, confirmed, photo };
+    if (data.attempt) draft.attempt = data.needsPhoto && !photo
+      ? { ...data.attempt, missingPhoto: true } : data.attempt;
     starts.set(draft, data.start);
     return draft;
   } catch {

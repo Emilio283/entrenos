@@ -69,9 +69,6 @@ export async function mutate(request: Request, group: string, action: Action, ta
       resultId = id!;
       if (personal && action === "edit" && (!data.type || data.add || data.remove || data.shares ||
         data.bytes !== undefined || data.note !== undefined || data.once !== undefined)) fail(leftGroup(activeGroup, me.id) ? "left_group" : "forbidden", 403);
-      for (const ids of [data.people, data.add, data.remove]) {
-        if (ids?.some(person => !members.has(person))) fail("invalid");
-      }
       const list = current.workouts;
       const old = list.find(w => w.id === id);
       if (photo && old?.photos.some(p => p.id === photo.id)) return current;
@@ -79,9 +76,14 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (action === "rejoin") return restore(current, group, by, id!);
       const visible = workoutsIn(current, group);
       if (old && !personal && !visible.some(w => w.id === id)) fail("unavailable", 404);
+      if (action === "save" && old) {
+        if (old.createdBy !== by) fail("forbidden", 403);
+        return current;
+      }
+      for (const ids of [data.people, data.add, data.remove]) {
+        if (ids?.some(person => !members.has(person))) fail("invalid");
+      }
       if (action === "save") {
-        if (old && old.createdBy !== by) fail("forbidden", 403);
-        if (old) return current;
         if (!canLog(activeGroup, data.type!)) fail("type_removed");
         const tagged = visible.filter(w => w.people.some(person => data.people?.includes(person)));
         const mine = visible.filter(w => w.createdBy !== by && w.people.includes(by) &&
@@ -106,6 +108,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
           workouts = personalType(list, old, by, data.type!, personalId);
         }
       } else if (action === "join") {
+        if (!photo && old.people.includes(by) &&
+          (old.notes.find(n => n.by === by)?.text ?? "") === (data.note ?? "")) return current;
         if (joinRequest && old.photos.some(p => p.by === by && p.joinRequest === joinRequest)) return current;
         if (data.expectedDate !== undefined && (data.expectedDate !== date || old.date !== date)) fail("day_changed", 409);
         if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);

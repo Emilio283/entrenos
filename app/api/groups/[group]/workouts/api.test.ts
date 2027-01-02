@@ -1,4 +1,5 @@
 import "@/lib/testing/cookies";
+import { today } from "@/lib/today";
 import * as store from "@/lib/state";
 import * as storage from "@/lib/storage";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -14,7 +15,7 @@ import { shareWorkout } from "@/lib/domain/workouts";
 import { workoutsIn } from "@/lib/domain/visibility";
 import { mutate } from "./mutate";
 
-vi.mock("@/lib/today", () => ({ today: async () => "2026-01-01" }));
+vi.mock("@/lib/today", () => ({ today: vi.fn(async () => "2026-01-01") }));
 
 beforeEach(async () => {
   const dir = mkdtempSync(tmpdir() + "/workout-");
@@ -710,4 +711,70 @@ test("two overlapping attempts to join leave one photo file", async () => {
   expect(second).toEqual(first);
   expect(first.photos).toHaveLength(1);
   expect(readdirSync(process.env.LOCAL_DATA_DIR + "/dev/photos")).toEqual([first.photos[0].id + ".jpg"]);
+});
+
+test("a stored save survives a tagged member leaving but a new save still validates tags", async () => {
+  const { a, b } = await signIn();
+  const data = { type: "gym", people: [b.id], note: "First" };
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const saved = await (await submit("save", data, photo)).json();
+  await startSession(b.id);
+  expect((await submit("save", data, photo)).status).toBe(403);
+  await startSession(a.id);
+  const before = await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g,
+    people: g.people.map(p => p.id === b.id ? { ...p, left: true } : p),
+  })) }));
+  const retry = await submit("save", data, photo);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toMatchObject({ id: saved.id, photos: saved.photos });
+  expect(await readState()).toEqual(before);
+  const body = new FormData();
+  body.set("data", JSON.stringify({ ...data, id: "new" }));
+  expect((await mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", "save")).status).toBe(400);
+});
+
+test.each(["Joined", ""])("a photo-free join with the same note survives midnight (%s)", async note => {
+  const { b } = await signIn();
+  await submit("save", { type: "gym" });
+  await startSession(b.id);
+  const data = { expectedDate: "2026-01-01", note };
+  const saved = await (await submit("join", data)).json();
+  const before = await readState();
+  vi.mocked(today).mockResolvedValueOnce("2026-01-02");
+  const retry = await submit("join", data);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(saved);
+  vi.mocked(today).mockResolvedValueOnce("2026-01-02");
+  expect((await submit("join", { ...data, note: "Changed" })).status).toBe(409);
+  vi.mocked(today).mockResolvedValueOnce("2026-01-02");
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  expect((await submit("join", data, photo)).status).toBe(409);
+  expect(await readState()).toEqual(before);
+});
+
+test.each([true, false])("replays reveal nothing to former members or outsiders (left %s)", async left => {
+  const { a } = await signIn();
+  const data = { type: "gym", note: "Private" };
+  await submit("save", data);
+  await updateState(s => ({ ...s, groups: s.groups.map(g => ({ ...g,
+    people: g.people.flatMap(p => p.id !== a.id ? [p] : left ? [{ ...p, left: true }] : []),
+  })) }));
+  for (const action of ["save", "join"] as const) {
+    const result = await submit(action, data);
+    expect(result.status).toBe(403);
+    expect(await result.json()).toEqual({ error: left ? "left_group" : "forbidden" });
+  }
+});
+
+test("a repeat is not answered with a workout the group can no longer see", async () => {
+  await signIn();
+  const data = { type: "gym" };
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", data, photo);
+  await updateState(s => ({ ...s, workouts: s.workouts.map(w => ({ ...w, shares: [] })) }));
+  for (const action of ["save", "join"] as const) {
+    const response = await submit(action, data, action === "save" ? photo : undefined);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "unavailable" });
+  }
 });
