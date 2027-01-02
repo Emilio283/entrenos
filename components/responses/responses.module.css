@@ -126,7 +126,7 @@
 .note > :first-child { flex: none; margin-top: 6px; }
 .note > p { flex: 1; min-width: 0; margin: 11px 0; line-height: 22px; white-space: pre-wrap; font-size: 15px; }
 .note[data-target=true] { background: var(--wash); border-radius: 6px; }
-.root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
+[data-keyboard] .root[data-full=true]:has(input:focus) :is(.summary, .choices) { display: none; }
 
 @media (max-height: 690px) {
   .root[data-full=true] { gap: 2px; }
