@@ -10,6 +10,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { useUndo } from "@/components/ui/undo";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { useDeleteConfirmation } from "./remove-sheet";
@@ -19,6 +20,7 @@ export type PostMenuProps = { post: Post; onEdit?: () => void; onGroups?: () => 
 
 export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
   const { id, me } = useGroup();
+  const refresh = useRefresh();
   const { t } = useText();
   const offer = useUndo();
   const router = useRouter();
@@ -41,7 +43,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved }: PostMenuProps) {
       }
       setStatus("idle");
       onRemoved?.();
-      router.refresh();
+      refresh();
     } catch (error) {
       setStatus("failed");
       if (post.mine) throw error;
