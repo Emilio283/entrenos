@@ -218,4 +218,7 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
   const actions = find(frame, LossActions) as React.ReactElement<ComponentProps<typeof LossActions>>;
   act(() => actions.props.close());
   await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/g/g/admin?view=people"));
+  refresh.mockClear();
+  window.dispatchEvent(new Event("popstate"));
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 });

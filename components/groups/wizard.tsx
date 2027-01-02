@@ -336,7 +336,12 @@ function AddForm({ id, member, name, photo, people, missing, left, finish }: Add
   }
 
   if (lost) {
-    const close = () => router.replace(peopleHref(id));
+    const close = () => {
+      const path = peopleHref(id);
+      router.replace(path);
+      // The admin page behind this one is kept, and would come back with its tools.
+      refreshAfterLeaving(path, router.refresh);
+    };
     return <Frame title={t.add} back={close} busy={false} finish={finish}>
       <Identity name={name} photo={photo} />
       <label>{t.gmail}<textarea className={field.field} rows={4} value={fields.value} readOnly /></label>
