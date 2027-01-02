@@ -87,9 +87,13 @@ it("fits the whole photo beside the scrolling thread in short landscape dialogs 
   expect(landscape).not.toContain("data-thread");
 });
 
-it("reserves a separate controls row and releases the header space for the landscape keyboard", () => {
+it("keeps the full landscape photo and opaque backdrop while fitting controls above the keyboard", () => {
   expect(landscape).toMatch(/\.footer\s*\{[^}]*grid-area: 4 \/ 2;/);
-  expect(landscape).toContain("height: var(--visible-height, 100dvh)");
+  expect(landscape).toMatch(/dialog\.viewer\[open\]\s*\{[^}]*height: 100dvh;/);
+  expect(landscape).toMatch(/dialog\.viewer\[data-keyboard\]\s*\{[^}]*inset: 0;/);
+  expect(landscape).toContain("padding-block: calc(var(--visible-top) + 4px) calc(var(--visible-bottom) + 4px)");
+  expect(landscape).toContain("::backdrop { background: var(--paper); }");
+  expect(landscape).not.toMatch(/\[data-keyboard\][^{]*\.media/);
   expect(landscape).toContain("grid-template-rows: 0 0 minmax(0, 1fr) auto");
   expect(landscape).toContain(".responses > [data-full] { overflow: visible; }");
   expect(landscape).not.toMatch(/overflow[^:]*: (scroll|auto)/);

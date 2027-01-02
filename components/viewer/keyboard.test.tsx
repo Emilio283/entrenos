@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
-import { keyboardTarget } from "@/components/responses/comments";
+import { commentFocus, keyboardTarget } from "@/components/responses/comments";
 import { keyboardOffset, watchColumn } from "./slide";
 import { PhotoViewer } from "./photo-viewer";
 
@@ -65,6 +65,8 @@ it.each([0, 1, 20, 60, 120])("keeps the reader's place among %i comments", count
   const view = { top: 100, bottom: 325 };
   expect(keyboardTarget(view, rows)).toBe(count > 1 ? rows[5] : rows[0]);
   expect(keyboardTarget(view, rows, "3")).toBe(rows[3] ?? rows[0]);
+  expect(commentFocus(view, rows)(true)).toBe(rows.at(-1));
+  expect(commentFocus(view, rows, "3")(true)).toBe(rows[3] ?? rows[0]);
   expect(keyboardTarget({ top: 0, bottom: 5 }, rows)).toBe(rows.at(-1));
   expect(keyboardTarget({ top: 0, bottom: 10000 }, rows)).toBe(rows.at(-1));
 });
@@ -77,16 +79,19 @@ it("uses the nearest edge with 12px clearance and aligns a tall comment at the t
   expect(keyboardOffset(view, { top: 122, bottom: 350 })).toBe(10);
 });
 
-it.each([false, true])("tracks keyboard and error height until the reader takes over (%s)", manual => {
+it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until the reader takes over (%s)", mode => {
+  const manual = mode === "manual";
   let resize!: () => void;
   vi.stubGlobal("ResizeObserver", class {
     constructor(callback: () => void) { resize = callback; }
     observe() {}
     disconnect() {}
   });
+  let sideways = false;
+  vi.stubGlobal("getComputedStyle", () => ({ position: sideways ? "absolute" : "relative" }));
   let keyboard = false;
   let bottom = 600;
-  const style = { setProperty: vi.fn() };
+  const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
   const column = Object.assign(new EventTarget(), {
     style, clientHeight: 500, scrollTop: 80, contains: () => true,
     closest: () => keyboard ? {} : null,
@@ -100,7 +105,13 @@ it.each([false, true])("tracks keyboard and error height until the reader takes 
   const media = { offsetHeight: 500 };
   const cleanup = watchColumn(column as unknown as HTMLElement, media as HTMLElement);
   resize();
-  column.dispatchEvent(new CustomEvent("commentfocus", { detail: row }));
+  const last = {
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: 840 - column.scrollTop, bottom: 900 - column.scrollTop }),
+  };
+  const rows = [row, last] as unknown as Element[];
+  const detail = commentFocus(column.getBoundingClientRect(), rows);
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
   expect(column.scrollTop).toBe(80);
   keyboard = true;
   media.offsetHeight = 200;
@@ -112,6 +123,14 @@ it.each([false, true])("tracks keyboard and error height until the reader takes 
   bottom -= 38;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 290);
+  if (mode === "rotate") {
+    sideways = true;
+    resize();
+    expect(column.scrollTop).toBe(550);
+    sideways = false;
+    resize();
+    expect(column.scrollTop).toBe(468);
+  }
   keyboard = false;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 80);

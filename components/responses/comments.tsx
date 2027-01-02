@@ -54,6 +54,11 @@ export function keyboardTarget(view: Row, rows: Element[], reply?: string) {
   }) || rows.at(-1);
 }
 
+export function commentFocus(view: Row, rows: Element[], reply?: string) {
+  const reading = keyboardTarget(view, rows, reply);
+  return (sideways: boolean) => sideways && !reply ? rows.at(-1) : reading;
+}
+
 export function glide(column: HTMLElement, to: number, done?: () => void, speed: "surface" | "adjust" = "surface") {
   const from = column.scrollTop;
   const timing = motion(speed);
@@ -162,7 +167,7 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
   function capture(reply = draft.replyNote) {
     if (!column || open !== true || !list.current) return;
     stopOpening.current?.();
-    const detail = keyboardTarget(column.getBoundingClientRect(), Array.from(list.current.children), reply);
+    const detail = commentFocus(column.getBoundingClientRect(), Array.from(list.current.children), reply);
     column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
   }
 
