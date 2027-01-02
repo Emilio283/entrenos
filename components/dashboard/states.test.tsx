@@ -17,7 +17,10 @@ it("shows the same 52px mark and keeps each state's action", () => {
   }
   expect(loading.match(/role="status"/g)).toHaveLength(1);
   expect(loading.match(/Loading…/g)).toHaveLength(1);
-  expect(render(<GroupLoading />)).toContain('width="28" height="28"');
+  const group = render(<GroupLoading />);
+  expect(group).toContain('width="28" height="28"');
+  expect(group).toContain("min-height:100dvh");
+  expect(group.match(/Loading…/g)).toHaveLength(1);
   expect(missing).toContain('href="/"');
   expect(empty).toContain("<button");
 });
