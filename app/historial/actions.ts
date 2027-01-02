@@ -5,7 +5,7 @@ import { updateState } from "@/lib/state";
 import { deletePhoto } from "@/lib/storage";
 import { prune } from "@/app/api/groups/[group]/workouts/undo";
 import type { Photo } from "@/lib/domain/types";
-import { changePast, undoPast } from "./change";
+import { changePast, pastId, undoPast } from "./change";
 
 export async function updatePast(action: { group: string; id: string; type: string | null } | { undo: string }) {
   const account = await currentAccount();
@@ -13,7 +13,7 @@ export async function updatePast(action: { group: string; id: string; type: stri
   const { person, email } = account;
   const key = crypto.randomUUID();
   const expired: Photo[] = [];
-  await updateState(state => {
+  const saved = await updateState(state => {
     expired.length = 0;
     if (!state.people.some(p => p.id === person.id && p.email?.toLowerCase() === email && p.version === person.version))
       throw new Error("forbidden");
@@ -22,5 +22,6 @@ export async function updatePast(action: { group: string; id: string; type: stri
     return prune(next, expired);
   });
   await Promise.all(expired.map(p => deletePhoto("photos/" + p.id + ".jpg").catch(console.error)));
-  return key;
+  const id = "undo" in action ? undefined : pastId(saved, person.id, action.group, action.id, action.type);
+  return { key, id };
 }

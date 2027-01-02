@@ -25,9 +25,9 @@ import type { Post } from "@/lib/domain/posts";
 import type { Member } from "@/lib/domain/types";
 import s from "./gallery.module.css";
 
-type Props = { posts: Post[]; member?: Member; title?: ReactNode; children?: ReactNode };
+type Props = { posts: Post[]; member?: Member; trained?: boolean; title?: ReactNode; children?: ReactNode };
 
-export function Screen({ posts, member, title, children }: Props) {
+export function Screen({ posts, member, trained, title, children }: Props) {
   const { id, today, history } = useGroup();
   const query = useSearchParams();
   const months = albumMonths(posts, today);
@@ -57,7 +57,7 @@ export function Screen({ posts, member, title, children }: Props) {
     </div>
     <div className={member ? profile.columns : undefined}>
       {member && <Profile member={member} posts={posts} year={year} heading={heading}>{children}</Profile>}
-      <Album news={news} posts={posts} profile={member?.id} open={open} months={months} month={route.month} person={route.person} />
+      <Album news={news} posts={posts} profile={member?.id} trained={trained} open={open} months={months} month={route.month} person={route.person} />
       {!member && <Year posts={posts} />}
     </div>
     {!member && <Link data-press="" className={s.today} href={`/g/${encodeURIComponent(id)}/hoy`}>{t.day.title}</Link>}

@@ -109,6 +109,8 @@
   min-height: 240px;
   font: 1rem/1.4 "Helvetica Neue", Arial, sans-serif;
 }
+section.brand-state { gap: 15px; }
+section.brand-state > strong { font-size: 16px; font-weight: 700; }
 section.brand-state > svg { color: light-dark(#101010, var(--gold)); }
 .entry-brand {
   display: flex;
@@ -159,6 +161,8 @@ section.brand-state > svg { color: light-dark(#101010, var(--gold)); }
 .landing[data-invitation] .entry-brand { font-size: clamp(28px, 2.5vw, 42px); gap: 8px; }
 .landing[data-invitation] p { max-width: 32ch; margin: 18px auto 24px; }
 .landing[data-invitation] .entry-action { min-height: 50px; }
+.landing .entry-intro p:has(+ [role="alert"]) { margin-bottom: 20px; }
+.landing .entry-intro [role="alert"] { margin-bottom: 12px; }
 @media (min-width: 768px) {
   .landing[data-invitation] { display: grid; grid-template-columns: 1fr 1fr; }
   .landing[data-invitation] .entry-art { height: 100dvh; max-height: none; aspect-ratio: auto; }

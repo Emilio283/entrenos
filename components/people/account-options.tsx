@@ -14,7 +14,7 @@ import s from "./account.module.css";
 export function Heading({ title, back, children }: { title: string; back: () => void; children?: ReactNode }) {
   const { t } = useText();
   return <header className={s.head}>
-    <IconButton icon={ArrowLeft} label={t.back} onClick={back} />
+    <IconButton data-editor-back="" icon={ArrowLeft} label={t.back} onClick={back} />
     <h1>{title}</h1>{children}
   </header>;
 }

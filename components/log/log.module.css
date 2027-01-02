@@ -91,7 +91,7 @@
   padding: 8px;
   background: var(--wash);
   font-size: clamp(14px,3.8vw,15px);
-  font-weight: 400;
+  font-weight: 600;
 }
 .types img { flex: none; border-radius: 6px; }
 .types span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -6,7 +6,7 @@ import { ChevronRight, Images, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Confirmation } from "@/components/ui/confirmation";
 import { signOutOthers } from "./account-sessions";
-import { ReturnLink } from "../ui/return-link";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -116,7 +116,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
     else router.replace("/g/" + encodeURIComponent(id));
   }
 
-  if (!page) return desktop ? <ReturnLink focusKey="profile-photo" href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></ReturnLink> :
+  if (!page) return desktop ? <Link href={settingsPath} aria-label={copy.settings}><Avatar person={me} size={88} /></Link> :
     <button data-press="" aria-label={copy.settings} onClick={() => show(true)}><Avatar person={me} size={88} /></button>;
 
   if (account) return <main className={s.settings}>
@@ -161,7 +161,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
           <p role="status">{notice}</p>
         </details>
         <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
-        {data?.past && <ReturnLink data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></ReturnLink>}
+        {data?.past && <Link data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></Link>}
         <form action="/api/auth/logout" method="post">
           <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>
         </form>
