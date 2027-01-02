@@ -60,6 +60,7 @@
 }
 .preview { flex: none; height: clamp(96px, 30svh, 300px); }
 .replace { position: absolute; inset: 0; }
+.replace:focus-visible { outline-offset: -2px; }
 .replace > svg { position: absolute; bottom: 8px; right: 8px; color: white; }
 .preview .remove, .pencil, .badge {
   position: absolute;
