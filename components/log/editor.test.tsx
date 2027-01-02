@@ -10,7 +10,7 @@ import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
 import { SheetStep } from "@/components/ui/sheet";
 import { Confirmation, type ConfirmationProps } from "@/components/ui/confirmation";
-import { Editor } from "./editor";
+import { Editor, TextVersion, watchVersions } from "./editor";
 import { Picker } from "./picker";
 
 const hooks = vi.hoisted(() => ({ index: 0, values: [] as unknown[] }));
@@ -863,4 +863,83 @@ test("dismissing the comparison keeps the draft and does not accept the competin
   await form().button("Save").onClick!();
   expect(form().html).toMatch(/Your text.*Mine.*Saved text.*Current/);
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+test.each([["es", "Ver más", "Ver menos"], ["en", "Show more", "Show less"]] as const)("only clipped versions expand in place in %s", (language, more, less) => {
+  let resize!: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => { run(); return 1; });
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const inspect = vi.fn();
+  function Preview() {
+    const version = TextVersion({ label: "Saved", text: "Long text" });
+    inspect(version);
+    return version;
+  }
+  function show() {
+    hooks.index = 0;
+    return renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Preview /></LanguageProvider>);
+  }
+  show();
+  const node = { scrollHeight: 44, clientHeight: 44 };
+  const cleanup = inspect.mock.lastCall![0].props.children[1].props.ref(node);
+  resize();
+  expect(show()).not.toContain("<button");
+  node.scrollHeight = 200;
+  resize();
+  expect(show()).toContain('type="button"');
+  expect(show()).toContain(more);
+  const [heading, preview] = inspect.mock.lastCall![0].props.children;
+  expect(preview.props.className).toBeTruthy();
+  heading.props.children[1].props.onClick();
+  cleanup();
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(show()).toContain("<p>Long text</p>");
+  expect(show()).toContain(less);
+  expect(show()).toContain('aria-expanded="true"');
+  const toggle = inspect.mock.lastCall![0].props.children[0].props.children[1];
+  expect(toggle.type).toBe("button");
+  expect(toggle.props.type).toBe("button");
+  toggle.props.onClick();
+  expect(show()).toContain('aria-expanded="false"');
+  expect(show()).toContain(more);
+  expect(inspect.mock.lastCall![0].props.children[1].props.className).toBe(preview.props.className);
+  expect(editWorkout).not.toHaveBeenCalled();
+  expect(onDeleted).not.toHaveBeenCalled();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+test("the fade follows overflow, scrolling and collapsing a version", () => {
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const area = Object.assign(new EventTarget(), {
+    children: [{}], scrollTop: 0, scrollHeight: 120, clientHeight: 120, toggleAttribute: vi.fn(),
+  });
+  const stop = watchVersions(area as unknown as HTMLDivElement);
+  resize();
+  expect(area.toggleAttribute).toHaveBeenLastCalledWith("data-more", false);
+  area.scrollHeight = 320;
+  resize();
+  expect(area.toggleAttribute).toHaveBeenLastCalledWith("data-more", true);
+  area.scrollTop = 200;
+  area.dispatchEvent(new Event("scroll"));
+  expect(area.toggleAttribute).toHaveBeenLastCalledWith("data-more", false);
+  area.scrollTop = 0;
+  area.dispatchEvent(new Event("scroll"));
+  expect(area.toggleAttribute).toHaveBeenLastCalledWith("data-more", true);
+  area.scrollHeight = 120;
+  resize();
+  expect(area.toggleAttribute).toHaveBeenLastCalledWith("data-more", false);
+  stop!();
 });

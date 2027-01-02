@@ -5,7 +5,7 @@ import { SheetStep } from "@/components/ui/sheet";
 import { useLeave } from "@/components/ui/leave";
 import { Confirmation } from "@/components/ui/confirmation";
 import { frames, framePhoto, previousCount } from "./frame";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
@@ -26,6 +26,48 @@ import { Writing } from "./writing";
 import { saveRecovery, submitDraft } from "./submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
+
+export function watchVersions(node: HTMLDivElement | null) {
+  if (!node) return;
+  const update = () => node.toggleAttribute("data-more", node.scrollHeight - node.scrollTop > node.clientHeight + 1);
+  const observer = new ResizeObserver(update);
+  observer.observe(node);
+  for (const child of node.children) observer.observe(child);
+  node.addEventListener("scroll", update);
+  return () => {
+    observer.disconnect();
+    node.removeEventListener("scroll", update);
+  };
+}
+
+export function TextVersion({ label, text }: { label: string; text: string }) {
+  const { t } = useText();
+  const [expanded, expand] = useState(false);
+  const [clipped, clip] = useState(false);
+  const measure = useCallback((node: HTMLParagraphElement | null) => {
+    if (!node) return;
+    let frame = 0;
+    // A frame later: the button changes the height that is being observed.
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => clip(node.scrollHeight > node.clientHeight + 1));
+    });
+    observer.observe(node);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+
+  return <>
+    <strong>{label}{clipped &&
+      <button type="button" data-press="" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+        {expanded ? t.dashboard.collapse : t.more}
+      </button>}
+    </strong>
+    <p ref={expanded ? undefined : measure} className={expanded ? undefined : s.limited}>{text}</p>
+  </>;
+}
 
 export function Editor({ origin, page = false, posts, post, initial, onDraft, onBack, onSaved, onDeleted }: {
   origin?: DOMRect;
@@ -252,14 +294,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     }
     return <SheetStep title={title} onClose={cancel}>
       <section className={s.conflict} data-draft={me.id}>
-        <div className={s.versions}>
+        <div className={s.versions} ref={watchVersions}>
           <h2 role="alert">{title}</h2>
-          {deleting ? <p>{c.changedBeforeDelete}</p> : <>
-            <strong>{c.yourText}</strong>
-            <p>{draft.note?.trim() ? draft.note : c.noText}</p>
-          </>}
-          <strong>{c.savedText}</strong>
-          <p>{conflict || c.noText}</p>
+          {deleting ? <p>{c.changedBeforeDelete}</p> :
+            <TextVersion label={c.yourText} text={draft.note?.trim() ? draft.note : c.noText} />}
+          <TextVersion label={c.savedText} text={conflict || c.noText} />
         </div>
         <Button kind="quiet" ref={firstChoice} onClick={deletingPhoto ? cancel : () => {
           setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
