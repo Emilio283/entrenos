@@ -22,7 +22,7 @@ export type Choice = {
   id: string; name: string; admin: boolean; count: number;
   photos: Shot[]; activity: number[]; authors?: string[]; others?: string[];
 };
-type Candidate = { id: string; name: string; count: number };
+type Candidate = { id: string; name: string; photo: string | null; count: number };
 export type Unlinked = { id: string; name: string; count: number; people: Candidate[] };
 type Panel = "help" | "link" | "new" | "decline" | Candidate;
 
@@ -77,6 +77,8 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     () => groups.map(group => visit(person ?? "", group.id)).join(","), () => null);
   const invitation = !groups.length && !link ? inbox?.invitations[0] : undefined;
 
+  const inviter = invitation?.by.trim().split(/\s+/)[0] ?? "";
+
   function go(next?: Panel) {
     setError("");
     setChecked(false);
@@ -125,8 +127,8 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={check}>{copy.check}</Button>
       <p role="status">{clipboard.result === "failed" ? t.copyError : checked && t.groups.noNotices}</p>
     </Step>;
-    if (panel === "decline" && invitation) return <Step key="decline" title={copy.declining} body={copy.again(invitation.group)} back={back}>
-      <Button onClick={back}>{copy.keep}</Button>
+    if (panel === "decline" && invitation) return <Step key="decline" title={copy.declining} body={copy.again(inviter, invitation.group)} back={back}>
+      <Button onClick={back}>{copy.keep}<ArrowLeft aria-hidden /></Button>
       <Button kind="quiet" className={styles.secondary} disabled={inbox?.busy}
         onClick={() => { go(); inbox?.answer(invitation.id, "decline"); }}>{copy.refuse}</Button>
     </Step>;
@@ -134,7 +136,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     if (panel === "link") return <Step key="link" title={copy.which} body={copy.pick(link.name)} back={back}>
       {link.people.map(candidate => <button type="button" key={candidate.id} className={styles.line} disabled={busy}
         onClick={() => go(candidate)}>
-        <Avatar person={{ name: candidate.name, photo: null }} size={36} /><span>{candidate.name}</span>
+        <Avatar person={candidate} size={36} /><span>{candidate.name}</span>
         <small>{t.groups.workouts(candidate.count)}</small><ChevronRight aria-hidden />
       </button>)}
       <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={() => go("new")}>{copy.missing}</Button>
@@ -148,7 +150,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         if (link.people.some(person => person.name.toLowerCase() === name.toLowerCase())) return setError(copy.taken);
         join(link, name);
       }}>
-        <label className={styles.field}>{t.person.name}
+        <label className={styles.field}>{copy.name}
           <input name="name" defaultValue={viewer.name.slice(0, 40)} maxLength={40} required autoComplete="name" aria-invalid={!!error} /></label>
         {alert}
         <Button type="submit" disabled={busy}>{copy.link}</Button>
@@ -170,7 +172,7 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
       <InvitationShortcut />
     </Hero>;
     if (invitation) return <Hero count={invitation.count || 1} caption={invitation.count ? copy.before : copy.example}
-      tag={copy.from(invitation.by.trim().split(/\s+/)[0])} title={invitation.group}
+      tag={copy.from(inviter)} title={invitation.group}
       body={invitation.count ? t.groups.history(invitation.count) : copy.come}>
       <Button disabled={inbox?.busy} onClick={() => inbox?.answer(invitation.id, "accept")}>{copy.accept}</Button>
       <Button kind="quiet" className={styles.secondary} disabled={inbox?.busy} onClick={() => go("decline")}>{copy.decline}</Button>

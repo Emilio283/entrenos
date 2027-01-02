@@ -1,10 +1,11 @@
-import Image from "next/image";
+import { useRefusal } from "@/components/post/use-refusal";
 import { useEffect, useRef, useState } from "react";
 import { shrink } from "@/lib/client/image";
 import type { PostPhoto } from "@/lib/domain/posts";
 import { useGroup } from "@/components/group/context";
 import { useTypes } from "@/components/group/types";
-import { photoUrl, RequestError, type Draft } from "@/lib/client/workouts";
+import { WorkoutImage } from "@/components/post/workout-image";
+import { RequestError, type Draft } from "@/lib/client/workouts";
 import { useText } from "@/components/language";
 
 export function useCapture(ready: (draft: Draft) => void, last?: string) {
@@ -35,6 +36,7 @@ export function useCapture(ready: (draft: Draft) => void, last?: string) {
 }
 
 export function useFailure() {
+  const refused = useRefusal();
   const { t } = useText();
   return (error: unknown, image = false) => {
     if (error instanceof RequestError) {
@@ -47,7 +49,7 @@ export function useFailure() {
       if (error.code === "seen") return t.camera.locked;
       if (error.code === "invalid_photo") return t.camera.invalid;
     }
-    return image ? t.camera.invalid : t.saveFailed;
+    return refused(error) ?? (image ? t.camera.invalid : t.saveFailed);
   };
 }
 
@@ -72,6 +74,5 @@ export function Photo({ file, photo, url: fallback, contain }: {
     position: "absolute", inset: 0, backgroundSize: contain ? "contain" : "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center",
   }}/>;
   if (photo?.once) return <span>{t.camera.once}</span>;
-  const url = photo ? photoUrl(photo.id) : fallback;
-  return url ? <Image unoptimized fill src={url} alt="" style={{ objectFit: contain ? "contain" : "cover" }}/> : null;
+  return <WorkoutImage fill photo={photo?.id} fallback={fallback} style={{ objectFit: contain ? "contain" : "cover" }} />;
 }

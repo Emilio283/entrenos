@@ -73,7 +73,7 @@ function Screen({ posts, welcome }: Props) {
   }
 
   if (editing || open) return <main ref={form} className={s.form}>
-    <Editor posts={posts} post={editing} initial={editing ? undefined : draft}
+    <Editor page={!editId} posts={posts} post={editing} initial={editing ? undefined : draft}
       onBack={next => {
         if (!editing) setDraft(next);
         finishEditing();
