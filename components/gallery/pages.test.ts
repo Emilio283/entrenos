@@ -3,6 +3,7 @@ import { album, dayRows, galleryPages, type GalleryPage } from "@/lib/domain/gal
 import type { Post } from "@/lib/domain/posts";
 
 const phone = { width: 358, height: 630, desktop: false };
+const compact = { width: 284, height: 420, desktop: false };
 const narrow = { width: 328, height: 420, desktop: false };
 const desktop = { width: 820, height: 638, desktop: true };
 
@@ -19,7 +20,7 @@ function visible(page: GalleryPage) {
 
 it.each([0, 1, 20, 30, 60, 192])("fits %i workouts into complete rows without skipping or repeating any", count => {
   const posts = workouts(count);
-  for (const size of [phone, narrow, desktop]) {
+  for (const size of [phone, compact, narrow, desktop]) {
     const seen: Post[] = [];
     let book = galleryPages(posts, "2027-01", null, size);
     expect(book.newer).toBeUndefined();
@@ -76,9 +77,19 @@ it("filters tagged people and group types before splitting months and pages", ()
 
 it("restores a workout on narrower screens and falls back if it was deleted", () => {
   const posts = workouts(60);
-  for (const size of [phone, desktop, narrow]) {
+  for (const size of [phone, desktop, narrow, compact]) {
     const { current } = galleryPages(posts, "2027-01", posts[40].id, size);
     expect(visible(current)).toContain(posts[40]);
   }
   expect(galleryPages(posts, "2027-01", "missing", narrow).current.start).toBe(0);
+});
+
+it.each([[284, 3], [324, 3], [339, 3], [351, 3], [352, 4], [354, 4]])("keeps tiles of different days at 75px or more at %ipx and keeps the month anchor", (width, columns) => {
+  const size = { ...compact, width };
+  const posts = [...workouts(37), ...workouts(6, "2026-11")];
+  const { current, older } = galleryPages(posts, "2027-01", posts[36].id, size);
+  expect(current.layout.columns).toBe(columns);
+  expect(visible(current)).toContain(posts[36]);
+  expect(older?.month).toBe("2026-11");
+  expect(galleryPages(posts, "2026-11", null, size).newer?.start).toBe(current.start);
 });

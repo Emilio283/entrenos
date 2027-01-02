@@ -18,6 +18,7 @@ const es = {
   wrongAccount: "Hay otra cuenta activa. Volvé a la tuya.",
   once: "Ver una vez",
   seen: "Ya la viste",
+  tileSeen: "Ya la viste",
   seenBy: (names: string[]) => names.length
     ? `${names.length === 1 ? "La vio" : "La vieron"} ${namesOf(names.map(name => ({ name })), "es")}`
     : "Sin abrir",
@@ -43,6 +44,7 @@ const en: typeof es = {
   wrongAccount: "Someone else is signed in. Switch back to your account.",
   once: "View once",
   seen: "Already viewed",
+  tileSeen: "Viewed",
   seenBy: names => names.length ? `Seen by ${namesOf(names.map(name => ({ name })), "en")}` : "Unopened",
   failed: "Couldn’t open the photo.",
   loadFailed: "Couldn’t load the photo.",

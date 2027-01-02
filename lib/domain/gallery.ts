@@ -63,8 +63,9 @@ export function standings(
 }
 
 export function pageSize(width: number, height: number, desktop: boolean, small: boolean) {
-  const columns = small ? 3 : desktop && width >= 720 ? 8 : width > 540 ? 6 : 4;
   const gap = desktop ? 8 : 4;
+  // Four tiles of four different days have a line and space between each, 52px in all.
+  const columns = small || (width - 52) / 4 < 75 ? 3 : desktop && width >= 720 ? 8 : width > 540 ? 6 : 4;
   const between = desktop ? 12 : 11;
   const overhead = 18 + gap + between;
   const rows = Math.max(1, Math.min(desktop ? 5 : 6, Math.floor((height + between) / (88 + overhead))));
