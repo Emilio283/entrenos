@@ -52,7 +52,7 @@ export function ConfirmProfile({ id, email, initial, picture, path }: {
       <input type="hidden" name="returnTo" value={path} />
       <label>{t.person.name}<input className={field.field} name="name" autoComplete="name" required maxLength={40}
         value={name} onChange={event => setName(event.target.value)} /></label>
-      <small>{email}</small>
+      <small style={{ marginTop: 8 }}>{email}</small>
     </ConfirmForm>
   </KeyboardPage>;
 }

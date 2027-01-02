@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useText } from "../language";
 import { Button } from "../ui/button";
-import { Feedback, Retry } from "../ui/feedback";
+import { Feedback, useOffline } from "../ui/feedback";
 import personal from "../people/account.module.css";
 
 type Props = {
@@ -17,9 +17,10 @@ type Props = {
 
 export function ConfirmForm({ className, children, submit, disabled, legacy, reject }: Props) {
   const { t } = useText();
+  const offline = useOffline();
   const request = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<"save" | "reject">();
-  const [failure, fail] = useState<string | { retry: () => void }>();
+  const [failure, fail] = useState<"save" | "reject" | "invalid" | "refused">();
   useEffect(() => {
     function again(event: PageTransitionEvent) {
       if (!event.persisted) return;
@@ -43,15 +44,16 @@ export function ConfirmForm({ className, children, submit, disabled, legacy, rej
       const body = new FormData(form, submitter);
       const controller = new AbortController();
       request.current = controller;
-      setBusy(body.has("reject") ? "reject" : "save");
+      const action = body.has("reject") ? "reject" : "save";
+      setBusy(action);
       fail(undefined);
       try {
         const response = await fetch("/api/me/confirm", {
           method: "POST", body, signal: controller.signal, credentials: "same-origin", mode: "same-origin", redirect: "follow",
         });
         if (controller.signal.aborted) return;
-        if (response.status === 400) fail(t.groups.invalidPhoto);
-        else if (response.status === 403) fail(t.saveRefused);
+        if (response.status === 400) fail("invalid");
+        else if (response.status === 403) fail("refused");
         else {
           if (!response.ok || !response.redirected || new URL(response.url).origin !== location.origin) throw new Error();
           location.replace(response.url);
@@ -59,16 +61,16 @@ export function ConfirmForm({ className, children, submit, disabled, legacy, rej
         }
       } catch {
         if (controller.signal.aborted) return;
-        fail({ retry: () => form.requestSubmit(submitter ?? undefined) });
+        fail(action);
       }
       request.current = null;
       setBusy(undefined);
     }}>
     {children}
-    {typeof failure === "string" ? <Feedback>{failure}</Feedback> :
-      failure && <Retry quiet retry={failure.retry}>{t.saveFailed}</Retry>}
+    {failure && <Feedback>{failure === "invalid" ? t.groups.invalidPhoto : failure === "refused" ? t.saveRefused :
+      offline ? t.ui.offline : t.saveFailed}</Feedback>}
     <Button className={legacy ? personal.primary : undefined} type="submit" disabled={disabled || !!busy}
-      busyLabel={busy === "save" ? t.camera.saving : undefined}>{submit}</Button>
+      busyLabel={busy === "save" ? t.camera.saving : undefined}>{failure === "save" ? t.retry : submit}</Button>
     {reject && <Button className={personal.row} kind="row" type="submit" name="reject" formNoValidate disabled={!!busy}
       busyLabel={busy === "reject" ? t.camera.saving : undefined}>{reject}</Button>}
   </form>;

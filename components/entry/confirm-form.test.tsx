@@ -1,4 +1,4 @@
-import { act, Children, isValidElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
@@ -30,10 +30,10 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function profile() {
+function profile(legacy = false) {
   mount();
   const photo = new File(["crop"], "profile.jpg", { type: "image/jpeg" });
-  const fields = { name: "Ana", photo, requestSubmit: vi.fn() };
+  const fields = { name: "Ana", photo };
   const submitter = { name: "reject", value: "" };
   vi.stubGlobal("FormData", class extends FormData {
     constructor(form: typeof fields, button?: typeof submitter) {
@@ -45,7 +45,7 @@ function profile() {
   });
   let view!: ReturnType<typeof ConfirmForm>;
   function Page() {
-    view = ConfirmForm({ children: <input name="name" defaultValue="Ana" />, submit: "Enter", reject: "Not me" });
+    view = ConfirmForm({ children: <input name="name" defaultValue="Ana" />, legacy, submit: legacy ? "Join Club" : "Enter", reject: legacy ? "Not me" : undefined });
     return null;
   }
   act(() => root.render(<Page />));
@@ -53,26 +53,20 @@ function profile() {
   function submit(button?: typeof submitter) {
     return view.props.onSubmit({ currentTarget: fields, preventDefault, nativeEvent: { submitter: button } });
   }
-  fields.requestSubmit.mockImplementation(submit);
-  const retry = () => {
-    const child = Children.toArray(view.props.children).find(node =>
-      isValidElement<{ retry?: () => void }>(node) && node.props.retry);
-    if (!isValidElement<{ retry: () => void }>(child)) throw new Error("No retry");
-    return child.props.retry();
-  };
-  return { submit, retry, submitter, preventDefault, html: () => renderToStaticMarkup(view) };
+  return { submit, submitter, preventDefault, html: () => renderToStaticMarkup(view) };
 }
 
-it.each([0, 500, 504])("keeps the name and photo and retries after %i", async status => {
-  const form = profile();
+it.each([[0, false], [500, true], [504, false]] as const)("keeps the name and photo and retries after %i (legacy %s)", async (status, legacy) => {
+  const form = profile(legacy);
   if (status) fetch.mockResolvedValueOnce(new Response(null, { status }));
   else fetch.mockRejectedValueOnce(new TypeError("offline"));
   fetch.mockResolvedValueOnce(success);
   await act(async () => { await form.submit(); });
   expect(form.preventDefault).toHaveBeenCalled();
   expect(form.html()).toContain("Couldn’t save. Check your connection");
-  expect(form.html()).toContain("Try again");
-  await act(async () => { await form.retry(); });
+  expect(form.html()).toMatch(/role="alert".*<button [^>]*type="submit" data-kind="primary"[^>]*>Try again<\/button>/);
+  expect(form.html().match(/<button /g)).toHaveLength(legacy ? 2 : 1);
+  await act(async () => { await form.submit(); });
   expect(fetch).toHaveBeenCalledTimes(2);
   for (const [url, init] of fetch.mock.calls) {
     expect(url).toBe("/api/me/confirm");
@@ -85,7 +79,7 @@ it.each([0, 500, 504])("keeps the name and photo and retries after %i", async st
 });
 
 it("locks both actions, preserves the reject submitter and frees them on pageshow", async () => {
-  const form = profile();
+  const form = profile(true);
   const pending = Promise.withResolvers<typeof success>();
   fetch.mockReturnValueOnce(pending.promise);
   act(() => { void form.submit(form.submitter); void form.submit(); });
@@ -130,11 +124,15 @@ it.each([["es", "No pudimos abrir la invitación."], ["en", "We couldn’t open 
     expect(renderToStaticMarkup(view)).toContain(sentence);
   });
 
-it("keeps a rejected identity on the reject path when Retry is pressed", async () => {
-  const form = profile();
+it("retries rejection through its own row and keeps the original gold label", async () => {
+  const form = profile(true);
   fetch.mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce({ ...success, url: origin + "/no-soy" });
   await act(async () => { await form.submit(form.submitter); });
-  await act(async () => { await form.retry(); });
+  expect(form.html()).toContain('role="alert"');
+  expect(form.html()).not.toContain("Try again");
+  expect(form.html()).toMatch(/data-kind="primary"[^>]*>Join Club<\/button>/);
+  expect(form.html()).toContain('name="reject"');
+  await act(async () => { await form.submit(form.submitter); });
   expect(fetch).toHaveBeenCalledTimes(2);
   for (const [, init] of fetch.mock.calls) expect(init.body.has("reject")).toBe(true);
   expect(replace).toHaveBeenCalledWith(origin + "/no-soy");
