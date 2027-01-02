@@ -15,6 +15,7 @@ import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useDates } from "@/components/day/date";
 import type { Post } from "@/lib/domain/posts";
 import { nextIndex } from "./movement";
@@ -59,6 +60,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   const { frame, index, note } = usePicture(slides, target);
   const slide = slides[index];
   const close = useEffectEvent(onClose);
+  const refresh = useRefresh();
+  const revealed = useRef(false);
+  const leave = useEffectEvent(() => { if (revealed.current) refresh(); });
+  useEffect(() => () => leave(), []);
   const consumed = useConsumed(me.id, slide?.photo?.id);
   const visiblePost = visibleSlide(slide?.photo) || consumed
     ? slide?.post : undefined;
@@ -156,6 +161,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           markConsumed(me.id, photoId);
           markRead(id, me.id, photoKey(photoId));
         }}
+        onReveal={() => { revealed.current = true; }}
         move={slides.length > 1 ? move : undefined} footer={footer}>
         <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => {
           if (cursor.opening) return;

@@ -29,6 +29,10 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   function close() {
     setStory(undefined);
     setEditing(undefined);
+  }
+
+  function changed() {
+    close();
     refresh();
   }
 
@@ -38,7 +42,7 @@ export function useStories(posts: Post[], edit?: (post: Post) => void) {
   ) : !edit && (
     <SheetSlot>{current && <div className={styles.editor}>
       <Sheet open kind="bottom" title={t.edit} onClose={close}>
-        <Editor key={current.id} post={current} posts={posts} onSaved={close} onDeleted={close} onBack={close} />
+        <Editor key={current.id} post={current} posts={posts} onSaved={changed} onDeleted={changed} onBack={close} />
       </Sheet>
     </div>}</SheetSlot>
   );
