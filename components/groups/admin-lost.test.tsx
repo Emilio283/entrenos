@@ -41,7 +41,7 @@ function setup() {
   const doc = Object.assign(new EventTarget(), { documentElement: { dataset: {} } });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, setTimeout }));
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, location: new URL("https://example.test"), setTimeout }));
   vi.stubGlobal("location", new URL("https://example.test/g/g/admin"));
   vi.stubGlobal("fetch", send);
   const host = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: doc });
@@ -201,7 +201,7 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
     return null;
   }
   function Visit() {
-    const editor = AddPeople({ id: "g", member: true, name: "Club", photo: null, people: [],
+    const editor = AddPeople({ id: "g", member: true, name: "Club", photo: "/club.jpg", people: [],
       missing: [{ id: "a", name: "Hidden", photo: null, count: 5 }], left: 30 })?.props.children;
     return editor ? <Form editor={editor} /> : null;
   }
@@ -211,7 +211,7 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
   send.mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(member());
   await act(async () => form().props.onSubmit({ preventDefault() {} }));
   const html = renderToStaticMarkup(frame);
-  expect(html).toContain("Add people");
+  expect(html).toMatch(/<h1>Add people<\/h1>.*<img [^>]*src="\/club.jpg"[^>]*><h2>Club<\/h2>.*<textarea/);
   expect(html).toMatch(/<textarea [^>]*readOnly="">Jo &lt;jo@example.test&gt;, Bea &lt;bea@example.test&gt;/);
   expect(html).not.toMatch(/Hidden|data-leave|type="submit"/);
   expect(html).toContain("You can no longer edit this group.");
