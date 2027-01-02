@@ -128,8 +128,8 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
 
   const leave = () => closeForLink(onNavigate ?? onClose);
   const crowded = crowd?.post === post.id;
-  function closeCrowd() {
-    restore.current = crowd?.top;
+  function closeCrowd(back = true) {
+    restore.current = back ? crowd?.top : undefined;
     setCrowd(undefined);
   }
   function toggleCrowd(button: HTMLButtonElement) {
