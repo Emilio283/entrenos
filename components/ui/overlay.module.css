@@ -63,6 +63,12 @@
   border-radius: 50%;
 }
 
+.question { flex: 1; min-width: 0; }
+
+.header .question ~ button { flex: none; padding: 0 12px; }
+
+.header .discard { background: none; color: var(--danger); }
+
 .drag {
   flex: 1;
   height: 44px;

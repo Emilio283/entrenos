@@ -14,7 +14,8 @@ export function useSteps() {
     if ("pinned" in changes) Object.assign(patch, { saved: changes.pinned ? draft(group).line : "", manual: true });
     setEdits(previous => new Map(previous).set(group.id, { ...previous.get(group.id), ...patch }));
   }
-  return { open, enter: () => setOpen(true), back: () => setOpen(false), draft, edit };
+  const edited = [...edits.values()].some(changes => "line" in changes || "sentence" in changes);
+  return { open, edited, enter: () => setOpen(true), back: () => setOpen(false), draft, edit };
 }
 
 export function savedChanges(changes: Partial<Draft>, line: string) {

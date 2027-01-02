@@ -66,7 +66,7 @@ export function Comments({ thread, notes, open, target, children, show }: {
       })}
     </div>}
     {children}
-    <form className={styles.compose} onSubmit={async e => {
+    <form data-draft={pending || undefined} aria-busy={pending} className={styles.compose} onSubmit={async e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim() && await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
         input.current?.blur();

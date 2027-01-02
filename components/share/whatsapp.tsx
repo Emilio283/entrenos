@@ -131,7 +131,7 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
 
   return <div ref={shell} className={s.shell}>
     <div className={s.done} inert={open}>{children}</div>
-    <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
+    <section data-draft={(open && steps.edited) || undefined} className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
       {open && <MessageBack back={back} />}
       <GroupChooser groups={groups ?? []} selected={group?.id ?? ""} choose={choose}
         expanded={expanded} onExpand={expand}

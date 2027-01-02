@@ -45,7 +45,7 @@ function PhotoControl({ id, me, choose }: Control) {
       {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
       <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
     </button>
-    <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
+    <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => show(false)}>
       {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} />}
     </Sheet>
   </>;
@@ -129,7 +129,7 @@ function Editor({ busy, saving, close, id, me, choose }: Props & Control) {
     }
   }
 
-  return <div className={s.editor}>
+  return <div data-draft={!!file || busy || undefined} aria-busy={busy} className={s.editor}>
     <div>
       {!choose && me.photo && <IconButton label={t.gallery.remove} icon={Trash2} disabled={busy} onClick={() => save(true)} />}
       <Button disabled={!image || busy} onClick={() => save()}>{t.save}</Button>

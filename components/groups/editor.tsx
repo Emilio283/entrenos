@@ -150,7 +150,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   }
 
   const dirty = name !== (rename ?? "") || value !== (person?.email ?? "");
-  const form = <form data-draft={dirty || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+  const form = <form data-draft={dirty || undefined} aria-busy={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
     {!page && <h2>{title}</h2>}
     {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
       <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}

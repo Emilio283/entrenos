@@ -47,7 +47,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   }
 
   return <Sheet open title={title} kind="bottom" onClose={close}>
-    <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
+    <form data-draft={name !== (type?.name ?? "") || !!image || reading || busy || undefined} aria-busy={busy} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>

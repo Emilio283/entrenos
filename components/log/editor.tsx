@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLeave } from "@/components/ui/leave";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
@@ -35,6 +36,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const c = t.camera;
   const failure = useFailure();
   const refresh = useRefresh();
+  const leave = useLeave();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
   const [draft, update] = useState<Draft>(() => initial ?? {
@@ -122,11 +124,13 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       if (erase === "private") setRemovePhoto(false);
       setErase(undefined);
     } else if (match) setMatches([]);
-    else onBack(draft);
+    else leave(() => onBack(draft));
   }
 
   const editing = post && !erase && !match;
-  return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
+  const untouched = post && !busy && !match && !removePhoto &&
+    !Object.keys(shares).length && !Object.keys(changes(post, me.id, draft)).length;
+  return <fieldset data-draft={me.id} data-untouched={untouched || undefined} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
     <div className={s.bar}>
       <IconButton label={t.back} icon={ArrowLeft} onClick={back}/>
       {editing ? <>
@@ -144,13 +148,17 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : erase && post ? <>
       <h2>{c.erase}</h2><p>{c.warning}</p>
+      <PostingError error={error === t.saveFailed ? c.eraseFailed : error} />
       <Button onClick={() => run(async () => {
         await removeWorkout(id, post.id, me.id);
         onDeleted();
       })}>{t.delete}</Button>
       <Button kind="quiet" onClick={back}>{c.cancel}</Button>
     </> : match ? <>
-      {preview && <div className={s.preview}><Photo photo={preview}/></div>}
+      {(preview || draft.photo) && <div className={s.preview}>
+        {preview && <Photo photo={preview}/>}
+        {draft.photo && <div className={preview && s.chosen} role="img" aria-label={c.photo}><Photo file={draft.photo}/></div>}
+      </div>}
       <Writing value={draft.note} change={note => update({ ...draft, note })}/>
       {draft.photo && <Once draft={draft} update={update}/>}
       <p>{(attach ? c.tagged : c.logged)(namesOf(others, locale), nameOf(match.type), others.length)}</p>
@@ -188,6 +196,6 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
       {post && <AlsoShare postId={post.id} changes={shares} stage={setShares}/>}
     </>}
     {busy && <span role="status">{c.saving}</span>}
-    {!editing && <PostingError error={error} />}
+    {!editing && erase !== "workout" && <PostingError error={error} />}
   </fieldset>;
 }

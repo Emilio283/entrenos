@@ -191,5 +191,6 @@
   max-height: 96dvh;
 }
 .page > dialog > div:has(+ div > .receipt) { display: none; }
+.page > dialog:has(> div > .receipt) > [role="alertdialog"] { padding: 8px 16px; }
 .receipt > main { height: min(844px, 96dvh); }
 .page .receipt [data-size="34"] { --face: 30px; }

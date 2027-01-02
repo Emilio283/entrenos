@@ -13,6 +13,8 @@ import { preloadThreads, type Threads } from "@/components/responses/use-thread"
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
+import { pendingWork } from "@/components/ui/leave";
+import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { closeForLink, useOverlayBack } from "@/components/ui/track-back";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -153,6 +155,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </Slide>
   </>;
   if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
-  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
+  return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer} onPointerDown={startPress}
+    onClick={e => { if (pressedOutside(e) && pendingWork(e.currentTarget) !== "saving") onClose(); }}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
 }

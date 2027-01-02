@@ -1,10 +1,13 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
 import { position } from "./position";
+import { Button } from "./button";
 import { IconButton } from "./icon-button";
+import { LeaveContext, pendingWork } from "./leave";
+import { pressedOutside, startPress } from "./press-outside";
 import { useOverlayBack } from "./track-back";
 import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
@@ -26,7 +29,26 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
-  useOverlayBack(onClose);
+  const [question, ask] = useState<{ run: () => void }>();
+  const stay = useRef<HTMLButtonElement>(null);
+
+  function leave(run: () => void) {
+    if (question) return ask(undefined);
+    const work = pendingWork(dialog.current!);
+    if (work === "unsaved") ask({ run });
+    else if (!work) run();
+  }
+  const close = () => leave(onClose);
+  useOverlayBack(close);
+
+  useLayoutEffect(() => {
+    if (!question) return;
+    const previous = document.activeElement;
+    stay.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [question]);
   useKeyboard(dialog);
 
   useLayoutEffect(() => {
@@ -60,16 +82,20 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
       onCancel={event => {
         event.stopPropagation();
         event.preventDefault();
-        onClose();
+        close();
       }}
+      onPointerDown={startPress}
       onClick={event => {
         event.stopPropagation();
-        if (event.target !== event.currentTarget) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right ||
-            event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+        if (pressedOutside(event)) close();
       }}>
-      {kind !== "menu" && (
+      {question ? (
+        <section className={styles.header} role="alertdialog" aria-label={t.ui.unsaved}>
+          <strong className={styles.question}>{t.ui.unsaved}</strong>
+          <Button ref={stay} kind="quiet" onClick={() => ask(undefined)}>{t.ui.stay}</Button>
+          <Button kind="quiet" className={styles.discard} onClick={question.run}>{t.ui.discard}</Button>
+        </section>
+      ) : kind !== "menu" && (
         <div className={styles.header}>
           <div className={styles.drag}
             onPointerDown={event => {
@@ -86,13 +112,18 @@ export function Overlay({ kind, title, onClose, children, anchor }: Props) {
               start.current = null;
             }}
             onPointerUp={event => {
-              if (start.current !== null && event.clientY - start.current >= 64) onClose();
+              if (start.current === null || event.clientY - start.current < 64) return;
+              start.current = null;
+              close();
+              if (pendingWork(dialog.current!)) dialog.current!.style.translate = "";
             }}
           />
-          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={close} />
         </div>
       )}
-      <div className={styles.body}>{children}</div>
+      <div className={styles.body} inert={!!question}>
+        <LeaveContext value={leave}>{children}</LeaveContext>
+      </div>
     </dialog>
   );
 }
