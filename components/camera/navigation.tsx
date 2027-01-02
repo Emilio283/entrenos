@@ -23,7 +23,7 @@ export function Navigation({ posts }: { posts: Post[] }) {
   const others = links.filter(link => link.key !== me.id);
   return <>
     <GroupHeader>
-      <Link className={s.link} href={root + "/hoy"}>{t.today}</Link>
+      <Link className={s.link} href={root + "/hoy"}>{t.day.title}</Link>
       <Link className={s.link} href={root + "/galeria"} aria-label={t.gallery.title}>
         <Grid2X2 size={22} strokeWidth={1.75} color="var(--secondary-text)" aria-hidden/>
       </Link>
