@@ -58,3 +58,13 @@ it.each(["invite", "edit"])("closes the form before refreshing after %s", async 
   expect(close).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 });
+
+it.each([
+  ["Save", { rename: "Run" }],
+  ["Save", { person: { id: "a", name: "Ana", email: "a@example.test" } }],
+  ["Add", { person: { id: "a", name: "Ana", email: null } }],
+  ["Add", {}],
+])("says %s on the main button", (label, props) => {
+  const html = renderToStaticMarkup(<Editor group="g" close={vi.fn()} {...props}/>);
+  expect(html.match(/<button[^>]*type="submit"[^>]*>(.*?)<\/button>/)?.[1]).toBe(label);
+});
