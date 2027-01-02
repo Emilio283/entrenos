@@ -55,3 +55,12 @@ it("keeps the full clock separate from long names and activity types", () => {
   expect(html).toContain(name + "</a>");
   expect(html).toContain(type + '</span><time dateTime="2026-12-31T13:00:00Z"> · 12:59 PM</time>');
 });
+
+it("hands the list to the open photo instead of opening a second panel", () => {
+  const html = render(<LanguageProvider language="es" theme={null}>
+    <PhoneNames people={people} compact={false} view={{ open: true, toggle: vi.fn(), onNavigate: vi.fn() }} />
+  </LanguageProvider>);
+  expect(html).toContain('aria-expanded="true" aria-label="Personas · 6"');
+  expect(html).not.toContain("aria-haspopup");
+  expect(html).not.toContain("<dialog>");
+});

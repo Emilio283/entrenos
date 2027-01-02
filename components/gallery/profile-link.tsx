@@ -6,7 +6,7 @@ import { useGroup } from "@/components/group/context";
 
 export const ProfileQuery = createContext("");
 
-type Props = { person: string; children: ReactNode; className?: string; replace?: boolean; month?: string };
+type Props = { person: string; children: ReactNode; className?: string; replace?: boolean; onNavigate?: () => void; month?: string };
 
 export function ProfileLink({ person, month, ...props }: Props) {
   const { id } = useGroup();

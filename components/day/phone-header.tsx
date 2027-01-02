@@ -9,32 +9,47 @@ import type { Member } from "@/lib/domain/types";
 import { namesOf } from "@/lib/text/names";
 import s from "./day.module.css";
 
-export function PhoneNames({ people, compact }: { people: Member[]; compact: boolean }) {
+export type PeopleView = { open: boolean; toggle: (button: HTMLButtonElement) => void; onNavigate: () => void };
+
+function usePeopleTitle(count: number) {
   const { t, locale } = useText();
-  const [open, setOpen] = useState(false);
-  if (people.length < 2 || (!compact && people.length === 2)) return <ParticipantNames people={people} />;
-  const [first] = people;
-  const title = t.groups.people + " · " + people.length.toLocaleString(locale);
-  const more = people.length === 2 ? "+1" : namesOf(people, locale).slice(first.name.length).trimStart();
+  return t.groups.people + " · " + count.toLocaleString(locale);
+}
+
+export function PeopleRows({ people, onNavigate }: { people: Member[]; onNavigate?: () => void }) {
   return <>
-    <ParticipantNames people={[first]} />
-    <button aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}> {more}</button>
-    <Sheet kind="bottom" title={title} open={open} onClose={() => setOpen(false)}>
-      <div className={s.participants}>
-        <h2>{title}</h2>
-        {people.map(person => {
-          const row = <><Avatar person={person} size={32} />{person.name}</>;
-          return person.left ? <div className={rows.person} key={person.id}>{row}</div>
-            : <ProfileLink className={rows.person} key={person.id} person={person.id}>{row}</ProfileLink>;
-        })}
-      </div>
-    </Sheet>
+    <h2>{usePeopleTitle(people.length)}</h2>
+    {people.map(person => {
+      const row = <><Avatar person={person} size={32} />{person.name}</>;
+      return person.left ? <div className={rows.person} key={person.id}>{row}</div>
+        : <ProfileLink className={rows.person} key={person.id} person={person.id} replace={!!onNavigate}
+          onNavigate={onNavigate}>{row}</ProfileLink>;
+    })}
   </>;
 }
 
-type Props = { people: Member[]; type: string; date: string; time: string };
+export function PhoneNames({ people, compact, view }: { people: Member[]; compact: boolean; view?: PeopleView }) {
+  const { locale } = useText();
+  const title = usePeopleTitle(people.length);
+  const [open, setOpen] = useState(false);
+  if (people.length < 2 || (!compact && people.length === 2)) return <ParticipantNames people={people} onNavigate={view?.onNavigate} />;
+  const [first] = people;
+  const more = people.length === 2 ? "+1" : namesOf(people, locale).slice(first.name.length).trimStart();
+  return <>
+    <ParticipantNames people={[first]} onNavigate={view?.onNavigate} />
+    {view ? <button aria-expanded={view.open} aria-label={title} onClick={event => view.toggle(event.currentTarget)}> {more}</button>
+      : <button aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}> {more}</button>}
+    {!view && <Sheet kind="bottom" title={title} open={open} onClose={() => setOpen(false)}>
+      <div className={s.participants}>
+        <PeopleRows people={people} />
+      </div>
+    </Sheet>}
+  </>;
+}
 
-export function PhoneHeader({ people, type, date, time }: Props) {
+type Props = { people: Member[]; type: string; date?: string; time?: string; view?: PeopleView };
+
+export function PhoneHeader({ people, type, date, time, view }: Props) {
   const { locale } = useText();
   const measure = useRef<HTMLSpanElement>(null);
   const [compact, setCompact] = useState(false);
@@ -49,11 +64,11 @@ export function PhoneHeader({ people, type, date, time }: Props) {
     observer.observe(label);
     return () => observer.disconnect();
   }, [people.length]);
-  return <div className={s.details}>
+  return <div className={s.details} data-two-line="">
     <div className={s.byline}>
       {people.length === 2 && <span ref={measure} aria-hidden className={s.measure}>{namesOf(people, locale)}</span>}
-      <PhoneNames people={people} compact={compact} />
+      <PhoneNames people={people} compact={compact} view={view} />
     </div>
-    <small><span>{type}</span><time dateTime={date}> · {time}</time></small>
+    <small><span>{type}</span>{time && <time dateTime={date}> · {time}</time>}</small>
   </div>;
 }

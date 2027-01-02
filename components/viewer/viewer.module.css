@@ -125,6 +125,11 @@
 
 dialog.viewer .column { margin-inline: -12px; }
 
+.crowd { padding: 0 12px; }
+.crowd h2 { margin: 0; font-size: 21px; letter-spacing: -.8px; line-height: 44px; }
+.crowd a { color: inherit; text-decoration: none; }
+.column:has([data-people]) [data-thread]:not([data-people]) { display: none; }
+
 .media {
   isolation: isolate;
   position: relative;
@@ -334,3 +339,8 @@ dialog.viewer .column { margin-inline: -12px; }
 }
 
 [data-keyboard] .footer:has(.responses input:focus) { height: calc(48px + var(--send-error)); }
+
+@media (width < 480px) {
+  .byline > [data-two-line] ~ :is(.names, small) { display: none; }
+  .byline:has(> [data-two-line]) > span[aria-hidden] > b { display: none; }
+}
