@@ -243,3 +243,61 @@ it("anchors the last fully visible landscape comment before the list shrinks on 
   }
   stop();
 });
+
+it.each([4, 14])("keeps landscape comment %i above the send error through reopen and respects manual scrolling", number => {
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  vi.stubGlobal("getComputedStyle", () => ({ position: "absolute" }));
+  let keyboard = true;
+  let failed = false;
+  const error = {
+    style: { setProperty: vi.fn() },
+    getBoundingClientRect: () => ({ top: column.clientHeight - 2 }),
+  };
+  const column = Object.assign(new EventTarget(), {
+    style: { removeProperty: vi.fn() }, clientHeight: 110, scrollTop: (number - 4) * 44,
+    contains: () => true, closest: () => keyboard ? {} : null,
+    nextElementSibling: { querySelector: () => failed ? error : null },
+    getBoundingClientRect() { return { top: 0, bottom: this.clientHeight }; },
+    scrollTo(_: number, y: number) { this.scrollTop = Math.max(0, y); },
+  });
+  const detail = {
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: (number - 1) * 44 - column.scrollTop, bottom: number * 44 - column.scrollTop }),
+  };
+  const gap = () => error.getBoundingClientRect().top - detail.getBoundingClientRect().bottom;
+  const stop = watchColumn(column as unknown as HTMLElement, {} as HTMLElement);
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
+  failed = true;
+  column.clientHeight = 83;
+  resize();
+  expect(gap()).toBe(12);
+  keyboard = false;
+  column.clientHeight = 176;
+  resize();
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
+  keyboard = true;
+  column.clientHeight = 50;
+  resize();
+  expect(detail.getBoundingClientRect().top).toBe(0);
+  expect(gap()).toBe(4);
+  expect(error.style.setProperty).toHaveBeenLastCalledWith("--comment-cover", "-4px");
+  column.clientHeight = 83;
+  resize();
+  expect(gap()).toBe(12);
+  failed = false;
+  column.clientHeight = 110;
+  resize();
+  expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  column.dispatchEvent(new Event("wheel"));
+  column.scrollTop = 15;
+  failed = true;
+  column.clientHeight = 83;
+  resize();
+  expect(column.scrollTop).toBe(15);
+  stop();
+});

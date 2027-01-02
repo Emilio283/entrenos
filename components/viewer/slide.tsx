@@ -63,7 +63,16 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
     if (!target || !column.contains(target) || !target.getClientRects().length) return;
     home ??= column.scrollTop;
     cancel?.();
-    const delta = keyboardOffset(column.getBoundingClientRect(), target.getBoundingClientRect());
+    const view = column.getBoundingClientRect();
+    const row = target.getBoundingClientRect();
+    const error = column.nextElementSibling?.querySelector<HTMLElement>('[role="alert"]:has(+ form[data-no-swipe] > input:focus)');
+    let delta = keyboardOffset(view, row);
+    if (error && getComputedStyle(media).position === "absolute") {
+      const bottom = error.getBoundingClientRect().top;
+      const room = bottom - view.top - (row.bottom - row.top);
+      error.style.setProperty("--comment-cover", -Math.min(8, Math.max(0, room)) + "px");
+      delta = Math.min(row.top - view.top, row.bottom - bottom + 12);
+    }
     cancel = glide(column, column.scrollTop + delta, undefined, "adjust");
   }
   function focus(event: Event) {
