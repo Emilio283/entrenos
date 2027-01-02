@@ -24,6 +24,7 @@ function mount() {
   root = createRoot(host as unknown as HTMLElement);
   let field!: ReturnType<typeof ForYou>["props"];
   let retry: React.JSX.Element | undefined;
+  let message: string | undefined;
   let bell!: ReturnType<typeof ForYou>["props"];
   let saves!: NonNullable<ReturnType<typeof usePreferenceSaves>>;
   function Page() {
@@ -31,6 +32,7 @@ function mount() {
     const props = { id: "g", person: "a", muted: false, line: "Old" };
     const parts = ForYou(props).props.children;
     retry = parts[3];
+    message = parts[4] ? parts[4].props.children : undefined;
     bell = parts[1].props.children[1].props;
     field = parts[2].props.children[1].props;
     return null;
@@ -52,6 +54,7 @@ function mount() {
     }),
     get value() { return field.value; },
     get retry() { return retry; },
+    get message() { return message; },
   };
 }
 
@@ -152,6 +155,19 @@ it.each([false, true])("preserves an empty phrase after Back without retrying (o
   await act(async () => reply.reject(new TypeError("lost")));
   expect(send).toHaveBeenCalledOnce();
   expect(page.saves.snapshot()).toEqual([{ person: "a", group: "g", value: "", uncertain: online }]);
+});
+
+it.each([
+  ["a lost answer", () => Promise.reject(new TypeError("lost")), "We couldn’t confirm the save."],
+  ["a refused save", () => Promise.resolve(Response.json({}, { status: 500 })), "Couldn’t save. Check your connection and try again."],
+])("words %s in the field as what is known", async (_, answer, message) => {
+  const page = mount();
+  vi.stubGlobal("navigator", { onLine: true });
+  send.mockImplementationOnce(answer);
+  page.type("New");
+  page.blur();
+  await act(async () => {});
+  expect(page.message).toBe(message);
 });
 
 it("Review restores the exact field and waits for an explicit retry", async () => {

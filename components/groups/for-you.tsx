@@ -66,7 +66,7 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
   });
   const submitted = useRef<string>(undefined);
   const pending = useRef<{ value: string; exit: AbortController }>(undefined);
-  const [lineFailed, failLine] = useState(false);
+  const [lineFailed, failLine] = useState<boolean | "uncertain">(false);
   useLayoutEffect(() => {
     if (!pending.current && submitted.current === line) submitted.current = undefined;
   }, [line]);
@@ -97,10 +97,11 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
     active.exit.abort();
     if (submitted.current !== value) return flushLine();
     pending.current = undefined;
-    finish?.(failure ? lostAnswer(failure) ? "uncertain" : true : undefined, failure);
-    if (failure) {
+    const outcome = failure ? lostAnswer(failure) ? "uncertain" : true : undefined;
+    finish?.(outcome, failure);
+    if (outcome) {
       submitted.current = undefined;
-      failLine(true);
+      failLine(outcome);
     } else void refresh();
   }
 
@@ -153,6 +154,6 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
         placeholder={t.person.blank} onBlur={saveLine} />
     </label>
     {review.button}
-    {(failed || lineFailed) && <Feedback>{t.saveFailed}</Feedback>}
+    {(failed || lineFailed) && <Feedback>{!failed && lineFailed === "uncertain" ? t.camera.uncertain : t.saveFailed}</Feedback>}
   </section>;
 }
