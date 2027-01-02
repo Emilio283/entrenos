@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Confirmation } from "@/components/ui/confirmation";
 import { signOutOthers } from "./account-sessions";
 import Link from "next/link";
+import { ReturnLink } from "../ui/return-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
@@ -161,7 +162,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
           <p role="status">{notice}</p>
         </details>
         <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
-        {data?.past && <Link data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></Link>}
+        {data?.past && <ReturnLink data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></ReturnLink>}
         <form action="/api/auth/logout" method="post">
           <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>
         </form>

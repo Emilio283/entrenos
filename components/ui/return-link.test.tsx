@@ -5,11 +5,12 @@ import { ReturnLink } from "./return-link";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it.each(["/g/a/agregar", "/?manage=a&add=1", "/g/a/nuevo", "/g/a/ajustes", "/g/a/personas/me"])("returns focus without scrolling twice from %s", href => {
+it.each(["/historial", "/g/a/agregar", "/?manage=a&add=1", "/g/a/nuevo", "/g/a/ajustes", "/g/a/personas/me"])("returns focus without scrolling twice from %s", href => {
   const doc = new EventTarget();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
-  vi.stubGlobal("window", { document: doc, HTMLIFrameElement: class {} });
+  const entry = { key: "source" };
+  vi.stubGlobal("window", { document: doc, navigation: { currentEntry: entry }, HTMLIFrameElement: class {} });
   const original = { __NA: true, overlay: 3 };
   vi.stubGlobal("history", { state: original, replaceState(state: unknown) { Object.assign(history, { state }); } });
   vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
@@ -25,8 +26,8 @@ it.each(["/g/a/agregar", "/?manage=a&add=1", "/g/a/nuevo", "/g/a/ajustes", "/g/a
     navigate = link.props.onNavigate;
     return null;
   }
-  const visit = (visible: boolean) => act(() => {
-    root.render(<Activity mode={sidebar || visible ? "visible" : "hidden"}><Visit active={sidebar && !visible} /></Activity>);
+  const visit = (visible: boolean, refreshed = false) => act(() => {
+    root.render(<Activity mode={sidebar || visible ? "visible" : "hidden"}><Visit key={Number(refreshed)} active={sidebar && !visible} /></Activity>);
   });
   try {
     visit(true);
@@ -35,9 +36,12 @@ it.each(["/g/a/agregar", "/?manage=a&add=1", "/g/a/nuevo", "/g/a/ajustes", "/g/a
       navigate();
       const previous = history.state;
       Object.assign(history, { state: original });
+      entry.key = "destination";
       visit(false);
-      Object.assign(history, { state: previous });
-      visit(true);
+      entry.key = "source";
+      const refreshed = href.endsWith("/ajustes") && count === 2;
+      Object.assign(history, { state: refreshed ? original : previous });
+      visit(true, refreshed);
       expect(focus).toHaveBeenCalledTimes(count);
       expect(focus).toHaveBeenCalledWith({ preventScroll: true });
       expect(history.state).toEqual(original);

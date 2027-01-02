@@ -68,6 +68,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const href = "/g/" + id;
 
   const openEdit = useEffectEvent(() => setEditing(toEdit()));
@@ -148,7 +149,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           router.back();
         }}><ArrowLeft aria-hidden /></Link>
         <h1>{name}</h1>
-        {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
+        {types && <IconButton ref={renameButton} label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
       {link && <div className={styles.linking}>
         <p>{labels.home.admin}</p>
@@ -197,6 +198,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         {decision?.action === "destroy" && question}
       </div>
       <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+        anchor={editing === "rename" ? renameButton : undefined}
         person={typeof editing === "object" ? editing : undefined}
         people={people.filter(p => p !== editing)}
         close={() => setEditing(undefined)} />}</SheetSlot>
