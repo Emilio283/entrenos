@@ -1,4 +1,4 @@
-import { type commentFocus, glide } from "@/components/responses/comments";
+import { glide } from "@/components/responses/comments";
 import { Feedback, Loading } from "@/components/ui/feedback";
 import { useLayoutEffect, useState, type ReactNode, type RefCallback } from "react";
 import { useGroup } from "@/components/group/context";
@@ -40,21 +40,19 @@ export function keyboardOffset(view: Bounds, row: Bounds) {
 }
 
 export function watchColumn(column: HTMLElement, media: HTMLElement) {
-  type Focus = Element | ReturnType<typeof commentFocus>;
-  let focusTarget: Focus | undefined;
+  let target: Element | undefined;
   let home: number | undefined;
   let settledHeight: number | undefined;
   let cancel: (() => void) | undefined;
 
   function release() {
     cancel?.();
-    cancel = focusTarget = home = settledHeight = undefined;
+    cancel = target = home = settledHeight = undefined;
   }
   function resize() {
     if (!column.clientHeight) return;
-    const sideways = getComputedStyle(media).position === "absolute";
     if (!column.closest("[data-keyboard]")) {
-      if (sideways) column.style.removeProperty("--photo-height");
+      if (getComputedStyle(media).position === "absolute") column.style.removeProperty("--photo-height");
       else column.style.setProperty("--photo-height", media.offsetHeight + "px");
       if (home !== undefined) {
         const to = home;
@@ -63,9 +61,8 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
       }
       return;
     }
-    const target = typeof focusTarget === "function" ? focusTarget(sideways) : focusTarget;
     if (!target || !column.contains(target) || !target.getClientRects().length) return;
-    const height = typeof focusTarget === "function" ? globalThis.visualViewport?.height : undefined;
+    const height = target.tagName === "INPUT" ? undefined : globalThis.visualViewport?.height;
     // A suggestion bar can change the viewport after the opening glide has settled.
     if (settledHeight && height && height !== settledHeight && Math.abs(height - settledHeight) < 64) {
       settledHeight = height;
@@ -79,8 +76,8 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
   }
   function focus(event: Event) {
     settledHeight = undefined;
-    focusTarget = (event as CustomEvent<Focus>).detail;
-    if (!focusTarget) release();
+    target = (event as CustomEvent<Element>).detail;
+    if (!target) release();
     else if (column.closest("[data-keyboard]")) resize();
   }
   const observer = new ResizeObserver(resize);
