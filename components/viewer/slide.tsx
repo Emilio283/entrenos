@@ -42,12 +42,11 @@ export function keyboardOffset(view: Bounds, row: Bounds) {
 export function watchColumn(column: HTMLElement, media: HTMLElement) {
   let target: Element | undefined;
   let home: number | undefined;
-  let settledHeight: number | undefined;
   let cancel: (() => void) | undefined;
 
   function release() {
     cancel?.();
-    cancel = target = home = settledHeight = undefined;
+    cancel = target = home = undefined;
   }
   function resize() {
     if (!column.clientHeight) return;
@@ -62,20 +61,12 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
       return;
     }
     if (!target || !column.contains(target) || !target.getClientRects().length) return;
-    const height = target.tagName === "INPUT" ? undefined : globalThis.visualViewport?.height;
-    // A suggestion bar can change the viewport after the opening glide has settled.
-    if (settledHeight && height && height !== settledHeight && Math.abs(height - settledHeight) < 64) {
-      settledHeight = height;
-      return;
-    }
-    settledHeight = undefined;
     home ??= column.scrollTop;
     cancel?.();
     const delta = keyboardOffset(column.getBoundingClientRect(), target.getBoundingClientRect());
-    cancel = glide(column, column.scrollTop + delta, () => { settledHeight = height; }, "adjust");
+    cancel = glide(column, column.scrollTop + delta, undefined, "adjust");
   }
   function focus(event: Event) {
-    settledHeight = undefined;
     target = (event as CustomEvent<Element>).detail;
     if (!target) release();
     else if (column.closest("[data-keyboard]")) resize();
