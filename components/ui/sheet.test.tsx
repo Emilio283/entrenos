@@ -1,13 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Sheet, SheetSlot, useSheetClosing } from "./sheet";
+import { Sheet, SheetSlot, SheetStep, useSheetClosing } from "./sheet";
 import { finishExit, Overlay } from "./overlay";
 
 const state: unknown[] = [];
+const effects: (() => void | (() => void))[] = [];
+const back = vi.hoisted(() => vi.fn());
+vi.mock("./track-back", () => ({ useOverlayBack: back }));
 let index = 0;
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
   useCallback: (fn: unknown) => fn,
+  useLayoutEffect: (run: () => void) => effects.push(run),
   useState: (initial: unknown) => {
     const i = index++;
     if (!(i in state)) state[i] = initial;
@@ -16,6 +20,7 @@ vi.mock("react", async original => ({
 }));
 
 beforeEach(() => {
+  effects.length = 0;
   state.length = 0;
   index = 0;
   vi.useFakeTimers();
@@ -151,4 +156,38 @@ it("prevents clicks and form submission before they reach a leaving editor", () 
     return null;
   }
   renderToStaticMarkup(<Page />);
+});
+
+it.each(["Escape", "Back", "outside", "X"])("%s dismisses the sheet step and leaves its editor open", way => {
+  const close = vi.fn();
+  const cancel = vi.fn();
+  const captureDialog = vi.fn<(node: ReturnType<typeof Overlay>) => void>();
+  function Page() {
+    const sheet = Sheet({ open: true, kind: "bottom", title: "Edit", onClose: close,
+      children: <SheetStep title="Conflict" onClose={cancel}>Draft</SheetStep> })!;
+    const dialog = Overlay(sheet.props);
+    captureDialog(dialog);
+    return dialog;
+  }
+  const html = renderToStaticMarkup(<Page />);
+  expect(html.match(/<dialog/g)).toHaveLength(1);
+  expect(html).toContain("Draft");
+  const cleanup = effects.at(-1)!();
+  const { props } = captureDialog.mock.lastCall![0];
+  const node = { querySelector: () => null, getBoundingClientRect: () => ({ top: 100 }) };
+  props.ref.current = node;
+  const event = { target: node, currentTarget: node, clientY: 10, key: "Escape", nativeEvent: {},
+    preventDefault: vi.fn(), stopPropagation: vi.fn() };
+  if (way === "Back") back.mock.lastCall![0]();
+  if (way === "Escape") props.onKeyDown(event);
+  if (way === "outside") {
+    props.onPointerDown(event);
+    props.onClick(event);
+  }
+  if (way === "X") props.children[0].props.children.at(-1).props.onClick();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+  cleanup?.();
+  props.onKeyDown(event);
+  expect(close).toHaveBeenCalledOnce();
 });

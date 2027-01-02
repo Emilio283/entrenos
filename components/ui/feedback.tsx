@@ -4,6 +4,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { useText } from "../language";
 import { Button } from "./button";
 import s from "./controls.module.css";
+import field from "./field.module.css";
 
 export function Feedback({ children, reserve, id, className = "" }: {
   children: ReactNode; reserve?: boolean; id?: string; className?: string;
@@ -18,11 +19,12 @@ export function Empty({ children, className = "" }: { children: ReactNode; class
 
 export { Loading } from "./loading";
 
-export function Gone({ back }: { back: () => void }) {
+export function Gone({ back, draft }: { back: () => void; draft?: string }) {
   const { t } = useText();
   return <div className={s.retry} data-draft="">
     <Empty>{t.workoutGone}</Empty>
-    <Button kind="quiet" onClick={back}>{t.ui.backGroup}</Button>
+    {draft && <textarea className={field.field} aria-label={t.post.write} readOnly rows={4} value={draft} />}
+    <Button kind="quiet" data-editor-back={draft !== undefined ? "" : undefined} onClick={back}>{draft === undefined ? t.ui.backGroup : t.close}</Button>
   </div>;
 }
 
