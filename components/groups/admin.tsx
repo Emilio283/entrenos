@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
@@ -24,6 +24,21 @@ import { useGroupUndo } from "./undo";
 import { useGone } from "../ui/undo";
 import styles from "./groups.module.css";
 
+function Identity({ person, group }: { person: Row; group: string }) {
+  const { t: { groups: t } } = useText();
+  const details = <>
+    <Avatar person={person} size={36} />
+    <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
+      {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
+      <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
+    </span>
+  </>;
+  return person.joined && !person.invitation ?
+    <Link data-press="" className={styles.identity} href={"/g/" + encodeURIComponent(group) + "/personas/" + encodeURIComponent(person.id)}>
+      {details}
+    </Link> : <div className={styles.identity}>{details}</div>;
+}
+
 export function Admin({ leave, id, name, people, types, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
   leave?: boolean; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
@@ -37,9 +52,11 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   const list = useGone(people, person => person.invitation ?? person.id);
   const [editing, setEditing] = useState<Row | "add" | "rename">();
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
+  const submitting = useRef(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
+  const trigger = useRef<HTMLButtonElement>(null);
   const href = "/g/" + id;
 
   useEffect(() => {
@@ -59,6 +76,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   }, [id, refresh, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
+    if (busy || submitting.current) return;
+    submitting.current = true;
     setError("");
     start(async () => {
       try {
@@ -91,6 +110,8 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         }
       } catch {
         setError(action === "destroy" ? labels.camera.eraseFailed : t.failed);
+      } finally {
+        submitting.current = false;
       }
     });
   }
@@ -102,10 +123,15 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
     else run({ action, person });
   }
 
+  const question = decision && <Confirm key={decision.action + (decision.person?.id ?? "")} decision={decision}
+    name={name} people={people} busy={busy} error={error} returnFocus={trigger}
+    run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />;
   return (
-    <main className={styles.page}>
+    <main className={styles.page + " " + styles.management} onFocus={event => {
+      if (event.target instanceof HTMLButtonElement && event.target.hasAttribute("aria-haspopup")) trigger.current = event.target;
+    }}>
       <div className={styles.row}>
-        <Link href={me ? href : "/?groups=1"} replace aria-label={labels.back} onNavigate={event => {
+        <Link data-press="" href={me ? href : "/?groups=1"} replace aria-label={labels.back} onNavigate={event => {
           if (!canGoBack(window)) return;
           event.preventDefault();
           router.back();
@@ -114,42 +140,49 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
       {me && <ForYou id={id} line={line} muted={muted} />}
-      <section>
-        <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-        {list.render(person => (
-          <div data-waiting={person.invitation ? true : undefined} className={styles.person}>
-            <Avatar person={person} size={40} />
-            <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
-              {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
-              <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
-            </span>
-            {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
-            {types && !person.joined && person.email &&
-              <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
-                auto={share === (person.invitation ?? person.id)} />}
-            {person.undo && <EmailUndo id={person.undo} mine={person.self} />}
-            {types && <PersonMenu person={person} select={action => select(person, action)} />}
-          </div>
-        ), styles.person)}
-        {types && <button className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
-        {error && !decision && <p role="alert">{error}</p>}
-      </section>
-      {types && <TypeList group={id} types={types} />}
+      <div className={styles.sections}>
+        <section>
+          <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
+          {list.render(person => (
+            <>
+              <div data-waiting={person.invitation ? true : undefined} className={styles.person}>
+                <Identity person={person} group={id} />
+                {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
+                {types && !person.joined && person.email &&
+                  <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
+                    auto={share === (person.invitation ?? person.id)} />}
+                {types && <PersonMenu person={person} select={action => select(person, action)} />}
+              </div>
+              {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
+              {decision?.person?.id === person.id && decision.action !== "leave" && question}
+            </>
+          ), styles.person)}
+          {types && <button data-press="" className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+          {error && !decision && <p role="alert">{error}</p>}
+        </section>
+        {types && <TypeList group={id} types={types} />}
+      </div>
       <div className={styles.end}>
-          {me && <button onClick={() => setDecision({ action: "leave", person: me })}>
-            <LogOut aria-hidden />{t.leave}
-          </button>}
-          {types && <button className={styles.danger} onClick={() => setDecision({ action: "destroy" })}>
-            <Trash2 aria-hidden />{t.destroy}
-          </button>}
+        {me && <button data-press="" hidden={decision?.action === "leave"} aria-expanded={decision?.action === "leave"}
+          onClick={event => { trigger.current = event.currentTarget; setError(""); setDecision({ action: "leave", person: me }); }}>
+          <LogOut aria-hidden />{t.leave}
+        </button>}
+        {decision?.action === "leave" && question}
+        {types && <button data-press="" hidden={decision?.action === "destroy"} aria-expanded={decision?.action === "destroy"}
+          className={styles.danger} onClick={event => {
+            trigger.current = event.currentTarget;
+            setError("");
+            setDecision({ action: "destroy" });
+          }}>
+          <Trash2 aria-hidden />{t.destroy}
+        </button>}
+        {decision?.action === "destroy" && question}
       </div>
       {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
         people={people} edit={person => select(person, "edit")} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
         close={() => setEditing(undefined)} />}
-      {decision && <Confirm decision={decision} name={name} people={people} busy={busy} error={error}
-        run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />}
     </main>
   );
 }

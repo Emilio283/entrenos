@@ -1,15 +1,16 @@
 "use client";
 
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
-import { Sheet } from "@/components/ui/sheet";
+import { useDisclosure } from "@/components/ui/disclosure";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
 import { Comments, Denied } from "./comments";
+import { choose, optimistic, useChoice } from "./reactions";
 import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
@@ -26,69 +27,93 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const { me, members } = useGroup();
   const { t, locale } = useText();
   const copy = t.responses;
-  const thread = useThread(post, !!full, threads);
-  const { data, write, pending, failed, denied, forget } = thread;
+  const [panel, setPanel] = useState<"comments" | "voters" | undefined>(target !== undefined ? "comments" : undefined);
+  const [question, ask] = useState<string>();
+  const [pulse, setPulse] = useState<{ kind: Kind; drop: boolean }>();
+  const root = useRef<HTMLDivElement>(null);
+  const talk = useRef<HTMLButtonElement>(null);
+  const totalButton = useRef<HTMLButtonElement>(null);
+  const names = useId();
+  const open = panel === "comments";
+  const thread = useThread(post, !!full || open, threads);
+  const { data, write, failed, key, denied, forget } = thread;
   const [held, hold] = useState(false);
   const expire = useEffectEvent(forget);
   useEffect(() => {
-    if (!denied || full || held) return;
+    if (!denied || full || open || held) return;
     const timer = setTimeout(expire, 8000);
     return () => clearTimeout(timer);
-  }, [denied, full, held]);
-  const [open, setOpen] = useState(target !== undefined);
-  const [voters, setVoters] = useState(false);
+  }, [denied, full, open, held]);
   const loading = !data && !failed;
   const unlocked = !!data?.comments || (loading && !post.photos.some(p => p.once && p.by !== me.id && !p.opened));
-  const showing = full && open && unlocked;
-  const reactions = data?.reactions ?? [];
+  const showing = open && unlocked;
+  const confirming = showing && question !== undefined && data?.comments?.some(note => note.id === question && note.by === me.id);
+  if (question !== undefined && !confirming) ask(undefined);
+  const choice = useChoice(key);
+  const reactions = optimistic(data?.reactions ?? [], me.id, unlocked ? choice : undefined);
   const mine = reactions.find(r => r.by === me.id)?.kind;
+  const primary = !full && unlocked ? mine ?? "heart" : undefined;
+  const counts = new Map<Kind, number>();
+  for (const { kind } of reactions) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const others = [...counts].filter(([kind]) => kind !== primary)
+    .sort((a, b) => Number(b[0] === mine) - Number(a[0] === mine) || b[1] - a[1]).slice(0, primary ? 2 : 3);
+  const voters = panel === "voters" && !!reactions.length;
+  if (panel === "voters" && !voters) setPanel(undefined);
   const number = new Intl.NumberFormat(locale);
   const count = number.format(data?.count ?? 0);
   const total = number.format(reactions.length);
+  useDisclosure((voters || showing) && !confirming, root, voters ? totalButton : talk, () => setPanel(undefined), false);
+
   function react(kind: Kind) {
-    return write("PUT", { kind: mine === kind ? null : kind });
+    const drop = mine === kind;
+    setPulse({ kind, drop });
+    void choose(key, drop ? null : kind, next => write("PUT", { kind: next }));
   }
-  return <div className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}
+  const effect = pulse && (pulse.drop ? styles.drop : styles.pop);
+  return <div ref={root} className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
-    {denied && !full && <Denied {...denied} />}
-    {failed && <div role="alert">{failed === "write" ? t.saveFailed : t.failed}
-      {failed === "read" && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
+    {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
+      {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
-    <div className={styles.summary}>
-      {!full && unlocked && <button type="button" className={styles.heart}
+    <div className={styles.summary} aria-busy={choice !== undefined}>
+      {!full && unlocked && <button type="button" data-press="" className={styles.heart}
         aria-label={mine ? copy.retract(copy.names[mine]) : copy.give}
-        disabled={loading || pending} onClick={() => react(mine ?? "heart")}>
-        {mine ? emoji[mine] : <Heart aria-hidden />}
+        aria-pressed={!!mine} disabled={loading || denied?.gone} onClick={() => react(mine ?? "heart")}>
+        <span className={effect}>{mine ? emoji[mine] : <Heart size={22} strokeWidth={1.75} aria-hidden />}</span>
       </button>}
-      {!!reactions.length && <button type="button" className={styles.total} aria-label={copy.viewReactions(total)}
-        onClick={() => setVoters(true)}>
-        {[...new Set(reactions.map(r => emoji[r.kind]))].slice(0, 3).join("")}<b>{total}</b>
+      {(unlocked || !!reactions.length) && <button ref={totalButton} disabled={!reactions.length} type="button" data-press="" className={styles.total}
+        aria-label={copy.viewReactions(total)} aria-expanded={voters} aria-controls={names}
+        onClick={() => setPanel(voters ? undefined : "voters")}>
+        {primary && <b className={styles.first}>{counts.has(primary) && number.format(counts.get(primary)!)}</b>}
+        {others.map(([kind, amount]) => <span key={kind}>{emoji[kind]}<b>{number.format(amount)}</b></span>)}
       </button>}
-      <button type="button" className={styles.talk} disabled={!data || (full && !unlocked)}
-        aria-label={showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
-        onClick={onComments ?? (() => setOpen(!open))}>
-        {showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && count}</>}
+      <button ref={talk} type="button" data-press="" className={styles.talk} disabled={!data || (full && !unlocked)}
+        aria-expanded={showing} aria-label={full && showing ? copy.photo : data ? copy.commentCount(count) : copy.comments}
+        onClick={() => unlocked ? setPanel(showing ? undefined : "comments") : onComments?.()}>
+        {full && showing ? <PhotoIcon aria-hidden /> : <><MessageCircle aria-hidden />{data && <b>{count}</b>}</>}
       </button>
+      <span className="sr-only" role="status">{choice !== undefined ? t.camera.saving : copy.viewReactions(total)}</span>
     </div>
-    <Sheet kind="bottom" open={voters} title={copy.reactions} onClose={() => setVoters(false)}>
-      <h2 className={styles.title}>{copy.reactions}</h2>
+    <div id={names} className={styles.voters} hidden={!voters} inert={!voters} data-no-swipe=""
+      aria-label={voters ? copy.reactions : undefined}>
       {reactions.map(({ by, kind }) => {
         const person = members.find(m => m.id === by);
         return person && <div className={styles.person} key={by}>
-          <Avatar person={person} size={32} /><b>{person.name}</b>
+          <Avatar person={person} size={32} />{person.name}
           <span role="img" aria-label={copy.names[kind]}>{emoji[kind]}</span>
         </div>;
       })}
-    </Sheet>
-    {full && (unlocked || failed === "read") && <Comments thread={thread} notes={data?.comments ?? []} open={open}
-      target={target} show={() => setOpen(true)}>
-      {denied && !denied.comment && <Denied {...denied} />}
-      {unlocked && <div className={styles.choices}>
-        {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
-          aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>
-          {emoji[kind]}
-        </button>)}
+    </div>
+    {(showing || (full && (unlocked || failed === "read"))) && <Comments thread={thread} notes={data?.comments ?? []} open={showing}
+      full={full} question={question} ask={ask} target={target} show={() => setPanel("comments")}>
+      {full && denied && !denied.comment && <Denied {...denied} />}
+      {full && unlocked && <div className={styles.choices}>
+        {kinds.map(kind => <Button key={kind} kind="choice" aria-label={copy.names[kind]}
+          aria-pressed={mine === kind} disabled={loading || denied?.gone} onClick={() => react(kind)}>
+          <span className={pulse?.kind === kind ? effect : undefined}>{emoji[kind]}</span>
+        </Button>)}
       </div>}
     </Comments>}
   </div>;

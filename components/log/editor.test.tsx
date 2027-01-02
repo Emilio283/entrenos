@@ -118,6 +118,21 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   expect(onSaved).toHaveBeenCalledWith(saved, null);
 });
 
+test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]] as const)(
+  "a restored one-time draft uses the switch row for the reminder in %s", (language, message) => {
+    const draft = { id: "new", people: ["Me"], type: "gym", once: true, photo: null };
+    const missing = render(language, draft).html;
+    expect(missing).toContain(message);
+    expect(missing).not.toContain('role="switch"');
+    hooks.values = [];
+    const replaced = render(language, { ...draft, photo: new Blob(["photo"]) }).html;
+    expect(replaced).not.toContain(message);
+    expect(replaced).toMatch(/role="switch"[^>]*checked/);
+    const row = missing.match(/<div class="([^"]+)" role="status">/)?.[1];
+    expect(replaced).toContain(`<label class="${row}">`);
+  },
+);
+
 test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
   const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
   const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
@@ -164,6 +179,27 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("a new photo can be enlarged separately from changing it, even when marked view once", () => {
+  const initial = { id: "new", people: ["Me"], type: "gym", photo: new Blob(["photo"]), once: true };
+  const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
+    <Editor initial={initial} posts={[]} onBack={onBack} onSaved={onSaved} onDeleted={vi.fn()}/>
+  </LanguageProvider>);
+  expect(html).toMatch(/Cambiar foto.*Ampliar foto.*background-size:contain.*Ver una vez.*Con quién.*<h3>Actividad<\/h3>/);
+  expect(html).toContain('role="switch"');
+});
+
+test("editing a stored one-time photo keeps the switch locked and never loads a preview", () => {
+  const photo = { ...post.photos[0], by: "Me", seenBy: ["Ana"] };
+  const saved = { ...post, photos: [photo] };
+  const html = renderToStaticMarkup(<LanguageProvider language="en" theme={null}>
+    <Editor post={saved} posts={[saved]} onBack={onBack} onSaved={onSaved} onDeleted={vi.fn()}/>
+  </LanguageProvider>);
+  expect(html).toContain("Change photo");
+  expect(html).toContain("Remove photo");
+  expect(html).toMatch(/role="switch"[^>]*disabled/);
+  expect(html).not.toMatch(/Enlarge photo|\/api\/photos\//);
 });
 
 test("a removed type refreshes the open picker without discarding the draft", async () => {

@@ -9,13 +9,14 @@ function available(state: State, email: string) {
     groupsOf(state, email).length > 0 || hasInvitation(state, email);
 }
 
+const nothing: ReturnType<typeof inbox> = { unread: 0, groups: [], rows: [], invitations: [], entries: [], corrections: [], read: "" };
+
 async function bell(mark: boolean) {
   const account = await currentAccount();
   if (!account) return new Response(null, { status: 401 });
   const { state, email, person } = account;
-  const forbidden = () => new Response(null, { status: 403 });
-  if (!person || !available(state, email)) return forbidden();
   const headers = { "Cache-Control": "private, no-store" };
+  if (!person || !available(state, email)) return Response.json(nothing, { headers });
   if (!mark) {
     const { unread, invitations, entries } = inbox(state, email, person.id);
     return Response.json({ unread, invitations: invitations.length ? invitations : undefined,
@@ -36,7 +37,7 @@ async function bell(mark: boolean) {
       : group) : current.groups;
     return { ...current, groups, people: current.people.map(p => p === profile ? { ...p, bellReadAt, bellDeferred } : p) };
   });
-  return snapshot ? Response.json(snapshot, { headers }) : forbidden();
+  return Response.json(snapshot ?? nothing, { headers });
 }
 
 export function GET() { return bell(false); }

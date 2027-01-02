@@ -12,5 +12,10 @@ export function drawFrame(source: HTMLVideoElement, canvas: HTMLCanvasElement) {
   const frame = crop(source.videoWidth, source.videoHeight, width, height);
   canvas.width = Math.round(frame[2]);
   canvas.height = Math.round(frame[3]);
+  // A selfie is saved as it looked while aiming, like the iPhone's own camera with "Mirror Front Camera".
+  if (source.style.transform) {
+    context.translate(canvas.width, 0);
+    context.scale(-1, 1);
+  }
   context.drawImage(source, ...frame, 0, 0, canvas.width, canvas.height);
 }

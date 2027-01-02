@@ -1,8 +1,13 @@
+import type { Kind } from "@/lib/domain/responses";
+import * as disclosure from "@/components/ui/disclosure";
+import * as confirmation from "@/components/ui/confirmation";
+import * as threads from "./use-thread";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
 import { Responses } from "./responses";
-import { Comments, Denied } from "./comments";
+import { LanguageProvider } from "@/components/language";
+import { Comments, Denied, revealDeleteError } from "./comments";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -14,7 +19,7 @@ test("comment markup is rendered as plain text", () => {
   const note = { id: "n", by: me.id, text: "<em>hello</em>", at: "", replyTo: null };
   const html = renderToStaticMarkup(
     <GroupProvider group={group}>
-      <Comments thread={thread} notes={[note]} open show={() => { }}>{null}</Comments>
+      <Comments thread={thread} notes={[note]} open ask={vi.fn()} show={() => { }}>{null}</Comments>
     </GroupProvider>
   );
   expect(html).toContain("&lt;em&gt;hello&lt;/em&gt;");
@@ -43,6 +48,137 @@ test("feed reserves a row while the thread loads", () => {
   expect(html).toContain('aria-busy="true"');
   expect(html).toContain("lucide-heart");
   expect(html).toContain("lucide-message-circle");
+});
+
+test("comments expand in the feed and only the viewer includes the five reaction choices", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const render = (full: boolean) => renderToStaticMarkup(
+    <GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>
+  );
+  const panel = vi.spyOn(disclosure, "useDisclosure");
+  const inline = render(false);
+  const [active, , , , outsideEvent] = panel.mock.calls[0];
+  panel.mockRestore();
+  expect(active).toBe(true);
+  expect(outsideEvent).toBe(false);
+  expect(inline).toContain('aria-expanded="true"');
+  expect(inline).toContain("<form");
+  expect(inline).not.toContain("<dialog");
+  expect(inline).not.toContain('data-kind="choice"');
+  expect(render(true).match(/data-kind="choice"/g)).toHaveLength(5);
+});
+
+test("cancel returns focus to the delete button and the list can take focus after removal", () => {
+  const ask = vi.fn();
+  const focus = vi.fn();
+  const card = vi.spyOn(confirmation, "Confirmation").mockReturnValue(<div />);
+  try {
+    const thread = { key: "test", data: undefined, denied: undefined, pending: false, write: async () => true };
+    const note = { id: "n", by: me.id, text: "hello", at: "", replyTo: null };
+    const html = renderToStaticMarkup(
+      <GroupProvider group={group}>
+        <Comments thread={thread} notes={[note]} full open question="n" ask={ask} show={vi.fn()}>{null}</Comments>
+      </GroupProvider>
+    );
+    expect(html).toMatch(/<div[^>]+tabindex="-1"[^>]+aria-live="polite"/i);
+    const props = card.mock.calls[0][0];
+    Object.assign(props.returnFocus!, { current: { focus } });
+    props.onCancel();
+    expect(ask).toHaveBeenCalledWith();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  } finally {
+    card.mockRestore();
+  }
+});
+
+test("a failed delete leaves the error to its confirmation unless the thread needs a retry", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const read = vi.spyOn(threads, "useThread");
+  try {
+    for (const data of [{ count: 1, comments: [] }, undefined]) {
+      read.mockReturnValue({ key: "p", data, failed: "delete", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false });
+      const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} /></GroupProvider>);
+      expect(html.includes('role="alert"')).toBe(!data);
+      expect(/Reintentar|Try again/.test(html)).toBe(!data);
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
+test("feed and viewer show at most three ranked kinds with an accessible total, and only the feed has a heart button", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const cases: [Kind | null, Kind[], string, string?][] = [
+    [null, [], ""],
+    ["heart", [], "❤️1"],
+    [null, ["heart"], "1", "❤️1"],
+    [null, ["fire"], "🔥1"],
+    ["heart", ["heart", "heart"], "❤️3"],
+    ["heart", ["clap", "fire", "fire"], "❤️1🔥2👏1"],
+    ["fire", ["heart", "fire", "heart", "heart"], "🔥2❤️3"],
+    [null, ["laugh", "clap", "fire", "clap", "fire", "fire"], "🔥3👏2", "🔥3👏2😂1"],
+    ["laugh", ["heart", "clap", "fire", "clap", "fire", "fire", "strong"], "😂1🔥3👏2"],
+    ["heart", [...Array(11).fill("heart"), ...Array(14).fill("fire"), ...Array(10).fill("clap")], "❤️12🔥14👏10"],
+  ];
+  const read = vi.spyOn(threads, "useThread");
+  try {
+    for (const [mine, others, expected, viewer = expected] of cases) {
+      const reactions = others.map((kind, i) => ({ kind, by: String(i), at: "" }));
+      if (mine) reactions.push({ kind: mine, by: me.id, at: "" });
+      read.mockReturnValue({ key: "p", data: { count: 12, comments: [], reactions },
+        failed: undefined, denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => true });
+      for (const full of [false, true]) {
+        const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} /></GroupProvider>);
+        const buttons = html.match(/<button[^>]*>.*?<\/button>/g)!;
+        const names = buttons[full ? 0 : 1];
+        expect(html.includes("lucide-heart")).toBe(!full && !mine);
+        expect((full ? names : buttons[0] + names).replace(/<[^>]*>/g, "")).toBe(full ? viewer : expected);
+        expect(names).toContain("aria-controls=");
+        expect(names).toMatch(new RegExp('(Ver reacciones|View reactions), ' + reactions.length + '"'));
+        expect(names.includes("disabled")).toBe(!reactions.length);
+        if (!full) expect(names).toMatch(/<b class="[^"]+">\d*<\/b>/);
+      }
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
+test("a growing delete question reveals its error and buttons with reduced motion respected", () => {
+  const scrollIntoView = vi.fn();
+  const querySelector = vi.fn().mockReturnValue(null);
+  const card = { scrollIntoView, querySelector } as unknown as HTMLElement;
+  revealDeleteError(card);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  querySelector.mockReturnValue({});
+  try {
+    for (const matches of [true, false]) {
+      vi.stubGlobal("matchMedia", () => ({ matches }));
+      revealDeleteError(card);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest", behavior: matches ? "instant" : "smooth" });
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a failed read names comments in both languages", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: undefined, failed: "read", denied: undefined, forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
+  });
+  try {
+    for (const language of ["es", "en"] as const) {
+      const html = renderToStaticMarkup(
+        <LanguageProvider language={language} theme={null}>
+          <GroupProvider group={group}><Responses post={post} /></GroupProvider>
+        </LanguageProvider>
+      );
+      expect(html).toContain(language === "es" ? "No pudimos cargar los comentarios." : "We couldn’t load the comments.");
+    }
+  } finally {
+    read.mockRestore();
+  }
 });
 
 test("holds the page back only while a vanished workout is named", () => {

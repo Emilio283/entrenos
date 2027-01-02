@@ -2,6 +2,7 @@ import { Children, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Draft } from "@/lib/client/workouts";
+import { Resume } from "@/components/log/draft";
 import { Camera } from "./screen";
 
 const refresh = vi.fn();
@@ -28,7 +29,7 @@ it.each(["save", "discard", "waiting"])("clears the draft before refreshing afte
     const screen = Camera({ posts: [] });
     const view = screen.type(screen.props);
     const row = Children.toArray(view.props.children).find(child =>
-      isValidElement<{ "data-draft"?: string }>(child) && child.props["data-draft"] === "me");
+      isValidElement(child) && child.type === Resume);
     const editor = view.props.children?.props;
     dirty = !!row || !!editor?.onSaved;
     if (step++ === 0) {
@@ -39,8 +40,9 @@ it.each(["save", "discard", "waiting"])("clears the draft before refreshing afte
       else if (action === "discard") editor.onDeleted();
       else editor.onBack(draft);
     } else if (step === 3 && action === "waiting") {
-      if (!isValidElement<{ children: React.ReactElement<{ onClick: () => void }>[] }>(row)) throw new Error();
-      row.props.children[1].props.onClick();
+      if (!isValidElement<{ discard: () => void }>(row)) throw new Error();
+      expect(renderToStaticMarkup(row)).toContain('data-draft="me"');
+      row.props.discard();
     } else expect(dirty).toBe(false);
     return null;
   }

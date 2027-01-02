@@ -2,8 +2,8 @@
   box-sizing: border-box;
   min-height: 100dvh;
   background: var(--paper);
-  padding: calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
-    calc(32px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 .screen, .post, .date {
   color: var(--primary-text);
@@ -37,22 +37,34 @@
   font-weight: 600;
   border-radius: 12px;
 }
-.date { justify-content: space-between; margin-top: 16px; }
-.date h2 { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 0; text-align: center; }
-.date:has(a) { margin-top: 12px; }
-.date:has(a) h2 { font-size: 16px; }
-.date button:disabled { opacity: .35; cursor: default; }
+.date { justify-content: space-between; margin-top: 12px; }
+.date h2 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0; text-align: center; }
+.date h2 > span { display: block; }
+.date[data-from=left] h2 span, .date[data-from=left] ~ :is(.post, p) { --day-entry: -18px; }
+.date[data-from=right] h2 span, .date[data-from=right] ~ :is(.post, p) { --day-entry: 18px; }
+.date[data-from] h2 span, .date[data-from] ~ :is(.post, p) {
+  animation: day var(--adjust) var(--arrive);
+}
+@keyframes day {
+  from { opacity: .25; translate: var(--day-entry) 0; }
+}
+@media (max-width: 899px) {
+  .screen { overflow-x: clip; touch-action: pan-y pinch-zoom; }
+  .row .names { flex: 1; min-width: 0; overflow-x: auto; }
+  .screen .date h2, .screen .post, .screen .empty {
+    transform: var(--day-offset, none);
+    transition: transform var(--adjust) var(--arrive);
+  }
+  .date[data-drag] h2, .date[data-drag] ~ :is(.post, .empty) { transition: none; }
+}
 .empty { margin: 0; padding: 12px 0; text-align: center; color: var(--secondary-text); }
 .post {
-  --photo-height: 168px;
-  padding: 12px 0;
+  --photo-height: var(--day-photo-height, 150px);
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--divider);
 }
-.post[data-desktop=true] {
-  --photo-height: var(--day-photo-height, 150px);
-  padding: 4px 0;
-}
-.row { min-height: 44px; gap: 6px; }
+.row { min-height: 48px; gap: 8px; }
+.screen .row { gap: 4px; }
 .names {
   flex: 1 0 max-content;
   max-width: 100%;
@@ -80,7 +92,6 @@
   font-weight: 400;
   text-align: end;
 }
-.media { padding: 2px 0; }
 .photos {
   position: relative;
   flex: 1;

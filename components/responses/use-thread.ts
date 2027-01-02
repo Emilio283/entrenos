@@ -56,6 +56,19 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
   return previous;
 }
 
+const writes = new Map<string, Promise<boolean>>();
+
+export async function writeInOrder(key: string, save: () => Promise<boolean>) {
+  const previous = writes.get(key);
+  const operation = previous ? previous.then(save, save) : save();
+  writes.set(key, operation);
+  try {
+    return await operation;
+  } finally {
+    if (writes.get(key) === operation) writes.delete(key);
+  }
+}
+
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
   const refused = useRefusal();
@@ -63,7 +76,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
-  const [failed, setFailed] = useState<"read" | "write">();
+  const [failed, setFailed] = useState<"read" | "write" | "delete">();
   const [denied, setDenied] = useState<{ text: string; gone: boolean; comment: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
@@ -116,23 +129,28 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   }, [key, url, full, publicPost, threads, id, me.id, post.id, attempt]);
 
   async function write(method: string, body: object) {
-    setPending(true);
+    const reaction = method === "PUT";
+    if (!reaction) setPending(true);
     setDenied(undefined);
     try {
-      const result = await fetch(url + (method === "PUT" ? "reaction" : "comments"), {
-        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      return await writeInOrder(key, async () => {
+        const result = await fetch(url + (reaction ? "reaction" : "comments"), {
+          method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+        if (!result.ok) throw await requestError(result);
+        const summary = await result.json();
+        window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
+        return true;
       });
-      if (!result.ok) throw await requestError(result);
-      const summary = await result.json();
-      window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
-      return true;
     } catch (error) {
       const message = refused(error);
-      setDenied(message ? { text: message, gone: refusal(error) !== "saveRefused", comment: method !== "PUT" } : undefined);
-      setFailed(message ? undefined : "write");
+      const gone = refusal(error) !== "saveRefused";
+      setDenied(message ? { text: message, gone, comment: !reaction } : undefined);
+      if (message && !gone) setAttempt(value => value + 1);
+      setFailed(message ? undefined : method === "DELETE" ? "delete" : "write");
       return false;
     } finally {
-      setPending(false);
+      if (!reaction) setPending(false);
     }
   }
   return { data, failed, denied, forget: () => setDenied(undefined), pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };

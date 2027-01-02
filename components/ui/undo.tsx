@@ -33,7 +33,7 @@ export function useGone<T>(items: T[], id: (item: T) => string) {
     setGone(previous => [...previous.filter(other => other.id !== key), { ...row, id: key, index: Math.max(0, index) }]);
   }
   const has = (item: T) => gone.some(row => row.id === id(item) && !row.back);
-  function render(children: (item: T) => ReactNode, className?: string) {
+  function render(children: (item: T, index: number) => ReactNode, className?: string) {
     return rows.map(({ gone: row, ...rest }) => row
       ? <Undo key={"undo:" + row.id} text={row.text} height={row.height} className={className}
         undo={async () => {
@@ -41,7 +41,7 @@ export function useGone<T>(items: T[], id: (item: T) => string) {
           setGone(previous => previous.map(item => item.id === row.id ? { ...item, back: true } : item));
         }}
         close={() => setGone(previous => forget(previous, row.id))} />
-      : "item" in rest && <Fragment key={id(rest.item)}>{children(rest.item)}</Fragment>);
+      : "item" in rest && <Fragment key={id(rest.item)}>{children(rest.item, items.indexOf(rest.item))}</Fragment>);
   }
   return { remove, render, has };
 }

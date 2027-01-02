@@ -1,9 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
+import { flushSync } from "react-dom";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useText } from "@/components/language";
-import { position } from "./position";
+import { motion } from "./motion";
+import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
 import { pressedOutside, startPress } from "./press-outside";
 import { useOverlayBack } from "./track-back";
@@ -11,6 +13,8 @@ import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
 
 type Props = {
+  active?: boolean;
+  onExited?: () => void;
   kind: "bottom" | "panel" | "full" | "menu";
   title: string;
   onClose: () => void;
@@ -23,41 +27,53 @@ export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: P
   if (anchor?.isConnected) anchor.focus({ preventScroll: true });
 }
 
-export function Overlay({ kind, title, onClose, children, anchor }: Props) {
+export function finishExit(node: HTMLDialogElement, clear: () => void) {
+  const { duration } = motion("surface");
+  const exit = duration && node.getAnimations().find(animation =>
+    "transitionProperty" in animation && animation.transitionProperty === "transform");
+  if (!exit) {
+    clear();
+    return;
+  }
+  let pending = true;
+  const cancel = () => {
+    pending = false;
+    clearTimeout(timer);
+  };
+  function finish() {
+    if (!pending) return;
+    cancel();
+    flushSync(clear);
+  }
+  const timer = setTimeout(finish, duration);
+  exit.finished.then(finish, finish);
+  return cancel;
+}
+
+export function Overlay({ active = true, onExited, kind, title, onClose, children, anchor }: Props) {
   const { t } = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
-  useOverlayBack(onClose);
+  useOverlayBack(onClose, active);
   useKeyboard(dialog);
 
   useLayoutEffect(() => {
     const node = dialog.current!;
+    if (!active) return onExited && finishExit(node, onExited);
     const trigger = anchor?.current;
     const button = trigger ?? document.activeElement;
     node.showModal();
     if (kind === "menu") node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    function align() {
-      if (kind !== "menu" && kind !== "panel") return;
-      const rect = button !== document.body && button?.getBoundingClientRect();
-      if (!rect) return;
-      const { left, top } = position(kind, rect, node.offsetWidth, node.offsetHeight, innerWidth, innerHeight);
-      node.style.setProperty("--left", left + "px");
-      node.style.setProperty("--top", top + "px");
-    }
-    align();
-    const observer = new ResizeObserver(align);
-    observer.observe(node);
-    window.addEventListener("resize", align);
-
+    const stop = (kind === "menu" || kind === "panel") && button && button !== document.body
+      ? followAnchor(node, button, kind) : undefined;
     return () => {
-      window.removeEventListener("resize", align);
-      observer.disconnect();
+      stop?.();
       closeDialog(node, trigger);
     };
-  }, [anchor, kind]);
+  }, [active, anchor, kind, onExited]);
 
   return (
-    <dialog ref={dialog} aria-label={title} data-kind={kind} className={styles.dialog}
+    <dialog ref={dialog} inert={!active} aria-label={title} data-kind={kind} className={styles.dialog}
       onCancel={event => {
         event.stopPropagation();
         event.preventDefault();
