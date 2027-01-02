@@ -55,6 +55,7 @@ const es = {
   move: (name: string, position: string, total: string) => `Mover ${name}, posición ${position} de ${total}`,
   duplicateType: "Este tipo ya existe.", picture: "Cambiar imagen", take: "Sacar foto", choose: "Elegir foto",
   invalidPhoto: "No se pudo leer la imagen. Probá con otra.",
+  noInvitation: "No hay una invitación activa para esta cuenta.",
   wrong: "Usaste otra cuenta. Entrá con la que recibió la invitación.",
   denied: "Tu correo no está en la lista. Pedile a quien te invitó que lo agregue.",
   login: "Continuar con Google", switchAccount: "Cambiar cuenta",
@@ -117,6 +118,7 @@ const en: typeof es = {
   move: (name, position, total) => `Move ${name}, position ${position} of ${total}`,
   duplicateType: "This type already exists.", picture: "Change picture", take: "Take photo", choose: "Choose photo",
   invalidPhoto: "Couldn’t read the picture. Try another one.",
+  noInvitation: "There’s no active invitation for this account.",
   wrong: "Wrong account. Use the invited email.", denied: "Your email isn’t listed. Ask the sender to add it.",
   login: "Continue with Google", switchAccount: "Switch account",
 };
