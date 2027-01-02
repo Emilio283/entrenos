@@ -80,6 +80,17 @@
   overflow: hidden;
   background: var(--wash);
 }
+.chosen {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 88px;
+  aspect-ratio: 1;
+  border: 2px solid var(--paper);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
 .replace { position: absolute; inset: 0; display: grid; place-items: center; background: none; border: none; color: inherit; }
 .preview .remove { position: absolute; right: 8px; top: 8px; background: var(--paper); border-radius: 50%; }
 .editor[data-editing=false] .replace:has(svg) img { filter: brightness(.43); }
@@ -97,7 +108,8 @@
   gap: 12px;
 }
 dialog[data-kind=bottom] .editor[data-editing=true] .bar { top: 44px; }
-.bar [role=alert] { margin: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.bar:has([role=alert]) { flex-wrap: wrap; }
+.bar [role=alert] { order: -1; flex: 0 0 100%; margin: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 .bar button { flex: none; }
 .bar button[data-kind] { margin-left: auto; }
 .editor[data-editing=true] .preview { flex: none; height: 140px; border-radius: 8px; }

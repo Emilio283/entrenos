@@ -23,7 +23,7 @@ export function RemoveSheet({ mine, busy, failed, onClose, onRemove }: Props) {
       <div className={styles.confirm} data-delete={mine}>
         <h2>{title}</h2>
         {mine && <p>{t.post.consequences}</p>}
-        {failed && <p role="alert">{t.saveFailed}</p>}
+        {failed && <p role="alert">{mine ? t.camera.eraseFailed : t.saveFailed}</p>}
         <Button disabled={busy} onClick={onRemove}>{mine ? t.post.deleteAll : t.retry}</Button>
         <Button kind="quiet" autoFocus ref={cancel} disabled={busy} onClick={onClose}>{t.post.cancel}</Button>
       </div>

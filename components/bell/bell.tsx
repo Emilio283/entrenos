@@ -223,8 +223,8 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
       event.preventDefault();
       select(undefined);
     }
-    window.addEventListener("keydown", back);
-    return () => window.removeEventListener("keydown", back);
+    window.addEventListener("keydown", back, true);
+    return () => window.removeEventListener("keydown", back, true);
   }, [detail]);
 
   const showing = !open && invitations.some(i => !i.deferred);

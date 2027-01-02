@@ -33,6 +33,7 @@ test("Back and discard keep the front camera until saving resets the visit", () 
         break;
       case 1:
         expect(view.props.children.type).toBe(Editor);
+        expect(view.props.children.props.page).toBe(true);
         view.props.children.props.onBack(draft);
         break;
       case 2: {

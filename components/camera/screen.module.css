@@ -123,7 +123,7 @@
   background: var(--paper);
 }
 .lens .enable:active { transform: scale(.97); }
-.lens p { grid-area: view; place-self: center; max-width: 65%; text-align: center; color-scheme: dark; color: var(--primary-text); }
+.lens p { grid-area: view; place-self: center; max-width: 65%; text-align: center; color: white; }
 .corners {
   grid-area: view;
   align-self: end;
