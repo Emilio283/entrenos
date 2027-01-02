@@ -6,7 +6,7 @@ import { preferences } from "@/lib/preferences";
 import { generateMetadata } from "./page";
 
 vi.mock("@/lib/preferences", () => ({ preferences: vi.fn() }));
-vi.mock("@/lib/access", () => ({ requireMember: vi.fn() }));
+vi.mock("@/lib/access", () => ({ requireMember: async () => ({ group: { name: "Club" } }) }));
 vi.mock("@/components/group/context", () => ({
   useGroup: () => ({ id: "club", today: "2027-01-01", me: { id: "me" } }),
 }));
@@ -22,7 +22,7 @@ it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
   "names the browser tab, phone heading and landmark in %s and reserves today for the date",
   async (language, title, today) => {
     vi.mocked(preferences).mockResolvedValue({ language, theme: null, chosen: null });
-    expect(await generateMetadata()).toEqual({ title: title + " · Entrenos" });
+    expect(await generateMetadata({ params: Promise.resolve({ group: "club" }) })).toEqual({ title: title + " · Club" });
     const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
       <Day posts={[]} />
     </LanguageProvider>);

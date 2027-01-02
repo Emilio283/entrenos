@@ -12,18 +12,21 @@ import { pageTitle } from "@/lib/page-title";
 
 type Props = { params: Promise<{ group: string; person: string }> };
 
-export async function generateMetadata({ params }: Props) {
+async function profile(params: Props["params"]) {
   const { group, person } = await params;
-  const { state, me } = await requireMember(group);
+  const { state, me, group: current } = await requireMember(group);
   const member = membersOf(state, group).find(m => m.id === person);
-  return member ? pageTitle(t => person === me.id ? t.groups.profile : member.name) : {};
+  if (!member) notFound();
+  return { group, person, state, me, member, groupName: current.name };
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { member, groupName } = await profile(params);
+  return pageTitle(() => member.name, groupName);
 }
 
 export default async function ProfilePage({ params }: Props) {
-  const { group, person } = await params;
-  const { state, me } = await requireMember(group);
-  const member = membersOf(state, group).find(m => m.id === person);
-  if (!member) notFound();
+  const { group, person, state, me, member } = await profile(params);
   const viewer = state.people.find(p => p.id === me.id)!;
   const account = profileAccount(person, viewer);
   const shared = sharedGroups(state, viewer.email!, person);

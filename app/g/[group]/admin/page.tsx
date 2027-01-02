@@ -1,9 +1,11 @@
 import { Management } from "@/components/groups/management";
+import { requireAdmin, requireMember } from "@/lib/access";
 import { pageTitle } from "@/lib/page-title";
 
-export async function generateMetadata({ searchParams }: PageProps<"/g/[group]/admin">) {
-  const people = (await searchParams).view === "people";
-  return pageTitle(t => people ? t.groups.people : t.groups.manage);
+export async function generateMetadata({ params, searchParams }: PageProps<"/g/[group]/admin">) {
+  const { group } = await requireMember((await params).group);
+  if ((await searchParams).view !== "people") await requireAdmin(group.id);
+  return pageTitle(t => t.groups.peopleAndTypes, group.name);
 }
 
 export default async function AdminPage({ params, searchParams }: PageProps<"/g/[group]/admin">) {
