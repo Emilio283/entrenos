@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn(async () => undefined));
 const refused = vi.hoisted(() => ({ call: undefined as undefined | ((probe?: boolean) => boolean) }));
-vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useLayoutEffect: (run: () => void) => { run(); } }));
+vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useEffect: vi.fn(), useLayoutEffect: (run: () => void) => { run(); } }));
 vi.mock("./ui/use-refresh", async original => ({ ...await original<typeof import("./ui/use-refresh")>(), useRefresh: () => refresh }));
 vi.mock("@/lib/client/page-fetch", () => ({
   pageFetch: (_fetch: unknown, _account: string, call: (probe?: boolean) => boolean) => { refused.call = call; return vi.fn(); },

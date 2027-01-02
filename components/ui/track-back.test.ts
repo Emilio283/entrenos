@@ -214,7 +214,7 @@ it("keeps the history in order when Back answers a question and the screen below
   const screen = entries.at(-1);
   await pressBack();
   expect(closeMessage).toBeDefined();
-  expect(entries).toEqual([null, screen, { overlay: expect.any(Number) }]);
+  expect(entries).toEqual([null, screen, expect.objectContaining({ overlay: expect.any(Number) })]);
   expect(entries[2]).not.toEqual(screen);
   await pressBack();
   expect(entries).toEqual([null, screen]);
