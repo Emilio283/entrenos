@@ -99,8 +99,10 @@ test("only a former member learns they left, including removal during a write", 
   const { PUT: heart } = await import("@/app/api/groups/[group]/workouts/[id]/reaction/route");
   const left = structuredClone(original);
   left.groups[0].people[0].left = true;
+  const deleted = structuredClone(original);
+  deleted.groups[0].deleted = true;
   for (const send of [comment, heart]) {
-    for (const [state, error] of [[left, "left_group"], [removed, "forbidden"], [{ ...original, groups: [] }, "forbidden"]] as [State, string][]) {
+    for (const [state, error] of [[left, "left_group"], [deleted, "left_group"], [removed, "forbidden"], [{ ...original, groups: [] }, "forbidden"]] as [State, string][]) {
       vi.mocked(readState).mockResolvedValue(state);
       const result = await send(request, context);
       expect(result.status).toBe(403);
