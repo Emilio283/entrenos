@@ -16,9 +16,11 @@ import { canSaveCrop, crop, decodeCrop, drawCrop } from "./crop";
 import s from "./photo.module.css";
 
 type Subject = { id: string; name: string; photo: string | null };
-export function ChangePhoto() {
+type PhotoFeedback = { onUndoFailure?: (failed: boolean) => void };
+
+export function ChangePhoto({ onUndoFailure }: PhotoFeedback) {
   const { id, me } = useGroup();
-  return <PhotoControl id={id} me={me} />;
+  return <PhotoControl id={id} me={me} onUndoFailure={onUndoFailure} />;
 }
 
 export function FirstPhoto({ person }: { person: Subject }) {
@@ -36,7 +38,7 @@ export function FirstPhoto({ person }: { person: Subject }) {
   </>;
 }
 
-type Control = { id: string; me: Subject; choose?: (body: Blob) => void };
+type Control = PhotoFeedback & { id: string; me: Subject; choose?: (body: Blob) => void };
 
 function changePhoto(group: string, person: string, body: Blob | null, headers?: HeadersInit) {
   const params = new URLSearchParams({ group, person });
@@ -50,7 +52,7 @@ export async function undoPhotoRemoval(run: Revert, button: { current: Pick<HTML
   button.current?.focus({ preventScroll: true });
 }
 
-function PhotoControl({ id, me, choose }: Control) {
+function PhotoControl({ id, me, choose, onUndoFailure }: Control) {
   const { t } = useText();
   const portrait = useRef<HTMLButtonElement>(null);
   const [revert, setRevert] = useState<{ run: Revert }>();
@@ -62,7 +64,7 @@ function PhotoControl({ id, me, choose }: Control) {
         {choose && me.photo ? <Image unoptimized width={88} height={88} src={me.photo} alt="" /> : <Avatar person={me} size={64} />}
         <span><Camera aria-hidden size={22} strokeWidth={1.75} /></span>
       </button>
-      {revert && <Undo undo={revert.run} close={() => setRevert(undefined)} />}
+      {revert && <Undo onFailureChange={onUndoFailure} undo={revert.run} close={() => setRevert(undefined)} />}
     </div>
     <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
       {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run: async () => {

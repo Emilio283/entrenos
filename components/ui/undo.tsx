@@ -47,14 +47,17 @@ export function useGone<T>(items: T[], id: (item: T) => string) {
   return { remove, render, has, names };
 }
 
-type Props = { text?: string; undo: Revert; close: () => void; height?: number; className?: string };
+type Props = { text?: string; undo: Revert; close: () => void; onFailureChange?: (failed: boolean) => void; height?: number; className?: string };
 
-export function Undo({ text, undo, close, height, className = "" }: Props) {
+export function Undo({ text, undo, close, onFailureChange, height, className = "" }: Props) {
   const { t: { ui: t } } = useText();
   const [state, set] = useState<"ready" | "busy" | "done" | "failed" | "closing">("ready");
   const [held, hold] = useState(false);
   const button = useRef<HTMLDivElement>(null);
-  const end = useEffectEvent(close);
+  const end = useEffectEvent(() => {
+    onFailureChange?.(false);
+    close();
+  });
   const closing = state === "closing";
 
   useEffect(() => button.current?.querySelector("button")?.focus({ preventScroll: true }), []);
@@ -65,16 +68,18 @@ export function Undo({ text, undo, close, height, className = "" }: Props) {
   }, [held, state, closing]);
 
   async function run() {
+    onFailureChange?.(false);
     set("busy");
     try {
       await undo();
       set("done");
     } catch {
+      onFailureChange?.(true);
       set("failed");
     }
   }
 
-  const message = state === "failed" ? t.failed : text;
+  const message = state === "failed" && !onFailureChange ? t.failed : text;
   return <div ref={button} className={styles.undo} data-closing={closing} data-failed={state === "failed"} role="status"
     onPointerEnter={event => { if (event.pointerType === "mouse") hold(true); }} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
