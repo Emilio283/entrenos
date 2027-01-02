@@ -4,6 +4,7 @@ import field from "@/components/ui/field.module.css";
 import { Feedback } from "@/components/ui/feedback";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
+import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { useText } from "../language";
 import { Sheet, useSheetClosing } from "../ui/sheet";
@@ -51,10 +52,10 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
       const body = person?.invitation ? { id: person.invitation, action: "correct", email: list[0] } : person
         ? { name: person.name, originalEmail: person.email, email: list[0] }
         : { name: value, originalName: rename };
-      const response = await fetch(person?.invitation ? "/api/me/invitations" : "/api/groups" + path, {
+      const response = await sendSave(() => fetch(person?.invitation ? "/api/me/invitations" : "/api/groups" + path, {
         method: person?.invitation ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      });
+      }));
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 409) refresh();
@@ -67,8 +68,8 @@ export function Editor({ group, added, names = [], rename, person, emails = [], 
       if (result.share) added?.(result.share);
       close();
       refresh();
-    } catch {
-      setError(t.failed);
+    } catch (error) {
+      setError(rename && lostAnswer(error) ? camera.uncertain : t.failed);
     } finally {
       submitting.current = false;
       setBusy(false);
