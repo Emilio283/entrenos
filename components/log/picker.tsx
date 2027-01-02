@@ -51,7 +51,8 @@ export function Picker({ draft, update, removing, cancel, toggle, choose, replac
       event.target.value = "";
       if (file) replace(file);
     }}/>
-    {(photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
+    {!editing && draft.once && !draft.photo ? <div className={s.once} role="status">{t.camera.chooseAgain}</div>
+      : (photo || draft.photo) && <Once draft={draft} update={update} locked={locked}/>}
     {person ? <div className={s.confirm} role="group" aria-label={person.name}>
       <Avatar person={person} size={34}/>
       <div><b>{person.name}</b><small role="status">{t.camera.theirPhoto}</small></div>

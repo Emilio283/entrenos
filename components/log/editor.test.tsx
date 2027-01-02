@@ -2,7 +2,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { useSubmit } from "./use-submit";
-import { editWorkout, joinWorkout, RequestError } from "@/lib/client/workouts";
+import { type Draft, editWorkout, joinWorkout, RequestError } from "@/lib/client/workouts";
 import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
 import { Editor } from "./editor";
@@ -42,7 +42,7 @@ type Action = {
   disabled?: boolean; onClick?: () => void | Promise<void>;
 };
 
-function render(language: "en" | "es" = "en") {
+function render(language: "en" | "es" = "en", initial?: Draft) {
   hooks.index = 0;
   const buttons = new Map<string, Action>();
   function collect(node: ReactNode) {
@@ -55,7 +55,7 @@ function render(language: "en" | "es" = "en") {
     });
   }
   function Form() {
-    const editor = Editor({ post, posts: [post], onBack, onSaved, onDeleted: vi.fn() });
+    const editor = Editor({ initial, post: initial ? undefined : post, posts: initial ? [] : [post], onBack, onSaved, onDeleted: vi.fn() });
     collect(editor);
     return editor;
   }
@@ -112,6 +112,21 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   }), "Me");
   expect(onSaved).toHaveBeenCalledWith(saved, null);
 });
+
+test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]] as const)(
+  "a restored one-time draft uses the switch row for the reminder in %s", (language, message) => {
+    const draft = { id: "new", people: ["Me"], type: "gym", once: true, photo: null };
+    const missing = render(language, draft).html;
+    expect(missing).toContain(message);
+    expect(missing).not.toContain('role="switch"');
+    hooks.values = [];
+    const replaced = render(language, { ...draft, photo: new Blob(["photo"]) }).html;
+    expect(replaced).not.toContain(message);
+    expect(replaced).toMatch(/role="switch"[^>]*checked/);
+    const row = missing.match(/<div class="([^"]+)" role="status">/)?.[1];
+    expect(replaced).toContain(`<label class="${row}">`);
+  },
+);
 
 test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
   const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
