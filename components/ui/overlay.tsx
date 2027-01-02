@@ -92,7 +92,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
         onClose();
       }}
       // Browsers close a dialog by themselves on a repeated cancel, whatever onCancel says.
-      onClose={({ currentTarget: node }) => { if (node.isConnected && !node.open) node.showModal(); }}
+      onClose={({ currentTarget: node }) => { if (active && node.isConnected && !node.open) node.showModal(); }}
       onPointerDown={startPress}
       onClick={event => {
         event.stopPropagation();
