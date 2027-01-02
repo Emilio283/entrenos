@@ -93,3 +93,21 @@ it("keeps retry under the error and leaves the primary action to the host when r
   expect(quiet).toMatch(/role="alert"[^>]*>Offline<\/div><button[^>]*data-kind="quiet"[^>]*background:transparent[^>]*>Try again<\/button>/);
   expect(render(<Retry retry={vi.fn()} />)).toContain('data-kind="primary"');
 });
+
+it("brings phone search to the top for results without moving desktop search", () => {
+  const scrollIntoView = vi.fn();
+  function Form() {
+    const input = Search({ id: "people", query: "", search: vi.fn() }).props.children;
+    input.props.onFocus({ currentTarget: { scrollIntoView } });
+    return null;
+  }
+  try {
+    for (const matches of [false, true]) {
+      vi.stubGlobal("window", { matchMedia: () => ({ matches }) });
+      render(<Form />);
+    }
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: "start" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,4 +1,4 @@
-import { Empty } from "@/components/ui/feedback";
+import { Empty, Feedback } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -6,7 +6,6 @@ import { Avatar } from "@/components/avatar";
 import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
-import { Feedback } from "@/components/ui/feedback";
 import { Confirmation } from "@/components/ui/confirmation";
 import { submitOnce } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
@@ -35,7 +34,7 @@ export function revealDeleteError(card: HTMLElement) {
 }
 
 export function Comments({ thread, notes, open, full, sendFailed, target, children, show, question, ask }: {
-  thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied">;
+  thread: Pick<ReturnType<typeof useThread>, "key" | "write" | "pending" | "data" | "denied"> & { forget?: () => void };
   notes: Note[];
   open: boolean;
   full?: boolean;
@@ -54,6 +53,7 @@ export function Comments({ thread, notes, open, full, sendFailed, target, childr
   const [draft, setDraft] = useState<Draft>(() => drafts.get(key) ?? { text: "" });
   const [focus, setFocus] = useState(target);
   const [sending, setSending] = useState(false);
+  const [listHeight, setListHeight] = useState<number>();
   const lock = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -77,7 +77,12 @@ export function Comments({ thread, notes, open, full, sendFailed, target, childr
     return () => observer.disconnect();
   }, [question, open]);
 
+  function clearError() {
+    if (sendFailed || (thread.denied?.comment && !thread.denied.gone)) thread.forget?.();
+  }
+
   function change(next: Draft) {
+    clearError();
     if (next.text) {
       next = { ...next, id: crypto.randomUUID() };
       drafts.set(key, next);
@@ -101,6 +106,8 @@ export function Comments({ thread, notes, open, full, sendFailed, target, childr
   }
 
   async function send() {
+    clearError();
+    if (!full && !sendFailed && !thread.denied?.comment) setListHeight(list.current?.offsetHeight);
     setSending(true);
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
@@ -117,8 +124,7 @@ export function Comments({ thread, notes, open, full, sendFailed, target, childr
     }
   }
 
-  return <>
-    {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite" onMouseDown={keepField}>
+  const rows = open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite" onMouseDown={keepField}>
       {thread.data?.count === 0 && !sending && <Empty>{copy.empty}</Empty>}
       {shown.render(note => {
         const author = members.find(m => m.id === note.by);
@@ -144,12 +150,14 @@ export function Comments({ thread, notes, open, full, sendFailed, target, childr
       {sending && !notes.some(note => note.id === draft.id) && <div className={styles.note} aria-busy="true">
         <Avatar person={me} size={32} /><p><b>{me.name}</b> {draft.text}</p>
       </div>}
-    </div>}
-    {children}
-    {(draft.text || sendFailed || thread.denied?.comment) && <Feedback reserve>
-      {thread.denied?.comment ? <span data-draft={thread.denied.gone || undefined}>{thread.denied.text}</span> : sendFailed && t.saveFailed}
-    </Feedback>}
-    <form data-draft={draft.text ? me.id : undefined} className={styles.compose + " " + field.row} data-no-swipe="" onSubmit={e => {
+    </div>;
+  const error = (sendFailed || thread.denied?.comment) && <Feedback className={styles.sendError}>
+    {thread.denied?.comment ? <span data-draft={thread.denied.gone || undefined}>{thread.denied.text}</span> : t.saveFailed}
+  </Feedback>;
+  return <>
+    {full ? <>{rows}{children}{error}</> : <div className={styles.inlineList}
+      style={{ height: sending || error ? listHeight : undefined }}>{rows}{children}{error}</div>}
+    <form onMouseDown={keepField} data-draft={draft.text ? me.id : undefined} className={styles.compose + " " + field.row} data-no-swipe="" onSubmit={e => {
       e.preventDefault();
       if (thread.data && !pending && draft.text.trim()) void submitOnce(lock, send);
     }}>

@@ -245,7 +245,7 @@ test.each([true, false])("pressing in the list keeps the field's focus only for 
   expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });
 
-test("failed sends appear once in the reserved space directly above the comment field", () => {
+test("failed sends appear once directly above the comment field", () => {
   const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
   const read = vi.spyOn(threads, "useThread").mockReturnValue({
     key: "p", data: { count: 0, comments: [] }, failed: "comment", denied: undefined,
@@ -255,9 +255,38 @@ test("failed sends appear once in the reserved space directly above the comment 
     for (const full of [false, true]) {
       const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>);
       expect(html.match(/Couldn’t save/g)).toHaveLength(1);
-      expect(html).toMatch(/data-reserve="true">Couldn’t save[^<]*<\/div><form/);
+      expect(html).not.toContain("data-reserve");
+      expect(html).toMatch(/role="alert">Couldn’t save[^<]*<\/div>(?:<\/div>)?<form/);
     }
   } finally {
     read.mockRestore();
   }
+});
+
+test.each(["edit", "retry"])("typing adds no error row and %s clears a failed send", action => {
+  const thread = {
+    key: "first-letter-" + action, data: { count: 0, comments: [] }, denied: undefined,
+    pending: false, forget: vi.fn(), write: vi.fn(async () => false),
+  };
+  let failed = false;
+  let submit!: () => void;
+  let type!: (value: string) => void;
+  function Form() {
+    const view = Comments({ thread, notes: [], open: true, sendFailed: failed, ask: vi.fn(), show: vi.fn(), children: null });
+    const form = view.props.children.at(-1);
+    const input = form.props.children[0].props;
+    type = value => input.onChange({ target: { value } });
+    submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
+    if (!input.value) type("X");
+    return view;
+  }
+  const render = () => renderToStaticMarkup(<GroupProvider group={group}><Form /></GroupProvider>);
+  const typed = render();
+  expect(typed).toContain('value="X"');
+  expect(typed).not.toContain('role="alert"');
+  failed = true;
+  expect(render()).toContain("Couldn’t save");
+  if (action === "edit") type("XY");
+  else submit();
+  expect(thread.forget).toHaveBeenCalledOnce();
 });
