@@ -1,3 +1,4 @@
+import { noStore, photoHeaders } from "@/lib/photo-headers";
 import { bootstrapAdmin, currentAccount } from "@/lib/access";
 import { typesIn } from "@/lib/domain/group-types";
 import { administers, renameGroup } from "@/lib/domain/groups";
@@ -11,7 +12,7 @@ export function PATCH(request: Request, context: Context) {
 
 export async function GET(request: Request, context: Context) {
   const account = await currentAccount();
-  if (!account) return new Response(null, { status: 401 });
+  if (!account) return new Response(null, { status: 401, headers: noStore });
   const { state, email } = account;
   const { group } = await context.params;
   const photo = new URL(request.url).searchParams.get("photo");
@@ -19,11 +20,9 @@ export async function GET(request: Request, context: Context) {
   const bootstrap = bootstrapAdmin(group, email);
   if (!photo || !target || (!groupsOf(state, email).includes(target) && !administers(state, target, email, bootstrap)) ||
       !typesIn(state, target).some(type => type.photo === photo)) {
-    return new Response(null, { status: 403 });
+    return new Response(null, { status: 403, headers: noStore });
   }
-  const bytes = await readPhoto("photos/" + photo + ".jpg");
-  if (!bytes) return new Response(null, { status: 404 });
-  return new Response(bytes, { headers: {
-    "Content-Type": "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-  } });
+  const bytes = await readPhoto("photos/" + photo + ".jpg", true);
+  if (!bytes) return new Response(null, { status: 404, headers: noStore });
+  return new Response(bytes, { headers: photoHeaders(true) });
 }

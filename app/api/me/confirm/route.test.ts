@@ -18,7 +18,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/state", () => ({
   updateState: vi.fn(async (fn: (s: State) => State) => state = fn(state)),
-  readState: async () => state,
+  readState: async () => state, readFreshState: async () => state,
 }));
 vi.mock("@/lib/storage", () => ({ writePhoto: vi.fn(), deletePhoto: vi.fn(async () => {}) }));
 
