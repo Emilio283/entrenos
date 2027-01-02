@@ -1,4 +1,6 @@
 import "@/lib/testing/cookies";
+import * as store from "@/lib/state";
+import * as storage from "@/lib/storage";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import sharp from "sharp";
@@ -531,4 +533,48 @@ test("undo cannot reveal a private contribution when another former member edits
   await startSession(viewer.id);
   expect((await getPhoto(edited.photos.find((p: { by: string }) => p.by === a.id).id)).status).toBe(403);
   expect(workoutsIn(await readState(), "entrenos")[0].notes).toEqual([]);
+});
+
+async function attach(action: "save" | "edit" | "join") {
+  const body = new FormData();
+  body.set("data", JSON.stringify(action === "save" ? { id: "retry", type: "gym" } : {}));
+  body.set("photo", new Blob([new Uint8Array(await image())], { type: "image/jpeg" }));
+  return mutate(new Request("https://example.test", { method: "POST", body }), "entrenos", action, "retry");
+}
+
+test.each(["save", "edit", "join"] as const)("retry after a committed %s preserves the photo", async action => {
+  const { b } = await signIn();
+  if (action !== "save") await attach("save");
+  if (action === "join") await startSession(b.id);
+  const old = (await readState()).workouts[0]?.photos[0];
+  const commit = store.updateState;
+  using update = vi.spyOn(store, "updateState").mockImplementationOnce(async change => {
+    await commit(change);
+    return commit(change);
+  });
+  expect((await attach(action)).status).toBe(200);
+  expect(update).toHaveBeenCalledOnce();
+  const photos = (await readState()).workouts[0].photos;
+  expect(photos).toHaveLength(action === "join" ? 2 : 1);
+  for (const photo of photos) expect(await readPhoto("photos/" + photo.id + ".jpg")).not.toBeNull();
+  if (action === "edit") expect(await readPhoto("photos/" + old.id + ".jpg")).toBeNull();
+});
+
+test.each(["stored", "rejected", "unreadable"])("checks workout upload after a failed write (%s)", async outcome => {
+  await signIn();
+  const error = new Error("lost answer");
+  const commit = store.updateState;
+  using write = vi.spyOn(storage, "writePhoto");
+  using read = vi.spyOn(store, "readState");
+  using update = vi.spyOn(store, "updateState").mockImplementationOnce(async change => {
+    if (outcome === "stored") await commit(change);
+    read.mockClear();
+    if (outcome === "unreadable") read.mockRejectedValueOnce(new Error("offline"));
+    throw error;
+  });
+  await expect(attach("save")).rejects.toBe(error);
+  expect(update).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledOnce();
+  const file = await readPhoto(write.mock.calls[0][0]);
+  expect(file === null).toBe(outcome === "rejected");
 });
