@@ -15,6 +15,10 @@ if (typeof document !== "undefined") trackInput(document);
 
 export function closeDialog(dialog: Pick<HTMLDialogElement, "close">, anchor?: Pick<HTMLElement, "focus" | "isConnected"> | null) {
   dialog.close();
+  restoreFocus(anchor);
+}
+
+export function restoreFocus(anchor?: Pick<HTMLElement, "focus" | "isConnected"> | null) {
   if (anchor?.isConnected) anchor.focus({ preventScroll: true });
   const target = typeof document !== "undefined" && document.activeElement;
   if (!target || target === document.body) return;
