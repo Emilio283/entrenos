@@ -30,6 +30,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
   const [invalid, setInvalid] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const requestId = useRef<string>(undefined);
   const custom = !type || !isBuiltIn(type.id);
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.url); }, [image]);
 
@@ -58,7 +59,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
       data-leave={dirty ? name.trim() || title : undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       if (busy || reading) return;
-      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+      if (!type) requestId.current ??= crypto.randomUUID();
+      run({ action: "save", id: type?.id, requestId: requestId.current, originalName: type?.name, originalPhoto: type?.photo,
         name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}

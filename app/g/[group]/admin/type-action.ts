@@ -46,7 +46,9 @@ export async function changeType(groupId: string, change: TypeChange, upload?: F
     }
     const input = file instanceof Blob ? await file.arrayBuffer() : undefined;
     if (change.action === "save") {
-      lastSave = saveKey([email, change.id, change.originalPhoto, change.originalName, change.name], input);
+      const fields = [email, change.id, change.originalPhoto, change.originalName, change.name];
+      if (change.requestId) fields.push(change.requestId);
+      lastSave = saveKey(fields, input);
     }
     if (photo && input) {
       apply(account.state);

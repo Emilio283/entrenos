@@ -1,4 +1,6 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { signedCookie } from "@/lib/signed-cookie";
 import { isPortrait, photoPrefix as prefix } from "@/lib/data";
 import sharp from "sharp";
 import type { State } from "@/lib/domain/types";
@@ -34,12 +36,20 @@ export async function readBytes(source: Request | Response) {
   }
 }
 
-export async function jpeg(input: Buffer, google = false) {
+export const portraitUndo = signedCookie<string>("portrait_undo", 600);
+export const portraitKey = (id: string, input: Buffer) =>
+  createHash("sha256").update(id + ":").update(input).digest("hex");
+
+export async function jpeg(input: Buffer, google = false, restore = false) {
   if (!input.length || input.length > limit) return null;
   try {
     const image = sharp(input, { limitInputPixels: google ? 16000000 : 512 * 512, failOn: "warning" });
     const { format, width, height } = await image.metadata();
-    if (!google && (format !== "jpeg" || width !== 512 || height !== 512)) return null;
+    if (!google && (format !== "jpeg" || width !== height || (!restore && width !== 512))) return null;
+    if (restore) {
+      await image.raw().toBuffer();
+      return new Uint8Array(input).buffer;
+    }
     if (google && !["jpeg","png","webp"].includes(format)) return null;
     const clean = await image.autoOrient().resize(512,512).jpeg({ quality: 92 }).toBuffer();
     return new Uint8Array(clean).buffer;

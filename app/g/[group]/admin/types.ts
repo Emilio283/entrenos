@@ -5,7 +5,7 @@ import { es } from "@/lib/text/es";
 import { en } from "@/lib/text/en";
 
 export type TypeChange =
-  | { action: "save"; id?: string; name?: string; originalName?: string | null; originalPhoto?: string | null }
+  | { action: "save"; id?: string; requestId?: string; name?: string; originalName?: string | null; originalPhoto?: string | null }
   | { action: "move" | "restore" | "hide"; id: string; index?: number };
 
 export function editTypes(types: GroupType[], change: TypeChange, newId?: string, photo?: string) {

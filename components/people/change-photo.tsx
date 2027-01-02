@@ -135,7 +135,7 @@ function Editor({ busy, saving, close, onRemoved, id, me, choose }: Props & Cont
         return;
       }
       if (!remove && !body) throw new Error();
-      const old = remove && me.photo ? await fetch(me.photo).then(result => {
+      const old = remove && me.photo ? await fetch(me.photo + "?undo=1").then(result => {
         if (!result.ok) throw new Error();
         return result.blob();
       }) : null;

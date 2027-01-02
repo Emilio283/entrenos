@@ -18,7 +18,7 @@ import { ShareInvitation } from "./share-invitation";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
-import { Confirm, type Decision } from "./decision";
+import { Confirm, destination, type Decision } from "./decision";
 import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
@@ -109,9 +109,10 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           await refresh();
           return;
         }
-        if (action === "leave" || action === "destroy" || person?.self) {
+        const next = destination(action, !!person?.self, href, code.undo);
+        if (next) {
           closeForLink(() => setDecision(undefined));
-          router.replace("/?groups=1&undo=" + code.undo);
+          router.replace(next);
         } else {
           if (action === "remove") memberRows.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
           setDecision(undefined);
