@@ -15,10 +15,11 @@ type Props = {
   person?: string;
   day: string;
   profile?: boolean;
+  desktop?: boolean;
   onOpen: (photoId?: string) => void;
 };
 
-export function Tile({ post, fresh, person, day, profile, onOpen }: Props) {
+export function Tile({ post, fresh, person, day, profile, desktop, onOpen }: Props) {
   const { history } = useGroup();
   const { t } = useText();
   const { nameOf } = useTypes();
@@ -31,6 +32,7 @@ export function Tile({ post, fresh, person, day, profile, onOpen }: Props) {
   const status = state && <span className={s.state}>
     {photo.seenBy.length > 1 ? t.gallery.seenByCount(photo.seenBy.length) : state}
   </span>;
+  const link = desktop && !profile && author && !author.left;
   const caption = <><span>{profile ? type : author?.name}</span>{status}</>;
 
   return <div className={profile ? s.profile : s.tile}>
@@ -42,10 +44,8 @@ export function Tile({ post, fresh, person, day, profile, onOpen }: Props) {
       <span className={s.cover}>
         <Thumbnail post={post} photo={photo} fresh={!!photo && freshPhoto(fresh, photo)} />
       </span>
-      {profile && <span className={s.caption}>{caption}</span>}
+      {!link && <span className={s.caption}>{caption}</span>}
     </button>
-    {!profile && (author && !author.left
-      ? <ProfileLink className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>
-      : <span className={s.caption}>{caption}</span>)}
+    {link && <ProfileLink className={s.caption} person={who} month={post.date.slice(0,7)}>{caption}</ProfileLink>}
   </div>;
 }

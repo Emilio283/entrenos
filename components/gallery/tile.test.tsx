@@ -20,7 +20,7 @@ const post: Post = {
 };
 
 function tile(item: Post, person?: string, profile = false) {
-  return render(<Tile post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
+  return render(<Tile desktop post={item} person={person} profile={profile} day="24" onOpen={() => {}} />);
 }
 
 it("uses the selected participant's cover without requesting view-once images", () => {
@@ -50,7 +50,7 @@ it("shows former members without a broken profile link", () => {
 
 it("carries the gallery month and return filters into the profile", () => {
   const html = render(<ProfileQuery value="month=2026-11&gallery=2026-11&person=b">
-    <Tile post={post} person="b" day="24" onOpen={() => {}} />
+    <Tile desktop post={post} person="b" day="24" onOpen={() => {}} />
   </ProfileQuery>);
   expect(html).toContain("/g/club/personas/b?month=2026-11&amp;gallery=2026-11&amp;person=b");
 });
@@ -95,4 +95,13 @@ it("defers gallery images including portraits on closed tiles", () => {
   expect(closed).toContain('loading="lazy"');
   expect(closed).toContain("/api/people/photos/lee");
   expect(closed).not.toContain("/api/photos/private");
+});
+
+it("includes the name inside the only photo button on phones and keeps the desktop profile link", () => {
+  const phone = render(<Tile post={post} person="b" day="24" onOpen={() => {}} />);
+  expect(phone.match(/<button/g)).toHaveLength(1);
+  expect(phone).toMatch(/<button[^>]*>.*>Sam<\/span>.*<\/button>/);
+  expect(phone).not.toContain("href=");
+  expect(phone).not.toContain("/api/photos/private");
+  expect(tile(post, "b")).toMatch(/<\/button><a [^>]*href="\/g\/club\/personas\/b[^"]*">.*>Sam<\/span>/);
 });

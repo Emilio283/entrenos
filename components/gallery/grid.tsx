@@ -153,7 +153,7 @@ export function Grid({ posts, news, person, profile, openStory, month, anchor, t
               </h3>}
               <div className={s.photos}>
                 {group.map(post => <Tile key={post.id} fresh={unread.get(post.id)} post={post}
-                  person={person} profile={profile} day={title}
+                  person={person} profile={profile} desktop={size?.desktop} day={title}
                   onOpen={photo => openStory({ posts: items, start: { post: post.id, photo } })} />)}
               </div>
             </div>;
