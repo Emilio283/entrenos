@@ -106,7 +106,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     setFailed(false);
     setAttempt(value => value + 1);
   };
-  if (!data) return failed ? <Retry retry={retry} /> : null;
+  if (!data) return failed ? <Retry quiet retry={retry} /> : null;
   if (stage && data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
@@ -134,7 +134,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
           </div>
         );
       })}</List>
-      {failed && <Retry retry={retry}>{t.saveFailed}</Retry>}
+      {failed && <Retry quiet retry={retry}>{t.saveFailed}</Retry>}
     </section>
   );
 }

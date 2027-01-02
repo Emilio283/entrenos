@@ -54,9 +54,9 @@ export function useFailure() {
   };
 }
 
-export function PostingError({ error }: { error: string }) {
+export function PostingError({ error, reserve }: { error: string; reserve?: boolean }) {
   const { t } = useText();
-  return error && <Feedback>{error === t.login
+  return <Feedback reserve={reserve}>{error === t.login
     ? <><a href="/api/auth/google" target="_blank" rel="noopener">{t.login}</a> {t.person.resume}</> : error}</Feedback>;
 }
 

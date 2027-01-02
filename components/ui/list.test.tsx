@@ -87,3 +87,9 @@ it("distinguishes loading, empty, failed and unavailable in both languages", () 
     expect(html).toContain(language === "es" ? "Volver al grupo" : "Back to group");
   }
 });
+
+it("keeps retry under the error and leaves the primary action to the host when requested", () => {
+  const quiet = render(<Retry quiet retry={vi.fn()}>Offline</Retry>);
+  expect(quiet).toMatch(/role="alert"[^>]*>Offline<\/div><button[^>]*data-kind="quiet"[^>]*background:transparent[^>]*>Try again<\/button>/);
+  expect(render(<Retry retry={vi.fn()} />)).toContain('data-kind="primary"');
+});

@@ -20,7 +20,7 @@ export { Loading } from "./loading";
 
 export function Gone({ back }: { back: () => void }) {
   const { t } = useText();
-  return <div className={s.retry}>
+  return <div className={s.retry} data-draft="">
     <Empty>{t.workoutGone}</Empty>
     <Button kind="quiet" onClick={back}>{t.ui.backGroup}</Button>
   </div>;
@@ -35,11 +35,11 @@ function subscribe(update: () => void) {
   };
 }
 
-export function Retry({ retry, children }: { retry: () => void; children?: ReactNode }) {
+export function Retry({ retry, children, quiet }: { retry: () => void; children?: ReactNode; quiet?: boolean }) {
   const { t } = useText();
   const offline = useSyncExternalStore(subscribe, () => !navigator.onLine, () => false);
   return <div className={s.retry}>
     <Feedback>{offline ? t.ui.offline : children ?? t.failed}</Feedback>
-    <Button onClick={retry}>{t.retry}</Button>
+    <Button kind={quiet ? "quiet" : "primary"} style={quiet ? { background: "transparent" } : undefined} onClick={retry}>{t.retry}</Button>
   </div>;
 }

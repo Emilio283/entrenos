@@ -115,6 +115,7 @@ test("the inline question cancels without changing the selection, and confirmati
 });
 
 test("a failed save shows the alert next to Save and keeps the confirmed edit for retry", async () => {
+  expect(render().html).toContain('data-reserve="true"');
   const saved = { ...post, people: ["Me", "Bea"], photos: [] };
   vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("network")).mockResolvedValueOnce(saved);
   render().button("Ana").onClick!();
@@ -122,7 +123,7 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   await render().button("Save").onClick!();
   const failed = render();
   expect(failed.html.match(/role="alert"/g)).toHaveLength(1);
-  expect(failed.html).toMatch(/<div[^>]*role="alert">Couldn’t save[^<]*<\/div><button[^>]*>Save<\/button>/);
+  expect(failed.html).toMatch(/<div[^>]*role="alert" data-reserve="true">Couldn’t save[^<]*<\/div><button[^>]*>Save<\/button>/);
   expect(failed.button("Ana")["aria-pressed"]).toBe(false);
   expect(onSaved).not.toHaveBeenCalled();
   await failed.button("Save").onClick!();
@@ -258,4 +259,15 @@ test("a same-day suggestion expires at midnight without losing the draft", async
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+test("holds the refresh while the missing workout message is on screen", async () => {
+  vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("unavailable"));
+  render().button("Bea").onClick!();
+  await render().button("Save").onClick!();
+  const { html } = render();
+  expect(html).toContain("This workout no longer exists.");
+  expect(html).toContain("Back to group");
+  expect(html).toContain("data-draft=");
+  expect(onBack).not.toHaveBeenCalled();
 });

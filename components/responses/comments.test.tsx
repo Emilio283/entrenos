@@ -266,3 +266,20 @@ test.each([true, false])("pressing in the list keeps the field's focus only for 
   keepField({ target: { closest: () => button ? {} : null } as unknown as EventTarget, preventDefault });
   expect(preventDefault).toHaveBeenCalledTimes(button ? 1 : 0);
 });
+
+test("failed sends appear once in the reserved space directly above the comment field", () => {
+  const post = { id: "p", people: ["a"], mine: true, type: "gym", date: "", createdAt: "", notes: [], photos: [] };
+  const read = vi.spyOn(threads, "useThread").mockReturnValue({
+    key: "p", data: { count: 0, comments: [] }, failed: "comment", denied: undefined,
+    forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
+  });
+  try {
+    for (const full of [false, true]) {
+      const html = renderToStaticMarkup(<GroupProvider group={group}><Responses post={post} full={full} target="" /></GroupProvider>);
+      expect(html.match(/Couldn’t save/g)).toHaveLength(1);
+      expect(html).toMatch(/data-reserve="true">Couldn’t save[^<]*<\/div><form/);
+    }
+  } finally {
+    read.mockRestore();
+  }
+});

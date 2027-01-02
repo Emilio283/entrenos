@@ -113,3 +113,11 @@ it("puts destructive actions last while preserving the caller's order", () => {
   expect(rows.map(row => row.danger)).toEqual([false, false, true, true]);
   expect(items[0].icon).toBe(Trash2);
 });
+
+it("reserves the same space above confirmation buttons before and after an error", () => {
+  for (const error of ["", "Couldn’t delete"]) {
+    const html = render(<Confirmation title="Delete?" confirmLabel="Delete" cancelLabel="Cancel"
+      onConfirm={vi.fn()} onCancel={vi.fn()} error={error} />);
+    expect(html).toContain('data-reserve="true">' + error + '</div>');
+  }
+});
