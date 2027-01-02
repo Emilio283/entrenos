@@ -132,7 +132,7 @@ async function Start({ searchParams }: PageProps<"/">) {
     return <Invitation group={linked} signedIn wrong={params.tried === "1"}
       title={title} error={params.error === "login"} />;
   }
-  if (!account || choose || linked) return <>{notice}
+  if (!account || choose || linked) return <>
     <Entry email={account?.email} invite={invite} title={linked ? title : undefined} choose={choose}
       error={params.error === "login"} path={path} />
     {!account && !choose && <Recovery />}</>;
@@ -140,7 +140,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   const { chosen, theme } = await preferences();
   const year = (await today()).slice(0, 4);
   const link = home && !groups.length ? home : undefined;
-  return <>{notice}<Home person={person?.id} failed={params.error === "login"}
+  return <Home notice={notice} person={person?.id} failed={params.error === "login"}
     viewer={{
       name: person?.name ?? user?.name ?? "", email, photo: person?.photo ?? null, language: chosen, theme,
       past: !!person && pastGroups(state, person.id).some(group => group.rows.length > 0),
@@ -149,7 +149,7 @@ async function Start({ searchParams }: PageProps<"/">) {
     groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
     link={link && unlinkedGroup(state, link, person, year)}
     manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
-    waiting={home ? undefined : waiting?.name} creator={creator && !waiting} /></>;
+    waiting={home ? undefined : waiting?.name} creator={creator && !waiting} />;
 }
 
 export default function Page(props: PageProps<"/">) {

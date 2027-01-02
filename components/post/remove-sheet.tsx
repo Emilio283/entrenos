@@ -8,11 +8,12 @@ type Props = {
   mine: boolean;
   busy: boolean;
   failed: boolean;
+  refusal?: string;
   onClose: () => void;
   onRemove: () => void;
 };
 
-export function RemoveSheet({ mine, busy, failed, onClose, onRemove }: Props) {
+export function RemoveSheet({ mine, busy, failed, refusal, onClose, onRemove }: Props) {
   const { t } = useText();
   const cancel = useRef<HTMLButtonElement>(null);
   const title = mine ? t.post.confirm : t.post.leave;
@@ -23,9 +24,9 @@ export function RemoveSheet({ mine, busy, failed, onClose, onRemove }: Props) {
       <div className={styles.confirm} data-delete={mine}>
         <h2>{title}</h2>
         {mine && <p>{t.post.consequences}</p>}
-        {failed && <p role="alert">{mine ? t.camera.eraseFailed : t.saveFailed}</p>}
-        <Button disabled={busy} onClick={onRemove}>{mine ? t.post.deleteAll : t.retry}</Button>
-        <Button kind="quiet" autoFocus ref={cancel} disabled={busy} onClick={onClose}>{t.post.cancel}</Button>
+        {failed && <p role="alert" data-draft={!!refusal || undefined}>{refusal ?? (mine ? t.camera.eraseFailed : t.saveFailed)}</p>}
+        {!refusal && <Button disabled={busy} onClick={onRemove}>{mine ? t.post.deleteAll : t.retry}</Button>}
+        <Button kind="quiet" autoFocus ref={cancel} disabled={busy} onClick={onClose}>{refusal ? t.close : t.post.cancel}</Button>
       </div>
     </Sheet>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart, Image as PhotoIcon, MessageCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { Post } from "@/lib/domain/posts";
 import { kinds, type Kind } from "@/lib/domain/responses";
-import { Comments } from "./comments";
+import { Comments, Denied } from "./comments";
 import { useThread, type Threads } from "./use-thread";
 import styles from "./responses.module.css";
 
@@ -27,7 +27,14 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   const { t, locale } = useText();
   const copy = t.responses;
   const thread = useThread(post, !!full, threads);
-  const { data, write, pending, failed } = thread;
+  const { data, write, pending, failed, denied, forget } = thread;
+  const [held, hold] = useState(false);
+  const expire = useEffectEvent(forget);
+  useEffect(() => {
+    if (!denied || full || held) return;
+    const timer = setTimeout(expire, 8000);
+    return () => clearTimeout(timer);
+  }, [denied, full, held]);
   const [open, setOpen] = useState(target !== undefined);
   const [voters, setVoters] = useState(false);
   const loading = !data && !failed;
@@ -41,7 +48,10 @@ function Controls({ post, full, threads, target, onComments }: Props) {
   function react(kind: Kind) {
     return write("PUT", { kind: mine === kind ? null : kind });
   }
-  return <div className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}>
+  return <div className={styles.root} data-full={full} aria-busy={loading} onClick={e => e.stopPropagation()}
+    onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
+    onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
+    {denied && !full && <Denied {...denied} />}
     {failed && <div role="alert">{failed === "write" ? t.saveFailed : t.failed}
       {failed === "read" && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
@@ -71,14 +81,15 @@ function Controls({ post, full, threads, target, onComments }: Props) {
         </div>;
       })}
     </Sheet>
-    {full && unlocked && <Comments thread={thread} notes={data?.comments ?? []} open={open}
+    {full && (unlocked || failed === "read") && <Comments thread={thread} notes={data?.comments ?? []} open={open}
       target={target} show={() => setOpen(true)}>
-      <div className={styles.choices}>
+      {denied && !denied.comment && <Denied {...denied} />}
+      {unlocked && <div className={styles.choices}>
         {kinds.map(kind => <button key={kind} type="button" aria-label={copy.names[kind]}
           aria-pressed={mine === kind} disabled={loading || pending} onClick={() => react(kind)}>
           {emoji[kind]}
         </button>)}
-      </div>
+      </div>}
     </Comments>}
   </div>;
 }

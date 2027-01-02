@@ -10,7 +10,7 @@ const own = { ...post, mine: true, people: ["a"], photos: [{ ...photo, by: "a", 
 vi.mock("@/components/group/context", () => ({
   useGroup: () => ({ me: { id: "a" }, history: [{ id: "b", name: "Sam Sol" }, { id: "a", name: "Kai" }] }),
 }));
-vi.mock("@/components/group/types", () => ({ useTypes: () => ({}) }));
+vi.mock("@/components/group/types", () => ({ useTypes: () => ({ pictureOf: () => "/tipos/gym.jpg" }) }));
 vi.mock("./viewer", () => ({ useStories: () => ({ news }) }));
 let news: typeof post[] = [];
 

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { refusal, useRefusal } from "@/components/post/use-refusal";
+import { requestError } from "@/lib/client/workouts";
 import { useGroup } from "@/components/group/context";
 import type { Post } from "@/lib/domain/posts";
 import type { Summary } from "@/lib/domain/responses";
@@ -56,11 +58,13 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
 
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
+  const refused = useRefusal();
   const key = JSON.stringify([id, me.id, post.id]);
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
   const [data, setData] = useState<Summary>();
   const [failed, setFailed] = useState<"read" | "write">();
+  const [denied, setDenied] = useState<{ text: string; gone: boolean; comment: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
 
@@ -113,20 +117,23 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
 
   async function write(method: string, body: object) {
     setPending(true);
+    setDenied(undefined);
     try {
       const result = await fetch(url + (method === "PUT" ? "reaction" : "comments"), {
         method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
-      if (!result.ok) throw new Error();
+      if (!result.ok) throw await requestError(result);
       const summary = await result.json();
       window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
       return true;
-    } catch {
-      setFailed("write");
+    } catch (error) {
+      const message = refused(error);
+      setDenied(message ? { text: message, gone: refusal(error) !== "saveRefused", comment: method !== "PUT" } : undefined);
+      setFailed(message ? undefined : "write");
       return false;
     } finally {
       setPending(false);
     }
   }
-  return { data, failed, pending, write, key, retry: () => setAttempt(n => n + 1) };
+  return { data, failed, denied, forget: () => setDenied(undefined), pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
 }

@@ -162,7 +162,8 @@ export function validEmail(email: string) {
 }
 
 export function addresses(value: string) {
-  return [...new Set(value.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
+  const plain = value.replace(/(?<![^\s,;])(?:"[^"\n]{0,99}"[ \t]*|(?:[^\s,;<>"@]+[ \t]+){0,8})<([^<>\s]+@[^<>\s]+)>/g, " $1 ");
+  return [...new Set(plain.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
 }
 
 export function addPeople(state: State, group: Group, actor: string, value: unknown, seed: string) {

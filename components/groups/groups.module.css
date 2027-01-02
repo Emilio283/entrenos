@@ -342,5 +342,10 @@ button.cover {
   dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
 }
 
-.departure { width: min(100% - 36px, 1024px); margin: 0 auto; padding-top: calc(env(safe-area-inset-top) + 8px); }
-.departure + main { padding-top: 0; }
+.departure { flex: 1; min-width: 0; }
+.departure span { text-align: end; }
+@media (max-width: 619px) {
+  .departure > :not([data-failed=true]) span { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
+  .departure > div > div { justify-content: flex-end; gap: 0; }
+  .departure > [data-failed=true] span { white-space: normal; line-height: 1.2; }
+}

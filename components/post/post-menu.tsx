@@ -10,6 +10,7 @@ import { Undo, type Revert } from "@/components/ui/undo";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { leaveWorkout, rejoinWorkout, removeWorkout } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
+import { useRefusal } from "./use-refusal";
 import { RemoveSheet } from "./remove-sheet";
 import styles from "./post-menu.module.css";
 
@@ -30,6 +31,8 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
   const { id, me } = useGroup();
   const refresh = useRefresh();
   const { t } = useText();
+  const refused = useRefusal();
+  const [refusal, setRefusal] = useState<string>();
   const [status, setStatus] = useState<"idle" | "confirm" | "busy" | "failed">("idle");
   const busy = status === "busy";
 
@@ -49,7 +52,8 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
       }
       setStatus("idle");
       refresh();
-    } catch {
+    } catch (error) {
+      setRefusal(refused(error));
       setStatus("failed");
     }
   }
@@ -67,7 +71,7 @@ export function PostMenu({ post, onEdit, onGroups, onRemoved, onLeft }: PostMenu
     <>
       {post.mine || !items.length ? menu : <div className={styles.leave}>{menu}</div>}
       {(status === "failed" || (post.mine && status !== "idle")) && (
-        <RemoveSheet mine={post.mine} busy={busy} failed={status === "failed"}
+        <RemoveSheet mine={post.mine} busy={busy} failed={status === "failed"} refusal={refusal}
           onRemove={remove} onClose={() => { if (!busy) setStatus("idle"); }} />
       )}
     </>
