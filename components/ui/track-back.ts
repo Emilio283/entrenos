@@ -54,10 +54,61 @@ function readMark(state: typeof history.state): Mark | undefined {
 }
 
 let recovering: string | undefined;
-const silent = new WeakSet<PopStateEvent>();
+const silent = new WeakSet<Event>();
+
+function recover(mark: Mark, point: ScrollToOptions) {
+  recovering = mark.page;
+  function restoreLayers() {
+    if (window.location.href !== mark.page) return;
+    // A draft can reopen while go() is pending. Reuse the abandoned entry if still there.
+    const stale = readMark(history.state);
+    let replace = stale?.id === mark.id;
+    let previous = replace ? mark.previous : stale?.id;
+    let depth = replace ? mark.depth : (stale?.depth ?? 0) + 1;
+    for (const layer of layers) {
+      if (layer.page !== mark.page) continue;
+      layer.previous = previous;
+      layer.depth = depth++;
+      write(layer, replace);
+      replace = false;
+      previous = layer.id;
+    }
+  }
+
+  returning = new Promise<void>(done => {
+    const timeout = setTimeout(finish, 1000);
+    function finish(event?: Event) {
+      clearTimeout(timeout);
+      window.removeEventListener("popstate", finish);
+      window.removeEventListener("pagehide", finish);
+      recovering = undefined;
+      returning = undefined;
+      done();
+      if (event?.type === "pagehide") {
+        window.addEventListener("pageshow", restoreLayers, { once: true });
+        return;
+      }
+      if (event?.type === "popstate") {
+        silent.add(event);
+        if (window.location.href === mark.page) keepScroll(point);
+      }
+      restoreLayers();
+    }
+    window.addEventListener("popstate", finish);
+    window.addEventListener("pagehide", finish);
+    try {
+      history.go(-mark.depth);
+    } catch {
+      finish();
+    }
+  });
+}
 
 export function watchLayerHistory() {
   let timer: ReturnType<typeof setTimeout>;
+  function cancelInspection() {
+    clearTimeout(timer);
+  }
   function inspect(event?: PopStateEvent) {
     clearTimeout(timer);
     if (recovering || event && silent.has(event)) return;
@@ -70,25 +121,15 @@ export function watchLayerHistory() {
       if (history.state?.overlay !== mark.id && (!key || history.state?.overlay != null)) return;
       if (history.state?.overlay == null) write(mark, true);
       const point = position();
-      recovering = mark.page;
-      returning = new Promise(done => window.addEventListener("popstate", landed => {
-        silent.add(landed);
-        recovering = undefined;
-        returning = undefined;
-        if (window.location.href === mark.page) {
-          // A draft can reopen between go() and popstate.
-          for (const layer of layers) if (layer.page === mark.page) write(layer);
-          keepScroll(point);
-        }
-        done();
-      }, { once: true }));
-      history.go(-mark.depth);
+      recover(mark, point);
     });
   }
   inspect();
+  window.addEventListener("pagehide", cancelInspection);
   window.addEventListener("popstate", inspect);
   return () => {
     clearTimeout(timer);
+    window.removeEventListener("pagehide", cancelInspection);
     window.removeEventListener("popstate", inspect);
   };
 }

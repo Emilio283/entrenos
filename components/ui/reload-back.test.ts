@@ -140,3 +140,54 @@ it("keeps the restored form when a question above it was abandoned", async () =>
   expect(close).toHaveBeenCalledOnce();
   expect(index).toBe(1);
 });
+
+it.each(["timeout", "cache"])("restores Back for a draft when recovery never lands (%s)", async reason => {
+  const fresh = await reload(1);
+  vi.mocked(history.go).mockImplementation(() => {});
+  stop = fresh.watchLayerHistory();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(history.go).toHaveBeenCalledExactlyOnceWith(-1);
+  const close = vi.fn(() => release());
+  const release = fresh.trackBack(close);
+  const refresh = vi.fn();
+  void fresh.afterBack(refresh);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(refresh).not.toHaveBeenCalled();
+  if (reason === "cache") {
+    window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  } else {
+    await vi.advanceTimersByTimeAsync(2000);
+  }
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+  expect(history.state).toMatchObject({ ...base, overlayDepth: index - 1 });
+  visit(index - 1);
+  expect(close).toHaveBeenCalledOnce();
+  await vi.runAllTimersAsync();
+  const next = vi.fn(() => dismiss());
+  const dismiss = fresh.trackBack(next);
+  visit(index - 1);
+  expect(next).toHaveBeenCalledOnce();
+});
+
+it("keeps Back working if the browser throws instead of traversing", async () => {
+  const fresh = await reload(1);
+  vi.mocked(history.go).mockImplementation(() => { throw new DOMException("Denied", "SecurityError"); });
+  stop = fresh.watchLayerHistory();
+  await vi.runAllTimersAsync();
+  const close = vi.fn(() => release());
+  const release = fresh.trackBack(close);
+  visit(index - 1);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("cancels a scheduled inspection when the page is hidden", async () => {
+  const fresh = await reload(1);
+  stop = fresh.watchLayerHistory();
+  window.dispatchEvent(new Event("pagehide"));
+  window.dispatchEvent(new Event("pageshow"));
+  await vi.runAllTimersAsync();
+  expect(history.go).not.toHaveBeenCalled();
+});
