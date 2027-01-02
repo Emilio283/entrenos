@@ -19,9 +19,11 @@ export function useKeyboard(ref: RefObject<HTMLElement | null>, open = true) {
     const position = () => {
       const area = visibleArea(viewport, document.documentElement.clientHeight);
       if (!area) return clear();
+      const active = document.activeElement;
+      if (node.dataset.keyboard === undefined && active?.hasAttribute("data-fixed-field") && node.contains(active))
+        active.dispatchEvent(new Event("keyboardopen"));
       node.dataset.keyboard = "";
       for (const [name, value] of Object.entries(area)) node.style.setProperty("--visible-" + name, value + "px");
-      const active = document.activeElement;
       if (active?.matches("textarea,input") && !active.hasAttribute("data-fixed-field") && node.contains(active)) active.scrollIntoView({ block: "nearest" });
     };
     position();

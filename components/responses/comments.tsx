@@ -2,7 +2,7 @@ import { Empty, Feedback } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
@@ -170,6 +170,14 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
     const detail = commentFocus(column.getBoundingClientRect(), Array.from(list.current.children), reply);
     column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
   }
+
+  const keyboardOpen = useEffectEvent(() => capture());
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!column || !field) return;
+    field.addEventListener("keyboardopen", keyboardOpen);
+    return () => field.removeEventListener("keyboardopen", keyboardOpen);
+  }, [column]);
 
   useLayoutEffect(() => {
     if (!question || !open) return;

@@ -43,11 +43,12 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
   type Focus = Element | ReturnType<typeof commentFocus>;
   let focusTarget: Focus | undefined;
   let home: number | undefined;
+  let settledHeight: number | undefined;
   let cancel: (() => void) | undefined;
 
   function release() {
     cancel?.();
-    cancel = focusTarget = home = undefined;
+    cancel = focusTarget = home = settledHeight = undefined;
   }
   function resize() {
     if (!column.clientHeight) return;
@@ -64,12 +65,20 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
     }
     const target = typeof focusTarget === "function" ? focusTarget(sideways) : focusTarget;
     if (!target || !column.contains(target) || !target.getClientRects().length) return;
+    const height = typeof focusTarget === "function" ? globalThis.visualViewport?.height : undefined;
+    // A suggestion bar can change the viewport after the opening glide has settled.
+    if (settledHeight && height && height !== settledHeight && Math.abs(height - settledHeight) < 64) {
+      settledHeight = height;
+      return;
+    }
+    settledHeight = undefined;
     home ??= column.scrollTop;
     cancel?.();
     const delta = keyboardOffset(column.getBoundingClientRect(), target.getBoundingClientRect());
-    cancel = glide(column, column.scrollTop + delta, undefined, "adjust");
+    cancel = glide(column, column.scrollTop + delta, () => { settledHeight = height; }, "adjust");
   }
   function focus(event: Event) {
+    settledHeight = undefined;
     focusTarget = (event as CustomEvent<Focus>).detail;
     if (!focusTarget) release();
     else if (column.closest("[data-keyboard]")) resize();

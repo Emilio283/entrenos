@@ -91,6 +91,8 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   vi.stubGlobal("getComputedStyle", () => ({ position: sideways ? "absolute" : "relative" }));
   let keyboard = false;
   let bottom = 600;
+  const viewport = { height: 400 };
+  vi.stubGlobal("visualViewport", viewport);
   const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
   const column = Object.assign(new EventTarget(), {
     style, clientHeight: 500, scrollTop: 80, contains: () => true,
@@ -106,6 +108,7 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   const cleanup = watchColumn(column as unknown as HTMLElement, media as HTMLElement);
   resize();
   const last = {
+    id: "last",
     getClientRects: () => [{}],
     getBoundingClientRect: () => ({ top: 840 - column.scrollTop, bottom: 900 - column.scrollTop }),
   };
@@ -120,6 +123,13 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   expect(column.scrollTop).toBe(252);
   expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--photo-height", "500px");
   if (manual) column.dispatchEvent(new Event("pointerdown"));
+  viewport.height -= 32;
+  bottom -= 32;
+  resize();
+  expect(column.scrollTop).toBe(252);
+  viewport.height += 32;
+  bottom += 32;
+  resize();
   bottom -= 38;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 290);
@@ -134,6 +144,13 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   keyboard = false;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 80);
+  bottom = 600;
+  const reopened = commentFocus(column.getBoundingClientRect(), rows, "last");
+  column.dispatchEvent(new CustomEvent("commentfocus", { detail: reopened }));
+  keyboard = true;
+  bottom = 400;
+  resize();
+  expect(column.scrollTop).toBe(512);
   cleanup();
 });
 
