@@ -2,7 +2,7 @@ import { Empty, Feedback } from "@/components/ui/feedback";
 import field from "@/components/ui/field.module.css";
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
@@ -52,11 +52,6 @@ export function keyboardTarget(view: Row, rows: Element[], reply?: string) {
     const { top, bottom } = row.getBoundingClientRect();
     return top >= view.top - 1 && bottom <= view.bottom + 1;
   }) || rows.at(-1);
-}
-
-export function commentFocus(view: Row, rows: Element[], reply?: string) {
-  const reading = keyboardTarget(view, rows, reply);
-  return (sideways: boolean) => sideways && !reply ? rows.at(-1) : reading;
 }
 
 export function glide(column: HTMLElement, to: number, done?: () => void, speed: "surface" | "adjust" = "surface") {
@@ -167,9 +162,17 @@ export function Comments({ column, thread, notes, open, full, sendError, target,
   function capture(reply = draft.replyNote) {
     if (!column || open !== true || !list.current) return;
     stopOpening.current?.();
-    const detail = commentFocus(column.getBoundingClientRect(), Array.from(list.current.children), reply);
+    const detail = keyboardTarget(column.getBoundingClientRect(), Array.from(list.current.children), reply);
     column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
   }
+
+  const keyboardOpen = useEffectEvent(() => capture());
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!column || !field) return;
+    field.addEventListener("keyboardopen", keyboardOpen);
+    return () => field.removeEventListener("keyboardopen", keyboardOpen);
+  }, [column]);
 
   useLayoutEffect(() => {
     if (!question || !open) return;

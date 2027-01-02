@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { GroupProvider } from "@/components/group/context";
-import { commentFocus, keyboardTarget } from "@/components/responses/comments";
+import { keyboardTarget } from "@/components/responses/comments";
 import { keyboardOffset, watchColumn } from "./slide";
 import { PhotoViewer, watchClose } from "./photo-viewer";
 
@@ -65,8 +65,6 @@ it.each([0, 1, 20, 60, 120])("keeps the reader's place among %i comments", count
   const view = { top: 100, bottom: 325 };
   expect(keyboardTarget(view, rows)).toBe(count > 1 ? rows[5] : rows[0]);
   expect(keyboardTarget(view, rows, "3")).toBe(rows[3] ?? rows[0]);
-  expect(commentFocus(view, rows)(true)).toBe(rows.at(-1));
-  expect(commentFocus(view, rows, "3")(true)).toBe(rows[3] ?? rows[0]);
   expect(keyboardTarget({ top: 0, bottom: 5 }, rows)).toBe(rows.at(-1));
   expect(keyboardTarget({ top: 0, bottom: 10000 }, rows)).toBe(rows.at(-1));
 });
@@ -79,7 +77,7 @@ it("uses the nearest edge with 12px clearance and aligns a tall comment at the t
   expect(keyboardOffset(view, { top: 122, bottom: 350 })).toBe(10);
 });
 
-it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until the reader takes over (%s)", mode => {
+it.each(["normal", "manual", "rotate", "sideways"])("tracks keyboard and error height until the reader takes over (%s)", mode => {
   const manual = mode === "manual";
   let resize!: () => void;
   vi.stubGlobal("ResizeObserver", class {
@@ -87,10 +85,12 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
     observe() {}
     disconnect() {}
   });
-  let sideways = false;
+  let sideways = mode === "sideways";
   vi.stubGlobal("getComputedStyle", () => ({ position: sideways ? "absolute" : "relative" }));
   let keyboard = false;
   let bottom = 600;
+  const viewport = { height: 400 };
+  vi.stubGlobal("visualViewport", viewport);
   const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
   const column = Object.assign(new EventTarget(), {
     style, clientHeight: 500, scrollTop: 80, contains: () => true,
@@ -106,11 +106,12 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   const cleanup = watchColumn(column as unknown as HTMLElement, media as HTMLElement);
   resize();
   const last = {
+    id: "last",
     getClientRects: () => [{}],
     getBoundingClientRect: () => ({ top: 840 - column.scrollTop, bottom: 900 - column.scrollTop }),
   };
   const rows = [row, last] as unknown as Element[];
-  const detail = commentFocus(column.getBoundingClientRect(), rows);
+  const detail = keyboardTarget(column.getBoundingClientRect(), rows);
   column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
   expect(column.scrollTop).toBe(80);
   keyboard = true;
@@ -118,22 +119,42 @@ it.each(["normal", "manual", "rotate"])("tracks keyboard and error height until 
   bottom = 400;
   resize();
   expect(column.scrollTop).toBe(252);
-  expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--photo-height", "500px");
+  if (sideways) expect(style.removeProperty).toHaveBeenCalledWith("--photo-height");
+  else expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--photo-height", "500px");
   if (manual) column.dispatchEvent(new Event("pointerdown"));
+  viewport.height -= 32;
+  bottom -= 32;
+  resize();
+  expect(column.scrollTop).toBe(252);
+  viewport.height += 32;
+  bottom += 32;
+  resize();
   bottom -= 38;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 290);
   if (mode === "rotate") {
     sideways = true;
     resize();
-    expect(column.scrollTop).toBe(550);
+    expect(column.scrollTop).toBe(290);
     sideways = false;
     resize();
-    expect(column.scrollTop).toBe(468);
+    expect(column.scrollTop).toBe(290);
   }
   keyboard = false;
   resize();
   expect(column.scrollTop).toBe(manual ? 252 : 80);
+  for (const reply of [undefined, "last"]) {
+    bottom = 600;
+    const reopened = keyboardTarget(column.getBoundingClientRect(), rows, reply);
+    column.dispatchEvent(new CustomEvent("commentfocus", { detail: reopened }));
+    keyboard = true;
+    bottom = 400;
+    resize();
+    const target = reply ? last : row;
+    expect(target.getBoundingClientRect().bottom).toBe(bottom - 12);
+    keyboard = false;
+    resize();
+  }
   cleanup();
 });
 
@@ -188,4 +209,38 @@ it("keeps the field focused through the close press and closes only on click", (
     <PhotoViewer posts={[post]} start={{ post: post.id }} onClose={vi.fn()} />
   </GroupProvider>);
   expect(html.match(/data-viewer-close/g)).toHaveLength(1);
+});
+
+it("anchors the last fully visible landscape comment before the list shrinks on opening and reopening", () => {
+  let resize!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  vi.stubGlobal("getComputedStyle", () => ({ position: "absolute" }));
+  const column = Object.assign(new EventTarget(), {
+    style: { removeProperty: vi.fn() }, clientHeight: 176, scrollTop: 0, contains: () => true,
+    closest() { return this.clientHeight < 176 ? {} : null; },
+    getBoundingClientRect() { return { top: 0, bottom: this.clientHeight }; },
+    scrollTo(_: number, y: number) { this.scrollTop = Math.max(0, y); },
+  });
+  const rows = Array.from({ length: 14 }, (_, i) => ({
+    id: String(i + 1), getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: i * 44 - column.scrollTop, bottom: (i + 1) * 44 - column.scrollTop }),
+  } as unknown as Element));
+  const stop = watchColumn(column as unknown as HTMLElement, {} as HTMLElement);
+  for (const [scroll, reply, wanted] of [[0, undefined, 4], [154, undefined, 7], [0, "2", 2]] as const) {
+    column.scrollTop = scroll;
+    const detail = keyboardTarget(column.getBoundingClientRect(), rows, reply);
+    column.dispatchEvent(new CustomEvent("commentfocus", { detail }));
+    column.clientHeight = 110;
+    resize();
+    expect(detail).toBe(rows[wanted - 1]);
+    expect(detail?.getBoundingClientRect().bottom).toBe(reply ? 88 : 98);
+    column.clientHeight = 176;
+    resize();
+    expect(column.scrollTop).toBe(scroll);
+  }
+  stop();
 });
