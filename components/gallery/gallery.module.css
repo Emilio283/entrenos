@@ -125,6 +125,26 @@
   .picker:first-of-type { font-size: 14px; }
   .turns { margin-right: -8px; }
 }
+.shortMonth { display: none; }
+@media (360px <= width <= 430px) {
+  .picker:first-of-type { flex-shrink: 0; }
+  .picker[data-years=true] { flex-basis: 88px; }
+  .picker[data-years=true] span:first-child { display: none; }
+  .picker .shortMonth { display: block; overflow: visible; text-overflow: clip; }
+}
+@media (width < 360px) {
+  .bar {
+    display: grid;
+    grid-template-columns: 164px minmax(0, 1fr);
+    grid-template-rows: repeat(2, 44px);
+    height: 88px;
+    row-gap: 0;
+  }
+  .album .bar :is(h1,h2) { border-right: 0; }
+  .turns { grid-area: 1 / 2; }
+  .picker { grid-row: 2; }
+  .picker:first-of-type span { overflow: visible; text-overflow: clip; }
+}
 .grid {
   position: relative;
   overflow: clip;
