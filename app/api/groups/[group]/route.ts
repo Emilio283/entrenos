@@ -22,7 +22,7 @@ export async function GET(request: Request, context: Context) {
       !typesIn(state, target).some(type => type.photo === photo)) {
     return new Response(null, { status: 403, headers: noStore });
   }
-  const bytes = await readPhoto("photos/" + photo + ".jpg", true);
+  const bytes = await readPhoto("photos/" + photo + ".jpg");
   if (!bytes) return new Response(null, { status: 404, headers: noStore });
   return new Response(bytes, { headers: photoHeaders(true) });
 }
