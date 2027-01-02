@@ -373,6 +373,9 @@ dialog[data-kind=bottom] .editor[data-editing=true] .bar { top: 44px; }
   .editor[data-photo-form] h3 { margin: 13px 0 8px; }
   .editor[data-photo-form] .types button { min-height: 46px; }
 }
+@media (min-width: 851px) {
+  .editor[data-photo-form] .preview { height: clamp(160px, 100svh - 700px, 416px); }
+}
 [data-keyboard] .editor[data-photo-form] .preview { height: 96px; }
 
 .zoom {
