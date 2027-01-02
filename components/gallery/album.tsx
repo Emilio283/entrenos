@@ -61,7 +61,7 @@ export function Album({ posts, news = [], profile, open, dashboard, ...filters }
   const filter = type ? "t" + type : !profile && person ? "p" + person : "";
   const choices: [string, string][] = [["", t.gallery.all]];
   for (const item of types.filters) choices.push(["t" + item.id, types.nameOf(item.id)]);
-  if (!profile) for (const m of history) choices.push(["p" + m.id, m.name]);
+  if (!profile) for (const m of history) choices.push(["p" + m.id, m.name.trim() || t.groups.pending]);
   const showYear = useSyncExternalStore(watchWidth, () => window.matchMedia(narrow).matches, () => false);
   const multiYear = months[0].slice(0, 4) !== months.at(-1)?.slice(0, 4);
   const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC",
