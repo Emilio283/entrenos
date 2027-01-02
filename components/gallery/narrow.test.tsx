@@ -63,3 +63,36 @@ it("reserves the compact month width on one row from 360 through 430px only", ()
   expect(compact).toContain(".picker[data-years=true] { flex-basis: 88px; }");
   expect(compact).toContain(".picker .shortMonth { display: block;");
 });
+
+it.each([1024, 1440])("reserves only the month width across desktop selections at %ipx", width => {
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: width < 360 }) });
+  const months = ["2027-01", "2026-11", "2026-09"];
+  for (const language of ["es", "en"] as const) {
+    for (const month of months) {
+      const html = render(<LanguageProvider language={language} theme={null}>
+        <Album dashboard months={months} month={month} posts={[]} open={() => {}} />
+      </LanguageProvider>);
+      const reserved = Array.from(html.matchAll(/<span aria-hidden="true" class="[^"]*measure[^"]*">([^<]*)<\/span>/g),
+        match => match[1]);
+      expect(reserved).toContain(language === "es" ? "Noviembre de 2026" : "November 2026");
+      expect(reserved).toContain(language === "es" ? "Setiembre de 2026" : "September 2026");
+      expect(reserved).toHaveLength(months.length);
+      expect(reserved).not.toContain(name);
+      expect(html).toContain('value="tstrength" selected="">' + name + "</option>");
+    }
+  }
+});
+
+it("keeps desktop group sizes separate from phone controls and uses the same caption weight on both tile variants", () => {
+  const css = readFileSync(new URL("./gallery.module.css", import.meta.url), "utf8");
+  const desktop = css.split("@media (min-width: 900px) {")[1].split("\n}")[0];
+  expect(desktop).toMatch(/\.album\[data-profile=false\] \.picker \{[^}]*font-size: 15px/);
+  expect(desktop).toMatch(/\.picker:first-of-type \{[^}]*flex: none;[^}]*font-size: 17px/);
+  expect(desktop).toContain(".picker:first-of-type span { grid-area: 1 / 1; }");
+  expect(desktop).not.toMatch(/height: auto|white-space: normal|overflow-wrap: anywhere/);
+  expect(css).toMatch(/\.bar \{[^}]*height: 48px/);
+  expect(css).toMatch(/\.picker span \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;[^}]*overflow: hidden/);
+  expect(desktop).toContain(".measure { display: block; visibility: hidden; }");
+  const tile = readFileSync(new URL("./tile.module.css", import.meta.url), "utf8");
+  expect(tile).toMatch(/\.caption \{[^}]*font-weight: 600/);
+});

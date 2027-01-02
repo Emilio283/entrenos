@@ -136,7 +136,26 @@
   .picker:first-of-type { font-size: 14px; }
   .turns { margin-right: -8px; }
 }
-.shortMonth { display: none; }
+.shortMonth, .measure { display: none; }
+@media (min-width: 900px) {
+  .album[data-profile=false] .bar { gap: 6px; }
+  .album[data-profile=false] .picker {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .album[data-profile=false] .picker:first-of-type {
+    display: grid;
+    grid-template-columns: max-content 16px;
+    flex: none;
+    font-size: 17px;
+    letter-spacing: -.4px;
+  }
+  .album[data-profile=false] .picker:first-of-type span { grid-area: 1 / 1; }
+  .album[data-profile=false] .picker .measure { display: block; visibility: hidden; }
+}
+@media (900px <= width < 1200px) {
+  .album[data-profile=false] .bar :is(h1,h2) { margin-right: 0; padding-right: 7px; }
+}
 @media (360px <= width <= 430px) {
   .picker:first-of-type { flex-shrink: 0; }
   .picker[data-years=true] { flex-basis: 88px; }
