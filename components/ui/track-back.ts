@@ -9,6 +9,7 @@ const layers: Layer[] = [];
 let sequence = 0;
 let leaving = false;
 let closing = false;
+const waiting = new Set<() => void>();
 let returning: Promise<void> | undefined;
 
 // The browser scrolls back to where the layer was opened; undo that before it is painted.
@@ -22,6 +23,7 @@ function keepScroll(point = position()) {
 }
 
 function back() {
+  if (returning) return;
   const layer = layers.at(-1);
   const close = layer?.close;
   if (!layer || !close || history.state?.overlay !== layer.previous) return;
@@ -45,6 +47,15 @@ function back() {
 }
 
 export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
+  if (returning) {
+    let release: (() => void) | undefined;
+    const open = () => { release = trackBack(close, returnScroll); };
+    waiting.add(open);
+    return () => {
+      if (release) release();
+      else if (waiting.delete(open)) leaving = false;
+    };
+  }
   // After a reload history keeps the old numbers: new ones have to be above them.
   sequence = Math.max(sequence, history.state?.overlay ?? 0);
   const top = layers.at(-1);
@@ -85,11 +96,19 @@ export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
       }
       if (history.state?.overlay !== current) return;
       if (!count) return;
-      returning = new Promise(done => window.addEventListener("popstate", () => {
-        returning = undefined;
-        keepScroll(target);
-        done();
-      }, { once: true }));
+      returning = new Promise(done => {
+        const timeout = setTimeout(landed, 1000);
+        function landed(event?: Event) {
+          clearTimeout(timeout);
+          window.removeEventListener("popstate", landed);
+          returning = undefined;
+          if (event) keepScroll(target);
+          for (const open of waiting) open();
+          waiting.clear();
+          done();
+        }
+        window.addEventListener("popstate", landed);
+      });
       if (count === 1) history.back();
       else history.go(-count);
     });
