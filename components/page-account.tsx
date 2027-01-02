@@ -1,11 +1,13 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { watchLayerHistory } from "./ui/track-back";
 import { pageFetch } from "@/lib/client/page-fetch";
 import { hasVisibleDraft, useRefresh } from "./ui/use-refresh";
 
 export function PageAccount({ account }: { account: string }) {
   const refresh = useRefresh();
+  useEffect(watchLayerHistory, []);
   useLayoutEffect(() => {
     if (!account) return;
     const original = window.fetch;
