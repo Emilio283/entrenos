@@ -195,9 +195,16 @@ it("limits recent photos to three other workouts, excluding my participation", (
   expect(feed([], news.slice(0, 1))).not.toContain("<img");
 });
 
-it("keeps the desktop byline on one row with scrollable names", () => {
-  expect(css).toMatch(/article > div:first-child\s*\{[^}]*flex-wrap: nowrap/);
-  expect(css).toMatch(/div:has\(\+ small\)\s*\{[^}]*min-width: 0[^}]*overflow-x: auto[^}]*white-space: nowrap/);
+it("reserves the desktop filter width and leaves the total intact beside a wrapping label", () => {
+  const html = renderToStaticMarkup(<Year compact posts={Array.from({ length: 123 }, (_, i) =>
+    ({ ...post, id: String(i), people: ["0"] }))} />);
+  expect(html).toContain("<span>All</span> <b>123</b>");
+  expect(css).toContain("--types: 140px");
+  expect(css).not.toContain("--types: 116px");
+  const style = readFileSync(new URL("../gallery/gallery.module.css", import.meta.url), "utf8");
+  expect(style).toMatch(/\.year\[data-dashboard=true\] \.options button \{[^}]*gap: 8px;[^}]*overflow-wrap: normal/);
+  expect(style).toMatch(/\.options span \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis/);
+  expect(style).toMatch(/\.options b \{[^}]*flex: none;[^}]*white-space: nowrap;[^}]*text-align: right/);
 });
 
 it("keeps one bell in navigation and one people link in the header", () => {
@@ -226,11 +233,12 @@ it("omits the trailing period on Spanish recent dates", () => {
   expect(html).not.toContain("26 nov.");
 });
 
-it("allows the activity and time to use the remaining byline width without clipping", () => {
-  const label = css.match(/article > div:first-child > small\s*\{([^}]*)\}/)?.[1];
-  expect(label).not.toContain("max-width");
-  expect(label).toContain("white-space: normal");
-  expect(label).toContain("overflow-wrap: anywhere");
+it("keeps the complete clock and 44px two-line byline when the desktop header overflows", () => {
+  const style = readFileSync(new URL("../day/day.module.css", import.meta.url), "utf8");
+  expect(style).toMatch(/\.post\[data-desktop=true\] \.row:has\(> \.details\) \{ min-height: 44px/);
+  expect(style).toContain(".post[data-desktop=true] .details { display: block; }");
+  expect(style).toContain(".details time { flex: none; white-space: pre; }");
+  expect(style).toContain(".details small span { overflow: hidden; text-overflow: ellipsis; }");
 });
 
 it("fills the desktop upload sheet only on Done and removes its close bar", () => {
