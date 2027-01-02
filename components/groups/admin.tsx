@@ -17,6 +17,7 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, type Decision } from "./decision";
+import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
@@ -176,11 +177,11 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         </button>}
         {decision?.action === "destroy" && question}
       </div>
-      {editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
+      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
         people={people} edit={person => select(person, "edit")} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
-        close={() => setEditing(undefined)} />}
+        close={() => setEditing(undefined)} />}</SheetSlot>
     </main>
   );
 }

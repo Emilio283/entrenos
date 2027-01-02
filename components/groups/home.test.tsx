@@ -69,3 +69,19 @@ it("joins names the way each language does and shortens long lists", () => {
   expect(nameList(["Mora", "Teo", "Cata"], "es", more)).toBe("Mora, Teo y Cata");
   expect(nameList(["Mora", "Teo", "Cata", "Luz"], "es", more)).toBe("Mora, Teo y 2 más");
 });
+
+it("links the phone logo back to the group camera without a visible wordmark", () => {
+  const group = groupChoice(state, state.groups[0], "ari", "2027", true);
+  const html = render({ groups: [group] });
+  expect(html).toMatch(/aria-label="Entrenos"[^>]*href="\/g\/g"><svg width="28"[^>]*aria-hidden="true">.*?<\/svg><\/a>/);
+  expect(html).not.toContain(">Entrenos</a>");
+});
+
+it("enters a group by its row and opens its people by the icon beside it, admin or not", () => {
+  const html = render({ groups: [true, false].map((admin, i) => ({ ...groupChoice(state, state.groups[0], "ari", "2027", true), id: "g" + i, name: "Club " + i, admin })) });
+  for (const i of [0, 1]) {
+    expect(html).toMatch(new RegExp('<a [^>]*href="/g/g' + i + '"'));
+    expect(html).toMatch(new RegExp('<a [^>]*aria-label="[^"]+ · Club ' + i + '"[^>]*href="/g/g' + i + '/admin\\?view=people"[^>]*><svg[^>]*lucide-users'));
+  }
+  expect(html).not.toContain("lucide-chevron-right");
+});

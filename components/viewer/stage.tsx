@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useText } from "@/components/language";
-import { dismiss } from "./story";
+import { reducedMotion } from "@/components/ui/motion";
+import { dragOffset, gesture, insideEdges, play } from "./movement";
 import styles from "./viewer.module.css";
 
 type Props = {
   children: ReactNode;
-  move: (step: number) => void;
+  move?: (step: number) => boolean;
   close: () => void;
 };
 
@@ -17,7 +18,6 @@ export function Stage({ children, move, close }: Props) {
   const { t } = useText();
   const start = useRef<{ x: number; y: number; time: number; id: number } | null>(null);
   const skip = useRef(false);
-  const [offset, setOffset] = useState(0);
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary) return;
@@ -28,37 +28,43 @@ export function Stage({ children, move, close }: Props) {
       e.preventDefault();
       return;
     }
-    if (e.clientX < 24 || e.clientX > window.innerWidth - 24 || e.button !== 0) return;
+    if (!insideEdges(e.clientX, window.innerWidth) || e.button !== 0) return;
     start.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId };
   }
 
   function drag(e: PointerEvent<HTMLDivElement>) {
     const origin = start.current;
     if (!origin || origin.id !== e.pointerId) return;
-    const dy = e.clientY - origin.y;
-    const dx = Math.abs(e.clientX - origin.x);
-    if (Math.max(dx, Math.abs(dy)) < 8 && !skip.current) return;
-    skip.current = true;
-    if (!offset && dx > Math.abs(dy)) {
-      start.current = null;
-      return;
+    const offset = dragOffset(e.clientX - origin.x, e.clientY - origin.y);
+    if (!offset && !skip.current) return;
+    const node = e.currentTarget;
+    if (!skip.current) {
+      node.setPointerCapture(e.pointerId);
+      node.getAnimations?.().forEach(animation => animation.cancel());
+      skip.current = true;
     }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setOffset(Math.max(0, dy));
+    if (!reducedMotion()) node.style.transform = offset ?? "";
   }
 
   function end(e: PointerEvent<HTMLDivElement>) {
     const origin = start.current;
     if (!origin || origin.id !== e.pointerId) return;
     start.current = null;
-    setOffset(0);
-    if (e.type === "pointerup" && dismiss(e.clientX - origin.x, e.clientY - origin.y, e.timeStamp - origin.time)) close();
+    const dx = e.clientX - origin.x;
+    const dy = e.clientY - origin.y;
+    if (dragOffset(dx, dy)) skip.current = true;
+    const action = e.type === "pointerup" ? gesture(dx, dy, e.timeStamp - origin.time) : 0;
+    if (action === "close") return close();
+    const node = e.currentTarget;
+    const transform = node.style.transform;
+    node.style.transform = "";
+    if (action && move?.(action)) return;
+    if (transform) play(node, [{ transform }, { transform: "none" }], "adjust");
   }
 
   return (
     <div className={styles.stage} onPointerDown={down} onPointerMove={drag}
       onPointerUp={end} onPointerCancel={end} onLostPointerCapture={e => { if (e.target === e.currentTarget) end(e); }}
-      style={offset ? { transform: `translateY(${offset}px) scale(${1 - Math.min(offset / 2000, 0.08)})`, transition: "none" } : undefined}
       onClickCapture={e => {
         if (skip.current && e.detail) {
           e.stopPropagation();
@@ -66,8 +72,10 @@ export function Stage({ children, move, close }: Props) {
         }
       }}>
       {children}
-      <button type="button" className={styles.prev} onClick={() => move(-1)}>{t.post.previous}</button>
-      <button type="button" className={styles.next} onClick={() => move(1)}>{t.post.next}</button>
+      {move && <>
+        <button type="button" className={styles.prev} onClick={() => move(-1)}>{t.post.previous}</button>
+        <button type="button" className={styles.next} onClick={() => move(1)}>{t.post.next}</button>
+      </>}
     </div>
   );
 }
@@ -77,7 +85,7 @@ export function Picture({ source, alt, onReady }: { source: Blob; alt: string; o
   const [failed, setFailed] = useState(false);
   const { t } = useText();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const image = ref.current;
     if (!image) return;
     const url = URL.createObjectURL(source);
@@ -89,7 +97,10 @@ export function Picture({ source, alt, onReady }: { source: Blob; alt: string; o
   return (
     <picture>
       <img ref={ref} draggable={false}
-        alt={alt} onLoad={onReady} onError={() => { setFailed(true); onReady?.(); }} />
+        alt={alt} onLoad={e => {
+          play(e.currentTarget, [{ opacity: .25, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], "adjust");
+          onReady?.();
+        }} onError={() => { setFailed(true); onReady?.(); }} />
     </picture>
   );
 }
