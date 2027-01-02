@@ -1,0 +1,12 @@
+main.page[data-keyboard] {
+  box-sizing: border-box;
+  position: fixed;
+  inset: var(--visible-top) 0 auto;
+  margin-block: 0;
+  width: 100%;
+  min-height: 0;
+  height: var(--visible-height);
+  overflow: auto;
+  padding-bottom: 12px;
+  scroll-padding-bottom: 160px;
+}

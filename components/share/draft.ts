@@ -6,7 +6,9 @@ export type Draft = MessageStyle & { manual?: boolean; saved: string; pinned: bo
 
 export function messageDraft(group: Preview, previous?: Draft): Draft {
   const base = previous ?? { ...group.style, saved: group.style.line, sentence: group.sentence };
-  if (previous?.manual && !group.once) return previous;
+  if (previous?.manual && !group.once) {
+    return { ...previous, pinned: !!previous.line && previous.line === previous.saved };
+  }
   return { ...base, line: group.line, pinned: !group.fromNote && !!group.line };
 }
 
@@ -23,13 +25,15 @@ export async function previews(group: string, post: string, signal: AbortSignal)
   return response.json();
 }
 
-export function persist(group: string, post: string, changes: Partial<MessageStyle>, failure: () => void) {
+export function persist(group: string, post: string, changes: Partial<MessageStyle>,
+  failure: () => void, onSavedLine?: (line: string) => void) {
   pending = pending.then(async () => {
     const response = await fetch(endpoint(group, post), {
       method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" },
       body: JSON.stringify(changes),
     });
     if (!response.ok) throw new Error();
+    if (changes.line !== undefined) onSavedLine?.(changes.line);
   }).catch(failure);
   return pending;
 }

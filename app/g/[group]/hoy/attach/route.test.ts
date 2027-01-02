@@ -3,7 +3,7 @@ import { currentAccount } from "@/lib/access";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
 import { POST } from "./route";
 
-vi.mock("@/lib/access", () => ({ currentAccount: vi.fn() }));
+vi.mock("@/lib/access", () => ({ currentAccount: vi.fn(), withRouteAccount: (run: () => Promise<Response>) => run() }));
 vi.mock("@/app/api/groups/[group]/workouts/mutate", () => ({
   mutate: vi.fn(async () => new Response(null, { status: 204 })),
 }));

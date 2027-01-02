@@ -1,3 +1,4 @@
+import { readFreshState, updateState } from "@/lib/state";
 import sharp from "sharp";
 import { beforeEach, expect, it, vi } from "vitest";
 import { membersOf } from "@/lib/domain/visibility";
@@ -7,7 +8,7 @@ import { canRead, changePhoto, copyGooglePhoto, jpeg } from "./photos";
 
 vi.mock("@/lib/storage", () => ({ deletePhoto: vi.fn(async () => {}), writePhoto: vi.fn(async () => {}) }));
 vi.mock("@/lib/state", () => ({
-  readState: async () => state, updateState: async (change: (s: State) => State) => state = change(state),
+  readState: vi.fn(async () => state), readFreshState: vi.fn(async () => state), updateState: vi.fn(async (change: (s: State) => State) => state = change(state)),
 }));
 
 let state: State;
@@ -129,4 +130,29 @@ it("does not grant photo access through deleted groups", () => {
 it("keeps former members' photos visible to current members in group history", () => {
   for (const group of state.groups) group.people[0].left = true;
   expect(canRead(state, "b", old)).toBe(true);
+});
+
+it.each(["one", null])("keeps a committed photo on retry in group %s", async group => {
+  if (!group) state.people[0].photo = null;
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    state = change(state);
+    return state = change(state);
+  });
+  const url = await changePhoto(email, "a", bytes, group);
+  expect(state.people[0].photo).toBe(url);
+  expect(deletePhoto).toHaveBeenCalledTimes(group ? 1 : 0);
+  if (group) expect(deletePhoto).toHaveBeenCalledWith("photos/old.jpg");
+});
+
+it.each(["stored", "rejected", "unreadable"])("checks the profile after a failed write (%s)", async outcome => {
+  const error = new Error("lost answer");
+  vi.mocked(updateState).mockImplementationOnce(async change => {
+    if (outcome === "stored") state = change(state);
+    throw error;
+  });
+  if (outcome === "unreadable") vi.mocked(readFreshState).mockRejectedValueOnce(new Error("offline"));
+  await expect(changePhoto(email, "a", bytes, "one")).rejects.toBe(error);
+  expect(readFreshState).toHaveBeenCalledTimes(1);
+  expect(deletePhoto).toHaveBeenCalledTimes(outcome === "rejected" ? 1 : 0);
+  if (outcome === "rejected") expect(deletePhoto).toHaveBeenCalledWith(vi.mocked(writePhoto).mock.calls[0][0]);
 });

@@ -8,6 +8,7 @@ import { motion } from "./motion";
 import { followAnchor } from "./position";
 import { IconButton } from "./icon-button";
 import { useOverlayBack } from "./track-back";
+import { useKeyboard } from "./use-keyboard";
 import styles from "./overlay.module.css";
 
 type Props = {
@@ -53,6 +54,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
   useOverlayBack(onClose, active);
+  useKeyboard(dialog);
 
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -106,7 +108,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
           <IconButton label={t.ui.close} icon={X} onClick={onClose} />
         </div>
       )}
-      {children}
+      <div className={styles.body}>{children}</div>
     </dialog>
   );
 }
