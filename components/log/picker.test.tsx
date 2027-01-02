@@ -13,7 +13,7 @@ function picker(editing: boolean) {
   return renderToStaticMarkup(<Picker input={{ current: null }} draft={{
     id: "w", type: "gym", people: ["me", "friend"], once: true, photo: new Blob(),
   }} saving={!editing} original={editing ? "gym" : undefined} locked={false}
-    cancel={vi.fn()} toggle={vi.fn()} update={vi.fn()} choose={vi.fn()} replace={vi.fn()}/>);
+    cancel={vi.fn()} toggle={vi.fn()} update={vi.fn()} choose={vi.fn()}/>);
 }
 
 it("announces only the saving type and keeps the selected face and privacy switch", () => {

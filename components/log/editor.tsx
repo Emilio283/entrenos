@@ -88,13 +88,17 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const [pending, setPending] = useState<"image" | "save">();
   const busy = !!pending;
   const [error, setError] = useState("");
+  const [beforeRefresh, setBeforeRefresh] = useState<Post[]>();
   const attempt = draft.attempt;
   const locked = !!attempt || !!retryEdit;
   function update(next: Draft) {
     if (!locked) store(next);
   }
   const saved = attempt && committed(posts, draft, me.id, attempt.target);
-  const message = error || (attempt?.attached ? c.attached : locked ? c.uncertain : "");
+  const refreshed = !!beforeRefresh && beforeRefresh !== posts;
+  const chooseAgain = !!attempt?.missingPhoto && !saved && (!attempt.target || refreshed);
+  const warning = attempt?.attached ? c.attached : locked ? c.uncertain : "";
+  const message = error || (chooseAgain ? c.chooseAgain : refreshed || saved ? "" : warning);
   const match = posts.find(post => post.id === matches[0] && (attempt || post.date === today));
   const attach = match?.people.includes(me.id);
   const preview = match?.photos.find(photo => !photo.once);
@@ -131,11 +135,6 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       await action();
     } catch (err) {
       const mode = saveRecovery(err);
-      if (mode === "login") {
-        if (request && !erase) setError(t.login);
-        else setResume(() => action);
-        return;
-      }
       if (request && (mode === "retry" || (mode === "attached" && !post))) {
         if (post) setRetryEdit(() => action);
         else store({ ...request, attempt: { ...request.attempt, attached: mode === "attached" } });
@@ -143,9 +142,13 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       }
       if (request) {
         setRetryEdit(undefined);
-        if (attempt) store({ ...draft, attempt: undefined });
+        // Being signed out on a retry says nothing about whether the earlier try was stored.
+        if (!post) store({ ...request, attempt: mode === "login" ? attempt : undefined });
       }
-      if (err instanceof RequestError && err.code === "private_note") {
+      if (mode === "login") {
+        if (request && !erase) setError(t.login);
+        else setResume(() => action);
+      } else if (err instanceof RequestError && err.code === "private_note") {
         setErase("private");
       } else if (err instanceof RequestError && (err.code === "same_day" || err.code === "day_changed")) {
         setError("");
@@ -183,6 +186,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         return;
       }
       if (!post) {
+        onDraft?.({ ...request, attempt: request.attempt ?? {} });
         const saved = await submitDraft(id, me.id, request);
         return finish(saved, attempt ? null : next.photo);
       }
@@ -219,11 +223,20 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const retry = locked || error === t.saveFailed || error === t.login;
   const action = !match ? t.save : omitted ? c.without(omitted) :
     attach ? draft.photo ? c.attach : c.yes : c.join(nameOf(match.type));
+  function primary() {
+    if (saved) return finish(saved, null);
+    if (chooseAgain) return input.current?.click();
+    if (attempt?.attached || attempt?.missingPhoto) return run(async () => {
+      if (await refresh() && attempt.missingPhoto) setBeforeRefresh(posts);
+    });
+    setBeforeRefresh(undefined);
+    return submit(draft, match);
+  }
+
   const submitButton = <div className={s.save}>
     <PostingError reserve error={message}/>
-    <Button disabled={!!removing} busyLabel={saving} onClick={() => saved ? finish(saved, null)
-      : attempt?.attached || attempt?.missingPhoto ? run(async () => { await refresh(); }) : submit(draft, match)}>
-      {saved ? c.viewSaved : retry ? t.retry : action}
+    <Button disabled={!!removing} busyLabel={saving} onClick={primary}>
+      {saved ? c.viewSaved : chooseAgain ? c.choose : retry ? t.retry : action}
     </Button>
   </div>;
   const photoForm = !post && !match && !!draft.photo;
@@ -234,7 +247,18 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       {post?.mine && <IconButton disabled={locked} ref={trigger} label={t.delete} icon={Trash2} onClick={() => setErase("workout")}/>}
       {photoForm && <IconButton disabled={locked} label={c.replace} icon={PhotoIcon} onClick={() => input.current?.click()}/>}
     </div>
-    <div className={s.fields} inert={locked && !erase}>
+    <input type="file" ref={input} hidden accept="image/*" disabled={locked && !chooseAgain} onChange={event => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file || (locked && !chooseAgain)) return;
+      return run(async () => {
+        const photo = await shrink(file);
+        if (chooseAgain) store({ ...draft, photo, attempt: { target: attempt.target, date: attempt.date } });
+        else update({ ...draft, photo });
+        setRemovePhoto(false);
+      }, true);
+    }}/>
+    <div className={s.fields} inert={locked && !erase && !(chooseAgain && !match)}>
       {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
         cancelLabel={c.cancel} confirmLabel={erase === "private" ? retry ? t.retry : c.removeBoth : t.delete}
         returnFocus={trigger} onCancel={back} busyLabel={saving} error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : message}
@@ -258,7 +282,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         </p>
         <h2>{c.same}</h2>
       </> : <>
-        <Picker page={page} input={input} saving={!post && !retry && !!saving} attempted={retry} draft={draft} update={update} original={post?.type}
+        <Picker photoOnly={chooseAgain} page={page} input={input} saving={!post && !retry && !!saving} attempted={retry} draft={draft} update={update} original={post?.type}
           removing={removing?.by} cancel={() => ask(undefined)} toggle={togglePerson}
           photo={removePhoto ? undefined : original}
           onRemove={original && !removePhoto ? () => {
@@ -266,10 +290,6 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
             setRemovePhoto(true);
           } : undefined}
           locked={!!original?.seenBy.length && !draft.photo}
-          replace={file => run(async () => {
-            update({ ...draft, photo: await shrink(file) });
-            setRemovePhoto(false);
-          }, true)}
           choose={type => {
             const next = { ...draft, type };
             update(next);

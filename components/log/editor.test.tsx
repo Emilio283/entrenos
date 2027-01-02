@@ -22,6 +22,7 @@ vi.mock("react", async original => ({
     }];
   },
 }));
+vi.mock("@/lib/client/image", () => ({ shrink: async (file: File) => file }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/client/workouts", async original => ({
@@ -47,20 +48,30 @@ const post: Post = {
   photos: [{ by: "Ana", id: "photo", once: true, opened: false, seenBy: [] }],
 };
 const onBack = vi.fn();
+const onDraft = vi.fn<(value: Draft) => void>();
 const onSaved = vi.fn();
 
 type Action = {
   children?: ReactNode; label?: string; "aria-label"?: string; "aria-pressed"?: boolean;
+  type?: string; onChange?: (event: { target: { files: File[]; value: string } }) => Promise<void>;
   disabled?: boolean; onClick?: () => void | Promise<void>;
 };
 
 function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = initial ? [] : [post], editing = post) {
   let picker!: Parameters<typeof Picker>[0];
+  let select!: (file: File) => Promise<void>;
   hooks.index = 0;
   const buttons = new Map<string, Action>();
   function collect(node: ReactNode) {
     Children.forEach(node, child => {
       if (!isValidElement<Action>(child)) return;
+      if (child.type === "input" && child.props.type === "file") {
+        const change = child.props.onChange;
+        select = async file => {
+          if (child.props.disabled) throw new Error("Photo input is disabled");
+          await change!({ target: { files: [file], value: "" } });
+        };
+      }
       if (child.type === Picker) {
         picker = child.props as typeof picker;
         return collect(Picker(picker));
@@ -71,12 +82,13 @@ function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = i
     });
   }
   function Form() {
-    const editor = Editor({ initial, post: initial ? undefined : editing, posts, onBack, onSaved, onDeleted: vi.fn() });
+    const editor = Editor({ initial, post: initial ? undefined : editing, posts, onDraft, onBack, onSaved, onDeleted: vi.fn() });
+    hooks.values.length = hooks.index;
     collect(editor);
     return editor;
   }
   const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Form /></LanguageProvider>);
-  return { html, picker, button: (name: string) => buttons.get(name)! };
+  return { html, picker, select, button: (name: string) => buttons.get(name)! };
 }
 
 beforeEach(() => {
@@ -255,6 +267,7 @@ test.each([400, 413, 422, "offline"] as const)("a confirmed refusal (%s) leaves 
     const message = status === 413 ? "Photo exceeds 4 MB" : "Couldn’t save";
     await vi.waitFor(() => expect(render("en", draft).html).toContain(message));
     if (status === "offline") expect(saveWorkout).not.toHaveBeenCalled();
+    expect(onDraft.mock.lastCall?.[0].attempt).toBeUndefined();
     const failed = render("en", draft);
     expect(failed.html).not.toContain("inert=");
     failed.button("Ana").onClick!();
@@ -286,6 +299,7 @@ test("a refused join keeps its question and unlocks the fields", async () => {
     expect(failed.html).not.toContain("inert=");
     expect(failed.html).toContain("My note");
     expect(failed.html).toContain("Same workout?");
+    expect(onDraft.mock.lastCall?.[0].attempt).toBeUndefined();
     await failed.button("Yes, add my photo").onClick!();
     expect(vi.mocked(joinWorkout).mock.calls[1]).toEqual(vi.mocked(joinWorkout).mock.calls[0]);
     expect(onSaved).toHaveBeenCalledWith(target, draft.photo);
@@ -333,6 +347,24 @@ test.each(["network", "failed"])("joining after %s retries the same target and o
   }
 });
 
+test("being signed out on a retry keeps the unconfirmed join locked to its target", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T12:00:00Z"));
+  const draft = { id: "new", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: false };
+  const target = { ...post, mine: false };
+  try {
+    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("failed"))
+      .mockRejectedValueOnce(new RequestError("signed_out"));
+    await render("en", draft, [target]).button("Yes, add my photo").onClick!();
+    await render("en", draft, [target]).button("Try again").onClick!();
+    const html = render("en", draft, [target]).html;
+    expect(html).toContain("inert=");
+    await render("en", draft, [target]).button("Try again").onClick!();
+    expect(joinWorkout).toHaveBeenCalledTimes(3);
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, false, draft.note, "Me", post.date, draft.id);
+    expect(saveWorkout).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
 test("a 504 join survives reload without storing or resending the one-time photo", async () => {
   const target = { ...post, mine: false };
   const draft = { id: "new", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
@@ -374,6 +406,105 @@ test("a 504 join survives reload without storing or resending the one-time photo
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+test("an offline join leaves the original draft editable without recording an attempt", async () => {
+  const draft = { id: "request", type: "gym", people: ["Me"], note: "Keep", photo: new Blob(), once: true };
+  const posts = [{ ...post, mine: false }];
+  vi.stubGlobal("navigator", { onLine: false });
+  try {
+    await render("en", draft, posts).button("Yes, add my photo").onClick!();
+    expect(joinWorkout).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    const failed = render("en", draft, posts);
+    expect(failed.html).not.toContain("inert=");
+    failed.button("Back").onClick!();
+    expect(onBack).toHaveBeenCalledWith(draft);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([true, false])("a join interrupted while sending restores its target, arrived=%s", async arrived => {
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T12:00:00Z"));
+  const target = { ...post, mine: false };
+  const draft = { id: "request", type: "gym", people: ["Me"], note: "Keep", photo: new Blob(["photo"]), once: false };
+  const saved = { ...target, photos: [{ ...post.photos[0], by: "Me", once: false }] };
+  const pending = Promise.withResolvers<Post>();
+  vi.mocked(joinWorkout).mockReturnValueOnce(pending.promise);
+  try {
+    const sending = render("en", draft, [target]).button("Yes, add my photo").onClick!();
+    expect(onDraft).toHaveBeenCalledBefore(vi.mocked(joinWorkout));
+    const stored = onDraft.mock.lastCall![0];
+    expect(stored.attempt).toEqual({ target: target.id, date: target.date });
+    hooks.values = [];
+    const resumed = render("en", stored, [arrived ? saved : target]);
+    expect(resumed.button("No, another one").disabled).toBe(true);
+    if (arrived) {
+      await resumed.button("View saved workout").onClick!();
+      expect(joinWorkout).toHaveBeenCalledOnce();
+    } else {
+      vi.mocked(joinWorkout).mockResolvedValueOnce(saved);
+      await resumed.button("Try again").onClick!();
+      expect(vi.mocked(joinWorkout).mock.calls[1]).toEqual(vi.mocked(joinWorkout).mock.calls[0]);
+    }
+    expect(onSaved).toHaveBeenCalledWith(saved, null);
+    expect(saveWorkout).not.toHaveBeenCalled();
+    pending.resolve(saved);
+    await sending;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a missing private join photo can only be picked again after fresh posts confirm it is absent", async () => {
+  const target = { ...post, mine: false };
+  const posts = [target];
+  const draft = { id: "request", type: "gym", people: ["Me"], note: "Keep", photo: null, once: true,
+    attempt: { target: target.id, date: target.date, missingPhoto: true } };
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(new Response());
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await render("en", draft, posts).button("Try again").onClick!();
+    expect(refresh).not.toHaveBeenCalled();
+    const failed = render("en", draft, posts);
+    expect(failed.html).toContain("inert=");
+    expect(failed.html).not.toContain("Choose the photo again.");
+    expect(failed.button("Choose a photo")).toBeUndefined();
+    await failed.button("Try again").onClick!();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(render("en", draft, posts).button("Choose a photo")).toBeUndefined();
+    const fresh = [target];
+    const choose = render("en", draft, fresh);
+    expect(choose.html).toContain("Choose the photo again.");
+    expect(choose.button("Choose a photo")).toBeDefined();
+    expect(choose.button("No, another one").disabled).toBe(true);
+    const file = new File(["replacement"], "photo.jpg");
+    await choose.select(file);
+    const saved = { ...target, photos: [{ ...post.photos[0], by: "Me" }] };
+    vi.mocked(joinWorkout).mockResolvedValueOnce(saved);
+    await render("en", draft, fresh).button("Try again").onClick!();
+    expect(joinWorkout).toHaveBeenCalledExactlyOnceWith("g", target.id, file, true, "Keep", "Me", target.date, draft.id);
+    expect(saveWorkout).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a missing private photo for a new workout can be replaced immediately without changing the id or text", async () => {
+  const draft = { id: "request", type: "gym", people: ["Me"], note: "Keep", photo: null, once: true,
+    attempt: { missingPhoto: true } };
+  const form = render("en", draft);
+  expect(form.html).toContain("Choose the photo again.");
+  expect(form.html).toMatch(/Change photo.*inert="".*<textarea/);
+  const file = new File(["replacement"], "photo.jpg");
+  await form.select(file);
+  vi.mocked(saveWorkout).mockResolvedValueOnce(post);
+  await render("en", draft).button("Try again").onClick!();
+  expect(saveWorkout).toHaveBeenCalledExactlyOnceWith("g", {
+    id: draft.id, type: "gym", people: ["Me"], note: "Keep", photo: file, once: true, owner: "Me",
+  });
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 test("a new photo can be enlarged separately from changing it, even when marked view once", () => {
