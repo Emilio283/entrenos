@@ -166,6 +166,27 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
   }
 });
 
+test("a new photo can be enlarged separately from changing it, even when marked view once", () => {
+  const initial = { id: "new", people: ["Me"], type: "gym", photo: new Blob(["photo"]), once: true };
+  const html = renderToStaticMarkup(<LanguageProvider language="es" theme={null}>
+    <Editor initial={initial} posts={[]} onBack={onBack} onSaved={onSaved} onDeleted={vi.fn()}/>
+  </LanguageProvider>);
+  expect(html).toMatch(/Cambiar foto.*Ampliar foto.*background-size:contain.*Ver una vez.*Con quién.*<h3>Actividad<\/h3>/);
+  expect(html).toContain('role="switch"');
+});
+
+test("editing a stored one-time photo keeps the switch locked and never loads a preview", () => {
+  const photo = { ...post.photos[0], by: "Me", seenBy: ["Ana"] };
+  const saved = { ...post, photos: [photo] };
+  const html = renderToStaticMarkup(<LanguageProvider language="en" theme={null}>
+    <Editor post={saved} posts={[saved]} onBack={onBack} onSaved={onSaved} onDeleted={vi.fn()}/>
+  </LanguageProvider>);
+  expect(html).toContain("Change photo");
+  expect(html).toContain("Remove photo");
+  expect(html).toMatch(/role="switch"[^>]*disabled/);
+  expect(html).not.toMatch(/Enlarge photo|\/api\/photos\//);
+});
+
 test("a removed type refreshes the open picker without discarding the draft", async () => {
   const initial = { id: "new", note: "Keep this", photo: new Blob(["image"]), once: true,
     type: "rowing", people: ["Me", "Ana"] };
