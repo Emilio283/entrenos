@@ -60,6 +60,11 @@
 
 .dialog[data-kind="full"] .header { padding-inline: 16px; }
 
+.header .close {
+  background: var(--wash);
+  border-radius: 50%;
+}
+
 .drag {
   flex: 1;
   height: 44px;

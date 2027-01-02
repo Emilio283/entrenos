@@ -105,7 +105,7 @@ export function Overlay({ active = true, onExited, kind, title, onClose, childre
               if (start.current !== null && event.clientY - start.current >= 64) onClose();
             }}
           />
-          <IconButton label={t.ui.close} icon={X} onClick={onClose} />
+          <IconButton className={styles.close} label={t.ui.close} icon={X} onClick={onClose} />
         </div>
       )}
       <div className={styles.body}>{children}</div>
