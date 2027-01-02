@@ -4,6 +4,8 @@ import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
 import { membersOf } from "@/lib/domain/visibility";
 import { OpenInvitation, ConfirmProfile } from "@/components/entry/confirm";
+import { KeyboardPage } from "@/components/ui/keyboard-page";
+import { ConfirmForm } from "@/components/entry/confirm-form";
 import { findInvitation } from "@/lib/domain/invitations";
 import { Button } from "@/components/ui/button";
 import { Recovery } from "@/components/people/account-options";
@@ -84,14 +86,14 @@ async function Start({ searchParams }: PageProps<"/">) {
     const photo = owner.photo ?? (!owner.joined ? user.picture : null) ?? null;
     const rejectable = canReject(state, owner) && (count > 0 || !!owner.correction);
     const history = rejectable && count > 0;
-    return <main className={personal.page + " " + personal.solo}>
+    return <KeyboardPage className={personal.page + " " + personal.solo}>
       <header className={personal.head}>
         <form action="/api/auth/logout" method="post">
           <IconButton type="submit" icon={ArrowLeft} label={text[(await preferences()).language].back} />
         </form>
         <h1>{history ? t.history(count) : t.appear}</h1>
       </header>
-      <form action="/api/me/confirm" method="post" encType="multipart/form-data">
+      <ConfirmForm>
         <input type="hidden" name="id" value={owner.id} />
         <input type="hidden" name="returnTo" value={path} />
         {history && <p>{member.name} · {group.name}</p>}
@@ -101,8 +103,8 @@ async function Start({ searchParams }: PageProps<"/">) {
         <p>{t.applies}</p>
         <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
         {rejectable && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
-      </form>
-    </main>;
+      </ConfirmForm>
+    </KeyboardPage>;
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
   const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);

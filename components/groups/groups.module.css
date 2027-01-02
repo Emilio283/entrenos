@@ -341,14 +341,3 @@ button.cover {
   }
   dialog[data-kind="panel"]:has(> div > .menu)::backdrop, dialog[data-kind="menu"]:has(> div > .personMenu)::backdrop { background: transparent; }
 }
-
-.page[data-keyboard] {
-  position: fixed;
-  inset: var(--visible-top) 0 auto;
-  width: 100%;
-  min-height: 0;
-  height: var(--visible-height);
-  overflow: auto;
-  padding-bottom: 12px;
-  scroll-padding-bottom: 130px;
-}
