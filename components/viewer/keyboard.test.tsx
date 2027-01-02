@@ -292,11 +292,30 @@ it.each([4, 14])("keeps landscape comment %i above the send error through reopen
   failed = false;
   column.clientHeight = 110;
   resize();
-  expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-  column.dispatchEvent(new Event("wheel"));
-  column.scrollTop = 15;
+  expect(detail.getBoundingClientRect().bottom).toBe(98);
+  for (const heights of [[83], [83, 64], [83, 64, 56]]) {
+    failed = true;
+    for (const height of heights) {
+      column.clientHeight = height;
+      resize();
+      expect(gap()).toBe(Math.min(12, height - 46));
+    }
+    resize();
+    failed = false;
+    column.clientHeight = 110;
+    resize();
+    expect(detail.getBoundingClientRect().bottom).toBe(98);
+  }
+  column.clientHeight = 140;
+  resize();
+  expect(detail.getBoundingClientRect().bottom).toBe(98);
   failed = true;
   column.clientHeight = 83;
+  resize();
+  column.dispatchEvent(new Event("wheel"));
+  column.scrollTop = 15;
+  failed = false;
+  column.clientHeight = 110;
   resize();
   expect(column.scrollTop).toBe(15);
   stop();
