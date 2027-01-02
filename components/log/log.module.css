@@ -254,3 +254,25 @@
 
 .number strong { gap: 4px; line-height: 1.2; }
 .number strong > span[aria-hidden] { width: calc(1ch + 20px); border-radius: 12px; }
+
+:global(dialog[data-kind="bottom"]):has(.conflict) {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+.conflict {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  max-height: calc(85dvh - 76px - env(safe-area-inset-bottom));
+}
+
+.versions {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.versions h2 { margin: 0 0 12px; font-size: 20px; }
+.versions strong { font-size: 14px; color: var(--secondary-text); }
+.versions p { margin: 4px 0 12px; white-space: pre-wrap; }

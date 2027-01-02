@@ -143,7 +143,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
       if (data.note !== undefined && (action === "join" || editingNote)) {
         if (action === "edit" && data.expectedNote !== undefined) {
           const savedNote = old.notes.find(note => note.by === by)?.text ?? "";
-          if (savedNote !== data.expectedNote && savedNote !== data.note)
+          const deletingPhoto = data.bytes === null && old.photos.some(photo => photo.by === by);
+          if (savedNote !== data.expectedNote && (savedNote !== data.note || deletingPhoto))
             throw Response.json({ error: "note_changed", savedNote }, { status: 409 });
         }
         workouts = setNote(workouts, old.id, by, data.note);

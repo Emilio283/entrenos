@@ -1,10 +1,11 @@
 "use client";
 
 import { Gone, Loading } from "@/components/ui/feedback";
+import { SheetStep } from "@/components/ui/sheet";
 import { useLeave } from "@/components/ui/leave";
 import { Confirmation } from "@/components/ui/confirmation";
 import { frames, framePhoto, previousCount } from "./frame";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Image as PhotoIcon, Trash2 } from "lucide-react";
@@ -72,6 +73,10 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const photoButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (conflict !== undefined) firstChoice.current?.focus({ preventScroll: true });
+  }, [conflict]);
   useLayoutEffect(() => {
     const node = form.current;
     node?.querySelector("button")?.focus({ preventScroll: true });
@@ -229,28 +234,44 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     <Button kind="quiet" data-editor-back="" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  if (post && error === t.workoutGone) return <Gone back={onDeleted} draft={draft.note ?? ""} />;
+  if (post && error === t.workoutGone) return <SheetStep title={t.workoutGone} onClose={onDeleted}>
+    <Gone back={onDeleted} draft={draft.note ?? ""} />
+  </SheetStep>;
 
-  if (base && conflict !== undefined) return <fieldset className={s.editor} data-draft={me.id} data-leave={sample}>
-    <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={() => setConflict(undefined)} />
-    <h2 role="alert">{c.noteChanged}</h2>
-    {erase === "private" ? <p>{t.ui.removedCaption}</p> :
-      <Writing value={draft.note} change={note => update({ ...draft, note })} />}
-    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{conflict || t.ui.removedCaption}</p>
-    <Button kind="quiet" onClick={() => {
-      setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
-      store({ ...draft, note: conflict });
-      if (erase === "private") {
+  if (base && conflict !== undefined) {
+    const deleting = erase === "private" || (removePhoto && !draft.note?.trim());
+    const title = deleting ? c.deleteBoth : c.noteChanged;
+    const destructive = deleting || removePhoto || !draft.note?.trim();
+    function cancel() {
+      setConflict(undefined);
+      if (deleting) {
         setRemovePhoto(false);
         setErase(undefined);
       }
-      setConflict(undefined);
-    }}>{c.useSaved}</Button>
-    <Button onClick={() => {
-      setConflict(undefined);
-      return submit(draft, undefined, conflict);
-    }}>{c.saveMine}</Button>
-  </fieldset>;
+    }
+    return <SheetStep title={title} onClose={cancel}>
+      <section className={s.conflict} data-draft={me.id}>
+        <div className={s.versions}>
+          <h2 role="alert">{title}</h2>
+          {deleting ? <p>{c.changedBeforeDelete}</p> : <>
+            <strong>{c.yourText}</strong>
+            <p>{draft.note?.trim() ? draft.note : t.ui.removedCaption}</p>
+          </>}
+          <strong>{c.savedText}</strong>
+          <p>{conflict || (deleting ? "—" : t.ui.removedCaption)}</p>
+        </div>
+        <Button kind="quiet" ref={firstChoice} onClick={deleting ? cancel : () => {
+          setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
+          store({ ...draft, note: conflict });
+          setConflict(undefined);
+        }}>{deleting ? c.cancel : c.useSaved}</Button>
+        <Button kind={destructive ? "danger" : "primary"} onClick={() => {
+          setConflict(undefined);
+          return submit(draft, undefined, conflict);
+        }}>{deleting ? c.removeBoth : removePhoto ? c.removeAndSave : destructive ? c.deleteText : c.saveMine}</Button>
+      </section>
+    </SheetStep>;
+  }
 
   const saving = pending === "save" ? c.saving : undefined;
   const retry = locked || error === t.saveFailed || error === t.login;
@@ -293,7 +314,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     }}/>
     <div className={s.fields} inert={locked && !erase && !(chooseAgain && !match)}>
       {erase && post ? <Confirmation title={erase === "private" ? c.privateNote : c.erase}
-        cancelLabel={c.cancel} confirmLabel={erase === "private" ? retry ? t.retry : c.removeBoth : t.delete}
+        cancelLabel={c.cancel} confirmLabel={erase === "private" ? c.removeBoth : t.delete}
         returnFocus={erase === "private" ? saveButton : deleteButton} onCancel={back} busyLabel={saving}
         error={erase === "workout" && error === t.saveFailed ? c.eraseFailed : message}
         onConfirm={() => erase === "private" ? submit(draft) : run(async () => {

@@ -8,6 +8,7 @@ import { standardTypes } from "@/lib/domain/group-types";
 import type { State } from "@/lib/domain/types";
 import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
+import { SheetStep } from "@/components/ui/sheet";
 import { Confirmation, type ConfirmationProps } from "@/components/ui/confirmation";
 import { Editor } from "./editor";
 import { Picker } from "./picker";
@@ -34,6 +35,8 @@ vi.mock("@/lib/client/workouts", async original => ({
   ...await original<typeof import("@/lib/client/workouts")>(), editWorkout: vi.fn(), joinWorkout: vi.fn(), saveWorkout: vi.fn(),
 }));
 let state: State;
+const deletePhoto = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/storage", () => ({ deletePhoto }));
 vi.mock("@/lib/today", () => ({ today: async () => day }));
 vi.mock("@/lib/access", () => ({ currentAccount: async () => ({
   state, person: state.people[0], email: state.people[0].email,
@@ -55,6 +58,7 @@ const post: Post = {
 const onBack = vi.fn();
 const onDraft = vi.fn<(value: Draft) => void>();
 const onSaved = vi.fn();
+const onDeleted = vi.fn();
 
 type Action = {
   ref?: React.RefObject<HTMLButtonElement | null>;
@@ -64,6 +68,7 @@ type Action = {
 };
 
 function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = initial ? [] : [post], editing = post) {
+  let dismiss!: () => void;
   let question!: ConfirmationProps;
   let picker!: Parameters<typeof Picker>[0];
   let select!: (file: File) => Promise<void>;
@@ -79,6 +84,7 @@ function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = i
           await change!({ target: { files: [file], value: "" } });
         };
       }
+      if (child.type === SheetStep) dismiss = (child.props as React.ComponentProps<typeof SheetStep>).onClose;
       if (child.type === Confirmation) question = child.props as ConfirmationProps;
       if (child.type === Picker) {
         picker = child.props as typeof picker;
@@ -90,13 +96,13 @@ function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = i
     });
   }
   function Form() {
-    const editor = Editor({ initial, post: initial ? undefined : editing, posts, onDraft, onBack, onSaved, onDeleted: vi.fn() });
+    const editor = Editor({ initial, post: initial ? undefined : editing, posts, onDraft, onBack, onSaved, onDeleted });
     hooks.values.length = hooks.index;
     collect(editor);
     return editor;
   }
   const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}><Form /></LanguageProvider>);
-  return { html, picker, select, question, button: (name: string) => buttons.get(name)! };
+  return { html, picker, select, question, dismiss, button: (name: string) => buttons.get(name)! };
 }
 
 beforeEach(() => {
@@ -650,18 +656,21 @@ test.each(["en", "es"] as const)("a deleted workout keeps selectable draft text 
   const { picker } = render(language);
   picker.update({ ...picker.draft, note: "My draft" });
   await render(language).button(language === "en" ? "Save" : "Guardar").onClick!();
-  const { html } = render(language);
+  const { html, dismiss } = render(language);
+  expect(dismiss).toBe(onDeleted);
   expect(html).toMatch(/<textarea[^>]*readOnly=""[^>]*>My draft<\/textarea>/i);
   expect(html).not.toContain("disabled");
-  expect(html.match(/<button/g)).toHaveLength(1);
+  expect(html.match(/<button/g)).toHaveLength(2);
+  expect(html).toContain("lucide-x");
   expect(html).toContain(language === "en" ? "Close" : "Cerrar");
   expect(html).toContain(language === "en" ? "This workout no longer exists." : "Este entreno ya no existe.");
   expect(onSaved).not.toHaveBeenCalled();
 });
 
-async function twoWindows() {
+async function twoWindows(privatePhoto = false) {
   const client = await vi.importActual<typeof import("@/lib/client/workouts")>("@/lib/client/workouts");
   const original = { ...post, notes: [{ by: "Me", text: "Original" }] };
+  if (privatePhoto) original.photos = [{ ...post.photos[0], by: "Me" }];
   state = {
     people: members.map(person => ({ ...person, email: "me@example.test", language: null, theme: null, messages: {} })),
     groups: [{ id: "g", name: "My group", people: members, types: standardTypes, admins: [] }],
@@ -699,8 +708,8 @@ test("Save my text compares against the version shown, including another change 
   await form().button("Save").onClick!();
   expect(state.workouts[0].type).toBe("gym");
   expect(form().html).toContain("The text changed in another window.");
-  expect(form().html).toContain("My draft");
-  expect(form().html).toContain("Other window");
+  expect(form().html).toMatch(/Your text.*My draft.*Saved text.*Other window/);
+  expect(form().html.match(/<dialog/g)).toHaveLength(1);
   expect(form().html).not.toContain("private note");
   await write("Third version");
   await form().button("Save my text").onClick!();
@@ -751,4 +760,91 @@ test("changing only the type leaves another window's new note untouched", async 
   expect(onSaved).toHaveBeenCalledOnce();
   expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("Latest");
   expect(state.workouts[0].type).toBe("otro");
+});
+
+async function deletionConflict() {
+  const { form, write } = await twoWindows(true);
+  form().picker.update({ ...form().picker.draft, note: "My draft" });
+  form().button("Remove photo").onClick!();
+  form().button("Save").onClick!();
+  await write("Other window");
+  await form().question.onConfirm();
+  return { form, write };
+}
+
+test("only an explicit second delete can remove a private photo and both texts", async () => {
+  const { form } = await deletionConflict();
+  const view = form();
+  expect(view.html).toContain("Delete photo and text?");
+  expect(view.html).toContain("The text changed in another window. Continuing will delete the photo and both versions of the text.");
+  expect(view.html).toMatch(/Saved text.*Other window.*data-kind="quiet".*>Cancel<.*data-kind="danger".*>Delete photo and text</);
+  expect(view.html).not.toMatch(/Save my text|Use saved text|Caption removed|<img|data-kind="primary"/);
+  expect(form("es").html).toContain("¿Borrar foto y texto?");
+  expect(form("es").html).toContain("El texto cambió en otra ventana. Si seguís, se borrarán la foto y las dos versiones del texto.");
+  expect(view.dismiss).toBe(view.button("Cancel").onClick);
+  view.button("Cancel").onClick!();
+  expect(form().picker.draft.note).toBe("My draft");
+  expect(form().button("Remove photo")).toBeDefined();
+  expect(editWorkout).toHaveBeenCalledOnce();
+  expect(deletePhoto).not.toHaveBeenCalled();
+  expect(state.workouts[0].photos).toHaveLength(1);
+  expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("Other window");
+});
+
+test.each(["Newer", ""])("a further change to '%s' requires another deliberate deletion", async text => {
+  const { form, write } = await deletionConflict();
+  await write(text);
+  await form().button("Delete photo and text").onClick!();
+  expect(form().html).toContain("Delete photo and text?");
+  expect(form().html).not.toContain("Other window");
+  expect(deletePhoto).not.toHaveBeenCalled();
+  expect(state.workouts[0].photos).toHaveLength(1);
+  expect(onSaved).not.toHaveBeenCalled();
+  const remove = form().button("Delete photo and text").onClick!;
+  await Promise.all([remove(), remove()]);
+  expect(editWorkout).toHaveBeenCalledTimes(3);
+  expect(deletePhoto).toHaveBeenCalledExactlyOnceWith("photos/photo.jpg");
+  expect(vi.mocked(editWorkout).mock.lastCall![2]).toMatchObject({ expectedNote: text, note: "", photo: null });
+  expect(state.workouts[0].photos).toHaveLength(0);
+  expect(state.workouts[0].notes.some(n => n.by === "Me")).toBe(false);
+  expect(onSaved).toHaveBeenCalledOnce();
+});
+
+test("an empty draft offers deletion of text only, never Save my text", async () => {
+  const { form, write } = await twoWindows();
+  form().picker.update({ ...form().picker.draft, note: "" });
+  await write("Other window");
+  await form().button("Save").onClick!();
+  expect(form().html).toMatch(/Your text.*Caption removed.*Saved text.*Other window/);
+  expect(form().html).not.toMatch(/Save my text|data-kind="primary"/);
+  form().button("Use saved text").onClick!();
+  expect(form().picker.draft.note).toBe("Other window");
+  expect(editWorkout).toHaveBeenCalledOnce();
+  expect(deletePhoto).not.toHaveBeenCalled();
+});
+
+test("a pending public photo removal is explicit even when saving new text", async () => {
+  const { form, write } = await twoWindows(true);
+  state.workouts[0].photos[0].once = false;
+  form().picker.update({ ...form().picker.draft, note: "My draft" });
+  form().button("Remove photo").onClick!();
+  await write("Other window");
+  await form().button("Save").onClick!();
+  expect(form().html).toMatch(/data-kind="danger"[^>]*>Delete photo and save my text</);
+  expect(form().button("Save my text")).toBeUndefined();
+  expect(state.workouts[0].photos).toHaveLength(1);
+  expect(deletePhoto).not.toHaveBeenCalled();
+});
+
+test("dismissing the comparison keeps the draft and does not accept the competing version", async () => {
+  const { form, write } = await twoWindows();
+  form().picker.update({ ...form().picker.draft, note: "Mine" });
+  await write("Current");
+  await form().button("Save").onClick!();
+  form().dismiss();
+  expect(form().picker.draft.note).toBe("Mine");
+  expect(editWorkout).toHaveBeenCalledOnce();
+  await form().button("Save").onClick!();
+  expect(form().html).toMatch(/Your text.*Mine.*Saved text.*Current/);
+  expect(onSaved).not.toHaveBeenCalled();
 });
