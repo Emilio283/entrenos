@@ -676,3 +676,14 @@ test("only the admin who renamed a group can retry the saved rename", async () =
   expect(state.groups[0].name).toBe("Group");
   expect(state.groups[0].nameSave).toBeUndefined();
 });
+
+test("the original admin can rename again after another admin restores the old name", async () => {
+  state.groups[0].admins.push("b");
+  const save = () => rename(request({ originalName: "Group", name: "New" }), context);
+  expect((await save()).status).toBe(200);
+  login("b@example.test");
+  expect((await rename(request({ originalName: "New", name: "Group" }), context)).status).toBe(200);
+  login(email);
+  expect(await (await save()).json()).toHaveProperty("undo");
+  expect(state.groups[0].name).toBe("New");
+});

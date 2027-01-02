@@ -623,3 +623,23 @@ test("reusing a replacement keeps its viewers but applies intervening note, type
     notes: [{ by: a.id, text: "Z" }], photos: [{ id: photo.id, seenBy: [b.id] }],
   });
 });
+
+test("a previous picture can replace a different current picture", async () => {
+  await signIn();
+  await submit("save", { type: "gym" });
+  const first = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const black = await sharp({ create: { width: 2, height: 2, channels: 3, background: "black" } }).jpeg().toBuffer();
+  const second = new Blob([new Uint8Array(black)], { type: "image/jpeg" });
+  const replace = async (photo: Blob) => {
+    const response = await submit("edit", { once: false }, photo);
+    expect(response.status).toBe(200);
+    return (await readState()).workouts[0].photos[0];
+  };
+  const original = await replace(first);
+  const changed = await replace(second);
+  expect(changed.replacement).not.toBe(original.replacement);
+  const restored = await replace(first);
+  expect(restored.replacement).toBe(original.replacement);
+  expect(restored.id).not.toBe(original.id);
+  expect(restored.id).not.toBe(changed.id);
+});

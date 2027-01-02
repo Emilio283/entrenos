@@ -128,3 +128,17 @@ test("only the original admin can retry adding or renaming a type without a pict
   expect(await rename()).toEqual({ error: "conflict" });
   expect(await readState()).toEqual(renamed);
 });
+
+test("adding a hidden type again reports the duplicate instead of a successful retry", async () => {
+  const { people: [a] } = await updateState(state => ({
+    ...state, people: state.people.map(person => ({ ...person, email: person.id, name: person.id })),
+    groups: state.groups.map(group => ({ ...group, admins: [state.people[0].id] })),
+  }));
+  await startSession(a.id);
+  const add = () => changeType("entrenos", { action: "save", name: "Yoga" });
+  const { id } = await add();
+  expect((await changeType("entrenos", { action: "hide", id: id! })).id).toBe(id);
+  expect(await add()).toEqual({ error: "duplicateType" });
+  const yoga = (await readState()).groups[0].types.filter(type => type.name === "Yoga");
+  expect(yoga).toMatchObject([{ id, shown: false }]);
+});
