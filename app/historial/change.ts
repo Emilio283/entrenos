@@ -13,15 +13,22 @@ type Change = {
 };
 type HistoryState = State & { pastChanges?: Change[] };
 
+export function pastId(state: HistoryState, by: string, group: string, id: string, type: string | null) {
+  if (type === null || state.workouts.some(w => w.id === id && w.people.includes(by))) return id;
+  return state.pastChanges?.find(c => c.by === by && c.group === group && c.id === id && c.type === type)?.split ?? id;
+}
+
 export function changePast(state: HistoryState, by: string, group: string, id: string,
   type: string | null, key: string, now = Date.now()): HistoryState {
   const origin = formerGroups(state, by).find(g => g.id === group);
-  const old = state.workouts.find(w => w.id === id);
-  if (!origin || !old || !workoutsIn(state, group).some(w => w.id === id && w.people.includes(by)) || (type !== null && !canLog(origin, type))) throw new Error("forbidden");
+  const target = pastId(state, by, group, id, type);
+  const old = state.workouts.find(w => w.id === target);
+  if (!origin || !old || !workoutsIn(state, group).some(w => w.id === target && w.people.includes(by)) || (type !== null && !canLog(origin, type))) throw new Error("forbidden");
+  if (old.type === type) return state;
+  if (target !== id) throw new Error("conflict");
   const change: Change = { key, by, group, id, created: old.createdAt, expires: now + 30_000, previous: old.type, type };
   const pastChanges = [...(state.pastChanges ?? []).filter(c => c.expires > now && c.id !== id), change];
   if (type !== null) {
-    if (type === old.type) throw new Error("unchanged");
     if (old.people.length > 1) change.split = crypto.randomUUID();
     const workouts = personalType(state.workouts, old, by, type, change.split ?? id);
     return { ...syncResponses(state, { ...state, workouts }, by, new Date(now).toISOString()), pastChanges };

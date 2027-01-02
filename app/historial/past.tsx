@@ -20,7 +20,7 @@ import { historyDate, type pastGroups } from "./history";
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
 
-export function Past({ groups }: { groups: Groups }) {
+export function Past({ groups: source }: { groups: Groups }) {
   const { t, locale } = useText();
   const refresh = useRefresh();
   const images = useFailedImages();
@@ -28,6 +28,8 @@ export function Past({ groups }: { groups: Groups }) {
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const [selection, select] = useState<{ group: string; id: string }>();
+  const [saved, setSaved] = useState<{ source: Groups; groups: Groups }>();
+  const groups = saved?.source === source ? saved.groups : source;
   const entries: { group: Groups[number]; row?: Row }[] = groups.flatMap(group =>
     [{ group }, ...group.rows.map(row => ({ group, row }))]);
   const list = useGone(entries, entry => entry.group.id + ":" + (entry.row?.id ?? ""));
@@ -65,8 +67,12 @@ export function Past({ groups }: { groups: Groups }) {
     fail(false);
     try {
       if (type === row.type) return;
-      const key = await updatePast({ group: group.id, id: row.id, type: type ?? null });
-      if (!type) {
+      const { key, id } = await updatePast({ group: group.id, id: row.id, type: type ?? null });
+      if (type && id) {
+        setSaved({ source, groups: groups.map(g => ({ ...g, rows: g.rows.map(w =>
+          w.id === row.id ? { ...w, id, type } : w) })) });
+        select({ group: group.id, id });
+      } else if (!type) {
         const entry = entries.find(item => item.group === group && item.row === row)!;
         list.remove(entry, {
           text: t.person.deletedPast(typeName(row.type, group.types, t.types), date(row.date)),
@@ -94,8 +100,8 @@ export function Past({ groups }: { groups: Groups }) {
       <section>
         <Heading title={group.name} back={() => select(undefined)} />
         <p>{date(row.date)}</p>
-        {[...options].map(value => <button key={value} className={s.row} disabled={busy}
-          aria-pressed={value === row.type} onClick={() => change(value)}>
+        {[...options].map(value => <button key={value} className={s.row} aria-disabled={busy}
+          aria-pressed={value === row.type} onClick={() => { if (!busy) change(value); }}>
           {typeName(value, group.types, t.types)}{value === row.type && <Check aria-hidden />}
         </button>)}
         <button className={s.row} disabled={busy} onClick={() => { confirm(true); fail(false); }}>{t.person.remove}</button>
