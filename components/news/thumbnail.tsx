@@ -18,7 +18,7 @@ export function usePhotoInfo(photo?: PostPhoto) {
     ? t.post.seenBy(history.filter(person => photo.seenBy.includes(person.id)).map(person => person.name))
     : seen ? t.post.seen : t.post.once;
   const label = photo ? [t.post.photo(author?.name ?? ""), photo.once && t.post.once,
-    state !== t.post.once && state].filter(Boolean).join(", ") : t.post.empty;
+    state !== t.post.once && state].filter(Boolean).join(", ") : undefined;
   return { author, seen, state, label };
 }
 

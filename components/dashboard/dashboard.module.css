@@ -181,11 +181,6 @@
 }
 .daily article small time { white-space: nowrap; }
 
-.annual:lang(es) select:last-of-type:has(option[value=""]) option:not([value=""]),
-.annual:lang(es) select:last-of-type:has(option[value=""]):not(:has(option[value=""]:checked)) {
-  text-transform: lowercase;
-}
-
 .page > dialog[data-kind="bottom"]:has(> div > .receipt) {
   padding: 0;
   max-height: 96dvh;
