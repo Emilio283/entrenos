@@ -96,14 +96,15 @@ it("allows a rename with the existing photo after an unreadable replacement", as
         if (input.capture) input.onChange({ currentTarget: { files: [new File([], "bad.jpg")] } });
       }
     } else {
-      expect(fields.some(field => field.type === "p")).toBe(true);
-      expect(fields.map(field => field.props)).toContainEqual(expect.objectContaining({ type: "submit", disabled: false }));
       form.props.onSubmit({ preventDefault: vi.fn() });
+      return form;
     }
     return null;
   }
   try {
-    renderToStaticMarkup(<Form />);
+    const html = renderToStaticMarkup(<Form />);
+    expect(html).toMatch(/role="alert"[^>]*>Couldn’t read the picture/);
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*type="submit"[^>]*>Save<\/button>/);
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: "Trail" }), undefined);
   } finally {
     shrink.mockRestore();
