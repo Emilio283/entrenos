@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer } from "react";
 import { afterBack } from "./track-back";
 
-// Refreshes after the panel that closes in the same update has left the history.
+// When a refresh gets no answer, Next loads the whole page instead: an error page, and what was being written is lost.
+export async function refreshIfReachable(refresh: () => void) {
+  try {
+    await fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) });
+  } catch {
+    return;
+  }
+  await afterBack(refresh);
+}
+
 export function useRefresh() {
   const router = useRouter();
-  const [asked, ask] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => {
-    if (asked) void afterBack(() => router.refresh());
-  }, [asked, router]);
-  return ask;
+  return () => void refreshIfReachable(() => router.refresh());
 }

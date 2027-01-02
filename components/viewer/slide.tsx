@@ -1,8 +1,8 @@
 import { useState, type ReactNode, type RefCallback } from "react";
-import { useRouter } from "next/navigation";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Button } from "@/components/ui/button";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { openOnce } from "@/lib/client/workouts";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
 import { access, viewerPeople } from "./story";
@@ -32,7 +32,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
   const { t } = useText();
   const group = useGroup();
   const { me } = group;
-  const router = useRouter();
+  const refresh = useRefresh();
   const [opened, setOpened] = useState<Opened>();
   const [failed, setFailed] = useState(false);
   const mode = photo && access(photo, me.id, consumed);
@@ -51,7 +51,7 @@ export function Slide({ frame, note, slideId, pending, setPending, post, photo, 
       setFailed(true);
       setPending(false);
     } finally {
-      router.refresh();
+      refresh();
     }
   }
 
