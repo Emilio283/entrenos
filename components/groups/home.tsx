@@ -13,7 +13,6 @@ import { AccountMenu, type Viewer } from "../people/account-menu";
 import { Button } from "../ui/button";
 import { FlipNumber } from "../ui/flip-number";
 import { useOverlayBack } from "../ui/track-back";
-import { useRefresh } from "../ui/use-refresh";
 import { CreateGroup } from "./editor";
 import { Hero, pictures, Shown, type Shot } from "./hero";
 import controls from "../ui/controls.module.css";
@@ -67,13 +66,11 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
   const { t, locale } = useText();
   const copy = t.home;
   const inbox = useInvitations();
-  const refresh = useRefresh();
   const clipboard = useCopy(viewer.email);
   const [panel, setPanel] = useState<Panel>();
   const [menu, showMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState(false);
   const visits = useSyncExternalStore(subscribe,
     () => groups.map(group => visit(person ?? "", group.id)).join(","), () => null);
   const invitation = !groups.length && !link ? inbox?.invitations[0] : undefined;
@@ -82,7 +79,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
 
   function go(next?: Panel) {
     setError("");
-    setChecked(false);
     setPanel(next);
   }
   function back() {
@@ -109,14 +105,6 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
     setBusy(false);
   }
 
-  async function check() {
-    if (inbox) return inbox.show();
-    setBusy(true);
-    await refresh();
-    setBusy(false);
-    setChecked(true);
-  }
-
   const alert = error && <p role="alert">{error}</p>;
   const create = creator && <CreateGroup className={styles.secondary} names={groups.map(group => group.name)} />;
 
@@ -126,8 +114,8 @@ export function Home({ viewer, person, groups, link, waiting, manage, creator, f
         {clipboard.result === "copied" ? t.copied : t.copy}
         {clipboard.result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
-      <Button kind="quiet" className={styles.secondary} disabled={busy} onClick={check}>{copy.check}</Button>
-      <p role="status">{clipboard.result === "failed" ? t.copyError : checked && t.groups.noNotices}</p>
+      <Button kind="quiet" className={styles.secondary} onClick={() => inbox?.show()}>{copy.check}</Button>
+      <p role="status">{clipboard.result === "failed" && t.copyError}</p>
     </Step>;
     if (panel === "decline" && invitation) return <Step key="decline" title={copy.declining} body={copy.again(inviter, invitation.group)} back={back}>
       <Button onClick={back}>{copy.keep}<ArrowLeft aria-hidden /></Button>

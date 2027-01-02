@@ -1,6 +1,7 @@
 const es = {
   title: "Cámara", enable: "Activar cámara", shoot: "Sacar foto", switchCamera: "Cambiar cámara", upload: "Subir foto",
   blocked: "Cámara no disponible. Usá el botón para sacar una foto o subí una.",
+  chooseAgain: "Volvé a elegir la foto.",
   choose: "Elegir una foto", none: "Sin foto", resume: "Seguir con el entreno", discard: "Descartar borrador",
   photo: "Tu foto", enlarge: "Ampliar foto", replace: "Cambiar foto", once: "Ver una vez", people: "Con quién",
   locked: "Ya vieron la foto. No podés cambiar esta opción.",
@@ -18,6 +19,7 @@ const es = {
   removeBoth: "Borrar foto y texto",
   uncertain: "No pudimos confirmar el guardado.",
   attached: "Ya hay una foto tuya en este entreno.",
+  saved: "Entreno guardado",
   viewSaved: "Ver entreno guardado",
   eraseFailed: "No se pudo eliminar. Revisá la conexión y probá de nuevo.",
   erase: "¿Eliminar el entreno de todos los grupos?",
@@ -29,6 +31,7 @@ const es = {
 const en: typeof es = {
   title: "Camera", enable: "Enable camera", shoot: "Take photo", switchCamera: "Switch camera", upload: "Upload photo",
   blocked: "Camera unavailable. Tap the shutter or upload a photo.",
+  chooseAgain: "Choose the photo again.",
   choose: "Choose a photo", none: "No photo", resume: "Resume workout", discard: "Discard draft",
   photo: "Your photo", enlarge: "Enlarge photo", replace: "Change photo", once: "View once", people: "With whom",
   locked: "Someone has seen this photo. You can’t change this setting.",
@@ -46,6 +49,7 @@ const en: typeof es = {
   removeBoth: "Delete photo and text",
   uncertain: "We couldn’t confirm the save.",
   attached: "You already have a photo on this workout.",
+  saved: "Workout saved",
   viewSaved: "View saved workout",
   eraseFailed: "Couldn’t delete. Check your connection and try again.",
   erase: "Delete this workout from all groups?",

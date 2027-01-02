@@ -108,6 +108,7 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   render().button("Remove").onClick!();
   await render().button("Save").onClick!();
   const failed = render();
+  expect(failed.html.match(/role="alert"/g)).toHaveLength(1);
   expect(failed.html).toMatch(/<p role="alert">Couldn’t save[^<]*<\/p><button[^>]*>Save<\/button>/);
   expect(failed.button("Ana")["aria-pressed"]).toBe(false);
   expect(onSaved).not.toHaveBeenCalled();
@@ -117,6 +118,19 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   }), "Me");
   expect(onSaved).toHaveBeenCalledWith(saved, null);
 });
+
+test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]] as const)(
+  "a restored one-time draft uses the switch row for the reminder in %s", (language, message) => {
+    const draft = { id: "new", people: ["Me"], type: "gym", once: true, photo: null };
+    const missing = render(language, draft).html;
+    expect(missing).toContain(message);
+    expect(missing).not.toContain('role="switch"');
+    hooks.values = [];
+    const replaced = render(language, { ...draft, photo: new Blob(["photo"]) }).html;
+    expect(replaced).not.toContain(message);
+    expect(replaced).toMatch(/role="switch"[^>]*aria-checked="true"/);
+  },
+);
 
 test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
   const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };

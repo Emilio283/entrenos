@@ -15,7 +15,7 @@ import { useStories } from "@/components/news/viewer";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useRefresh } from "@/components/ui/use-refresh";
-import type { Draft } from "@/lib/client/workouts";
+import { Resume, useWorkoutDraft } from "@/components/log/draft";
 import type { Post } from "@/lib/domain/posts";
 import { Album } from "@/components/gallery/album";
 import { Feed } from "./feed";
@@ -52,12 +52,17 @@ export function Dashboard({ posts, welcome }: Props) {
   const { t } = useText();
   const [selected, move] = useState<string>();
   const upload = useUpload(posts, move);
-  const [initial, draft] = useState<Draft>();
-  const { capture, busy, error } = useCapture(draft, posts.find(item => item.mine)?.type);
+  const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useWorkoutDraft(posts, writing);
+  const { capture, busy, error } = useCapture(next => {
+    setDraft(next);
+    setWriting(true);
+  }, posts.find(item => item.mine)?.type);
   const input = useRef<HTMLInputElement>(null);
   const query = useSearchParams();
   const editId = query.get("edit");
   const post = upload.editing ?? editable(posts, me.id, editId);
+  const initial = writing && !post ? draft : undefined;
   const others: Post[] = [];
   const personal: Post[] = [];
   for (const item of posts) (item.people.includes(me.id) ? personal : others).push(item);
@@ -79,7 +84,7 @@ export function Dashboard({ posts, welcome }: Props) {
   }, [empty]);
 
   function close() {
-    draft(undefined);
+    setWriting(false);
     if (editId) {
       const url = new URL(window.location.href);
       url.searchParams.delete("edit");
@@ -89,7 +94,8 @@ export function Dashboard({ posts, welcome }: Props) {
 
   function saved(post: Post, file: Blob | null) {
     if (initial || upload.editing) {
-      draft(undefined);
+      if (initial) setDraft();
+      setWriting(false);
       upload.onSaved(post, file);
     } else {
       move(post.date);
@@ -98,6 +104,7 @@ export function Dashboard({ posts, welcome }: Props) {
   }
 
   function refresh() {
+    if (initial) setDraft();
     close();
     upload.close();
   }
@@ -107,7 +114,8 @@ export function Dashboard({ posts, welcome }: Props) {
     <main className={s.page}>
       <header>
         <PeopleLink />
-        <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>
+        {draft ? <Resume draft={draft} resume={() => setWriting(true)} discard={() => setDraft()}/> :
+          <Button disabled={busy} onClick={() => input.current?.click()}>{t.camera.upload}</Button>}
         <input hidden ref={input} type="file" accept="image/*" onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -117,7 +125,7 @@ export function Dashboard({ posts, welcome }: Props) {
       <DashboardNotice />
       {welcome}
       {error && <p role="alert">{error}</p>}
-      {empty ? <EmptyGroup busy={busy} add={() => input.current?.click()} /> : (
+      {empty ? <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
           <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
           <div className={s.annual}>
@@ -127,14 +135,13 @@ export function Dashboard({ posts, welcome }: Props) {
         </div>
       )}
       {viewer}
-      {(post || initial || upload.done) && (
-        <Sheet open kind="bottom" title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
-          onClose={upload.done ? upload.close : back}>
-          {upload.done ? <div className={s.receipt}>{upload.done}</div> :
-            <Editor posts={posts} initial={initial} post={post} onBack={back}
-              onDeleted={refresh} onSaved={saved} />}
-        </Sheet>
-      )}
+      <Sheet open={!!(post || initial || upload.done)} kind="bottom"
+        title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}
+        onClose={upload.done ? upload.close : back}>
+        {upload.done ? <div className={s.receipt}>{upload.done}</div> : post || initial ?
+          <Editor posts={posts} initial={initial} post={post} onDraft={setDraft} onBack={back}
+            onDeleted={refresh} onSaved={saved} /> : null}
+      </Sheet>
     </main>
   );
 }
