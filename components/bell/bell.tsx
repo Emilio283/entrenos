@@ -2,7 +2,7 @@
 
 import { Feedback, Loading, Retry, Empty } from "@/components/ui/feedback";
 import { EmailUndo } from "@/components/people/email-undo";
-import { closeForLink } from "@/components/ui/track-back";
+import { closeForLink, refreshAfterLeaving } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { usePathname, useRouter } from "next/navigation";
 import { peopleHref } from "@/components/groups/panel";
@@ -170,6 +170,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [arrival, ring] = useState(0);
   const lastUnread = useRef<number>(undefined);
@@ -245,15 +246,16 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   }
 
   useEffect(() => {
-    if (!detail) return;
+    const panel = drawer.current;
+    if (!detail || !panel) return;
     function back(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !(event.target instanceof Element)) return;
       if (!event.target.closest("dialog")?.querySelector("[data-inline]")) return;
       event.preventDefault();
       select(undefined);
     }
-    window.addEventListener("keydown", back, true);
-    return () => window.removeEventListener("keydown", back, true);
+    panel.addEventListener("keydown", back, true);
+    return () => panel.removeEventListener("keydown", back, true);
   }, [detail]);
 
   const showing = !open && invitations.some(i => !i.deferred);
@@ -288,10 +290,13 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
       });
       if (!result.ok) throw new Error();
-      const { group } = await result.json();
+      const { group, relinked } = await result.json();
       if (action === "accept") {
+        if (relinked) return location.replace("/g/" + encodeURIComponent(group));
         setPending({ id });
-        startNavigation(() => navigate("/g/" + encodeURIComponent(group)));
+        const path = "/g/" + encodeURIComponent(group);
+        startNavigation(() => navigate(path));
+        refreshAfterLeaving(path, router.refresh);
         return;
       }
       if (action === "defer") {
@@ -337,7 +342,7 @@ export function BellProvider({ person, today, timeZone, initial, children }: {
   return <Controls value={{ button, show, open, arrival, unread, dot, shortcut, linked, invitations, busy, error, answer, dashboardNotice: dashboard && card }}>
     {children}
     {!dashboard && card}
-    <div className={styles.anchor} data-sidebar={sidebar}>
+    <div ref={drawer} className={styles.anchor} data-sidebar={sidebar}>
     <Sheet anchor={button} title={copy.bell} kind={wide ? "panel" : "full"} open={open}
       onClose={close}>
       <h2 className={styles.heading}>

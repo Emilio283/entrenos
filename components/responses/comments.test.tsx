@@ -189,6 +189,28 @@ test("holds the page back only while a vanished workout is named", () => {
   expect(renderToStaticMarkup(<Denied text="No se pudo guardar." gone={false} />)).not.toContain("data-draft");
 });
 
+test("a late success leaves a newer draft in the same thread intact", async () => {
+  let finish!: (ok: boolean) => void;
+  const saved = new Promise<boolean>(resolve => { finish = resolve; });
+  const thread = { key: "late", data: { count: 0 }, denied: undefined, pending: false, write: () => saved };
+  function form() {
+    let result!: React.JSX.Element;
+    function Capture() {
+      const content = Comments({ thread, notes: [], open: true, ask: vi.fn(), show: vi.fn(), children: null });
+      result = content.props.children.at(-1);
+      return null;
+    }
+    renderToStaticMarkup(<GroupProvider group={group}><Capture /></GroupProvider>);
+    return result.props;
+  }
+  form().children[0].props.onChange({ target: { value: "First" } });
+  form().onSubmit({ preventDefault: vi.fn() });
+  form().children[0].props.onChange({ target: { value: "Second" } });
+  finish(true);
+  await saved;
+  expect(form().children[0].props.value).toBe("Second");
+});
+
 test("a stale reply retries as a comment with the same id and all the typed text", async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 400 }))
     .mockResolvedValueOnce(Response.json({ count: 1 }));

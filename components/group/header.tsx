@@ -61,7 +61,7 @@ function GroupName() {
   return <>
     <Link data-press="" href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
     {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
-    {menu && (menu.creator || menu.groups.length > 1) &&
+    {menu && (menu.creation !== "none" || menu.groups.length > 1) &&
       <IconButton ref={trigger} icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open}
         onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
     {menu && <Panel open={open} anchor={trigger} menu={menu} close={() => setOpen(false)} />}
@@ -80,6 +80,8 @@ export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const { menu, retry } = useGroupMenu();
   const root = "/g/" + encodeURIComponent(id);
   const Switch = activity ? Camera : GalleryVertical;
+  // Back in the middle of the slide, or reduced motion: no animation end clears the mark.
+  useEffect(() => { delete document.documentElement.dataset.toGroups; }, []);
   return <header className={styles.phone}>
     <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}
       onNavigate={() => { document.documentElement.dataset.toGroups = ""; }}>

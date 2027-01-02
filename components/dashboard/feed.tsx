@@ -15,6 +15,7 @@ type Props = {
   list: Post[];
   news: Post[];
   day: string;
+  latest?: string;
   move: (day: string) => void;
   open: OpenStory;
   edit: (post: Post) => void;
@@ -27,7 +28,7 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
     {news.slice(0, 3).map(post => {
       const photo = firstAvailable(post)?.photo;
       const person = history.find(member => member.id === (photo?.by ?? post.people[0]));
-      const date = stamp(post.date).replace(/\.$/, "");
+      const date = stamp(post.createdAt).replace(/\.$/, "");
       const name = person && !person.left
         ? <Link href={`/g/${encodeURIComponent(id)}/personas/${encodeURIComponent(person.id)}`}>{person.name}</Link>
         : person?.name;
@@ -42,14 +43,14 @@ function Recent({ news, open }: Pick<Props, "news" | "open">) {
   </div>;
 }
 
-export function Feed({ list, news, day, move, open, edit }: Props) {
+export function Feed({ list, news, day, latest, move, open, edit }: Props) {
   const { me, timeZone } = useGroup();
   const unseen = news.filter(post => !post.people.includes(me.id));
   const { t } = useText();
   return (
     <section className={s.daily}>
       {!!unseen.length && <Recent news={unseen} open={open} />}
-      <DayNavigation date={day} select={move} compact />
+      <DayNavigation date={day} latest={latest} select={move} compact />
       {!list.length && <Empty>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post} desktop timeZone={timeZone}

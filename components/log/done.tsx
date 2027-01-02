@@ -10,6 +10,7 @@ import { frames } from "./frame";
 import { participants } from "@/components/group/people";
 import { useLeave } from "@/components/ui/leave";
 import { useGroup } from "@/components/group/context";
+import { closeForLink } from "@/components/ui/track-back";
 import { Button } from "@/components/ui/button";
 import { FlipNumber } from "@/components/ui/flip-number";
 import { notePreview, previewPhoto } from "./rules";
@@ -17,6 +18,18 @@ import type { Post } from "@/lib/domain/posts";
 import { countFor } from "@/lib/domain/workouts";
 import { Photo } from "./photo";
 import s from "./log.module.css";
+
+export function editMoved(group: string, post: string, panel: boolean, close: () => void,
+  router: Pick<ReturnType<typeof useRouter>, "push" | "replace">) {
+  const path = "/g/"+encodeURIComponent(group)+"?edit="+encodeURIComponent(post);
+  if (panel) {
+    closeForLink(close);
+    router.replace(path);
+  } else {
+    close();
+    router.push(path);
+  }
+}
 
 export function Done({ post, file, posts, onEdit, onClose }: {
   post: Post;
@@ -45,16 +58,16 @@ export function Done({ post, file, posts, onEdit, onClose }: {
   const photo = previewPhoto(post.photos, me.id);
   const others = posts.filter(item => item.id !== post.id && item.date.startsWith(post.date.slice(0, 4)));
   const total = source?.count ?? countFor([...others, post], me.id);
-  function edit() {
-    if (moved) router.push("/g/"+encodeURIComponent(source.id)+"?edit="+encodeURIComponent(post.id));
-    else onEdit();
+  function edit(event: React.MouseEvent<HTMLElement>) {
+    const panel = !!event.currentTarget.closest("dialog");
+    leave(moved ? () => editMoved(source.id, post.id, panel, onClose, router) : onEdit);
   }
   const editable = post.mine || photo?.by === me.id;
   const Hero = editable ? "button" : "div";
   return <WhatsApp key={post.id} post={post} source={source}>{open =>
     <main className={s.done}>
       <div className={s.bar}><b role="status">{t.camera.saved}</b></div>
-      <Hero className={s.hero} style={{ height: frame?.offset ? `calc(100cqh - ${frame.offset}px)` : undefined }} onClick={editable ? () => leave(edit) : undefined}
+      <Hero className={s.hero} style={{ height: frame?.offset ? `calc(100cqh - ${frame.offset}px)` : undefined }} onClick={editable ? edit : undefined}
         data-press={editable ? "" : undefined} aria-label={editable ? t.edit : undefined}>
         {!(open && photo?.once) && <Photo file={file} photo={photo} url={pictureOf(post.type)}/>}
         {editable && <span className={s.pencil}><Pencil aria-hidden size={22} strokeWidth={1.75}/></span>}

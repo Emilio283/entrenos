@@ -191,3 +191,7 @@
 .page > dialog > div:has(+ div > .receipt) { display: none; }
 .receipt > main { height: min(844px, 96dvh); }
 .page .receipt [data-size="34"] { --face: 30px; }
+
+.noPhotos { margin-top: 24px; }
+.noPhotos h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: -.65px; }
+.noPhotos small { font-size: 14px; color: var(--secondary-text); }

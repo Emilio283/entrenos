@@ -297,6 +297,7 @@
   display: none;
   transform: scale(.62, .28);
   opacity: 0;
+  transition-timing-function: var(--leave);
   pointer-events: none;
 }
 

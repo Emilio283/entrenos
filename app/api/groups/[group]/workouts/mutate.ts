@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { canLog } from "@/lib/domain/group-types";
 import { currentAccount } from "@/lib/access";
 import { changeShares, ShareError } from "@/lib/domain/share";
@@ -49,10 +50,13 @@ export async function mutate(request: Request, group: string, action: Action, ta
     let resultId = id;
     if (action === "edit" && data.people !== undefined) fail("invalid");
     if (data.shares && action !== "edit") fail("invalid");
-    const date = action === "save" ? await today() : "";
+    const date = action === "save" || (action === "join" && data.expectedDate !== undefined) ? await today() : "";
     const createdAt = new Date().toISOString();
+    const replacement = action === "edit" && data.bytes
+      ? createHash("sha256").update(new Uint8Array(data.bytes)).digest("hex")
+      : undefined;
     const photo = data.bytes ? {
-      id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [],
+      id: crypto.randomUUID(), by, once: data.once ?? false, seenBy: [], replacement,
     } : undefined;
     let removed: Photo[] = [];
 
@@ -98,6 +102,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
           workouts = personalType(list, old, by, data.type!, personalId);
         }
       } else if (action === "join") {
+        if (data.expectedDate !== undefined && (data.expectedDate !== date || old.date !== date)) fail("day_changed", 409);
         if (photo && old.photos.some(p => p.by === by)) fail("already_attached", 409);
         workouts = joinWorkout(list, old.id, [by], photo);
       } else if (action === "edit" && !data.shares && data.note !== undefined && data.type === undefined &&
@@ -110,6 +115,8 @@ export async function mutate(request: Request, group: string, action: Action, ta
         return { ...current, departures, workouts: leaveWorkout(list, old.id, by) };
       } else {
         if (!ownsWorkout(old, by)) fail("forbidden", 403);
+        const samePhoto = replacement && old.photos.some(p => p.by === by && p.replacement === replacement &&
+          p.once === (data.once ?? p.once));
         if (action === "edit" && old.photos.some(p => p.by !== by && data.remove?.includes(p.by) &&
           !data.removePhotos?.includes(p.id))) fail("photo_changed", 409);
         if (data.bytes === null && data.note === undefined && old.notes.some(n => n.by === by) &&
@@ -120,7 +127,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
           editWorkout(list, old.id, by, {
             type: data.type, once: data.once,
             add: data.add, remove: data.remove,
-            photo: data.bytes === null ? null : photo,
+            photo: data.bytes === null ? null : samePhoto ? undefined : photo,
           });
       }
       if (data.note !== undefined && (action === "edit" || action === "join")) {
@@ -137,7 +144,7 @@ export async function mutate(request: Request, group: string, action: Action, ta
     }
 
     const preview = change(state);
-    if (photo && data.bytes && preview !== state) {
+    if (photo && data.bytes && preview.workouts.some(w => w.photos.some(p => p.id === photo.id))) {
       uploaded = photo;
       await writePhoto(path(photo), data.bytes);
     }

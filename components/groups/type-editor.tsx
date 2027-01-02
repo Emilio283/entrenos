@@ -58,7 +58,8 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
       data-leave={dirty ? name.trim() || title : undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       if (busy || reading) return;
-      run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
+      run({ action: "save", id: type?.id, originalName: type?.name, originalPhoto: type?.photo,
+        name: custom ? name : undefined }, image?.file);
     }}>
       <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>

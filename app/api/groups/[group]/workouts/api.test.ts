@@ -9,6 +9,7 @@ import { startSession } from "@/lib/session";
 import { updateState, readState } from "@/lib/state";
 import { readPhoto } from "@/lib/storage";
 import { GET } from "@/app/api/photos/[photo]/route";
+import { POST as open } from "@/app/api/photos/[photo]/open/route";
 import { shareWorkout } from "@/lib/domain/workouts";
 import { workoutsIn } from "@/lib/domain/visibility";
 import { mutate } from "./mutate";
@@ -579,4 +580,84 @@ test.each(["stored", "rejected", "unreadable"])("checks workout upload after a f
   expect(read).toHaveBeenCalledOnce();
   const file = await readPhoto(write.mock.calls[0][0]);
   expect(file === null).toBe(outcome === "rejected");
+});
+
+test("retrying a replacement after a lost answer keeps the same one-time photo and its viewers", async () => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "gym" }, jpeg);
+  const replace = () => submit("edit", { once: true }, jpeg);
+  const { photos: [photo] } = await (await replace()).json();
+  const view = () => open(new Request("https://example.test", { method: "POST" }),
+    { params: Promise.resolve({ photo: photo.id }) });
+  await startSession(b.id);
+  expect((await view()).status).toBe(200);
+  await startSession(a.id);
+  const before = await readState();
+  const retry = await replace();
+  expect(retry.status).toBe(200);
+  expect((await retry.json()).photos[0].id).toBe(photo.id);
+  expect(await readState()).toEqual(before);
+  await startSession(b.id);
+  expect((await view()).status).toBe(403);
+});
+
+test("same-day joins check both dates while explicit attachments still work on older posts", async () => {
+  const { a, b } = await signIn();
+  await submit("save", { type: "gym" });
+  await startSession(b.id);
+  const expectedDate = "2026-01-01";
+  expect((await submit("join", { expectedDate })).status).toBe(200);
+  await submit("leave", {});
+  await updateState(s => ({ ...s, workouts: s.workouts.map(w => ({ ...w, date: "2025-12-31" })) }));
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  for (const date of ["2025-12-31", expectedDate]) {
+    const result = await submit("join", { expectedDate: date }, photo);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "day_changed" });
+  }
+  expect((await readState()).workouts[0]).toMatchObject({ people: [a.id], photos: [], date: "2025-12-31" });
+  expect((await submit("join", {}, photo)).status).toBe(200);
+});
+
+test("reusing a replacement keeps its viewers but applies intervening note, type and people edits", async () => {
+  const { a, b } = await signIn();
+  const jpeg = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  await submit("save", { type: "cardio" });
+  const fields = { note: "X", type: "gym", add: [b.id], once: true };
+  const { photos: [photo] } = await (await submit("edit", fields, jpeg)).json();
+  await startSession(b.id);
+  expect((await open(new Request("https://example.test", { method: "POST" }),
+    { params: Promise.resolve({ photo: photo.id }) })).status).toBe(200);
+  await startSession(a.id);
+  expect((await submit("edit", { note: "Y", type: "cardio", remove: [b.id] })).status).toBe(200);
+  expect((await submit("edit", fields, jpeg)).status).toBe(200);
+  expect((await readState()).workouts[0]).toMatchObject({
+    type: "gym", notes: [{ by: a.id, text: "X" }], people: [a.id, b.id],
+    photos: [{ id: photo.id, seenBy: [b.id] }],
+  });
+  expect((await submit("edit", { note: "Z", once: true }, jpeg)).status).toBe(200);
+  expect((await readState()).workouts[0]).toMatchObject({
+    notes: [{ by: a.id, text: "Z" }], photos: [{ id: photo.id, seenBy: [b.id] }],
+  });
+});
+
+test("a previous picture can replace a different current picture", async () => {
+  await signIn();
+  await submit("save", { type: "gym" });
+  const first = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const black = await sharp({ create: { width: 2, height: 2, channels: 3, background: "black" } }).jpeg().toBuffer();
+  const second = new Blob([new Uint8Array(black)], { type: "image/jpeg" });
+  const replace = async (photo: Blob) => {
+    const response = await submit("edit", { once: false }, photo);
+    expect(response.status).toBe(200);
+    return (await readState()).workouts[0].photos[0];
+  };
+  const original = await replace(first);
+  const changed = await replace(second);
+  expect(changed.replacement).not.toBe(original.replacement);
+  const restored = await replace(first);
+  expect(restored.replacement).toBe(original.replacement);
+  expect(restored.id).not.toBe(original.id);
+  expect(restored.id).not.toBe(changed.id);
 });

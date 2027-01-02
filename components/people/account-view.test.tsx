@@ -39,7 +39,7 @@ it("shows a group selector and a settings shortcut only for my own account", () 
   </ProfileSettings>);
   const own = header("a");
   expect(own).toContain('aria-expanded="false"');
-  expect(own).toContain('<button type="button">Settings');
+  expect(own).toMatch(/<button[^>]*type="button"[^>]*>Settings/);
   expect(own).not.toContain("#settings");
   expect(header("b")).not.toContain("Settings");
 });

@@ -8,10 +8,11 @@ import { ConfirmProfile } from "../entry/confirm";
 import { Entry } from "../entry/entry";
 import { Invitation } from "./invitation";
 import { Confirm } from "./decision";
+import { ForYou } from "./for-you";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
+import { Editor } from "./editor";
 import { SheetSlot } from "../ui/sheet";
-import { additions, Editor } from "./editor";
 
 vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
@@ -36,16 +37,15 @@ test.each([true, false])("personal group preferences precede people for admin=%s
   expect(html).not.toContain("lucide-link");
 });
 
-test("only a new account gets a collapsed sharing control", () => {
+test("every pending invitation looks the same, with or without an account", () => {
   const people = ["owner", "fresh", "known"].map(id => ({
-    id, name: id, email: id + "@example.test", joined: id !== "fresh", photo: null,
+    id, name: id, email: id + "@example.test", joined: id === "owner", photo: null,
     self: id === "owner", admin: id === "owner", invitation: id === "owner" ? undefined : id,
   }));
   const html = renderToStaticMarkup(<Admin id="one" name="Training" people={people} names={[]} types={[]} />);
-  expect(html.match(/aria-label="Share invitation"/g)).toHaveLength(1);
-  expect(html.match(/aria-label="Copy link"/g)).toHaveLength(1);
-  expect(html).toContain("Invitation pending");
-  expect(html).toContain("Hasn’t signed in");
+  expect(html.match(/aria-label="Share invitation"/g)).toHaveLength(2);
+  expect(html.match(/Invitation pending/g)).toHaveLength(2);
+  expect(html).not.toContain("Hasn’t signed in");
   expect(html).toContain("WhatsApp");
 });
 
@@ -53,7 +53,8 @@ test("a long pending address yields space to Share without wrapping or moving th
   const email = "very.long.".repeat(6) + "name@example.test";
   const person = { id: "a", name: "Ana", invitation: "i", email, joined: false, photo: null, self: false, admin: false };
   const html = renderToStaticMarkup(<Admin id="g" name="Club" people={[person]} names={[]} types={[]} />);
-  expect(html).toContain(`<strong>${email}</strong>`);
+  expect(html).toContain(`<span title="${email}">${email}<small>`);
+  expect(readFileSync("components/groups/people-block.module.css", "utf8")).toMatch(/\.line > span \{[^}]*min-width: 0;[^}]*white-space: nowrap; text-overflow: ellipsis/);
   expect(html).toMatch(/data-open="false".*inert="".*WhatsApp.*lucide-mail.*Copy link.*Share invitation.*aria-haspopup="menu"/);
   const css = readFileSync("components/groups/groups.module.css", "utf8");
   expect(css).toMatch(/\.person strong, \.person small,[^{]+\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
@@ -78,18 +79,6 @@ test("legacy members get the group link only once an email is assigned", () => {
   expect(render("ana@example.test")).toContain("<strong>Ana</strong><small>ana@example.test</small>");
   expect(sharePath("home")).toBe("/?group=home");
   expect(sharePath("home", "token")).toBe("/?invite=token");
-});
-
-test("the add sheet puts existing members with no address before the new addresses", () => {
-  const ana = { id: "ana", name: "Ana", joined: false, email: null, photo: null, self: false, admin: false, count: 48 };
-  const render = (email: string | null) => renderToStaticMarkup(<Editor group="home" close={vi.fn()}
-    people={[{ ...ana, email }, { ...ana, name: "Bea", id: "b", email: "b@example.test" }]} edit={vi.fn()} />);
-  const html = render(null);
-  expect(html).toContain("Already in the group?");
-  expect(html).toContain("48 workouts");
-  expect(html.indexOf("Ana")).toBeLessThan(html.indexOf("<textarea"));
-  expect(html).not.toContain("Bea");
-  expect(render("ana@example.test")).not.toContain("Already in the group?");
 });
 
 type Control = {
@@ -147,16 +136,13 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   vi.stubGlobal("fetch", submit);
   let form: Control | undefined;
   function Page() {
-    const page = Admin({ id: "home", name: "Home", people: [ana], names: [], types: [] });
+    const page = Admin({ edit: entry === "Add people" ? "ana" : undefined, id: "home", name: "Home", people: [ana], names: [], types: [] });
     const slot = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === SheetSlot);
     const editor = isValidElement<Control>(slot) && slot.props.children;
     const props = isValidElement<ComponentProps<typeof Editor>>(editor) ? editor.props : undefined;
-    const fields = controls(Editor(props ?? { close: vi.fn() }));
+    const fields = controls(Editor(props ?? { group: "home", close: vi.fn() }));
     if (!props) {
       controls(page).find(c => c.onClick && Children.toArray(c.children).includes(entry))!.onClick!();
-    } else if (!props.person) {
-      fields.find(c => c.onClick && Children.toArray(c.children).some(child =>
-        isValidElement<Control>(child) && child.props.children === "Ana"))!.onClick!();
     } else {
       const input = fields.find(field => field.value !== undefined)!;
       if (!input.value) input.onChange!({ target: { value: address } });
@@ -177,15 +163,14 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   }
 });
 
-test("the withdrawal confirmation only mentions a link for people without an account", () => {
+test("the withdrawal confirmation says the same with or without an account", () => {
   function render(joined: boolean) {
     const person = { id: "b", invitation: "i", email: "b@example.test", name: "Bea", photo: null, joined, admin: false, self: false };
     return renderToStaticMarkup(<Confirm decision={{ action: "remove", person }} people={[person]}
       name="Home" busy={false} error="" close={vi.fn()} run={vi.fn()} />);
   }
-  expect(render(true)).toContain("b@example.test");
-  expect(render(true)).not.toContain("link");
-  expect(render(false)).toContain("through the link");
+  expect(render(true)).toBe(render(false));
+  expect(render(true)).toContain("through the link");
 });
 
 test("mail opens an addressed draft with encoded subject and body", () => {
@@ -193,11 +178,6 @@ test("mail opens an addressed draft with encoded subject and body", () => {
   expect(decodeURIComponent(draft.pathname)).toBe("a+b@example.test");
   expect(draft.searchParams.get("subject")).toBe("Team & friends");
   expect(draft.searchParams.get("body")).toBe("Join https://example.test/?invite=one");
-});
-
-test("mixed pasted emails report existing members and add each new address once", () => {
-  expect(additions("A@example.test; B@example.test b@example.test", ["a@example.test"]))
-    .toEqual({ fresh: ["b@example.test"], duplicates: ["a@example.test"] });
 });
 
 test("sign-in carries only the explicit link and handles revoked invitations", async () => {
@@ -234,4 +214,10 @@ test("two presses on the Admin leave confirmation start one request", () => {
   run!();
   run!();
   expect(changeRole).toHaveBeenCalledExactlyOnceWith("g", "me", "leave", undefined);
+});
+
+test("preferences keep a pinned phrase on multiple lines", () => {
+  const html = renderToStaticMarkup(<ForYou id="g" muted={false} line={"Vamos\njuntos"} />);
+  expect(html).toMatch(/<textarea[^>]*>Vamos\njuntos<\/textarea>/);
+  expect(html).not.toMatch(/maxlength/i);
 });

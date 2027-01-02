@@ -18,7 +18,7 @@ const es = {
   retract: (name: string) => `Quitar reacción ${name}`,
   names: { heart: "Corazón", fire: "Fuego", strong: "Fuerza", clap: "Aplausos", laugh: "Risa" },
   bell: "Notificaciones",
-  unread: (n: string) => `Notificaciones, ${n} nuevas`,
+  unread: (n: string) => `Notificaciones, ${n} ${n === "1" ? "nueva" : "nuevas"}`,
   clear: "Todo al día.",
   tag: (type: string) => `te etiquetó en ${type}`,
   reacted: (type: string, more?: string) => more

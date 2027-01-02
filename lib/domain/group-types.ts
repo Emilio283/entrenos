@@ -29,10 +29,8 @@ export function typesIn(state: State, group: Group): TypeInGroup[] {
       .filter((type) => used.has(type.id) && !own.has(type.id))
       .map((type) => [type.id, type]),
   );
-  return [
-    ...listed.map((type) => ({ ...type, own: true })),
-    ...[...visiting.values()].map((type) => ({ ...type, own: false })),
-  ];
+  return [...listed, ...visiting.values()].map(({ id, name, photo, shown }) =>
+    ({ id, name, photo, shown, own: own.has(id) }));
 }
 
 export function typeName(
@@ -45,6 +43,12 @@ export function typeName(
 
 export function groupTypePhoto(group: string, photo: string) {
   return "/api/groups/" + encodeURIComponent(group) + "?photo=" + encodeURIComponent(photo);
+}
+
+export const groupPhotos: BuiltInType[] = ["gym", "cardio", "escalada", "natacion", "otro"];
+
+export function groupPicture({ id, photo }: Pick<Group, "id" | "photo">) {
+  return photo ? isBuiltIn(photo) ? `/tipos/${photo}.jpg` : groupTypePhoto(id, photo) : null;
 }
 
 export function typePicture(id: WorkoutType, types: GroupType[], group: string) {

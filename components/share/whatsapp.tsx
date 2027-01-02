@@ -163,7 +163,7 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
               retry(n => n + 1);
             }} />}
         </div>
-        {!expanded && attach && photo && !file && <Feedback>{t.share.sendError}</Feedback>}
+        {!expanded && attach && photo?.retry && <Retry retry={photo.retry}>{t.share.sendError}</Retry>}
         {!expanded && file && !canAttach(text, file) && <small role="status">{t.share.textOnly}</small>}
         {open && control}
       </section>

@@ -7,12 +7,12 @@ vi.mock("../group/context", () => ({ useGroup: () => ({ id: "one" }) }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({ enterGroup: vi.fn() }));
 
 const groups = [
-  { id: "one", name: "Gym", admin: true, members: [] },
-  { id: "two", name: "Run", admin: false, members: [] },
+  { id: "one", name: "Gym", photo: null, admin: true, members: [] },
+  { id: "two", name: "Run", photo: null, admin: false, members: [] },
 ];
 
 it("does not mount a dialog or editor before opening", () => {
-  const html = render(<Panel open={false} menu={{ groups, creator: true }} close={vi.fn()} />);
+  const html = render(<Panel open={false} menu={{ groups, creation: "open" }} close={vi.fn()} />);
   expect(html).not.toMatch(/<dialog|<form/);
 });
 

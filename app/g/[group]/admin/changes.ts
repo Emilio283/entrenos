@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { photoPrefix } from "@/lib/data";
 import { administers, GroupError } from "@/lib/domain/groups";
 import type { Group, Photo, State } from "@/lib/domain/types";
@@ -8,6 +9,12 @@ export const undoWindow = 30_000;
 
 type Change = { correctedInvite?: string; token: string; email: string; expires: number; before: Group; saved: Group };
 type Stored = State & { groupChanges?: Change[] };
+
+export function saveKey(fields: unknown[], photo?: ArrayBuffer) {
+  const hash = createHash("sha256").update(JSON.stringify(fields));
+  if (photo) hash.update(new Uint8Array(photo));
+  return hash.digest("hex");
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -41,7 +48,9 @@ function revertGroup(now: Group, before: Group, saved: Group): Group {
   const next = { ...now };
   if (before.name !== saved.name) {
     unchanged(now.name, saved.name);
+    unchanged(now.nameSave, saved.nameSave);
     next.name = before.name;
+    next.nameSave = before.nameSave;
   }
   if (before.deleted !== saved.deleted) next.deleted = before.deleted;
   next.admins = revert(now.admins, before.admins, saved.admins, String);
@@ -114,7 +123,7 @@ export async function discardUnused(...photos: string[]) {
   if (!state) return;
   await Promise.all(photos.map(async photo => {
     const attached = (entry: { photos: Photo[] }) => entry.photos.some(p => p.id === photo);
-    const used = (group: Group) => group.types.some(t => t.photo === photo);
+    const used = (group: Group) => group.photo === photo || group.types.some(t => t.photo === photo);
     if (state.people.some(p => p.photo === photoPrefix + photo) ||
         state.workouts.some(attached) || state.departures?.some(attached) ||
         state.groups.some(used) || state.groupChanges?.some(c => c.expires > Date.now() && used(c.before))) return;

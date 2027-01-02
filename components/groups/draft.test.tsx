@@ -17,13 +17,13 @@ it.each(["name", "address", "invite", "type", "addType"])("marks only unsaved ch
       picture: "/example.jpg", title: initial, close: vi.fn(), run: vi.fn(), busy: false, error: "",
     }) : Editor({
       group: "g", close: vi.fn(), rename: field === "name" ? initial : undefined,
-      person: field === "address" ? { id: "a", name: "Ana", email: initial } : undefined,
+      person: field === "address" || field === "invite" ? { id: "a", name: "Ana", email: initial || null } : undefined,
     });
     const form = view.props.children;
     const input = Children.toArray(form.props.children as ReactNode).find(child =>
       isValidElement<{ value?: string }>(child) && child.props.value !== undefined);
     if (!isValidElement<{ "data-write-first"?: boolean; onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
-    expect(!!input.props["data-write-first"]).toBe(field === "invite" || field === "addType");
+    expect(!!input.props["data-write-first"]).toBe(field === "addType");
     expect(!!form.props["data-draft"]).toBe(step === 1);
     expect(form.props["data-leave"] !== undefined).toBe(step === 1);
     if (step++ < 2) input.props.onChange({ target: { value: step === 1 ? "new" : initial } });
@@ -45,7 +45,8 @@ it.each(["invite", "edit"])("closes the form before refreshing after %s", async 
   vi.stubGlobal("document", { querySelector: () => close.mock.calls.length ? null : {} });
   let submit: () => Promise<void>;
   function Form() {
-    const form = Editor({ group: "g", close, rename: action === "edit" ? "Old" : undefined }).props.children;
+    const form = Editor({ group: "g", close, rename: action === "edit" ? "Old" : undefined,
+      person: action === "invite" ? { id: "a", name: "Ana", email: null } : undefined }).props.children;
     if (form.props["data-draft"]) submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
     else Children.forEach(form.props.children, child => {
       if (isValidElement<{ onChange: (event: { target: { value: string } }) => void }>(child) &&
@@ -69,7 +70,6 @@ it.each([
   ["Save", { rename: "Run" }],
   ["Save", { person: { id: "a", name: "Ana", email: "a@example.test" } }],
   ["Add", { person: { id: "a", name: "Ana", email: null } }],
-  ["Add", {}],
 ])("says %s on the main button", (label, props) => {
   const html = renderToStaticMarkup(<Editor group="g" close={vi.fn()} {...props}/>);
   expect(html.match(/<button[^>]*type="submit"[^>]*>(.*?)<\/button>/)?.[1]).toBe(label);

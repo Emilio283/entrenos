@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { standardTypes } from "@/lib/domain/group-types";
-import { updateRole } from "@/lib/domain/groups";
+import { changeMember, updateRole } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
 import { remember, reverse } from "./changes";
 import { editTypes } from "./types";
@@ -66,4 +66,16 @@ test("a deleted group comes back only for its admin", () => {
   expect(reverse(deleted, mail("ana"), "deleted").groups).toEqual(start.groups);
   const demoted = { ...deleted, groups: [{ ...deleted.groups[0], admins: ["caro"] }] };
   expect(() => reverse(demoted, mail("ana"), "deleted")).toThrow("forbidden");
+});
+
+test.each([["caro", "isAdmin"], ["beto", "anotherGroup"]])("an undoable removal keeps %s's email protected", (id, reason) => {
+  const other = { ...start.groups[0], id: "h", admins: ["dani"] };
+  const initial = { ...start, groups: [...start.groups, other] };
+  const removed = remove(initial, id);
+  const correct = (state: State) => changeMember(state, other, mail("dani"),
+    { name: id, originalEmail: mail(id), email: mail("new") }, "unused", id);
+  expect(() => correct(removed)).toThrow(reason);
+  expect(reverse(removed, mail("ana"), id).groups).toEqual(initial.groups);
+  const expired = { ...removed, groupChanges: removed.groupChanges?.map(c => ({ ...c, expires: 0 })) };
+  expect(correct(expired).people.find(p => p.id === id)?.email).toBe(mail("new"));
 });

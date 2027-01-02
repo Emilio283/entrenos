@@ -1,3 +1,4 @@
+import { responses } from "./responses";
 import { camera } from "./camera";
 import { expect, it } from "vitest";
 import { namesOf } from "./names";
@@ -21,4 +22,14 @@ it("agrees with the people who already logged the workout", () => {
   expect(logged(pair, "Gym", 2)).toBe("Vera Gil e Inés Mar ya registraron Gym hoy.");
   expect(tagged("Vera", "Gym", 1)).toBe("Vera ya te sumó a Gym hoy.");
   expect(logged("Vera", "Gym", 1)).toBe("Vera ya registró Gym hoy.");
+});
+
+it("describes a workout even when no other name is visible", () => {
+  expect(camera.es.tagged("", "Gym", 0)).toBe("Ya te sumaron a Gym hoy.");
+  expect(camera.en.tagged("", "Gym", 0)).toBe("You were added to Gym today.");
+});
+
+it("uses the singular for one new notification", () => {
+  expect(responses.es.unread("1")).toBe("Notificaciones, 1 nueva");
+  expect(responses.es.unread("2")).toBe("Notificaciones, 2 nuevas");
 });

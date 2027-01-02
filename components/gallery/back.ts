@@ -26,8 +26,25 @@ export function albumRoute(
   const filters = new URLSearchParams();
   if (gallery) filters.set("month", gallery);
   if (person) filters.set("person", person);
+  const type = query.get("type");
+  const originalType = profile ? query.get("galleryType") : type;
+  const originalAt = query.get(profile ? "galleryAt" : "at");
+  if (originalType) filters.set("type", originalType);
+  if (originalAt) filters.set("at", originalAt);
   const back = profile && gallery ? root + "/galeria?" + filters : root;
+  filters.delete("at");
+  filters.delete("type");
   if (gallery) filters.set("gallery", gallery);
+  if (originalType) filters.set("galleryType", originalType);
+  if (originalAt) filters.set("galleryAt", originalAt);
+  if (type) filters.set("type", type);
   if (month) filters.set("month", month);
   return { month, person, back, profileQuery: filters.toString() };
+}
+
+export function setAlbumMonth(url: URL, month: string, anchor?: string) {
+  url.searchParams.set("month", month);
+  if (anchor) url.searchParams.set("at", anchor);
+  else url.searchParams.delete("at");
+  window.history.replaceState(null, "", url);
 }

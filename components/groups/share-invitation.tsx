@@ -19,6 +19,16 @@ export function sharePath(group: string, invitation?: string) {
   return "/?" + new URLSearchParams(invitation ? { invite: invitation } : { group });
 }
 
+export function autoOpen(auto: boolean, shown: { current: boolean }, open: () => void) {
+  if (!auto) shown.current = false;
+  if (!auto || shown.current) return;
+  const frame = requestAnimationFrame(() => {
+    shown.current = true;
+    open();
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 export function ShareInvitation({ group, invitation, email, name, auto }: {
   group: string; invitation?: string; email: string; name: string; auto: boolean;
 }) {
@@ -29,15 +39,12 @@ export function ShareInvitation({ group, invitation, email, name, auto }: {
   const [fallback, show] = useState("");
   const [copied, check] = useState(false);
 
-  useEffect(() => {
-    if (!auto) return;
-    const frame = requestAnimationFrame(() => {
-      rail.current?.scrollIntoView({ block: "nearest" });
-      toggle.current?.focus({ preventScroll: true });
-      expand(true);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [auto]);
+  const shown = useRef(false);
+  useEffect(() => autoOpen(auto, shown, () => {
+    rail.current?.scrollIntoView({ block: "nearest" });
+    toggle.current?.focus({ preventScroll: true });
+    expand(true);
+  }), [auto]);
 
   useEffect(() => {
     if (!copied) return;

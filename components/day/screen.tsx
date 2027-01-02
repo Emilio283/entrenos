@@ -4,7 +4,6 @@ import { Empty } from "@/components/ui/feedback";
 import { Responses } from "@/components/responses/responses";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { selectedDay } from "@/lib/data";
 import { ArrowLeft } from "lucide-react";
 import { useGroup } from "@/components/group/context";
 import { canGoBack } from "../gallery/back";
@@ -14,7 +13,7 @@ import { PeopleLink } from "@/components/group/people-link";
 import { useText } from "@/components/language";
 import { useStories } from "@/components/news/viewer";
 import type { Post } from "@/lib/domain/posts";
-import { DayNavigation } from "./date";
+import { DayNavigation, feedDay } from "./date";
 import { DayPost } from "./post";
 import styles from "./day.module.css";
 
@@ -23,7 +22,8 @@ export function Day({ posts }: { posts: Post[] }) {
   const { t } = useText();
   const { news, open, viewer, onEdit } = useStories(posts);
   const router = useRouter();
-  const date = selectedDay(useSearchParams().get("date"), today);
+  const latest = posts[0]?.date;
+  const date = feedDay(useSearchParams().get("date"), today, latest);
   function select(day: string) {
     const url = new URL(window.location.href);
     url.searchParams.set("date", day);
@@ -44,7 +44,7 @@ export function Day({ posts }: { posts: Post[] }) {
         </Link>
         <PeopleLink />
       </div>} />
-      <DayNavigation date={date} select={select} />
+      <DayNavigation date={date} latest={latest} select={select} />
       {!list.length && <Empty className={styles.empty}>{t.day.empty}</Empty>}
       {list.map(post => (
         <DayPost key={post.id} post={post}

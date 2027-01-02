@@ -34,9 +34,12 @@ export async function POST(request: Request) {
       }
       return respond(state, id, email, action);
     });
+    const now = result.people.find(p => p.email?.toLowerCase() === email);
     const group = action === "accept" ? groupsOf(result, email).find(g =>
-      g.people.some(m => m.id === person?.id && m.accepted === id))?.id : undefined;
-    return Response.json({ group, undo: receipt(result, token)?.token });
+      g.people.some(m => m.id === now?.id && m.accepted === id))?.id : undefined;
+    const relinked = !!now && !!person && now.id !== person.id;
+    if (relinked) await startSession(email, { id: now.id, version, name: user.name, picture: user.picture });
+    return Response.json({ group, relinked: relinked || undefined, undo: receipt(result, token)?.token });
   } catch (error) {
     if (error instanceof GroupError) return Response.json({ error: error.message }, { status: error.status });
     throw error;

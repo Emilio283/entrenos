@@ -3,10 +3,9 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import { GroupProvider } from "@/components/group/context";
 import { GroupShell } from "@/components/dashboard/sidebar";
-import { currentAccount, markJoined, requireMember } from "@/lib/access";
-import { typesIn } from "@/lib/domain/group-types";
+import { creation, currentAccount, markJoined, requireMember } from "@/lib/access";
+import { groupPicture, typesIn } from "@/lib/domain/group-types";
 import { groupsOf, historyOf, membersOf } from "@/lib/domain/visibility";
-import { canCreate } from "@/lib/domain/groups";
 import { updateState } from "@/lib/state";
 import { requestTimeZone, today } from "@/lib/today";
 
@@ -15,8 +14,8 @@ async function Group({ params, children }: LayoutProps<"/g/[group]">) {
   const members = membersOf(state, group.id);
   const account = await currentAccount();
   const initial = account && {
-    creator: canCreate(account.email, process.env.GROUP_CREATORS),
-    groups: groupsOf(state, account.email).map(({ id, name }) => ({ id, name })),
+    creation: creation(state, account.email),
+    groups: groupsOf(state, account.email).map(group => ({ id: group.id, name: group.name, photo: groupPicture(group) })),
   };
   if (account && !me.joined) after(() => updateState((current) => markJoined(current, account.email)));
   return (

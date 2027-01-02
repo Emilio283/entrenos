@@ -22,14 +22,14 @@ import { reducedMotion } from "@/components/ui/motion";
 import { useKeyboard } from "@/components/ui/use-keyboard";
 import s from "./screen.module.css";
 
-type Props = { posts: Post[]; welcome?: React.ReactNode };
+type Props = { posts: Post[]; welcome?: React.ReactNode; people?: React.ReactNode };
 
 export function Camera(props: Props) {
   const { id, me } = useGroup();
   return <Screen key={JSON.stringify([id, me.id])} {...props}/>;
 }
 
-function Screen({ posts, welcome }: Props) {
+function Screen({ posts, welcome, people }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
   const side = useRef<Facing>("environment");
@@ -103,13 +103,16 @@ function Screen({ posts, welcome }: Props) {
       onClose={dismiss}/></LeavePage>
   </div>;
 
-  return <>{receipt}{(!done || leaving) && <main key="camera" className={s.screen}>
+  const empty = !posts.length && !started;
+  const shown = !done || leaving;
+  return <>{receipt}{shown && <main key="camera" className={s.screen} data-empty={empty || undefined}>
     <Navigation posts={posts}/>
     {welcome}
     {draft && <Resume className={s.resume} draft={draft} resume={() => setOpen(true)} discard={discard}/>}
     {error && <Feedback>{error}</Feedback>}
-    {!posts.length && !started ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
+    {empty ? <EmptyGroup add={() => start(true)} /> : <Lens side={side} onPhoto={capture} busy={busy || !!draft}>
       <NewsStack posts={posts} onEdit={setEditing}/>
     </Lens>}
-  </main>}</>;
+    {empty && people}
+  </main>}{shown && !empty && people}</>;
 }

@@ -2,11 +2,11 @@
 
 import { Feedback } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRefresh } from "@/components/ui/use-refresh";
-import { ArrowLeft, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, LogOut, Pencil, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
 import { canGoBack } from "../gallery/back";
@@ -23,7 +23,11 @@ import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
 import { ForYou } from "./for-you";
+import { Invitations, PeopleHeading } from "./people-block";
 import { useGroupUndo } from "./undo";
+import type { Creation } from "@/lib/access";
+import { NewGroupLink } from "./wizard";
+import controls from "../ui/controls.module.css";
 import { useGone } from "../ui/undo";
 import styles from "./groups.module.css";
 
@@ -31,29 +35,33 @@ function Identity({ person, group }: { person: Row; group: string }) {
   const { t: { groups: t } } = useText();
   const details = <>
     <Avatar person={person} size={36} />
-    <span><strong>{person.self ? t.you(person.name) : person.invitation && person.email ? person.email : person.name}</strong>
-      {!person.invitation && !person.joined && person.email && <small>{person.email}</small>}
-      <small>{!person.joined ? t.pending : person.invitation ? t.awaiting : person.admin ? t.admin : person.email}</small>
+    <span><strong>{person.self ? t.you(person.name) : person.name}</strong>
+      {!person.joined && person.email && <small>{person.email}</small>}
+      <small>{!person.joined ? t.pending : person.admin ? t.admin : person.email}</small>
     </span>
   </>;
-  return person.joined && !person.invitation ?
+  return person.joined ?
     <Link data-press="" className={styles.identity} href={"/g/" + encodeURIComponent(group) + "/personas/" + encodeURIComponent(person.id)}>
       {details}
     </Link> : <div className={styles.identity}>{details}</div>;
 }
 
-export function Admin({ leave, id, name, people, types, names, line = "", muted = false }: {
+export function Admin({ link, leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
-  leave?: boolean; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
+  link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
   const me = people.find(person => person.self);
-  const { t: labels, locale } = useText();
+  const { t: labels } = useText();
   const t = labels.groups;
   const refresh = useRefresh();
   const router = useRouter();
   const undo = useGroupUndo();
-  const list = useGone(people, person => person.invitation ?? person.id);
-  const [editing, setEditing] = useState<Row | "add" | "rename">();
+  const members = people.filter(person => !person.invitation);
+  const invited = people.filter(person => person.invitation);
+  const memberRows = useGone(members, person => person.id);
+  const invitedRows = useGone(invited, person => person.invitation!);
+  const toEdit = () => people.find(person => person.id === edit && !person.email);
+  const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const submitting = useRef(false);
   const [busy, start] = useTransition();
@@ -62,12 +70,10 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
   const trigger = useRef<HTMLButtonElement>(null);
   const href = "/g/" + id;
 
+  const openEdit = useEffectEvent(() => setEditing(toEdit()));
+  useEffect(() => { if (edit) queueMicrotask(openEdit); }, [edit]);
+
   useEffect(() => {
-    const auto = sessionStorage.getItem("share:" + id);
-    if (auto) {
-      sessionStorage.removeItem("share:" + id);
-      queueMicrotask(() => setShare(auto));
-    }
     if (!types) return;
     const update = () => { if (!document.hidden) refresh({ keepDraft: true }); };
     window.addEventListener("focus", update);
@@ -76,7 +82,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
       window.removeEventListener("focus", update);
       clearInterval(timer);
     };
-  }, [id, refresh, types]);
+  }, [refresh, types]);
 
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     if (busy || submitting.current) return;
@@ -91,7 +97,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           });
           if (!response.ok) throw new Error();
           const result = await response.json();
-          if (result.undo) list.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
+          if (result.undo) invitedRows.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
           setDecision(undefined);
           await refresh();
           return;
@@ -107,7 +113,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
           closeForLink(() => setDecision(undefined));
           router.replace("/?groups=1&undo=" + code.undo);
         } else {
-          if (action === "remove") list.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
+          if (action === "remove") memberRows.remove(person!, { text: t.removed(person!.name || person!.email || ""), undo: undo(code.undo) });
           setDecision(undefined);
           await refresh();
         }
@@ -126,6 +132,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
     else run({ action, person });
   }
 
+  const asked = ({ id, invitation }: Row) => decision?.person?.id === id && decision.person.invitation === invitation;
   const question = decision && <Confirm key={decision.action + (decision.person?.id ?? "")} decision={decision}
     name={name} people={people} busy={busy} error={error} returnFocus={trigger}
     run={replacement => run(decision, replacement)} close={() => { setDecision(undefined); setError(""); }} />;
@@ -142,25 +149,32 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         <h1>{name}</h1>
         {types && <IconButton label={t.rename} icon={Pencil} onClick={() => setEditing("rename")} />}
       </div>
+      {link && <div className={styles.linking}>
+        <p>{labels.home.admin}</p>
+        <Link className={controls.button} data-kind="primary" href="/?groups=1&link=1">{labels.home.link}</Link>
+      </div>}
       {me && <ForYou id={id} line={line} muted={muted} />}
       <div className={styles.sections}>
         <section>
-          <h2>{t.people} · {people.length.toLocaleString(locale)}</h2>
-          <List key={share} expanded={!!share} names={list.names(p => [p.name, p.email].join(" "))}>{list.render(person => (
+          <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
+          <List key={share} expanded={!!share} names={memberRows.names(p => [p.name, p.email].join(" "))}>{memberRows.render(person => (
             <>
-              <div data-waiting={person.invitation ? true : undefined} className={styles.person}>
+              <div className={styles.person}>
                 <Identity person={person} group={id} />
                 {types && !person.email && <Button kind="quiet" onClick={() => select(person, "edit")}>{t.addEmail}</Button>}
                 {types && !person.joined && person.email &&
-                  <ShareInvitation group={id} invitation={person.invitation} email={person.email} name={name}
-                    auto={share === (person.invitation ?? person.id)} />}
+                  <ShareInvitation group={id} email={person.email} name={name}
+                    auto={share === person.id} />}
                 {types && <PersonMenu person={person} select={action => select(person, action)} />}
               </div>
               {person.undo && <div className={styles.undoEmail}><EmailUndo id={person.undo} mine={person.self} /></div>}
-              {decision?.person?.id === person.id && decision.action !== "leave" && question}
+              {asked(person) && decision?.action !== "leave" && question}
             </>
           ), styles.person)}</List>
-          {types && <button data-press="" className={styles.peopleAdd} onClick={() => setEditing("add")}><Plus aria-hidden />{t.add}</button>}
+          {types && <Invitations id={id} name={name} items={invited} rows={invitedRows.render} auto={share}
+            menu={person => <PersonMenu person={person} select={action => select(person, action)} />}
+            below={person => asked(person) && question} />}
+          {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
           {error && !decision && <Feedback>{error}</Feedback>}
         </section>
         {types && <TypeList group={id} types={types} />}
@@ -181,8 +195,7 @@ export function Admin({ leave, id, name, people, types, names, line = "", muted 
         </button>}
         {decision?.action === "destroy" && question}
       </div>
-      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing}
-        people={people} edit={person => select(person, "edit")} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         person={typeof editing === "object" ? editing : undefined}
         emails={people.flatMap(p => p !== editing && p.email ? [p.email.toLowerCase()] : [])}
         close={() => setEditing(undefined)} />}</SheetSlot>

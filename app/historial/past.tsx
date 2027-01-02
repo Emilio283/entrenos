@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
 import { Heading } from "@/components/people/account-options";
@@ -13,7 +14,7 @@ import { useGone } from "@/components/ui/undo";
 import { updatePast } from "./actions";
 import { typeName, typePicture } from "@/lib/domain/group-types";
 import s from "@/components/people/account.module.css";
-import type { pastGroups } from "./history";
+import { historyDate, type pastGroups } from "./history";
 
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
@@ -35,14 +36,20 @@ export function Past({ groups }: { groups: Groups }) {
   const [deleting, confirm] = useState(false);
   const group = groups.find(g => g.id === selection?.group);
   const row = group?.rows.find(w => w.id === selection?.id);
-  const date = (value: string) => new Date(value + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "numeric" });
+  const date = (value: string) => historyDate(value, locale);
+  function cancelDelete() {
+    if (busy) return;
+    confirm(false);
+    fail(false);
+  }
+  useOverlayBack(cancelDelete, deleting && !!row);
   const solo = s.page + " " + s.solo;
   const error = failed && <Feedback>{t.saveFailed}</Feedback>;
   if (!group || !row) return <main className={solo}>
     <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
     <p>{t.person.retained}</p>
     {list.render(({ group: g, row: w }) => w ? <button className={s.row}
-      onClick={() => { select({ group: g.id, id: w.id }); fail(false); }}>
+      onClick={() => { confirm(false); select({ group: g.id, id: w.id }); fail(false); }}>
       <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
       <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
     </button> : <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>, s.row)}
@@ -70,7 +77,7 @@ export function Past({ groups }: { groups: Groups }) {
   });
 
   if (deleting) return <main className={solo}>
-    <Heading title={t.person.remove} back={() => { confirm(false); fail(false); }} />
+    <Heading title={t.person.remove} back={cancelDelete} />
     <p>{t.person.confirm}</p>
     {error}
     <Button disabled={busy} className={s.primary} onClick={() => change()}>{t.person.remove}</Button>
