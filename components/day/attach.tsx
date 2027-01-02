@@ -20,7 +20,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
   const { t } = useText();
   const refresh = useRefresh();
   const failure = useFailure();
-  const [selection, select] = useState<{ file: File; preview: string; person: string }>();
+  const [selection, select] = useState<{ id: string; file: File; preview: string; person: string }>();
   const [login, signIn] = useState(false);
   const [note, write] = useState("");
   const [once, setOnce] = useState(false);
@@ -39,7 +39,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
       const photo = await shrink(selection.file);
       const query = new URLSearchParams({ post: post.id, person: selection.person });
       const body = new FormData();
-      body.set("data", JSON.stringify({ once, note }));
+      body.set("data", JSON.stringify({ id: selection.id, once, note }));
       body.set("photo", photo);
       const result = await fetch(`/g/${encodeURIComponent(id)}/hoy/attach?${query}`, { method: "POST", body });
       if (!result.ok) throw await requestError(result);
@@ -67,7 +67,7 @@ export function Attach({ post, onAdded }: { post: Post; onAdded?: (id: string) =
         <input type="file" accept="image/*" aria-label={t.post.add} disabled={busy}
           onChange={event => {
             const file = event.target.files?.[0];
-            if (file) select({ file, person: me.id, preview: URL.createObjectURL(file) });
+            if (file) select({ id: crypto.randomUUID(), file, person: me.id, preview: URL.createObjectURL(file) });
             event.target.value = "";
             write(post.notes.find(n => n.by === me.id)?.text ?? "");
             setOnce(false);

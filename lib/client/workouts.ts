@@ -41,7 +41,7 @@ type Api = {
   saveWorkout: (groupId: string, draft: Draft & { owner: string }, author?: string) => Promise<Post>;
   editWorkout: (groupId: string, postId: string, changes: Changes, author?: string) => Promise<Post | null>;
   removeWorkout: (groupId: string, postId: string, author?: string) => Promise<void>;
-  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, author?: string, expectedDate?: string) => Promise<Post>;
+  joinWorkout: (groupId: string, postId: string, photo: Blob | null, once: boolean, note?: string, author?: string, expectedDate?: string, requestId?: string) => Promise<Post>;
   leaveWorkout: (groupId: string, postId: string) => Promise<void>;
   rejoinWorkout: (groupId: string, postId: string) => Promise<Post>;
   openOnce: (photoId: string) => Promise<Blob & { photo: Blob; note: string | null }>;
@@ -62,7 +62,7 @@ async function request(url: string, method: string, body?: FormData, author?: st
   return response;
 }
 
-function fields({ photo, ...data }: Changes & { owner?: string; expectedDate?: string }) {
+function fields({ photo, ...data }: Changes & { id?: string; owner?: string; expectedDate?: string }) {
   const body = new FormData();
   body.set("data", JSON.stringify(data));
   if (photo !== undefined) body.set("photo", photo ?? "");
@@ -84,8 +84,8 @@ export const {
   removeWorkout: async (group, id, author) => {
     await request(workouts(group, id), "DELETE", undefined, author);
   },
-  joinWorkout: async (group, id, photo, once, note, owner, expectedDate) =>
-    (await request(workouts(group, id) + "?join", "POST", fields({ photo, once, note, owner, expectedDate }), owner)).json(),
+  joinWorkout: async (group, id, photo, once, note, owner, expectedDate, requestId) =>
+    (await request(workouts(group, id) + "?join", "POST", fields({ id: requestId, photo, once, note, owner, expectedDate }), owner)).json(),
   leaveWorkout: async (group, id) => {
     await request(workouts(group, id) + "?leave", "POST");
   },

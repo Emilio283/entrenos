@@ -174,7 +174,7 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
     await save!(draft, post);
     expect(retry([])).toContain('data-draft="Me"');
     await click!();
-    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me", post.date);
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me", post.date, draft.id);
     expect(retry([])).toContain('data-draft="Me"');
     expect(fetch).not.toHaveBeenCalled();
     await click!();

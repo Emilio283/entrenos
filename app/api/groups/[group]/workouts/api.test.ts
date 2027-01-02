@@ -1,7 +1,7 @@
 import "@/lib/testing/cookies";
 import * as store from "@/lib/state";
 import * as storage from "@/lib/storage";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import sharp from "sharp";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -660,4 +660,54 @@ test("a previous picture can replace a different current picture", async () => {
   expect(restored.replacement).toBe(original.replacement);
   expect(restored.id).not.toBe(original.id);
   expect(restored.id).not.toBe(changed.id);
+});
+
+test("retrying the same photo join returns the saved workout without another upload", async () => {
+  const { a, b } = await signIn();
+  await submit("save", { type: "gym", people: [b.id] });
+  await startSession(b.id);
+  const data = { id: "draft", once: true, note: "One" };
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  using write = vi.spyOn(storage, "writePhoto");
+  const saved = await (await submit("join", data, photo)).json();
+  expect(saved.photos[0]).not.toHaveProperty("joinRequest");
+  const before = await readState();
+  const retry = await submit("join", data, photo);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(saved);
+  await startSession(a.id);
+  const view = () => open(new Request("https://example.test", { method: "POST" }),
+    { params: Promise.resolve({ photo: saved.photos[0].id }) });
+  expect(await readState()).toEqual(before);
+  expect((await view()).status).toBe(200);
+  await startSession(b.id);
+  const seen = await readState();
+  expect((await submit("join", data, photo)).status).toBe(200);
+  const other = await sharp({ create: { width: 2, height: 2, channels: 3, background: "black" } }).jpeg().toBuffer();
+  for (const result of [
+    await submit("join", { ...data, id: "second" }, photo),
+    await submit("join", data, new Blob([new Uint8Array(other)], { type: "image/jpeg" })),
+    await submit("join", { ...data, once: false }, photo),
+  ]) {
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "already_attached" });
+  }
+  expect(write).toHaveBeenCalledOnce();
+  expect(await readState()).toEqual(seen);
+  await startSession(a.id);
+  expect((await view()).status).toBe(403);
+});
+
+test("two overlapping attempts to join leave one photo file", async () => {
+  const { b } = await signIn();
+  await submit("save", { type: "gym" });
+  await startSession(b.id);
+  const photo = new Blob([new Uint8Array(await image())], { type: "image/jpeg" });
+  const join = () => submit("join", { id: "draft" }, photo);
+  const results = await Promise.all([join(), join()]);
+  expect(results.map(r => r.status)).toEqual([200, 200]);
+  const [first, second] = await Promise.all(results.map(r => r.json()));
+  expect(second).toEqual(first);
+  expect(first.photos).toHaveLength(1);
+  expect(readdirSync(process.env.LOCAL_DATA_DIR + "/dev/photos")).toEqual([first.photos[0].id + ".jpg"]);
 });
