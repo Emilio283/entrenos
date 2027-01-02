@@ -1,6 +1,6 @@
 "use client";
 
-import { Empty } from "@/components/ui/feedback";
+import { Empty, Loading } from "@/components/ui/feedback";
 import { useEffect, useRef, useState } from "react";
 import { useText } from "@/components/language";
 import type { OpenStory } from "@/components/news/viewer";
@@ -60,5 +60,6 @@ export function Grid({ posts, news, person, profile, openStory, showMonth, dashb
       const next = nextPage(pages, visible.length, "manual");
       if (next) extend(next);
     }}>{t.more}</button>}
+    <Loading overlay size={26} />
   </div>;
 }

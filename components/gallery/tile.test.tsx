@@ -3,6 +3,7 @@ import { ProfileQuery } from "./profile-link";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { Post } from "@/lib/domain/posts";
+import { Grid } from "./grid";
 import { Tile } from "./tile";
 
 vi.mock("@/components/group/context", () => ({
@@ -107,4 +108,13 @@ it("defers gallery images including portraits on closed tiles", () => {
   expect(closed).toContain('loading="lazy"');
   expect(closed).toContain("/api/people/photos/lee");
   expect(closed).not.toContain("/api/photos/private");
+});
+
+it("shares one centered loading sign across the grid without opening private photos", () => {
+  const posts = Array.from({ length: 11 }, (_, i) => ({ ...post, id: String(i) }));
+  const html = render(<Grid posts={posts} news={[]} openStory={vi.fn()} />);
+  expect(html.match(/data-loading="true"/g)).toHaveLength(11);
+  expect(html.match(/role="status"/g)).toHaveLength(1);
+  expect(html).toContain('data-overlay="true"');
+  expect(html).not.toContain("/api/photos/private");
 });
