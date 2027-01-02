@@ -51,18 +51,21 @@ test("the open viewer keeps the count beside the photo button without adding ano
     key: "p", data: { count: 99, reactions, comments: [] }, failed: undefined, denied: undefined,
     forget: vi.fn(), pending: false, retry: vi.fn(), write: async () => false,
   });
-  const render = (full: boolean, target?: string, covered?: boolean) => renderToStaticMarkup(
-    <GroupProvider group={group}><Responses post={post} full={full} target={target} covered={covered} /></GroupProvider>
+  const render = (full: boolean, target?: string, covered?: "people" | "reactions") => renderToStaticMarkup(
+    <GroupProvider group={group}><Responses post={post} full={full} target={target} 
+      layer={covered ? { kind: covered, top: 0, toggle: vi.fn(), dismiss: vi.fn(), close: vi.fn() } : undefined} /></GroupProvider>
   );
   try {
     const open = render(true, "");
     expect(open.match(/<b>12<\/b>/g)).toHaveLength(3);
     expect(open).toMatch(/<span [^>]*role="img" aria-label="Comments, 99"><svg[^>]*lucide-message-circle.*?<b>99<\/b><\/span><button [^>]*aria-label="View photo"/);
     expect(open.match(/lucide-message-circle/g)).toHaveLength(1);
-    for (const html of [render(true), render(false, ""), render(true, "", true)]) {
+    for (const html of [render(true), render(false, ""), render(true, "", "people"), render(true, "", "reactions")]) {
       expect(html).toMatch(/<button [^>]*aria-label="Comments, 99"/);
       expect(html).not.toContain('aria-label="View photo"');
     }
+    expect(render(true, "", "reactions")).toMatch(/aria-label="View reactions, 36" aria-expanded="true"/);
+    expect(render(true, "", "people")).toMatch(/aria-label="View reactions, 36" aria-expanded="false"/);
   } finally {
     read.mockRestore();
   }

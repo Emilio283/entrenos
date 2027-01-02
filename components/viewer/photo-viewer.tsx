@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ParticipantNames } from "@/components/group/participant-names";
 import { X } from "lucide-react";
 import { useTypes } from "@/components/group/types";
 import { isDesktop } from "@/components/group/phone-only";
@@ -13,7 +12,8 @@ import { useText } from "@/components/language";
 import { pressedOutside, startPress } from "@/components/ui/press-outside";
 import { PostMenu, useLeft } from "@/components/post/post-menu";
 import { preloadThreads, type Threads } from "@/components/responses/use-thread";
-import { PhoneHeader } from "@/components/day/phone-header";
+import { PeopleRows, PhoneHeader } from "@/components/day/phone-header";
+import { ColumnList, type Layer } from "@/components/responses/column-list";
 import { Responses } from "@/components/responses/responses";
 import { Faces } from "@/components/ui/faces";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,7 +29,6 @@ import { typing } from "./stage";
 import { locate, navigate, refreshOnceLeft, slidesFor, type Cursor, viewerPeople } from "./story";
 import { usePicture } from "./use-picture";
 import { Strip } from "./strip";
-import { Crowd } from "./crowd";
 import styles from "./viewer.module.css";
 
 export type PhotoViewerProps = {
@@ -105,8 +104,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     if (index < 0) close();
   }, [index]);
 
-  const [crowd, setCrowd] = useState<{ post: string; top: number; closing?: boolean }>();
-  const crowdButton = useRef<HTMLElement>(null);
+  const [crowd, setCrowd] = useState<{ post: string; kind: "people" | "reactions"; top: number; closing?: boolean; button: HTMLElement }>();
   const restore = useRef<number>(undefined);
   const columnOf = () => (detail.current ?? dialog.current)?.querySelector(`.${styles.column}`);
   useLayoutEffect(() => {
@@ -128,22 +126,26 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
 
   const leave = () => closeForLink(onNavigate ?? onClose);
   const crowded = crowd?.post === post.id;
-  function closeCrowd(back = true) {
-    restore.current = back ? crowd?.top : undefined;
-    setCrowd(undefined);
-  }
-  function toggleCrowd(button: HTMLButtonElement) {
-    crowdButton.current = button;
-    if (crowded) setCrowd({ ...crowd, closing: !crowd.closing });
-    else setCrowd({ post: post.id, top: columnOf()?.scrollTop ?? 0 });
-  }
+  const layer: Layer = {
+    ...(crowded ? crowd : { top: 0 }),
+    toggle(kind, button) {
+      if (crowded && crowd.kind === kind) setCrowd({ ...crowd, closing: !crowd.closing });
+      else setCrowd({ post: post.id, kind, button, top: crowded ? crowd.top : columnOf()?.scrollTop ?? 0 });
+    },
+    dismiss: () => setCrowd(crowd && { ...crowd, closing: true }),
+    close(back = true) {
+      restore.current = back ? crowd?.top : undefined;
+      setCrowd(undefined);
+    },
+  };
 
   function footer(current: Post, column: HTMLDivElement | null) {
     return <>
-      {crowded && column && <Crowd people={people} column={column} top={crowd.top} closing={crowd.closing} trigger={crowdButton}
-        dismiss={() => setCrowd({ ...crowd, closing: true })} close={closeCrowd} onNavigate={leave} />}
+      {layer.kind === "people" && column && <ColumnList layer={layer} column={column}>
+        <PeopleRows people={people} onNavigate={leave} />
+      </ColumnList>}
       {extra?.(current)}
-      <Responses post={current} full covered={crowded} uncover={crowded ? closeCrowd : undefined} column={column} threads={threads} target={cursor?.comment} />
+      <Responses post={current} full layer={layer} column={column} threads={threads} target={cursor?.comment} />
     </>;
   }
 
@@ -179,12 +181,8 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       <div className={styles.byline}>
         <Faces people={people} />
         <PhoneHeader key={`phone:${post.id}:${photo?.by}`} people={people} type={nameOf(post.type)}
-          view={{ open: crowded && !crowd.closing, toggle: toggleCrowd, onNavigate: leave }} />
-        <div className={styles.names} key={`names:${post.id}:${photo?.by}`}>
-          <ParticipantNames people={people} onNavigate={leave} />
-        </div>
+          view={{ open: crowded && crowd.kind === "people" && !crowd.closing, toggle: button => layer.toggle("people", button), onNavigate: leave }} />
         {left.undo}
-        <small>{nameOf(post.type)}</small>
         <PostMenu key={`menu:${post.id}`} post={post} onRemoved={onClose} onLeft={left.onLeft}
           onGroups={onGroups && (() => { onClose(); onGroups(post); })}
           onEdit={onEdit && (() => { onClose(); onEdit(post); })} />
