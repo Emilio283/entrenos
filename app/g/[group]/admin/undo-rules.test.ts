@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { assignEmail } from "@/lib/domain/people";
 import { standardTypes } from "@/lib/domain/group-types";
 import { changeMember, updateRole } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
@@ -78,4 +79,14 @@ test.each([["caro", "isAdmin"], ["beto", "anotherGroup"]])("an undoable removal 
   expect(reverse(removed, mail("ana"), id).groups).toEqual(initial.groups);
   const expired = { ...removed, groupChanges: removed.groupChanges?.map(c => ({ ...c, expires: 0 })) };
   expect(correct(expired).people.find(p => p.id === id)?.email).toBe(mail("new"));
+});
+
+test.each(["demote", "remove"] as const)("undo cannot restore access after a verified address change following %s", action => {
+  const next = updateRole(start, "g", mail("ana"), "caro", action);
+  const saved = remember(start, next, "g", mail("ana"), "role");
+  const changed = assignEmail(saved, "caro", mail("new"), "verified");
+  expect(changed.groups).toEqual(saved.groups);
+  expect(() => reverse(changed, mail("ana"), "role")).toThrow("conflict");
+  const unrelated = assignEmail(saved, "beto", mail("new"), "verified");
+  expect(seen(reverse(unrelated, mail("ana"), "role"))).toEqual(seen(start));
 });

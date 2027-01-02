@@ -19,5 +19,5 @@ test.each([
   vi.stubEnv("LOCAL_DATA_DIR", directory);
   vi.stubEnv("SAMPLE_DATE", "2026-11-28");
   expect(await today()).toBe(expected);
-  expect(await requestTimeZone()).toBe(expected === "2026-11-28" ? undefined : "America/Montevideo");
+  expect(await requestTimeZone()).toBe("America/Montevideo");
 });
