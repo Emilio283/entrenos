@@ -29,7 +29,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ photo: str
     return new Response(null, { status: 404, headers: noStore });
   const stream = original
     ? new Uint8Array(await readFile(join(process.cwd(), "private", "faces", photo + ".jpg")))
-    : await readPhoto(pathFor(photo), true);
+    : await readPhoto(pathFor(photo));
   if (!stream) return new Response(null, { status: 404, headers: noStore });
   return new Response(stream, { headers: photoHeaders(true) });
 }

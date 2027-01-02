@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: RouteContext<"/historial
     !pastGroups(account.state, account.person.id).some(g => g.rows.some(w => w.photo === photo)))
     return new Response(null, { status: 404, headers: noStore });
   const locked = account.state.workouts.some(w => w.photos.some(p => p.id === photo && privacyLocked(p)));
-  const stream = await readPhoto("photos/" + photo + ".jpg", locked);
+  const stream = await readPhoto("photos/" + photo + ".jpg");
   if (!stream) return new Response(null, { status: 404, headers: noStore });
   return new Response(stream, { headers: photoHeaders(locked) });
 }
