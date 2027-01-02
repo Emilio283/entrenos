@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { AddPeople, CreateGroup } from "./wizard";
+import { LanguageProvider } from "../language";
 import { useLeaveGuard } from "../ui/leave";
 
 const replace = vi.fn();
@@ -29,7 +30,7 @@ it.each(["create", "invite"])("guards a fresh %s form again after discard, succe
   let guard: ReturnType<typeof useLeaveGuard>;
   function Visit() {
     const view = mode === "create" ? CreateGroup({ home: "/g/a", names: [], email: "a@example.test", left: 30 })
-      : AddPeople({ id: "a", member: true, name: "Club", photo: null, emails: [], missing: [], left: 30 });
+      : AddPeople({ id: "a", member: true, name: "Club", photo: null, people: [], missing: [], left: 30 });
     const current = useLeaveGuard(form);
     useLayoutEffect(() => { page = view; guard = current; });
     return null;
@@ -112,7 +113,7 @@ it("guards a changed group photo or name and carries addresses back to the first
 it("guards pasted addresses until the add form is cleared", () => {
   let step = 0;
   function Visit() {
-    const editor = AddPeople({ id: "a", member: true, name: "Club", photo: null, emails: [], missing: [], left: 30 })!.props.children;
+    const editor = AddPeople({ id: "a", member: true, name: "Club", photo: null, people: [], missing: [], left: 30 })!.props.children;
     const frame = editor.type(editor.props);
     const fields = frame.props.children.props.children[2].props.fields;
     expect(frame.props.sample).toBe(step === 1 ? "b@example.test" : undefined);
@@ -124,7 +125,7 @@ it("guards pasted addresses until the add form is cleared", () => {
 });
 
 it("keeps the shared invitation status row 56px tall even before an error", () => {
-  const html = renderToStaticMarkup(<AddPeople id="a" member name="Club" photo={null} emails={[]} missing={[]} left={30} />);
+  const html = renderToStaticMarkup(<AddPeople id="a" member name="Club" photo={null} people={[]} missing={[]} left={30} />);
   expect(html).toMatch(/id="invite-status" role="status"[^>]*><\/div><button[^>]*type="submit"/);
   const home = readFileSync(new URL("./home.module.css", import.meta.url), "utf8");
   const wizard = readFileSync(new URL("./wizard.module.css", import.meta.url), "utf8");
@@ -137,4 +138,26 @@ it("removes resize handles from shared textareas including the invitation field"
   const wizard = readFileSync(new URL("./wizard.module.css", import.meta.url), "utf8");
   expect(fields).toMatch(/textarea\.field\s*\{[^}]*resize: none/);
   expect(wizard).not.toMatch(/resize:\s*(vertical|horizontal|both)/);
+});
+
+it.each([
+  ["es", "ana@example.test ya tiene una invitación pendiente.", "bea@example.test ya está en el grupo."],
+  ["en", "ana@example.test already has a pending invitation.", "bea@example.test is already in the group."],
+] as const)("names the first blocked address in a pasted list in %s", (language, pending, member) => {
+  const people = [{ email: "ana@example.test", invitation: true }, { email: "Bea@example.test" }];
+  function Visit({ list }: { list: string }) {
+    const editor = AddPeople({ id: "a", member: true, name: "Club", photo: null, people, missing: [], left: 30 })!.props.children;
+    const form = editor.type(editor.props).props.children;
+    const fields = form.props.children[2].props.fields;
+    if (!fields.value) fields.setValue("new@example.test; " + list);
+    return form;
+  }
+  const render = (list: string) => renderToStaticMarkup(
+    <LanguageProvider language={language} theme={null}><Visit list={list} /></LanguageProvider>
+  );
+  const html = render("ANA@example.test, bea@example.test");
+  expect(html).toContain(pending);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>/);
+  expect(render("bea@example.test, ana@example.test")).toContain(member);
+  expect(render("ok@example.test")).not.toContain('aria-invalid="true"');
 });
