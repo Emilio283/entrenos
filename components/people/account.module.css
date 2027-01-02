@@ -58,6 +58,7 @@
 .nameHelp > * { grid-area: 1 / 1; }
 .settings .nameHelp > [role=alert] { font: inherit; }
 .nameHelp > [aria-hidden=true] { visibility: hidden; }
+.nameHelp + button { margin-top: 12px; }
 .settings .row { font-weight: 400; }
 .settings .row:last-of-type svg:last-child { margin-left: auto; }
 .settings .page:not(.landing,.solo) section > form { margin-top: 24px; }

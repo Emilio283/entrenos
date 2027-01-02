@@ -33,8 +33,8 @@ function mount(language: "en" | "es" = "en") {
     saves = usePreferenceSaves()!;
     const props = { id: "g", person: "a", muted: false, line };
     const parts = ForYou(props).props.children;
-    retry = parts[3];
-    message = parts[4] ? parts[4].props.children : undefined;
+    retry = parts[4];
+    message = parts[3] ? parts[3].props.children : undefined;
     bell = parts[1].props.children[1].props;
     field = parts[2].props.children[1].props;
     return null;

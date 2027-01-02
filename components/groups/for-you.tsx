@@ -165,7 +165,7 @@ export function ForYou({ id, person, muted, line }: { id: string; person?: strin
         }}
         placeholder={t.person.blank} onBlur={saveLine} />
     </label>
-    {review.button}
     {message && <Feedback>{message}</Feedback>}
+    {review.button}
   </section>;
 }
