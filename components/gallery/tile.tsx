@@ -19,18 +19,18 @@ type Props = {
 };
 
 export function Tile({ post, fresh, person, day, profile, onOpen }: Props) {
-  const { history } = useGroup();
+  const { history, me } = useGroup();
   const { t } = useText();
   const { nameOf } = useTypes();
   const who = person || post.people[0];
   const author = history.find(member => member.id === who);
   const photo = post.photos.find(item => item.by === who) ?? post.photos[0];
   const type = nameOf(post.type);
-  const names = history.filter(member => post.people.includes(member.id)).map(member => member.name);
+  const names = profile ? [] : history.filter(member => post.people.includes(member.id)).map(member => member.name);
   const { state, label } = usePhotoInfo(photo);
-  const status = state && <span className={s.state}>
-    {photo.seenBy.length > 1 ? t.gallery.seenByCount(photo.seenBy.length) : state}
-  </span>;
+  const summary = state && photo.seenBy.length > (profile && photo.by === me.id ? 0 : 1)
+    ? t.gallery.seenByCount(photo.seenBy.length) : state;
+  const status = summary && <span className={s.state}>{summary}</span>;
   const caption = <><span>{profile ? type : author?.name}</span>{status}</>;
 
   return <div className={profile ? s.profile : s.tile}>
@@ -38,8 +38,8 @@ export function Tile({ post, fresh, person, day, profile, onOpen }: Props) {
       event.currentTarget.focus({ preventScroll: true });
       onOpen(photo?.id);
     }}
-      aria-label={[type, day, ...names, label].filter(Boolean).join(", ")}>
-      <span className={s.cover}>
+      aria-label={[type, day, ...names, profile ? summary : label].filter(Boolean).join(", ")}>
+      <span className={s.cover} aria-hidden={profile || undefined}>
         <Thumbnail post={post} photo={photo} fresh={!!photo && freshPhoto(fresh, photo)} />
       </span>
       {profile && <span className={s.caption}>{caption}</span>}

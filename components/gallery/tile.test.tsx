@@ -80,7 +80,7 @@ it.each([
 ] as const)("keeps the gallery status short and names all viewers in %s", (language, one, many, full) => {
   const renderOwn = (seenBy: string[]) => render(
     <LanguageProvider language={language} theme={null}>
-      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} profile day="24" onOpen={() => {}} />
+      <Tile post={{ ...post, photos: [{ ...photo, by: "a", seenBy }] }} day="24" onOpen={() => {}} />
     </LanguageProvider>
   );
   expect(renderOwn(["b"])).toContain(`>${one}</span>`);
@@ -95,4 +95,12 @@ it("defers gallery images including portraits on closed tiles", () => {
   expect(closed).toContain('loading="lazy"');
   expect(closed).toContain("/api/people/photos/lee");
   expect(closed).not.toContain("/api/photos/private");
+});
+
+it("uses a count instead of names on profile tiles", () => {
+  const html = tile({ ...post, photos: [{ ...photo, by: "a", seenBy: ["b"] }] }, "a", true);
+  expect(html).toContain('aria-label="Gym, 24, Seen by 1"');
+  expect(html).toContain(">Seen by 1</span>");
+  expect(html).not.toContain(">Seen by Sam</span>");
+  expect(html).not.toContain("/api/photos/private");
 });
