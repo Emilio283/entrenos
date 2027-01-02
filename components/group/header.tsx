@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { enterGroup } from "@/app/g/[group]/admin/actions";
 import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
-import { Faces } from "../ui/faces";
+import { Bell } from "../bell/bell";
+import { Logo } from "../logo";
 import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
-import { ChevronDown, RotateCw } from "lucide-react";
+import { Camera, ChevronDown, GalleryVertical, Grid2X2, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
-import s from "./header.module.css";
-import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
+import type { GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
 function useGroupVisit(person: string, group: string) {
@@ -67,31 +67,25 @@ export function useGroupMenu() {
   return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
 }
 
-function GroupName() {
-  const { name, id } = useGroup();
+export function PhoneHeader({ activity = false }: { activity?: boolean }) {
+  const { id, name } = useGroup();
   const { t } = useText();
   const { menu, retry } = useGroupMenu();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  return <>
-    <Link data-press="" href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
-    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
-    {menu && (menu.creator || menu.groups.length > 1) &&
-      <IconButton ref={trigger} icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open}
-        onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
-    {menu && <Panel phone open={open} anchor={trigger} menu={menu} close={close} />}
-  </>;
-}
-
-export function GroupHeader({ children }: { children?: ReactNode }) {
-  const { id, me, members } = useGroup();
-  const { t } = useText();
-  return <header className={styles.header + " " + s.camera}>
-    <div><GroupName key={me.id + ":" + id} /></div>
-    <Link data-press="" className={styles.members} aria-label={t.groups.people} href={peopleHref(id)}>
-      <Faces people={members} />
+  const root = "/g/" + encodeURIComponent(id);
+  const Switch = activity ? Camera : GalleryVertical;
+  return <header className={styles.phone}>
+    <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}>
+      <Logo size={28} />
+      <b>{name}</b>
+      <ChevronDown size={17} strokeWidth={1.75} aria-hidden />
     </Link>
-    {children}
+    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
+    <Bell />
+    <Link data-press="" href={activity ? root : root + "/hoy"} aria-label={activity ? t.camera.title : t.day.title}>
+      <Switch size={22} strokeWidth={1.75} aria-hidden />
+    </Link>
+    <Link data-press="" href={root + "/galeria"} aria-label={t.gallery.title}>
+      <Grid2X2 size={22} strokeWidth={1.75} aria-hidden />
+    </Link>
   </header>;
 }

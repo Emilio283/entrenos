@@ -1,5 +1,5 @@
 const es = {
-  enable: "Activar cámara", shoot: "Sacar foto", switchCamera: "Cambiar cámara", upload: "Subir foto",
+  title: "Cámara", enable: "Activar cámara", shoot: "Sacar foto", switchCamera: "Cambiar cámara", upload: "Subir foto",
   blocked: "Cámara no disponible. Usá el botón para sacar una foto o subí una.",
   chooseAgain: "Volvé a elegir la foto.",
   choose: "Elegir una foto", none: "Sin foto", resume: "Seguir con el entreno", discard: "Descartar borrador",
@@ -28,7 +28,7 @@ const es = {
 };
 
 const en: typeof es = {
-  enable: "Enable camera", shoot: "Take photo", switchCamera: "Switch camera", upload: "Upload photo",
+  title: "Camera", enable: "Enable camera", shoot: "Take photo", switchCamera: "Switch camera", upload: "Upload photo",
   blocked: "Camera unavailable. Tap the shutter or upload a photo.",
   chooseAgain: "Choose the photo again.",
   choose: "Choose a photo", none: "No photo", resume: "Resume workout", discard: "Discard draft",

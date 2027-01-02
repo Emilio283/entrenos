@@ -120,12 +120,19 @@
 .button:where([data-kind="row"]) { border-bottom: 1px solid var(--divider); }
 
 .item {
+  position: relative;
+  width: auto;
   min-height: 48px;
-  padding: 8px 0;
-  font-weight: 600;
+  margin-inline: -10px;
+  padding: 8px 10px;
 }
 
-.item + .item { border-top: 1px solid var(--divider); }
+.item + .item::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px auto;
+  border-top: 1px solid var(--divider);
+}
 .item svg { flex: none; }
 .item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 

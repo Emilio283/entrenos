@@ -19,7 +19,8 @@ it("anchors the compact menu at every width with matching entry and exit", () =>
   expect(menu).toContain("min(270px, 100vw - 16px)");
   expect(menu).toContain("transform var(--surface) var(--arrive)");
   expect(menu.match(/scale\(\.62, \.28\)/g)).toHaveLength(2);
-  expect(css).toContain(".item + .item { border-top: 1px solid var(--divider)");
+  expect(css).toMatch(/\.item \+ \.item::before \{[^}]*inset: 0 10px auto;[^}]*border-top: 1px solid var\(--divider\)/);
+  expect(css).toMatch(/\n\.item \{[^}]*margin-inline: -10px;[^}]*padding: 8px 10px;/);
 });
 
 it("keeps tabular digits when controls reset their font", () => {

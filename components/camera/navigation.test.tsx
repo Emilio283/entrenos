@@ -33,12 +33,9 @@ it.each([["es", "Actividad", "Galería"], ["en", "Activity", "Gallery"]] as cons
         expect(link?.[2]).toContain(attribute);
       }
     }
-    const css = readFileSync(new URL("../group/header.module.css", import.meta.url), "utf8");
-    expect(css).not.toMatch(/\.camera[^{]*>\s*a\s*\{[^}]*display:\s*none/);
-    expect(css).toContain("text-overflow: ellipsis");
-    expect(css).toContain(".camera.camera > a { flex: none; white-space: nowrap; }");
-    const camera = readFileSync(new URL("./screen.module.css", import.meta.url), "utf8");
-    expect(camera).toMatch(/\.link,[^{]*\{[^}]*display:\s*flex[^}]*min-height: 44px[^}]*min-width: 44px/);
+    const css = readFileSync(new URL("../groups/groups.module.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.phone a\s*\{[^}]*width: 44px;[^}]*min-height: 44px;/);
+    expect(css).toMatch(/\.phone b\s*\{[^}]*text-overflow: ellipsis;/);
   });
 
 it.each(["Actividad", "Galería"])("records the group visit from %s without opening a picker", title => {
