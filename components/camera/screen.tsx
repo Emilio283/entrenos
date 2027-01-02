@@ -1,13 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { EmptyGroup } from "@/components/empty-group";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { IconButton } from "@/components/ui/icon-button";
-import { useRefresh } from "@/components/ui/use-refresh";
 import { editable } from "@/components/news/rules";
 import { Editor } from "@/components/log/editor";
 import { Done } from "@/components/log/done";
@@ -28,7 +27,7 @@ export function Camera(props: Props) {
 }
 
 function Screen({ posts, welcome }: Props) {
-  const refresh = useRefresh();
+  const router = useRouter();
   const { me } = useGroup();
   const { t: { camera: c } } = useText();
   const [started, start] = useState(false);
@@ -58,7 +57,7 @@ function Screen({ posts, welcome }: Props) {
   function close() {
     setDone(undefined);
     finishEditing();
-    refresh();
+    router.refresh();
   }
 
   if (editing || open) return <main className={s.form}>
@@ -78,7 +77,7 @@ function Screen({ posts, welcome }: Props) {
         setOpen(false);
         finishEditing();
         setDone({ post, file });
-        refresh();
+        router.refresh();
       }}/>
   </main>;
 
