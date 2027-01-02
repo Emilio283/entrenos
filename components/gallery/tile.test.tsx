@@ -35,6 +35,8 @@ it("uses the selected participant's cover without requesting view-once images", 
 it("keeps the profile caption in the same action and shows the type picture without a photo", () => {
   const empty = tile({ ...post, photos: [] }, "a", true);
   expect(empty).toContain('src="/tipos/gym.jpg"');
+  expect(empty).toContain('aria-label="Gym"');
+  expect(empty).not.toContain("undefined");
   expect(empty).toContain("Gym · 24");
   expect(empty).not.toContain("href=");
 });
