@@ -172,6 +172,6 @@ html:has(.home), body:has(.home) { background: var(--paper); }
 @keyframes enter { from { opacity: .3; transform: translateY(7px); } }
 
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-  html[data-to-groups] .home { animation: enter var(--surface) var(--arrive); }
+  html[data-to-groups] .home { animation: slide var(--surface) var(--arrive); }
 }
-@keyframes enter { from { transform: translateX(18px); } }
+@keyframes slide { from { transform: translateX(18px); } }
