@@ -22,9 +22,12 @@ function mount() {
   const host = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: doc });
   root = createRoot(host as unknown as HTMLElement);
   let field!: ReturnType<typeof ForYou>["props"];
+  let bell!: ReturnType<typeof ForYou>["props"];
   function Page() {
     const props = { id: "g", muted: false, line: "Old" };
-    field = ForYou(props).props.children[2].props.children[1].props;
+    const parts = ForYou(props).props.children;
+    bell = parts[1].props.children[1].props;
+    field = parts[2].props.children[1].props;
     return null;
   }
   act(() => root.render(<Page />));
@@ -32,6 +35,8 @@ function mount() {
   return {
     type: (value: string) => act(() => { target.value = value; field.onChange({ target }); }),
     blur: () => act(target.blur),
+    press: (on: boolean) => act(async () => { bell.onChange(on); }),
+    get on() { return bell.checked; },
     escape: () => act(() => field.onKeyDown({ key: "Escape", currentTarget: target, nativeEvent: {}, preventDefault() {}, stopPropagation() {} })),
     hide: () => act(() => { window.dispatchEvent(new Event("pagehide")); }),
     back: () => act(() => root.render(null)),
@@ -102,4 +107,24 @@ it("does not repeat a pending save when cancelling a newer edit", () => {
   page.back();
   expect(send).toHaveBeenCalledTimes(1);
   expect(JSON.parse(send.mock.calls[0][1].body).line).toBe("First");
+});
+
+it("stores the last press of the bell switch last, and shows it at once", async () => {
+  const page = mount();
+  const first = Promise.withResolvers<Response>();
+  send.mockReturnValueOnce(first.promise).mockResolvedValue(Response.json({}));
+  await page.press(false);
+  await page.press(true);
+  expect(page.on).toBe(true);
+  expect(send).toHaveBeenCalledTimes(1);
+  await act(async () => first.resolve(Response.json({})));
+  expect(send.mock.calls.map(([, init]) => JSON.parse(init.body).muted)).toEqual([true, false]);
+  expect(page.on).toBe(true);
+});
+
+it("puts the bell switch back when it could not be stored", async () => {
+  const page = mount();
+  send.mockResolvedValue(Response.json({}, { status: 500 }));
+  await page.press(false);
+  expect(page.on).toBe(true);
 });

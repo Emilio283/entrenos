@@ -3,13 +3,13 @@
 import { Feedback } from "@/components/ui/feedback";
 import fields from "@/components/ui/field.module.css";
 import { Bell } from "lucide-react";
-import { useActionState, useEffectEvent, useLayoutEffect, useRef, useOptimistic, useState, startTransition } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { setPreferences } from "@/lib/client/preferences";
 import { useText } from "../language";
 import { finishField } from "../people/profile-account";
 import { limitLine } from "@/lib/text/limits";
 import { Switch } from "../ui/switch";
-import { useRefresh } from "../ui/use-refresh";
+import { useSaveTask } from "../ui/use-save-task";
 import s from "./groups.module.css";
 
 export function useLine(line: string) {
@@ -25,17 +25,32 @@ export function useLine(line: string) {
 export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: string }) {
   const { t } = useText();
   const field = useLine(line);
-  const refresh = useRefresh();
-  const [enabled, toggle] = useOptimistic(!muted);
-  const [failed, save, saving] = useActionState(async (_: boolean, changes: { muted: boolean }) => {
-    try {
-      await setPreferences({ group: id, ...changes });
-      await refresh();
-      return false;
-    } catch {
-      return true;
-    }
-  }, false);
+  const { busy: saving, start, refresh } = useSaveTask();
+  const [choice, choose] = useState<boolean>();
+  if (choice !== undefined && !saving && choice === !muted) choose(undefined);
+  const [failed, fail] = useState(false);
+  const switches = useRef(Promise.resolve());
+  const latest = useRef<object>(undefined);
+
+  function toggle(enabled: boolean) {
+    const mine = latest.current = {};
+    choose(enabled);
+    fail(false);
+    // One after the other, so that the last press is also the last one stored.
+    const save = switches.current.then(async () => {
+      try {
+        await setPreferences({ group: id, muted: !enabled });
+        if (latest.current === mine) await refresh();
+      } catch {
+        if (latest.current !== mine) return;
+        choose(undefined);
+        fail(true);
+        await refresh();
+      }
+    });
+    switches.current = save;
+    void start(() => save);
+  }
 
   const editing = useRef<string>(undefined);
   const submitted = useRef<string>(undefined);
@@ -105,8 +120,7 @@ export function ForYou({ id, muted, line }: { id: string; muted: boolean; line: 
     <h2>{t.groups.forYou}</h2>
     <div className={s.alerts} aria-busy={saving}>
       <Bell aria-hidden />
-      <Switch label={t.responses.bell} checked={enabled}
-        onChange={checked => startTransition(() => { toggle(checked); save({ muted: !checked }); })} />
+      <Switch label={t.responses.bell} checked={choice ?? !muted} onChange={toggle} />
     </div>
     <label>{t.person.line}
       <textarea className={fields.field} rows={1} value={field.value}
