@@ -47,7 +47,7 @@ export function Bubble({ group, draft, link, image, update }: Props) {
   }, [draft.sentence, draft.line, draft.list, group, edited]);
 
   function restore(part: "photo" | "list") {
-    return <button className={s.restore} type="button" onClick={() => update({ [part]: true })}>
+    return <button data-press="" className={s.restore} type="button" onClick={() => update({ [part]: true })}>
       <Plus size={22} strokeWidth={1.75} aria-hidden />{copy[part]}
     </button>;
   }

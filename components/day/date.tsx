@@ -66,6 +66,11 @@ export function swipeStep(x: number, width: number) {
 
 type Props = { date: string; latest?: string; select: (day: string) => void; compact?: boolean };
 
+// Taking over a touch makes the touched element lose it first; that event bubbles up to the page.
+export function endsDrag(event: Pick<Event, "type" | "target">, page: EventTarget) {
+  return event.type !== "lostpointercapture" || event.target === page;
+}
+
 export function DayNavigation({ date, latest, select, compact }: Props) {
   const { today, id } = useGroup();
   const { t, locale } = useText();
@@ -115,7 +120,7 @@ export function DayNavigation({ date, latest, select, compact }: Props) {
       if (offset !== undefined) page.style.setProperty("--day-offset", "translateX(" + offset + "px)");
     }
     function end(event: PointerEvent) {
-      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag || event.pointerId !== drag.id || !endsDrag(event, page)) return;
       const dx = drag.dx;
       drag = undefined;
       if (dx === undefined) return;

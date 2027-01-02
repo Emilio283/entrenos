@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { selectedDay } from "@/lib/data";
-import { dayStep, feedDay, useDates, swipeAxis, swipeOffset, swipeStep } from "./date";
+import { dayStep, endsDrag, feedDay, useDates, swipeAxis, swipeOffset, swipeStep } from "./date";
 import { workoutTime } from "./dates";
 
 it("opens a valid past date, rejecting future and invalid date links", () => {
@@ -64,4 +64,11 @@ it("uses the same local day and time for a workout sent from Madrid on January 1
     return stamp(at) + " " + time(at);
   }
   expect(renderToStaticMarkup(createElement(Timestamp))).toMatch(/Today 8:30\sPM/);
+});
+
+it("keeps a finger's drag when the touched element gives the pointer to the page", () => {
+  const page = new EventTarget();
+  expect(endsDrag({ type: "lostpointercapture", target: new EventTarget() }, page)).toBe(false);
+  expect(endsDrag({ type: "lostpointercapture", target: page }, page)).toBe(true);
+  expect(endsDrag({ type: "pointerup", target: new EventTarget() }, page)).toBe(true);
 });

@@ -1,6 +1,7 @@
 import { ArrowUp, Reply, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { isDesktop } from "@/components/group/phone-only";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { Confirmation } from "@/components/ui/confirmation";
@@ -17,6 +18,11 @@ const drafts = new Map<string, Draft>();
 
 export function Denied({ text, gone }: { text: string; gone: boolean }) {
   return <p role="alert" data-draft={gone || undefined}>{text}</p>;
+}
+
+// Losing focus gives the photo its height back, which moves a button before its click lands.
+export function keepField(event: Pick<React.MouseEvent, "target" | "preventDefault">) {
+  if ((event.target as Element).closest("button")) event.preventDefault();
 }
 
 export function revealDeleteError(card: HTMLElement) {
@@ -96,7 +102,10 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
     setSending(true);
     try {
       if (await write("POST", { id: draft.id, text: draft.text, replyTo: draft.replyTo })) {
-        if (full) input.current?.blur();
+        if (full) {
+          if (isDesktop()) input.current?.focus();
+          else input.current?.blur();
+        }
         if (drafts.get(key)?.id === draft.id) change({ text: "" });
         setFocus(undefined);
         if (full && !open) show();
@@ -107,7 +116,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
   }
 
   return <>
-    {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite">
+    {open && <div ref={list} tabIndex={-1} className={styles.thread} aria-label={copy.comments} data-no-swipe="" aria-live="polite" onMouseDown={keepField}>
       {thread.data?.count === 0 && !sending && <p>{copy.empty}</p>}
       {shown.render(note => {
         const author = members.find(m => m.id === note.by);
@@ -126,7 +135,7 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
               input.current?.focus();
             }} />}
           {question === note.id && <Confirmation title={copy.remove} cancelLabel={t.post.cancel}
-            confirmLabel={t.delete} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
+            confirmLabel={t.delete} failure={t.camera.eraseFailed} busyLabel={pending ? t.camera.saving : undefined} returnFocus={trigger}
             onCancel={() => finish(trigger.current)} onConfirm={() => remove(note)} />}
         </div>;
       })}

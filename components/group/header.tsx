@@ -80,6 +80,8 @@ export function PhoneHeader({ activity = false }: { activity?: boolean }) {
   const { menu, retry } = useGroupMenu();
   const root = "/g/" + encodeURIComponent(id);
   const Switch = activity ? Camera : GalleryVertical;
+  // Back in the middle of the slide, or reduced motion: no animation end clears the mark.
+  useEffect(() => { delete document.documentElement.dataset.toGroups; }, []);
   return <header className={styles.phone}>
     <Link data-press="" href="/?groups=1" aria-label={name + " · " + t.groups.title}
       onNavigate={() => { document.documentElement.dataset.toGroups = ""; }}>

@@ -74,7 +74,7 @@ function Controls({ post, full, threads, target, onComments }: Props) {
     onPointerEnter={event => hold(event.pointerType === "mouse")} onPointerLeave={() => hold(false)}
     onFocus={event => hold(event.target.matches(":focus-visible"))} onBlur={() => hold(false)}>
     {denied && !full && !(denied.comment && showing) && <Denied {...denied} />}
-    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : t.saveFailed}
+    {failed && (failed !== "delete" || !data) && <div role="alert">{failed === "read" ? copy.readFailed : failed === "delete" ? t.camera.eraseFailed : t.saveFailed}
       {(failed === "read" || !data) && <Button kind="quiet" onClick={thread.retry}>{t.retry}</Button>}
     </div>}
     <div className={styles.summary} aria-busy={choice !== undefined}>

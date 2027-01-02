@@ -1,48 +1,73 @@
-import s from "./whatsapp.module.css";
+import { useRef, type PointerEvent } from "react";
+import { reducedMotion } from "@/components/ui/motion";
 
-export function travel(shell: HTMLElement, entering: boolean) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const done = shell.querySelector<HTMLElement>("."+s.done)!;
-  const message = shell.querySelector<HTMLElement>("."+s.composer)!;
-  const hero = done.querySelector<HTMLElement>("[data-photo]");
-  const picture = message.querySelector<HTMLElement>("."+s.picture);
-  const animations: Animation[] = [];
-  function move(node: Element, start: Keyframe, end: Keyframe) {
-    animations.push(node.animate(entering ? [start, end] : [end, start], {
-      duration: 280, easing: "cubic-bezier(.32,0,.18,1)", fill: "both",
-    }));
+export function axis(x: number, y: number) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < 9) return;
+  return Math.abs(y) * 1.25 > Math.abs(x) ? "vertical" : "horizontal";
+}
+
+export function distance(x: number, reduced = reducedMotion()) {
+  return reduced ? 0 : x < 0 ? x * .16 : x;
+}
+
+export function complete(x: number, width: number) {
+  return x > Math.min(96, width * .27);
+}
+
+type Swipe = PointerEvent<HTMLDivElement>;
+
+export function resetSwipe(node: HTMLElement) {
+  delete node.dataset.returning;
+  delete node.dataset.dragging;
+  node.style.removeProperty("--drag");
+}
+
+export function settle(node: HTMLElement, leaving: boolean) {
+  delete node.dataset.dragging;
+  if (leaving) return;
+  node.dataset.returning = "";
+  node.style.removeProperty("--drag");
+}
+
+export function useSwipe(back: () => void, expanded: boolean) {
+  const drag = useRef<{ id: number; x: number; y: number; locked: boolean } | null>(null);
+
+  function start(e: Swipe) {
+    if (!e.isPrimary || e.button || e.clientX < 24 || e.clientX > innerWidth - 24 ||
+      (e.target as Element).closest("button,input,textarea,select")) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, locked: false };
   }
-  const origin = shell.getBoundingClientRect();
-  function box(node: HTMLElement) {
-    const { left, top, width, height } = node.getBoundingClientRect();
-    return { left: left-origin.left+"px", top: top-origin.top+"px", width: width+"px", height: height+"px" };
+
+  function move(e: Swipe) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    const node = e.currentTarget;
+    const x = e.clientX - d.x;
+    if (!d.locked) {
+      const direction = axis(x, e.clientY - d.y);
+      if (!direction) return;
+      if (direction === "vertical") {
+        drag.current = null;
+        return;
+      }
+      d.locked = true;
+      node.setPointerCapture(d.id);
+      delete node.dataset.returning;
+      node.dataset.dragging = "";
+    }
+    node.style.setProperty("--drag", distance(x) + "px");
   }
-  let frame: HTMLElement | undefined;
-  if (hero && picture?.querySelector("img")) {
-    const start = box(hero);
-    const end = box(picture);
-    frame = document.createElement("div");
-    frame.className = s.travelling;
-    frame.inert = true;
-    const detail = hero.cloneNode(true) as HTMLElement;
-    const corner = picture.cloneNode(true) as HTMLElement;
-    frame.append(detail, corner);
-    shell.append(frame);
-    move(frame, { ...start, borderRadius: "0px" }, { ...end, borderRadius: "6px" });
-    move(corner, { opacity: 0 }, { opacity: 1 });
-    move(hero, { opacity: 0 }, { opacity: 0 });
-    move(picture, { opacity: 0 }, { opacity: 0 });
+
+  function end(e: Swipe) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id || (e.type === "lostpointercapture" && e.target !== e.currentTarget)) return;
+    drag.current = null;
+    if (!d.locked) return;
+    const node = e.currentTarget;
+    const completed = e.type === "pointerup" && complete(e.clientX - d.x, node.clientWidth);
+    settle(node, completed && !expanded);
+    if (completed) back();
   }
-  move(shell, { height: done.offsetHeight+"px" }, { height: message.offsetHeight+"px" });
-  const center = { transform: "translateX(0)", visibility: "visible" };
-  move(done, center, { ...center, transform: "translateX(-100%)" });
-  move(message, { ...center, transform: "translateX(100%)" }, center);
-  function finish() {
-    frame?.remove();
-    for (const animation of animations) animation.cancel();
-    window.removeEventListener("resize", finish);
-  }
-  animations[0].onfinish = finish;
-  window.addEventListener("resize", finish);
-  return finish;
+
+  return { onPointerDown: start, onPointerMove: move, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end };
 }

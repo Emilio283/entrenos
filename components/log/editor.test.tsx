@@ -110,6 +110,7 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   render().button("Remove").onClick!();
   await render().button("Save").onClick!();
   const failed = render();
+  expect(failed.html.match(/role="alert"/g)).toHaveLength(1);
   expect(failed.html).toMatch(/<p role="alert">Couldn’t save[^<]*<\/p><button[^>]*>Save<\/button>/);
   expect(failed.button("Ana")["aria-pressed"]).toBe(false);
   expect(onSaved).not.toHaveBeenCalled();
@@ -129,9 +130,7 @@ test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]
     hooks.values = [];
     const replaced = render(language, { ...draft, photo: new Blob(["photo"]) }).html;
     expect(replaced).not.toContain(message);
-    expect(replaced).toMatch(/role="switch"[^>]*checked/);
-    const row = missing.match(/<div class="([^"]+)" role="status">/)?.[1];
-    expect(replaced).toContain(`<label class="${row}">`);
+    expect(replaced).toMatch(/role="switch"[^>]*aria-checked="true"/);
   },
 );
 

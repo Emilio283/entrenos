@@ -1,3 +1,5 @@
+import { Children, isValidElement } from "react";
+import { Sheet } from "@/components/ui/sheet";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { initialRead, newsSince } from "@/components/news/rules";
@@ -54,4 +56,14 @@ it("shows the shared Done screen with the saved workout and local photo until cl
   renderToStaticMarkup(<Flow />);
   expect(step).toBe(5);
   expect(move).toHaveBeenCalledWith(saved.date);
+});
+
+it("keeps the closed desktop sheet mounted for the shared exit without retaining the receipt", () => {
+  function Closed() {
+    const page = Dashboard({ posts });
+    const sheet = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === Sheet);
+    expect(sheet).toMatchObject({ props: { kind: "bottom", open: false, children: null } });
+    return null;
+  }
+  renderToStaticMarkup(<Closed />);
 });

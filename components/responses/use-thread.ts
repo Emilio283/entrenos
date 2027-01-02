@@ -56,14 +56,23 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
   return previous;
 }
 
+export async function writeResponse(url: string, method: string, body: object) {
+  const send = (data: object) => fetch(url, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  });
+  const result = await send(body);
+  if (result.status === 400 && method === "POST" && "replyTo" in body && body.replyTo) {
+    return send({ ...body, replyTo: undefined });
+  }
+  return result;
+}
+
 export async function saveResponse(url: string, method: string, body: object, me: string, publish: (data: Summary) => void) {
   const reaction = method === "PUT";
   let result: Response | undefined;
   let summary: Summary;
   try {
-    result = await fetch(url + (reaction ? "reaction" : "comments"), {
-      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-    });
+    result = await writeResponse(url + (reaction ? "reaction" : "comments"), method, body);
     if (!result.ok) throw await requestError(result);
     summary = await result.json();
   } catch (error) {

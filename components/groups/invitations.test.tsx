@@ -11,6 +11,7 @@ import { Confirm } from "./decision";
 import { ForYou } from "./for-you";
 import { Admin } from "./admin";
 import { emailDraft, sharePath } from "./share-invitation";
+import { SheetSlot } from "../ui/sheet";
 import { additions, Editor } from "./editor";
 
 vi.mock("react", async importOriginal => ({
@@ -148,7 +149,8 @@ test.each(["Add email", "Add people"])("%s edits the original member without cre
   let form: Control | undefined;
   function Page() {
     const page = Admin({ id: "home", name: "Home", people: [ana], names: [], types: [] });
-    const editor = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === Editor);
+    const slot = Children.toArray(page.props.children).find(child => isValidElement(child) && child.type === SheetSlot);
+    const editor = isValidElement<Control>(slot) && slot.props.children;
     const props = isValidElement<ComponentProps<typeof Editor>>(editor) ? editor.props : undefined;
     const fields = controls(Editor(props ?? { close: vi.fn() }));
     if (!props) {
