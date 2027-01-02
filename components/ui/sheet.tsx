@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactElement, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { Overlay } from "./overlay";
 
 type Props = {
@@ -34,11 +34,24 @@ export function SheetSlot({ children }: { children: ReactElement | false | null 
   return value && <Exit key={key} value={closing ? clear : null}>{value}</Exit>;
 }
 
+const Dismiss = createContext<((close: () => void) => () => void) | null>(null);
+
+export function SheetStep({ title, onClose, children }: Pick<Props, "title" | "onClose" | "children">) {
+  const parent = useContext(Dismiss);
+  useLayoutEffect(() => parent?.(onClose), [parent, onClose]);
+  return parent ? children : <Sheet open kind="bottom" title={title} onClose={onClose}>{children}</Sheet>;
+}
+
 export function Sheet(props: Props) {
+  const dismiss = useRef<(() => void) | null>(null);
+  const register = useCallback((close: () => void) => {
+    dismiss.current = close;
+    return () => { dismiss.current = null; };
+  }, []);
   const exit = useContext(Exit);
   const { value, closing, key, clear } = useRetained(props.open && !exit ? props : null);
   if (!value) return null;
-  return <Overlay {...value} active={!closing} onExited={exit ?? clear}>
-    <Exit key={key} value={closing ? exit ?? clear : null}>{value.children}</Exit>
+  return <Overlay {...value} onClose={() => (dismiss.current ?? value.onClose)()} active={!closing} onExited={exit ?? clear}>
+    <Exit key={key} value={closing ? exit ?? clear : null}><Dismiss value={register}>{value.children}</Dismiss></Exit>
   </Overlay>;
 }

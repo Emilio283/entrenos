@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { afterBack, closeForLink, trackBack } from "./track-back";
+let trackBack: typeof import("./track-back").trackBack;
+let afterBack: typeof import("./track-back").afterBack;
+let closeForLink: typeof import("./track-back").closeForLink;
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ trackBack, afterBack, closeForLink } = await import("./track-back"));
   vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollX: 0, scrollY: 0, scrollTo: vi.fn() }));
   vi.stubGlobal("requestAnimationFrame", (run: () => void) => { setTimeout(run); });
   vi.stubGlobal("history", {
@@ -13,7 +17,11 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  window.dispatchEvent(new Event("popstate"));
+  vi.unstubAllGlobals();
+});
 
 function pop(state: unknown) {
   Object.assign(history, { state });
@@ -228,4 +236,73 @@ it("returns to the remembered place when the page closes its step, also below a 
   pop(null);
   await new Promise(done => setTimeout(done));
   expect(window.scrollTo).toHaveBeenCalledWith(place);
+});
+
+it.each([1, 2])("adds %i new panels only after the browser finishes closing the menu", async count => {
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const entries: unknown[] = [null];
+  let index = 0;
+  vi.mocked(history.pushState).mockImplementation(state => {
+    entries.splice(++index, Infinity, state);
+    Object.assign(history, { state });
+  });
+  let land!: () => void;
+  vi.mocked(history.back).mockImplementation(() => {
+    const destination = index - 1;
+    land = () => pop(entries[index = destination]);
+  });
+  const admin = vi.fn(() => release());
+  const release = trackBack(admin);
+  trackBack(vi.fn())();
+  await Promise.resolve();
+  const panels = Array.from({ length: count }, () => {
+    const dismiss = vi.fn(() => close());
+    const close = trackBack(dismiss);
+    return dismiss;
+  });
+  expect(index).toBe(2);
+  expect(history.replaceState).not.toHaveBeenCalled();
+  land();
+  expect(index).toBe(1 + count);
+  for (const dismiss of panels.reverse()) {
+    expect(dismiss).not.toHaveBeenCalled();
+    pop(entries[--index]);
+    expect(dismiss).toHaveBeenCalledOnce();
+  }
+  expect(admin).not.toHaveBeenCalled();
+  pop(entries[--index]);
+  expect(admin).toHaveBeenCalledOnce();
+});
+
+it("drops a waiting panel closed before the menu's Back lands", async () => {
+  trackBack(vi.fn())();
+  await Promise.resolve();
+  trackBack(vi.fn())();
+  await Promise.resolve();
+  pop(null);
+  expect(history.pushState).toHaveBeenCalledOnce();
+  expect(history.back).toHaveBeenCalledOnce();
+});
+
+it("installs a waiting panel and releases refresh after one second without popstate", async () => {
+  vi.useFakeTimers();
+  try {
+    trackBack(vi.fn())();
+    await Promise.resolve();
+    const menu = history.state;
+    const refresh = vi.fn();
+    void afterBack(refresh);
+    const dismiss = vi.fn(() => close());
+    const close = trackBack(dismiss);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(history.pushState).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(history.pushState).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledOnce();
+    pop(menu);
+    expect(dismiss).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

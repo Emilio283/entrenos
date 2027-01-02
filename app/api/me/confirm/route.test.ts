@@ -4,16 +4,17 @@ import { deletePhoto } from "@/lib/storage";
 import sharp from "sharp";
 import { undoEmail } from "@/lib/domain/groups";
 import type { State } from "@/lib/domain/types";
-import { endSession } from "@/lib/session";
+import { endSession, startSession } from "@/lib/session";
 import { canReject } from "./invitation";
 import { POST } from "./route";
 
 let state: State;
 let invite: string | undefined;
+let confirmed: string | undefined;
 const email = "ana@example.test";
 const origin = "https://example.test";
 vi.mock("@/lib/session", () => ({
-  identity: async () => ({ email, invite, version: "", picture: "https://lh3.googleusercontent.com/a/sample" }),
+  identity: async () => ({ email, invite, confirmed, version: "", picture: "https://lh3.googleusercontent.com/a/sample" }),
   endSession: vi.fn(), startSession: vi.fn(),
 }));
 vi.mock("@/lib/state", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/storage", () => ({ writePhoto: vi.fn(), deletePhoto: vi.fn(async 
 beforeEach(() => {
   vi.clearAllMocks();
   invite = undefined;
+  confirmed = undefined;
   state = {
     groups: [{ id: "g", name: "Group", admins: [], types: [], people: [{ id: "a", name: "Ana" }] }],
     people: [{ id: "a", email, joined: false, photo: null, theme: null, language: null, messages: {} }],
@@ -137,4 +139,23 @@ test.each([true, false])("a linked retry requires the invitation to have been ac
   });
   const result = await submit({});
   expect(result.headers.get("location")).toBe(origin + (accepted ? "/g/g?welcome=1" : "/?invite=link"));
+});
+
+test.each([true, false])("a lost linked confirmation returns to the same welcome page (cookie updated %s)", async updated => {
+  invite = "link";
+  state.groups[0].people = [];
+  state.groups[0].invitations = [{ id: invite, person: "a", email, name: "Ana", at: "" }];
+  const photo = await crop();
+  const first = await submit({ photo });
+  expect(first.headers.get("location")).toBe(origin + "/g/g?welcome=1");
+  const saved = structuredClone(state);
+  if (updated) {
+    const issued = vi.mocked(startSession).mock.lastCall![1];
+    invite = issued?.invite;
+    confirmed = issued?.confirmed;
+  }
+  const retry = await submit({ photo });
+  expect(retry.headers.get("location")).toBe(first.headers.get("location"));
+  expect(state).toEqual(saved);
+  expect(startSession).toHaveBeenLastCalledWith(email, expect.objectContaining({ id: "a", version: "" }));
 });

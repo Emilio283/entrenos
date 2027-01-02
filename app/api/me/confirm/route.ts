@@ -3,6 +3,7 @@ import { copyGooglePhoto, discard, jpeg, pathFor, prefix } from "@/app/api/peopl
 import { returnPath } from "@/lib/google";
 import { formOrigin } from "@/lib/login";
 import { findInvitation, respond } from "@/lib/domain/invitations";
+import type { State } from "@/lib/domain/types";
 import { clearInvitations } from "@/lib/domain/people";
 import { hasInvitation } from "@/lib/domain/visibility";
 import { endSession, identity, startSession } from "@/lib/session";
@@ -16,6 +17,11 @@ export async function POST(request: Request) {
   const denied = () => new Response(null, { status: 403 });
   if (!origin || !user) return denied();
   const form = await request.formData();
+  const id = form.get("id");
+  if (typeof id !== "string") return denied();
+  const acceptedIn = (state: State, link: string) => state.groups.find(g => !g.deleted &&
+    g.people.some(m => m.id === id && !m.left && m.accepted === link));
+  const welcome = (group: string) => "/g/" + encodeURIComponent(group) + "?welcome=1";
   const name = String(form.get("name") ?? "").trim();
   const reject = form.has("reject");
   const path = returnPath(String(form.get("returnTo")));
@@ -32,17 +38,16 @@ export async function POST(request: Request) {
   try {
     if (bytes) await writePhoto(pathFor(key), bytes);
     const result = await updateState(state => {
-      const owner = state.people.find(p => p.id === form.get("id") && p.email?.toLowerCase() === user.email);
+      const owner = state.people.find(p => p.id === id && p.email?.toLowerCase() === user.email);
       if (applied && !reject && owner?.joined && owner.name === name && (owner.version ?? "") === user.version &&
           owner.photo === (bytes ? prefix + key : previous) &&
-          (!accepted || state.groups.some(g => !g.deleted && g.people.some(m =>
-            m.id === owner.id && !m.left && m.accepted === accepted)))) return state;
+          (!accepted || acceptedIn(state, accepted))) return state;
       applied = false;
       if (!owner || owner.name || (owner.version ?? "") !== user.version) return state;
       const linked = user.invite && findInvitation(state, user.invite, user.email);
       const legacy = invitation(state, user.email, path);
       if (!legacy && !hasInvitation(state, user.email)) return state;
-      destination = linked ? "/g/" + encodeURIComponent(linked.group.id) + "?welcome=1" : legacy ? path : "/";
+      destination = linked ? welcome(linked.group.id) : legacy ? path : "/";
       if (reject) {
         if (!legacy || !canReject(state, owner)) return state;
         applied = true;
@@ -60,8 +65,14 @@ export async function POST(request: Request) {
       return accepted ? respond(next, accepted, user.email, "accept") : next;
     });
     if (!applied) {
-      const confirmed = !reject && result.people.some(p => p.id === form.get("id") && p.joined && p.name &&
+      const confirmed = !reject && result.people.find(p => p.id === id && p.joined && p.name &&
         p.email?.toLowerCase() === user.email && (p.version ?? "") === user.version);
+      const link = user.invite ?? user.confirmed;
+      const group = confirmed && confirmed.name === name && link && acceptedIn(result, link);
+      if (group) {
+        if (user.invite) await startSession(user.email, { id, version: user.version, confirmed: link });
+        return Response.redirect(new URL(welcome(group.id), origin), 303);
+      }
       if (user.invite && (confirmed || !findInvitation(result, user.invite, user.email)))
         return Response.redirect(new URL("/?invite=" + encodeURIComponent(user.invite), origin), 303);
       return confirmed ? Response.redirect(new URL(path, origin), 303) : denied();
@@ -71,13 +82,13 @@ export async function POST(request: Request) {
       return Response.redirect(new URL("/no-soy", origin), 303);
     }
     stored = true;
-    const owner = result.people.find(p => p.id === form.get("id"))!;
+    const owner = result.people.find(p => p.id === id)!;
     if (bytes) {
       await discard(previous);
     } else if (first && !owner.photo && user.picture) {
       await copyGooglePhoto(user.email, user.picture, owner.id);
     }
-    if (user.invite) await startSession(user.email, { id: owner.id, version: user.version });
+    if (user.invite) await startSession(user.email, { id: owner.id, version: user.version, confirmed: accepted });
     return Response.redirect(new URL(destination, origin), 303);
   } finally {
     if (bytes && !stored) await discardUnused(key);

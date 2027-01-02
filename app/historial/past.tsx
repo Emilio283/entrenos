@@ -4,11 +4,11 @@ import { useFailedImages } from "@/components/image-retry";
 import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { restoreFocus } from "@/components/ui/close-dialog";
 import { useOverlayBack } from "@/components/ui/track-back";
-import { useRefresh } from "@/components/ui/use-refresh";
+import { useSaveTask } from "@/components/ui/use-save-task";
 import { useText } from "@/components/language";
 import { Heading } from "@/components/people/account-options";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,9 @@ type Row = Groups[number]["rows"][number];
 
 export function Past({ groups: source }: { groups: Groups }) {
   const { t, locale } = useText();
-  const refresh = useRefresh();
+  const { busy, start, refresh } = useSaveTask();
   const images = useFailedImages();
   const router = useRouter();
-  const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
   const [selection, select] = useState<{ group: string; id: string; listScroll: ScrollToOptions }>();
   const [saved, setSaved] = useState<{ source: Groups; groups: Groups }>();
@@ -48,7 +47,6 @@ export function Past({ groups: source }: { groups: Groups }) {
       height={large ? 1100 : 48} alt={large ? t.day.mine : ""} onError={event => images.fail(src, event.currentTarget)} />;
   }
   function cancelDelete() {
-    if (busy) return;
     confirm(false);
     fail(false);
   }
@@ -70,13 +68,13 @@ export function Past({ groups: source }: { groups: Groups }) {
     }
   });
   const listScroll = selection?.listScroll;
-  useOverlayBack(() => { if (!busy) select(undefined); }, !!row, listScroll);
+  useOverlayBack(() => select(undefined), !!row, listScroll);
   useLayoutEffect(() => {
     if (listScroll) window.scrollTo({ top: 0, behavior: "instant" });
   }, [listScroll]);
   function backToList() {
     // A type refresh can erase the overlay marker, but its history entry is still there.
-    if (!busy) window.history.back();
+    window.history.back();
   }
   useOverlayBack(cancelDelete, deleting && !!row);
   const solo = s.page + " " + s.solo;
@@ -84,6 +82,7 @@ export function Past({ groups: source }: { groups: Groups }) {
   if (!group || !row) return <main ref={panel} className={solo}>
     <Heading title={t.person.past} back={() => window.history.length > 1 ? router.back() : router.replace("/")} />
     <p>{t.person.retained}</p>
+    {error}
     {list.render(({ group: g, row: w }) => w ? <button className={s.row} data-workout={keyOf(g.id, w.id)}
       onClick={() => {
         confirm(false);
@@ -104,7 +103,7 @@ export function Past({ groups: source }: { groups: Groups }) {
       if (type && id) {
         setSaved({ source, groups: groups.map(g => ({ ...g, rows: g.rows.map(w =>
           w.id === row.id ? { ...w, id, type } : w) })) });
-        select(current => current && { ...current, id });
+        select(current => current?.group === group.id && current.id === row.id ? { ...current, id } : current);
       } else if (!type) {
         const entry = entries.find(item => item.group === group && item.row === row)!;
         list.remove(entry, {
@@ -115,7 +114,7 @@ export function Past({ groups: source }: { groups: Groups }) {
           },
         });
         confirm(false);
-        select(undefined);
+        select(current => current === selection ? undefined : current);
       }
       await refresh();
     } catch { fail(true); }

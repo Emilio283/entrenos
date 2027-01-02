@@ -23,6 +23,9 @@
 .track[data-dragging] { transition: none; }
 .done, .composer { flex: 0 0 100%; min-width: 0; position: relative; box-sizing: border-box; }
 .done { overflow: auto; container-type: size; }
+@media (max-height: 540px) {
+  .done { overflow: clip; }
+}
 .composer {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,5 @@
 const es = {
+  openFailed: "No pudimos abrir la invitación.",
   reorderHelp: "Espacio para levantar o soltar, flechas para mover, Escape para cancelar.",
   removeTitle: (name: string) => `¿Sacar a ${name} del grupo?`,
   destroyTitle: "¿Eliminar el grupo?",
@@ -49,6 +50,8 @@ const es = {
   invalidEmail: "Ingresá un correo.", duplicateEmail: "Esta cuenta ya está en el grupo.",
   alreadyInvited: (email: string) => `${email} ya tiene una invitación pendiente.`,
   check: (email: string) => `Revisá ${email}`, duplicate: (email: string) => `${email} ya está en el grupo.`,
+  permissions: "Permisos del grupo",
+  lostAdmin: "Ya no podés editar este grupo.",
   conflict: "Los datos cambiaron. Volvé a abrir la ficha.", failed: "No se pudo guardar. Probá de nuevo.",
   types: "Tipos", unused: "Sin usar", addType: "Agregar tipo", hide: "Quitar",
   restore: (name: string) => `Volver a agregar ${name}`,
@@ -62,6 +65,7 @@ const es = {
 };
 
 const en: typeof es = {
+  openFailed: "We couldn’t open the invitation.",
   reorderHelp: "Space to pick up or drop, arrows to move, Escape to cancel.",
   removeTitle: name => `Remove ${name} from the group?`,
   destroyTitle: "Delete group?",
@@ -112,6 +116,8 @@ const en: typeof es = {
   invalidEmail: "Enter one email.", duplicateEmail: "This account is already in the group.",
   alreadyInvited: email => `${email} already has a pending invitation.`,
   check: email => `Check ${email}`, duplicate: email => `${email} is already in the group.`,
+  permissions: "Group permissions",
+  lostAdmin: "You can no longer edit this group.",
   conflict: "Details changed. Reopen the form.", failed: "Couldn’t save. Try again.",
   types: "Types", unused: "Unused", addType: "Add type", hide: "Remove",
   restore: name => `Add ${name} back`,

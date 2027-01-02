@@ -76,10 +76,10 @@ it("Back leaves the desktop Done step mounted", async () => {
 
 it("renders one WhatsApp control and no nested dialog on Done", () => {
   const post = { id: "w", createdAt: "", date: "", type: "gym", photos: [], notes: [], people: [], mine: true };
-  const html = renderToStaticMarkup(<WhatsApp source={undefined} post={post}><main>Done</main></WhatsApp>);
+  const html = renderToStaticMarkup(<WhatsApp source={undefined} post={post}>{(_, trigger) => <main>Done{trigger}</main>}</WhatsApp>);
   expect(html).not.toContain("<dialog");
   expect(html.match(/<button /g)).toHaveLength(2);
-  expect(html).toContain('data-send="false"');
+  expect(html).toMatch(/<main>Done<button [^>]*data-send="false"/);
   expect(html).not.toContain('data-send="true"');
   expect(html).toMatch(/<section[^>]*inert/);
 });

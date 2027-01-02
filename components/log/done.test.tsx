@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { Done, editMoved } from "./done";
+import s from "./log.module.css";
 import { frames } from "./frame";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -10,7 +12,8 @@ vi.mock("@/components/group/context", () => ({
 }));
 let open = false;
 vi.mock("@/components/share/whatsapp", () => ({
-  WhatsApp: ({ children }: { children: (open: boolean) => ReactNode }) => children(open),
+  WhatsApp: ({ children }: { children: (open: boolean, trigger: ReactNode) => ReactNode }) =>
+    children(open, !open && <button data-send="false"/>),
 }));
 
 it("keeps the measured receipt and removes private content from the page during sharing", () => {
@@ -22,6 +25,12 @@ it("keeps the measured receipt and removes private content from the page during 
   frames.set(post, { offset: 617, previous: 0 });
   const done = <Done post={post} posts={[]} file={new Blob()} onClose={vi.fn()} onEdit={vi.fn()}/>;
   const html = renderToStaticMarkup(done);
+  const summary = html.split(`class="${s.summary}"`)[1];
+  const [body, actions] = summary.split(`class="${s.actions}"`);
+  expect(body).toContain(s.hero);
+  expect(body).toContain(s.result);
+  expect(actions.match(/<button /g)).toHaveLength(2);
+  expect(actions).toContain('data-send="false"');
   expect(html).toContain("height:calc(100cqh - 617px)");
   expect(html).toContain('data-flip="true"');
   expect(html).toContain("Private caption");
@@ -38,4 +47,16 @@ it("clears the receipt before opening the destination editor", () => {
   editMoved("b", "w", false, close, router);
   expect(close).toHaveBeenCalledBefore(router.push);
   expect(router.push).toHaveBeenCalledWith("/g/b?edit=w");
+});
+
+it("scrolls the photo and details together between fixed rows only in short windows", () => {
+  const css = readFileSync("components/log/log.module.css", "utf8");
+  const short = css.match(/@media \(max-height: (\d+)px\) \{[^@]*?\n\}/);
+  expect(Number(short?.[1])).toBeGreaterThanOrEqual(430);
+  expect(Number(short?.[1])).toBeLessThan(568);
+  expect(short?.[0]).toMatch(/\.summary \{[^}]*overflow: auto/);
+  expect(short?.[0]).toMatch(/\.hero \{[^}]*min-height: 116px; max-height: 116px/);
+  expect(short?.[0]).toMatch(/\.result \{[^}]*overflow: visible/);
+  expect(short?.[0]).toMatch(/\.actions \{[^}]*gap: 12px; height: 48px/);
+  expect(short?.[0]).toMatch(/\[data-send\] \{[^}]*position: static/);
 });

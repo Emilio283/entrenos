@@ -42,6 +42,20 @@ export type PhotoViewerProps = {
   onEdit?: (post: Post) => void;
 };
 
+export function watchClose(node: HTMLDialogElement, viewport: VisualViewport) {
+  function place() {
+    const top = parseFloat(node.style.getPropertyValue("--visible-top"));
+    node.toggleAttribute("data-pushed", top > 0 && top > parseFloat(getComputedStyle(node).getPropertyValue("--viewer-header-top")));
+  }
+  place();
+  viewport.addEventListener("resize", place);
+  viewport.addEventListener("scroll", place);
+  return () => {
+    viewport.removeEventListener("resize", place);
+    viewport.removeEventListener("scroll", place);
+  };
+}
+
 export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGroups, inline, onNavigate }: PhotoViewerProps) {
   const { t, locale } = useText();
   const { nameOf } = useTypes();
@@ -86,6 +100,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   useLayoutEffect(() => {
     const node = dialog.current;
     if (node) return openViewer(node);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (dialog.current && window.visualViewport) return watchClose(dialog.current, window.visualViewport);
   }, []);
 
   useLayoutEffect(() => {
@@ -176,7 +194,9 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{stamp(post.createdAt)} · {time(post.createdAt)}</time>
-        {!inline && <IconButton data-viewer-close="" label={t.close} icon={X} onClick={onClose} />}
+        {!inline && <IconButton data-viewer-close="" label={t.close} icon={X}
+          onPointerDown={e => { if (dialog.current?.hasAttribute("data-pushed")) e.preventDefault(); }}
+          onClick={onClose} />}
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
@@ -214,5 +234,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     }}
     onPointerDownCapture={startPress}
     onClick={e => { if (pressedOutside(e)) onClose(); }}
-    onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
+    onCancel={e => {
+      // A file window closed without a choice sends its own cancel up to here.
+      if (e.target !== e.currentTarget) return;
+      e.preventDefault();
+      onClose();
+    }} onKeyDown={keyDown}>{content}</dialog>;
 }

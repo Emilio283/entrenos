@@ -9,6 +9,7 @@ import { addresses } from "@/lib/domain/groups";
 import { emailWarning, type Recipient } from "./email-warning";
 import { useText } from "../language";
 import { Sheet, useSheetClosing } from "../ui/sheet";
+import { LossSheet } from "./admin-loss";
 import { Button } from "../ui/button";
 import styles from "./groups.module.css";
 
@@ -17,13 +18,15 @@ type Props = {
   names?: string[];
   rename?: string;
   anchor?: RefObject<HTMLButtonElement | null>;
+  lostAdmin?: boolean;
+  onForbidden?: () => Promise<boolean>;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
   people?: Recipient[];
   close: () => void;
 };
 
-export function Editor({ group, added, names = [], rename, anchor, person, people = [], close }: Props) {
+export function Editor({ group, added, onForbidden, lostAdmin, names = [], rename, anchor, person, people = [], close }: Props) {
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
@@ -41,7 +44,7 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (closing || submitting.current || busy || warning) return;
+    if (lostAdmin || closing || submitting.current || busy || warning) return;
     if (rename && !value.trim()) return setError(t.missing);
     if (person && list.length !== 1) return setError(t.invalidEmail);
     if (person?.invitation && list[0] === person.email) return close();
@@ -56,6 +59,7 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
         method: person?.invitation ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       }));
+      if (response.status === 403 && await onForbidden?.()) return;
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 409) refresh();
@@ -84,6 +88,7 @@ export function Editor({ group, added, names = [], rename, anchor, person, peopl
   }, []);
 
   const dirty = value !== initial;
+  if (lostAdmin) return <LossSheet draft={dirty ? { label: person ? t.email : title, value } : undefined} onClose={close} />;
   return <Sheet open anchor={anchor} title={title} kind="bottom" onClose={close}>
     <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>

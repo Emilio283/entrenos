@@ -8,7 +8,6 @@ import { OpenInvitation, ConfirmProfile } from "@/components/entry/confirm";
 import { KeyboardPage } from "@/components/ui/keyboard-page";
 import { ConfirmForm } from "@/components/entry/confirm-form";
 import { findInvitation } from "@/lib/domain/invitations";
-import { Button } from "@/components/ui/button";
 import { Recovery } from "@/components/people/account-options";
 import { FirstPhoto } from "@/components/people/change-photo";
 import { ArrowLeft } from "lucide-react";
@@ -96,7 +95,7 @@ async function Start({ searchParams }: PageProps<"/">) {
         </form>
         <h1>{history ? t.history(count) : t.appear}</h1>
       </header>
-      <ConfirmForm>
+      <ConfirmForm legacy submit={t.join + group.name} reject={rejectable ? t.wrong(member.name) : undefined}>
         <input type="hidden" name="id" value={owner.id} />
         <input type="hidden" name="returnTo" value={path} />
         {history && <p>{member.name} · {group.name}</p>}
@@ -104,8 +103,6 @@ async function Start({ searchParams }: PageProps<"/">) {
         <label className={personal.field}>{t.name}<input className={field.field} name="name" required pattern=".*\S.*" maxLength={40}
           defaultValue={user.name || member.name} /></label>
         <p>{t.applies}</p>
-        <Button className={personal.primary} type="submit">{t.join + group.name}</Button>
-        {rejectable && <button className={personal.row} name="reject" formNoValidate>{t.wrong(member.name)}</button>}
       </ConfirmForm>
     </KeyboardPage>;
   }

@@ -51,7 +51,8 @@ export function watchColumn(column: HTMLElement, media: HTMLElement) {
   function resize() {
     if (!column.clientHeight) return;
     if (!column.closest("[data-keyboard]")) {
-      column.style.setProperty("--photo-height", media.offsetHeight + "px");
+      if (getComputedStyle(media).position === "absolute") column.style.removeProperty("--photo-height");
+      else column.style.setProperty("--photo-height", media.offsetHeight + "px");
       if (home !== undefined) {
         const to = home;
         release();

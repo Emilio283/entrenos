@@ -321,7 +321,7 @@ it.each([
 });
 
 it("keeps history type buttons mounted across a split, a refresh, a second edit and Back", async () => {
-  const { stack, history } = historyStack();
+  const { stack } = historyStack();
   let groups = [{ id: "g", name: "Club", types: [{ id: "gym", name: null, shown: true, photo: null }], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
   let page!: ReturnType<typeof Past>;
   function History() {
@@ -339,7 +339,6 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
   const button = options()[1];
   act(() => button.props.onClick());
   expect(options()[1].props["aria-disabled"]).toBe(true);
-  act(() => history.back());
   expect(stack).toHaveLength(2);
   expect(options()[1].props.disabled).toBeFalsy();
   act(() => options()[1].props.onClick());
@@ -356,6 +355,32 @@ it("keeps history type buttons mounted across a split, a refresh, a second edit 
   expect(options()[0].props["aria-pressed"]).toBe(true);
   act(() => section()[0].props.back());
   expect(page.props.children.at(-1).at(-1).props.children.type).toBe("button");
+});
+
+it.each(["Back", "Volver"])("%s leaves a pending past workout save running without reopening it", async way => {
+  const { history, stack } = historyStack();
+  const groups = [{ id: "g", name: "Club", types: [], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
+  let page!: ReturnType<typeof Past>;
+  function History() {
+    page = Past({ groups });
+    return null;
+  }
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof updatePast>>>();
+  vi.mocked(updatePast).mockReturnValueOnce(pending.promise);
+  const open = () => page.props.children.at(-1).at(-1).props.children.props.onClick();
+  const section = () => page.props.children.props.children[0].props.children;
+  act(() => root.render(<History />));
+  act(open);
+  act(() => section()[2][0].props.onClick());
+  expect(section()[2][0].props["aria-disabled"]).toBe(true);
+  act(() => way === "Back" ? history.back() : section()[0].props.back());
+  expect(stack).toHaveLength(1);
+  await act(async () => pending.resolve({ id: "personal", key: "key" }));
+  expect(stack).toHaveLength(1);
+  act(open);
+  expect(section()[2][0].props["aria-pressed"]).toBe(true);
+  act(() => history.back());
 });
 
 it.each([390, 899, 900, 1440])("Back restores the history row and exact list position at %ipx", async width => {

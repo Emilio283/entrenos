@@ -2,10 +2,10 @@
 
 import { Feedback } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
-import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRefresh } from "@/components/ui/use-refresh";
+import { useSaveTask } from "@/components/ui/use-save-task";
 import { ArrowLeft, LogOut, Pencil, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
@@ -13,12 +13,14 @@ import { canGoBack } from "../gallery/back";
 import { EmailUndo } from "../people/email-undo";
 import { Avatar } from "../avatar";
 import { useText } from "../language";
-import { closeForLink } from "../ui/track-back";
+import { afterBack, closeForLink } from "../ui/track-back";
 import { ShareInvitation } from "./share-invitation";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { PersonMenu, type Row, type PersonAction } from "./person-menu";
 import { Confirm, destination, type Decision } from "./decision";
+import { lostAdminRights, LossSheet } from "./admin-loss";
+import { peopleHref } from "./panel";
 import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeList } from "./type-list";
@@ -46,25 +48,27 @@ function Identity({ person, group }: { person: Row; group: string }) {
     </Link> : <div className={styles.identity}>{details}</div>;
 }
 
-export function Admin({ link, leave, edit, creation, id, name, people, types, names, line = "", muted = false }: {
+export function Admin({ link, leave, edit, creation, id, name, people, types: editable, names, line = "", muted = false }: {
   line?: string; muted?: boolean;
   link?: boolean; leave?: boolean; edit?: string; creation?: Creation; id: string; name: string; people: Row[]; types?: GroupType[]; names: string[];
 }) {
+  const [loss, setLoss] = useState<{ typeName?: string; closed?: boolean }>();
+  const types = loss ? undefined : editable;
   const me = people.find(person => person.self);
   const { t: labels } = useText();
   const t = labels.groups;
-  const refresh = useRefresh();
+  const { busy, start, refresh } = useSaveTask();
   const router = useRouter();
   const undo = useGroupUndo();
-  const members = people.filter(person => !person.invitation);
+  const members = people.filter(person => !person.invitation).map(person => loss
+    ? { ...person, admin: !person.self && person.admin, email: null, undo: undefined } : person);
   const invited = people.filter(person => person.invitation);
   const memberRows = useGone(members, person => person.id);
   const invitedRows = useGone(invited, person => person.invitation!);
-  const toEdit = () => people.find(person => person.id === edit && !person.email);
+  const toEdit = () => types && people.find(person => person.id === edit && !person.email);
   const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const submitting = useRef(false);
-  const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -85,6 +89,24 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
     };
   }, [refresh, types]);
 
+  async function onForbidden(readType?: () => string | undefined) {
+    if (!await lostAdminRights(id)) return false;
+    setLoss({ typeName: readType?.() });
+    setDecision(undefined);
+    setError("");
+    return true;
+  }
+
+  function closeLoss() {
+    setLoss({ closed: true });
+    setEditing(undefined);
+    const path = peopleHref(id);
+    void afterBack(() => {
+      if (location.pathname + location.search === path) router.refresh();
+      else router.replace(path);
+    });
+  }
+
   function run({ action, person }: Decision | { action: "promote"; person: Row }, replacement?: string) {
     if (busy || submitting.current) return;
     submitting.current = true;
@@ -96,6 +118,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: person.invitation, action: "withdraw" }),
           });
+          if (response.status === 403 && await onForbidden()) return;
           if (!response.ok) throw new Error();
           const result = await response.json();
           if (result.undo) invitedRows.remove(person, { text: t.withdrawn, undo: undo(result.undo) });
@@ -106,6 +129,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         const code = action === "destroy" ? await deleteGroup(id, name)
           : await changeRole(id, person!.id, action, replacement);
         if (typeof code === "string") {
+          if (code === "forbidden" && action !== "leave" && await onForbidden()) return;
           setError(code === "last_admin" ? t.handover : code === "conflict" ? t.conflict : t.failed);
           await refresh();
           return;
@@ -155,7 +179,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         <p>{labels.home.admin}</p>
         <Link className={controls.button} data-kind="primary" href="/?groups=1&link=1">{labels.home.link}</Link>
       </div>}
-      {me && <ForYou id={id} line={line} muted={muted} />}
+      {me && <ForYou key={JSON.stringify([id, me.id])} id={id} line={line} muted={muted} />}
       <div className={styles.sections}>
         <section>
           <PeopleHeading id={id} member={!!me} count={members.length} admin={!!types} />
@@ -179,7 +203,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
           {creation && <NewGroupLink creation={creation} href={href + "/nuevo"} />}
           {error && !decision && <Feedback>{error}</Feedback>}
         </section>
-        {types && <TypeList group={id} types={types} />}
+        {types && <TypeList group={id} types={types} onForbidden={onForbidden} />}
       </div>
       <div className={styles.end}>
         {me && <button data-press="" hidden={decision?.action === "leave"} aria-expanded={decision?.action === "leave"}
@@ -197,11 +221,12 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
         </button>}
         {decision?.action === "destroy" && question}
       </div>
-      <SheetSlot>{editing && <Editor key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
+      <SheetSlot>{editing ? <Editor lostAdmin={!!loss} onForbidden={onForbidden} key={typeof editing === "object" ? "edit:" + editing.id : editing} group={id} added={setShare} names={names} rename={editing === "rename" ? name : undefined}
         anchor={editing === "rename" ? renameButton : undefined}
         person={typeof editing === "object" ? editing : undefined}
         people={people.filter(p => p !== editing)}
-        close={() => setEditing(undefined)} />}</SheetSlot>
+        close={loss ? closeLoss : () => setEditing(undefined)} /> : loss && !loss.closed &&
+        <LossSheet draft={loss.typeName ? { label: t.name, value: loss.typeName } : undefined} onClose={closeLoss} />}</SheetSlot>
     </main>
   );
 }

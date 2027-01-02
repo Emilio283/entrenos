@@ -180,6 +180,13 @@ button.grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-
   .management > .row h1 { font-size: 26px; line-height: 1.15; }
   .management h2 { margin: 8px 0 18px; }
   .sections { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 5vw, 84px); }
+  .sections:has(> section + section) h2 { margin: 0; line-height: 28px; }
+  .sections > section > h2:first-child {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    margin-bottom: 8px;
+  }
   .alerts > svg { left: 0; }
   .alerts > button[role=switch] { padding-inline: 32px 0; }
   .page .add { padding-inline: 0; }
@@ -188,6 +195,8 @@ button.grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-
 dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child { position: static; justify-content: flex-end; }
 dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before { display: none; }
 .stack { display: flex; flex-direction: column; }
+.loss { padding-block: 16px; }
+.loss + button { width: 100%; }
 .stack > h2 {
   font-size: 21px;
   letter-spacing: -.8px;

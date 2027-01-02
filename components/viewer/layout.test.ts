@@ -74,3 +74,33 @@ it("keeps the offline line in 44px and reserves it above the focused keyboard fi
   expect(responses).toMatch(/\[data-read-error\] button \{[^}]*min-height: 44px;[^}]*background: transparent;/);
   expect(css).toContain(".viewer[data-keyboard]:has(.responses [data-read-error] ~ form input:focus) { --send-error: 44px; }");
 });
+
+const landscape = css.split("@media (min-width: 600px) and (height < 600px) and (orientation: landscape) {")[1];
+
+it("fits the whole photo beside the scrolling thread in short landscape dialogs only", () => {
+  expect(landscape).toContain("dialog.viewer[open]");
+  expect(landscape).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+  expect(landscape).toMatch(/\.column\s*\{[^}]*grid-area: 3 \/ 2;[^}]*position: static;/);
+  expect(landscape).toMatch(/\.column \.media\s*\{[^}]*position: absolute;[^}]*inset: 65px calc\(50% \+ 8px\) var\(--bottom\) var\(--side\);[^}]*height: auto;/);
+  expect(landscape).toContain("--bottom: max(5px, env(safe-area-inset-bottom))");
+  expect(css).toMatch(/\.stage img\s*\{[^}]*object-fit: contain;/);
+  expect(landscape).not.toContain("data-thread");
+});
+
+it("keeps the full landscape photo and opaque backdrop while fitting controls above the keyboard", () => {
+  expect(landscape).toMatch(/\.footer\s*\{[^}]*grid-area: 4 \/ 2;/);
+  expect(landscape).toMatch(/dialog\.viewer\[open\]\s*\{[^}]*height: 100dvh;/);
+  expect(landscape).toMatch(/dialog\.viewer\[data-keyboard\]\s*\{[^}]*inset: 0;/);
+  expect(landscape).toContain("padding-block: calc(var(--visible-top) + 4px) calc(var(--visible-bottom) + 4px)");
+  expect(landscape).toContain("::backdrop { background: var(--paper); }");
+  expect(landscape).not.toMatch(/\[data-keyboard\][^{]*\.media/);
+  expect(landscape).toContain("grid-template-rows: 0 0 minmax(0, 1fr) auto");
+  expect(landscape).toContain(".responses > [data-full] { overflow: visible; }");
+  expect(landscape).not.toMatch(/overflow[^:]*: (scroll|auto)/);
+});
+
+it("shares the footer grid cell with the X and reserves its 44px target plus the send gap", () => {
+  expect(landscape).toMatch(/\[data-pushed\]:has\([^)]*input:focus\) \.row \{[^}]*grid-area: 4 \/ 2;[^}]*position: static;[^}]*place-self: end start;/);
+  expect(landscape).toMatch(/\[data-pushed\] \.responses form\[data-no-swipe\]:has\(> input:focus\) \{[^}]*padding-left: 52px;/);
+  expect(landscape).not.toMatch(/\[data-pushed\][^{]*\.byline/);
+});
