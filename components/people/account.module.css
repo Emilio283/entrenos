@@ -87,6 +87,16 @@
   font-weight: 600;
 }
 .cover { width: 100%; height: auto; max-height: 520px; object-fit: cover; border-radius: 14px; }
+.photoError {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  aspect-ratio: 840 / 1100;
+  max-height: inherit;
+  border-radius: inherit;
+  background: var(--wash);
+}
+.row span.pic { flex: none; background: var(--wash); }
 .pic { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
 dialog[data-kind="full"]:has(> div > .page) > :first-child:not(.page) { display: none; }
 dialog[data-kind="menu"]:has(> div > .menu) {

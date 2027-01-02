@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { refusal, useRefusal } from "@/components/post/use-refusal";
 import { requestError } from "@/lib/client/workouts";
 import { useGroup } from "@/components/group/context";
@@ -121,6 +121,13 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
   const [denied, setDenied] = useState<{ text: string; gone: boolean; comment: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
+
+  useEffect(() => {
+    if (!full || failed !== "read") return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [full, failed, retry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -181,7 +188,7 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       const message = refused(error);
       const gone = refusal(error) !== "saveRefused";
       setDenied(message ? { text: message, gone, comment: !reaction } : undefined);
-      if (message && !gone) setAttempt(value => value + 1);
+      if (message && !gone) retry();
       setFailed(message ? undefined : writeFailure(method, error));
       return false;
     } finally {
@@ -192,5 +199,5 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
     setDenied(undefined);
     if (failed === "comment" || failed === "offline") setFailed(undefined);
   }
-  return { data, failed, denied, forget, pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
+  return { data, failed, denied, forget, pending: pending || !!denied?.gone, write, key, retry };
 }
