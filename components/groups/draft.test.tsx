@@ -1,6 +1,8 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import { Admin } from "./admin";
+import { SheetSlot } from "../ui/sheet";
 import { Editor } from "./editor";
 import { TypeEditor } from "./type-editor";
 
@@ -129,4 +131,24 @@ it("allows a rename with the existing photo after an unreadable replacement", as
   } finally {
     shrink.mockRestore();
   }
+});
+
+it("keeps the rename button as the sheet anchor even when it never got focus", () => {
+  let opened = false;
+  function Visit() {
+    const page = Admin({ id: "g", name: "Club", people: [], types: [], names: [] });
+    const button = page.props.children[0].props.children[2];
+    const slot = page.props.children.find((child: ReactNode) => isValidElement(child) && child.type === SheetSlot);
+    const editor = slot.props.children;
+    const sheet = Editor(editor ? editor.props : { group: "g", close: vi.fn() });
+    if (!editor) button.props.onClick();
+    else {
+      opened = true;
+      expect(button.props.ref).toBeDefined();
+      expect(sheet.props.anchor).toBe(button.props.ref);
+    }
+    return null;
+  }
+  renderToStaticMarkup(<Visit />);
+  expect(opened).toBe(true);
 });

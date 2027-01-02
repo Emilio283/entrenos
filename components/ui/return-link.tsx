@@ -9,22 +9,40 @@ type Props = Omit<ComponentProps<typeof Link>, "href" | "ref" | "onNavigate"> & 
   focusKey?: string;
 };
 
+// A refresh can replace Next's history state. The entry key survives replaceState.
+let lastOrigin: { key: string; focusKey: string } | undefined;
+
+function entryKey() {
+  const browser = window as Window & { navigation?: { currentEntry?: { key: string } } };
+  return browser.navigation?.currentEntry?.key;
+}
+
 export function ReturnLink({ href, focusKey = href, ...props }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const current = props["aria-current"];
   useLayoutEffect(() => {
-    if (history.state?.returnFocus !== focusKey) return;
+    function returning() {
+      const marker = history.state?.returnFocus;
+      return marker ? marker === focusKey : lastOrigin?.focusKey === focusKey && lastOrigin.key === entryKey();
+    }
+    if (current || !returning()) return;
     const frame = requestAnimationFrame(() => {
-      if (history.state?.returnFocus !== focusKey || !link.current) return;
-      const state = { ...history.state };
-      delete state.returnFocus;
-      history.replaceState(state, "");
+      if (!returning() || !link.current) return;
+      lastOrigin = undefined;
+      if (history.state?.returnFocus === focusKey) {
+        const state = { ...history.state };
+        delete state.returnFocus;
+        history.replaceState(state, "");
+      }
       restoreFocus(link.current);
     });
     return () => cancelAnimationFrame(frame);
   }, [focusKey, current]);
 
   return <Link {...props} ref={link} href={href} onNavigate={() => {
-    if (!props.replace && !current) history.replaceState({ ...history.state, returnFocus: focusKey }, "");
+    if (props.replace || current) return;
+    const key = entryKey();
+    lastOrigin = key ? { key, focusKey } : undefined;
+    history.replaceState({ ...history.state, returnFocus: focusKey }, "");
   }} />;
 }

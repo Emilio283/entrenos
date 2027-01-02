@@ -66,7 +66,7 @@ function PhotoControl({ id, me, choose, onUndoFailure }: Control) {
       </button>
       {revert && <Undo onFailureChange={onUndoFailure} undo={revert.run} close={() => setRevert(undefined)} />}
     </div>
-    <Sheet open={open} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
+    <Sheet open={open} anchor={portrait} title={t.gallery.change} kind="full" onClose={() => !busy && show(false)}>
       {open && <Editor id={id} me={me} choose={choose} busy={busy} saving={saving} close={() => show(false)} onRemoved={run => setRevert({ run: async () => {
         await undoPhotoRemoval(run, portrait);
         setRevert(undefined);

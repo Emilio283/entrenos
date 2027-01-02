@@ -2,7 +2,7 @@
 
 import field from "@/components/ui/field.module.css";
 import { Feedback } from "@/components/ui/feedback";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { addresses } from "@/lib/domain/groups";
@@ -16,13 +16,14 @@ type Props = {
   group: string;
   names?: string[];
   rename?: string;
+  anchor?: RefObject<HTMLButtonElement | null>;
   added?: (id: string) => void;
   person?: { invitation?: string; joined?: boolean; id: string; name: string; email: string | null };
   people?: Recipient[];
   close: () => void;
 };
 
-export function Editor({ group, added, names = [], rename, person, people = [], close }: Props) {
+export function Editor({ group, added, names = [], rename, anchor, person, people = [], close }: Props) {
   const { t: { groups: t, person: copy, camera } } = useText();
   const refresh = useRefresh();
   const closing = useSheetClosing();
@@ -83,7 +84,7 @@ export function Editor({ group, added, names = [], rename, person, people = [], 
   }, []);
 
   const dirty = value !== initial;
-  return <Sheet open title={title} kind="bottom" onClose={close}>
+  return <Sheet open anchor={anchor} title={title} kind="bottom" onClose={close}>
     <form ref={fields} data-draft={dirty || undefined} data-leave={dirty ? value.trim() || title : undefined} data-hold={busy} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
       <h2>{title}</h2>
       {person && !person.invitation && <strong>{person.name}</strong>}
