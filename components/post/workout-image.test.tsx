@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import Image from "next/image";
 import { WorkoutImage } from "./workout-image";
 
-test.each([false, true])("a deleted photo falls back to the type and a missing type leaves no broken frame (indicator=%s)", indicator => {
+test.each([false, true, "gallery"] as const)("a deleted photo falls back to the type and a missing type leaves no broken frame (indicator=%s)", indicator => {
   const sources: ReactNode[] = [];
   function Frame() {
     const [photo, select] = useState("a");

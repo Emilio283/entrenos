@@ -1,4 +1,5 @@
 .list {
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -8,6 +9,7 @@
   background: var(--paper);
 }
 .scroll {
+  flex: none;
   height: clamp(88px, var(--visible-height, 100dvh) - 280px, 388px);
   min-height: 72px;
   overflow: auto;

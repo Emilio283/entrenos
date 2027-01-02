@@ -17,7 +17,7 @@ export function Loading({ children, size = 20, overlay, button }: {
     <i className={s.top}><Logo size={size} /></i>
     <i className={s.bottom}><Logo size={size} /></i>
   </span>;
-  if (button) return <span className={s.action} data-button={button} aria-hidden="true">
+  if (button) return <span className={s.action} data-button={button} aria-hidden={button === "icon"}>
     {mark}<span>{children}</span>
   </span>;
   return <span className={s.loading} role="status" data-overlay={overlay} data-page={size === 52}>

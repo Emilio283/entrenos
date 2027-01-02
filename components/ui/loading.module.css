@@ -43,8 +43,18 @@
 
 .action { position: relative; }
 .action .hinge { position: absolute; color: inherit; }
-.action[data-button=label] { animation: shift 0s 300ms forwards; }
-.action[data-button=label] .hinge { right: calc(100% + 6px); }
+.action[data-button=label] {
+  position: absolute;
+  inset: 0;
+  gap: 6px;
+  container-type: inline-size;
+  white-space: nowrap;
+}
+.action[data-button=label] .hinge { position: relative; }
+.action[data-button=label] > span:last-child {
+  font-size: min(1em, 14px, 12cqi);
+  animation: center 0s 300ms backwards;
+}
+@keyframes center { from { translate: -12px; } to { translate: 0; } }
 .action[data-button=icon] > span:last-child { animation: hide 0s 300ms forwards; }
-@keyframes shift { to { translate: 12px; } }
 @keyframes hide { to { visibility: hidden; } }

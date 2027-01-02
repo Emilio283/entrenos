@@ -1,5 +1,5 @@
 const es = {
-  forYou: "Para vos",
+  forYou: "Para vos", inviting: "Invitando…",
   addEmail: "Agregar correo", already: "¿Ya está en el grupo?",
   workouts: (count: number) => count === 1 ? "1 entreno" : `${count.toLocaleString("es-UY")} entrenos`,
   awaiting: "Invitación pendiente", shareInvite: "Compartir invitación", withdraw: "Retirar invitación",
@@ -50,7 +50,7 @@ const es = {
 };
 
 const en: typeof es = {
-  forYou: "For you",
+  forYou: "For you", inviting: "Inviting…",
   addEmail: "Add email", already: "Already in the group?",
   workouts: count => count === 1 ? "1 workout" : `${count.toLocaleString("en-US")} workouts`,
   awaiting: "Invitation pending", shareInvite: "Share invitation", withdraw: "Withdraw invitation",

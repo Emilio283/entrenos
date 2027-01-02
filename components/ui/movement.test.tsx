@@ -40,11 +40,14 @@ it("reserves the choice label and exposes a checked switch", () => {
 
 it("disables pending controls while keeping the original width and accessible action", () => {
   const button = render(<Button busyLabel="Saving">Save</Button>);
-  expect(button).toContain("Save");
-  for (const html of [button, render(<IconButton icon={X} label="Save" busyLabel="Saving" />)]) {
+  expect(button).toMatch(/aria-hidden="true">Save<\/span>/);
+  expect(button).toMatch(/data-button="label" aria-hidden="false".*>Saving<\/span>/);
+  const icon = render(<IconButton icon={X} label="Save" busyLabel="Saving" />);
+  expect(icon).toContain('aria-label="Saving"');
+  expect(icon).not.toContain(">Saving<");
+  for (const html of [button, icon]) {
     expect(html).toContain("disabled");
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain('aria-label="Saving"');
   }
 });
 

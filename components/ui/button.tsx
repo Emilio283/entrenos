@@ -14,8 +14,11 @@ export function Button({ kind = "primary", type = "button", className = "", chil
   return (
     <button className={`${icon ? styles.icon : styles.button} ${className}`} type={type} data-kind={icon ? undefined : kind} data-press=""
       data-label={choice ? children : undefined} {...props} disabled={disabled || !!busyLabel}
-      aria-label={busyLabel || props["aria-label"]} aria-busy={busyLabel ? true : props["aria-busy"]}>
-      {busyLabel ? <Loading size={18} button={icon ? "icon" : "label"}>{children}</Loading> : choice ? <span>{children}</span> : children}
+      aria-label={busyLabel ? icon ? busyLabel : undefined : props["aria-label"]} aria-busy={busyLabel ? true : props["aria-busy"]}>
+      {busyLabel ? <>
+        {!icon && <span className={styles.reserve} aria-hidden>{children}</span>}
+        <Loading size={18} button={icon ? "icon" : "label"}>{icon ? children : busyLabel}</Loading>
+      </> : choice ? <span>{children}</span> : children}
     </button>
   );
 }

@@ -43,7 +43,7 @@ export function Thumbnail({ post, photo, fresh = false, compact, gallery }: Prop
       {photo?.once ? <>
         {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
-      </> : <WorkoutImage fill indicator={!gallery && !compact} photo={photo?.id} fallback={pictureOf(post.type)} />}
+      </> : <WorkoutImage fill indicator={gallery ? "gallery" : !compact} photo={photo?.id} fallback={pictureOf(post.type)} />}
     </span>
   );
 }
