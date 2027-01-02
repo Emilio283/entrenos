@@ -1,5 +1,5 @@
 import "server-only";
-import { accessToken, createObject, deleteObject, readObject } from "./google-storage";
+import { accessToken, createObject, deleteObject, listObjects, readObject, replaceObject } from "./google-storage";
 
 export type Step = { name: string; error?: string };
 
@@ -7,15 +7,32 @@ export type Step = { name: string; error?: string };
 export async function checkGoogle() {
   const path = "test-" + crypto.randomUUID();
   const steps: Step[] = [];
+  let generation = "";
+  const read = async (text: string) => {
+    const stored = await readObject(path);
+    if (!stored || new TextDecoder().decode(stored.bytes) !== text) throw new Error("The file came back different");
+    generation = stored.generation;
+  };
   const run: [string, () => Promise<unknown>][] = [
     ["Sign in to Google", accessToken],
-    ["Write a test file", () => createObject(path, path, "text/plain")],
-    ["Read it again", async () => {
-      const stored = await readObject(path);
-      if (!stored || new TextDecoder().decode(stored.bytes) !== path) throw new Error("The file came back different");
+    ["Write a test file", () => createObject(path, "one", "text/plain")],
+    ["Read it again", () => read("one")],
+    ["Find it in the list", async () => {
+      if (!(await listObjects("test-")).has(path)) throw new Error("The file is not in the list");
+    }],
+    ["Replace it", async () => {
+      const first = generation;
+      if (!await replaceObject(path, "two", first, [path])) throw new Error("Google did not confirm");
+      await read("two");
+      if (!(await readObject(path))?.writes.includes(path)) throw new Error("The name of the save is missing");
+      generation = first;
+    }],
+    ["Refuse a save on an old version", async () => {
+      if (await replaceObject(path, "three", generation, [path])) throw new Error("The old version was accepted");
+      await read("two");
     }],
     ["Delete it", () => deleteObject(path)],
-    ["See that it is gone", async () => {
+    ["A missing file answers 404", async () => {
       if (await readObject(path)) throw new Error("The file is still there");
     }],
   ];

@@ -27,12 +27,12 @@ export function fakeGoogle() {
     const [fault] = index < 0 ? [] : faults.splice(index, 1);
     const fail = () => {
       if (!fault?.status) throw new TypeError("fetch failed");
-      return new Response(null, { status: fault.status });
+      return new Response("<Error><Code>AccessDenied</Code><Message>No permission</Message></Error>", { status: fault.status });
     };
     if (fault && !fault.stored) return fail();
     const file = files.get(path);
     if (!path) return new Response(Array.from(files, ([key, { body }]) =>
-      key.startsWith("photos/") ? `<Contents><Key>${key}</Key><Size>${body.length}</Size></Contents>` : "").join(""));
+      key.startsWith(url.searchParams.get("prefix") ?? "") ? `<Contents><Key>${key}</Key><Size>${body.length}</Size></Contents>` : "").join(""));
     if (method === "PUT") {
       if ((headers.get("x-goog-if-generation-match") ?? file?.generation) !== (file?.generation ?? "0"))
         return new Response(null, { status: 412 });

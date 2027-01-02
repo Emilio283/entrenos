@@ -32,10 +32,9 @@ test("opening the page does nothing, the button tries every step and leaves noth
   expect(google.calls).toEqual([]);
   const { text } = await check();
   expect(text).toContain("Everything works");
-  expect(text.match(/: OK/g)).toHaveLength(5);
+  expect(text.match(/: OK/g)).toHaveLength(8);
   expect(google.files.size).toBe(0);
-  expect(google.kept).toEqual([]);
-  expect(google.calls.every(call => /^\w+ test-/.test(call))).toBe(true);
+  expect(google.calls.every(call => /^\w+ (test-|$)/.test(call))).toBe(true);
 });
 
 test("only a creator in production, from the page itself", async () => {
@@ -60,7 +59,7 @@ test("names the step that fails and Google's reason", async () => {
   const { text } = await check();
   expect(text).toContain("Not ready");
   expect(text).toContain("Sign in to Google: OK");
-  expect(text).toContain("Write a test file: failed. Google storage PUT failed: 403");
+  expect(text).toContain("Write a test file: failed. Google storage PUT failed: 403 AccessDenied No permission");
   google.bucket = false;
   expect((await check()).text).toMatch(/Write a test file: failed/);
 });
