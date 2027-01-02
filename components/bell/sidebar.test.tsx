@@ -43,3 +43,10 @@ it("does not replay a previous arrival when the bell mounts again", () => {
     expect(html).not.toContain(styles.ring);
   }
 });
+
+it("lets document disclosures consume Escape before the bell handles it inside the sheet", () => {
+  const source = readFileSync(new URL("./bell.tsx", import.meta.url), "utf8");
+  expect(source).not.toContain('window.addEventListener("keydown", back');
+  expect(source).toContain('panel.addEventListener("keydown", back, true)');
+  expect(source).toContain('panel.removeEventListener("keydown", back, true)');
+});

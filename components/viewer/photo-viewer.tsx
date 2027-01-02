@@ -120,7 +120,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
 
   function keyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.defaultPrevented || !(e.target instanceof HTMLElement) || typing(e.target) || e.altKey || e.metaKey || e.ctrlKey ||
-      e.target.closest('[role="menu"], dialog') !== e.currentTarget.closest("dialog")) return;
+      e.target.closest('[role="menu"], [role="group"], dialog') !== e.currentTarget.closest("dialog")) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       move(e.key === "ArrowLeft" ? -1 : 1);
@@ -152,7 +152,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
         consumed={!!photo && seen.includes(photo.id)} mark={id => setSeen(ids => [...ids, id])}
         onReveal={visit.reveal}
         move={move} footer={footer}>
-        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
+        <Strip key={`strip:${post.id}`} post={post} seen={seen} active={slide.id} choose={id => go({ post: post.id, photo: id })} />
       </Slide>
   </>;
   if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
