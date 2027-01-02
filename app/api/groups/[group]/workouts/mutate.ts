@@ -139,7 +139,13 @@ export async function mutate(request: Request, group: string, action: Action, ta
             photo: data.bytes === null ? null : samePhoto ? undefined : photo,
           });
       }
-      if (data.note !== undefined && (action === "edit" || action === "join")) {
+      const editingNote = action === "edit" && (data.note !== data.expectedNote || data.bytes === null);
+      if (data.note !== undefined && (action === "join" || editingNote)) {
+        if (action === "edit" && data.expectedNote !== undefined) {
+          const savedNote = old.notes.find(note => note.by === by)?.text ?? "";
+          if (savedNote !== data.expectedNote && savedNote !== data.note)
+            throw Response.json({ error: "note_changed", savedNote }, { status: 409 });
+        }
         workouts = setNote(workouts, old.id, by, data.note);
       }
       if (workouts === list && !data.shares) return current;

@@ -17,7 +17,7 @@ import { AlsoShare } from "@/components/share/also-share";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { Post, PostPhoto } from "@/lib/domain/posts";
-import { editWorkout, removeWorkout, RequestError, type Draft } from "@/lib/client/workouts";
+import { editWorkout, removeWorkout, RequestError, type Changes, type Draft } from "@/lib/client/workouts";
 import { candidates, changes, committed, missingCompanions, privateNote } from "./rules";
 import { shrink } from "@/lib/client/image";
 import { Photo, PostingError, useFailure } from "./photo";
@@ -45,8 +45,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
   const refresh = useRefresh();
   const original = post?.photos.find(photo => photo.by === me.id);
   const { nameOf } = useTypes();
+  const [base, setBase] = useState(post);
+  const [conflict, setConflict] = useState<string>();
+  const note = base?.notes.find(n => n.by === me.id)?.text ?? "";
   const [draft, setDraft] = useState<Draft>(() => initial ?? {
-    note: post!.notes.find(n => n.by === me.id)?.text,
+    note: note || undefined,
     id: post!.id, people: post!.people, type: post!.type, photo: null, once: original?.once ?? false,
   });
   function store(next: Draft) {
@@ -136,6 +139,11 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
       }
       await action();
     } catch (err) {
+      if (post && err instanceof RequestError && err.code === "note_changed" && err.savedNote !== undefined) {
+        setRetryEdit(undefined);
+        setConflict(err.savedNote);
+        return;
+      }
       const mode = saveRecovery(err);
       if (request && (mode === "retry" || (mode === "attached" && !post))) {
         if (post) setRetryEdit(() => action);
@@ -178,7 +186,7 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     update({ ...draft, people: selected ? draft.people.filter(id => id !== person) : [...draft.people, person] });
   }
 
-  function submit(next: Draft, target?: Post) {
+  function submit(next: Draft, target?: Post, expectedNote = note) {
     if (retryEdit) return run(retryEdit, false, next);
     const removal = erase === "private" ? "both" : removePhoto ? "photo" : undefined;
     if (post && removal === "photo" && privateNote(post, me.id, next)) {
@@ -197,19 +205,21 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
         const saved = await submitDraft(id, me.id, request);
         return finish(saved, attempt ? null : next.photo);
       }
-      const saved = await editWorkout(id, post.id, !post.mine ? { note: next.note ?? "" } : {
-        ...changes(post, me.id, next, removal),
+      const patch: Changes = !post.mine ? { note: next.note ?? "" } : {
+        ...changes(base ?? post, me.id, next, removal),
         removePhotos: confirmedPhotos.length ? confirmedPhotos.map(p => p.id) : undefined,
         shares: Object.keys(shares).length ? shares : undefined,
-      }, me.id);
+      };
+      if (expectedNote !== note) patch.note ??= next.note ?? "";
+      if (patch.note !== undefined) patch.expectedNote = expectedNote;
+      const saved = await editWorkout(id, post.id, patch, me.id);
       if (saved) finish(saved, removal ? null : next.photo);
       else onDeleted();
     }, false, request);
   }
 
-  const note = post?.notes.find(n => n.by === me.id)?.text ?? "";
   const dirty = post && (removePhoto || Object.keys(shares).length ||
-    Object.keys(changes(post, me.id, draft)).length);
+    Object.keys(changes(base ?? post, me.id, draft)).length);
   const sample = !dirty ? undefined : draft.once || original?.once ? t.ui.privatePhoto :
     draft.note !== undefined && draft.note !== note ? draft.note.trim() || t.ui.removedCaption : nameOf(draft.type);
 
@@ -219,7 +229,28 @@ export function Editor({ origin, page = false, posts, post, initial, onDraft, on
     <Button kind="quiet" data-editor-back="" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  if (post && error === t.workoutGone) return <Gone back={onDeleted} />;
+  if (post && error === t.workoutGone) return <Gone back={onDeleted} draft={draft.note ?? ""} />;
+
+  if (base && conflict !== undefined) return <fieldset className={s.editor} data-draft={me.id} data-leave={sample}>
+    <IconButton data-editor-back="" label={t.back} icon={ArrowLeft} onClick={() => setConflict(undefined)} />
+    <h2 role="alert">{c.noteChanged}</h2>
+    {erase === "private" ? <p>{t.ui.removedCaption}</p> :
+      <Writing value={draft.note} change={note => update({ ...draft, note })} />}
+    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{conflict || t.ui.removedCaption}</p>
+    <Button kind="quiet" onClick={() => {
+      setBase({ ...base, notes: [{ by: me.id, text: conflict }] });
+      store({ ...draft, note: conflict });
+      if (erase === "private") {
+        setRemovePhoto(false);
+        setErase(undefined);
+      }
+      setConflict(undefined);
+    }}>{c.useSaved}</Button>
+    <Button onClick={() => {
+      setConflict(undefined);
+      return submit(draft, undefined, conflict);
+    }}>{c.saveMine}</Button>
+  </fieldset>;
 
   const saving = pending === "save" ? c.saving : undefined;
   const retry = locked || error === t.saveFailed || error === t.login;

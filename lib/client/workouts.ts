@@ -15,13 +15,14 @@ export type Draft = {
 
 export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed" | "attempt">> & {
   shares?: Record<string, boolean>;
+  expectedNote?: string;
   add?: string[];
   remove?: string[];
   removePhotos?: string[];
 };
 
 export class RequestError extends Error {
-  constructor(readonly code: string, readonly matches: string[] = []) {
+  constructor(readonly code: string, readonly matches: string[] = [], readonly savedNote?: string) {
     super(code);
   }
 }
@@ -54,6 +55,8 @@ export async function requestError(response: Response, requireCode = false) {
   if (status < 400 || status >= 500 || status === 408 || status === 429) return new RequestError("failed");
   const data = await response.json().catch(() => null);
   const fallback = !requireCode && status === 401 ? "signed_out" : "refused";
+  if (status === 409 && data?.error === "note_changed" && typeof data.savedNote === "string")
+    return new RequestError("note_changed", [], data.savedNote);
   return new RequestError(data?.error ?? fallback, data?.matches);
 }
 

@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { editWorkout, joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { readDraft, storeDraft, clearDrafts } from "@/lib/client/drafts";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
@@ -626,7 +626,7 @@ test("holds the refresh while the missing workout message is on screen", async (
   await render().button("Save").onClick!();
   const { html } = render();
   expect(html).toContain("This workout no longer exists.");
-  expect(html).toContain("Back to group");
+  expect(html).toContain("Close");
   expect(html).toContain("data-draft=");
   expect(onBack).not.toHaveBeenCalled();
 });
@@ -643,4 +643,112 @@ test("the last no saves when the server asked, and only returns to the form when
   render("en", draft, [mine]).button("No, another one").onClick!();
   await vi.waitFor(() => expect(saveWorkout).toHaveBeenCalledTimes(2));
   expect(vi.mocked(saveWorkout).mock.calls[1][1].confirmed).toContain("w");
+});
+
+test.each(["en", "es"] as const)("a deleted workout keeps selectable draft text until Close (%s)", async language => {
+  vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("unavailable"));
+  const { picker } = render(language);
+  picker.update({ ...picker.draft, note: "My draft" });
+  await render(language).button(language === "en" ? "Save" : "Guardar").onClick!();
+  const { html } = render(language);
+  expect(html).toMatch(/<textarea[^>]*readOnly=""[^>]*>My draft<\/textarea>/i);
+  expect(html).not.toContain("disabled");
+  expect(html.match(/<button/g)).toHaveLength(1);
+  expect(html).toContain(language === "en" ? "Close" : "Cerrar");
+  expect(html).toContain(language === "en" ? "This workout no longer exists." : "Este entreno ya no existe.");
+  expect(onSaved).not.toHaveBeenCalled();
+});
+
+async function twoWindows() {
+  const client = await vi.importActual<typeof import("@/lib/client/workouts")>("@/lib/client/workouts");
+  const original = { ...post, notes: [{ by: "Me", text: "Original" }] };
+  state = {
+    people: members.map(person => ({ ...person, email: "me@example.test", language: null, theme: null, messages: {} })),
+    groups: [{ id: "g", name: "My group", people: members, types: standardTypes, admins: [] }],
+    workouts: [{ ...original, createdBy: "Me", shares: [{ group: "g", by: "Me" }],
+      notes: [...original.notes, { by: "Ana", text: "Someone else's private note" }] }],
+  };
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+    mutate(new Request("https://example.test" + url, init), "g", "edit", "w"));
+  vi.mocked(editWorkout).mockImplementation(client.editWorkout);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(editWorkout).mockReset();
+  });
+  const form = (language: "en" | "es" = "en") => render(language, undefined, [original], original);
+  const write = (note: string, expectedNote?: string) => client.editWorkout("g", "w", { note, expectedNote }, "Me");
+  return { form, write };
+}
+
+test("concurrent edits compare the author's note inside the write and allow an identical retry", async () => {
+  const { write } = await twoWindows();
+  const results = await Promise.allSettled([write("First", "Original"), write("Second", "Original")]);
+  expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  const saved = state.workouts[0].notes.find(n => n.by === "Me")!.text;
+  const failed = results.find(r => r.status === "rejected")!;
+  expect(failed.reason).toMatchObject({ code: "note_changed", savedNote: saved });
+  const retry = await write(saved, "Original");
+  expect(retry?.notes).toEqual([{ by: "Me", text: saved }]);
+  expect((await write("Old client"))?.notes[0].text).toBe("Old client");
+});
+
+test("Save my text compares against the version shown, including another change while choosing", async () => {
+  const { form, write } = await twoWindows();
+  form().picker.update({ ...form().picker.draft, note: "My draft", type: "otro" });
+  await write("Other window");
+  await form().button("Save").onClick!();
+  expect(state.workouts[0].type).toBe("gym");
+  expect(form().html).toContain("The text changed in another window.");
+  expect(form().html).toContain("My draft");
+  expect(form().html).toContain("Other window");
+  expect(form().html).not.toContain("private note");
+  await write("Third version");
+  await form().button("Save my text").onClick!();
+  expect(form().html).toContain("Third version");
+  expect(onSaved).not.toHaveBeenCalled();
+  await form().button("Save my text").onClick!();
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(state.workouts[0].type).toBe("otro");
+  expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("My draft");
+});
+
+test("using the saved text accepts its deletion and keeps unrelated edits", async () => {
+  const { form, write } = await twoWindows();
+  form().picker.update({ ...form().picker.draft, note: "My draft", type: "otro" });
+  await write("");
+  await form().button("Save").onClick!();
+  expect(form("es").html).toContain("El texto cambió en otra ventana.");
+  expect(form("es").html).toContain("Guardar mi texto");
+  form("es").button("Usar texto guardado").onClick!();
+  expect(form().picker.draft).toMatchObject({ note: "", type: "otro" });
+  await write("Latest");
+  await form().button("Save").onClick!();
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("Latest");
+  expect(state.workouts[0].type).toBe("otro");
+});
+
+test("a conflict returns only the signed-in author's text, never another person's one-time note", async () => {
+  await twoWindows();
+  const body = new FormData();
+  body.set("data", JSON.stringify({ by: "Ana", note: "Mine", expectedNote: "Older" }));
+  const request = () => new Request("https://example.test/", { method: "PATCH", body });
+  const conflict = await mutate(request(), "g", "edit", "w");
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toEqual({ error: "note_changed", savedNote: "Original" });
+  const switched = request();
+  switched.headers.set("X-Author", "Ana");
+  const denied = await mutate(switched, "g", "edit", "w");
+  expect(denied.status).toBe(401);
+  expect(await denied.json()).toEqual({ error: "signed_out" });
+});
+
+test("changing only the type leaves another window's new note untouched", async () => {
+  const { form, write } = await twoWindows();
+  form().picker.update({ ...form().picker.draft, type: "otro" });
+  await write("Latest");
+  await form().button("Save").onClick!();
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(state.workouts[0].notes.find(n => n.by === "Me")?.text).toBe("Latest");
+  expect(state.workouts[0].type).toBe("otro");
 });
