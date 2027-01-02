@@ -1,12 +1,18 @@
 import { act, Children, isValidElement, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Past } from "@/app/historial/past";
+import { Comments } from "./responses/comments";
+import { useThread } from "./responses/use-thread";
 import { ImagePage, MissingImages } from "./image-retry";
 import { WorkoutImage } from "./post/workout-image";
 import { LanguageProvider } from "./language";
 import { usePicture } from "./viewer/use-picture";
 
-vi.mock("./group/context", () => ({ useGroup: () => ({ members: [] }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("@/app/historial/actions", () => ({ updatePast: vi.fn() }));
+vi.mock("./group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "me" }, members: [] }) }));
 vi.mock("./group/types", () => ({ useTypes: () => ({ nameOf: () => "Gym" }) }));
 
 let root: ReturnType<typeof createRoot>;
@@ -17,7 +23,7 @@ const status = vi.fn<(url: string) => number>();
 
 beforeEach(() => {
   doc = Object.assign(new EventTarget(), { hidden: false });
-  const browser = Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {} });
+  const browser = Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {}, clearTimeout });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("document", doc);
   vi.stubGlobal("window", browser);
@@ -163,3 +169,48 @@ it.each([["es", "No se pudo cargar la foto."], ["en", "Couldn’t load the photo
     expect(decode.mock.calls).toEqual([[photo], [photo]]);
   },
 );
+
+it("restores the selected past workout photo after a failed load without reopening it", () => {
+  const groups = [{ id: "g", name: "Club", types: [], rows: [{ id: "w", date: "2026-01-02", type: "gym", photo: "old" }] }];
+  let page: ReturnType<typeof Past>;
+  function History() {
+    page = Past({ groups });
+    return null;
+  }
+  const cover = () => page.props.children.props.children[1].props.children;
+  act(() => root.render(<History />));
+  act(() => page.props.children.at(-1).at(-1).props.children.props.onClick());
+  expect(cover().props.src).toBe("/historial/foto/old");
+  act(() => cover().props.onError?.({ currentTarget: { src: cover().props.src } }));
+  expect(cover().props.src).toBeUndefined();
+  expect(renderToStaticMarkup(cover())).toContain("Couldn’t load the photo.");
+  act(() => { window.dispatchEvent(new Event("online")); });
+  expect(cover().props.src).toBe("/historial/foto/old");
+});
+
+it("reloads failed viewer comments on reconnect without submitting or clearing the draft", async () => {
+  const post = { id: "w", type: "gym", date: "", createdAt: "", people: ["me"], photos: [], notes: [], mine: true };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ count: 0, comments: [] }))
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(Response.json({ count: 1, comments: [{ id: "c", text: "Hi", by: "a" }] }));
+  vi.stubGlobal("fetch", fetch);
+  let thread: ReturnType<typeof useThread>;
+  let field: React.JSX.Element;
+  function Viewer() {
+    thread = useThread(post, true);
+    const form = Comments({ thread, notes: thread.data?.comments ?? [], full: true, open: true,
+      ask: vi.fn(), show: vi.fn(), children: null }).props.children.at(-1);
+    field = form.props.children[0];
+    return null;
+  }
+  await act(async () => root.render(<Viewer />));
+  act(() => field.props.onChange({ target: { value: "Still writing" } }));
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(thread!.failed).toBe("read");
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(thread!.failed).toBeUndefined();
+  expect(thread!.data?.comments?.[0].text).toBe("Hi");
+  expect(field!.props.value).toBe("Still writing");
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});

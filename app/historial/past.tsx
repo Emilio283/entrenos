@@ -1,5 +1,6 @@
 "use client";
 
+import { useFailedImages } from "@/components/image-retry";
 import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Check, ChevronRight } from "lucide-react";
@@ -19,13 +20,10 @@ import { historyDate, type pastGroups } from "./history";
 type Groups = ReturnType<typeof pastGroups>;
 type Row = Groups[number]["rows"][number];
 
-function picture(row: Row, group: string) {
-  return row.photo ? "/historial/foto/" + encodeURIComponent(row.photo) : typePicture(row.type, [], group);
-}
-
 export function Past({ groups }: { groups: Groups }) {
   const { t, locale } = useText();
   const refresh = useRefresh();
+  const images = useFailedImages();
   const router = useRouter();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
@@ -37,6 +35,14 @@ export function Past({ groups }: { groups: Groups }) {
   const group = groups.find(g => g.id === selection?.group);
   const row = group?.rows.find(w => w.id === selection?.id);
   const date = (value: string) => historyDate(value, locale);
+  function picture(workout: Row, groupId: string, large = false) {
+    const src = workout.photo ? "/historial/foto/" + encodeURIComponent(workout.photo) : typePicture(workout.type, [], groupId);
+    if (images.failed(src)) return large
+      ? <div className={s.cover}><Feedback className={s.photoError}>{t.post.loadFailed}</Feedback></div>
+      : <span className={s.pic} aria-hidden />;
+    return <Image unoptimized src={src} className={large ? s.cover : s.pic} width={large ? 840 : 48}
+      height={large ? 1100 : 48} alt={large ? t.day.mine : ""} onError={event => images.fail(src, event.currentTarget)} />;
+  }
   function cancelDelete() {
     if (busy) return;
     confirm(false);
@@ -50,7 +56,7 @@ export function Past({ groups }: { groups: Groups }) {
     <p>{t.person.retained}</p>
     {list.render(({ group: g, row: w }) => w ? <button className={s.row}
       onClick={() => { confirm(false); select({ group: g.id, id: w.id }); fail(false); }}>
-      <Image unoptimized src={picture(w, g.id)} className={s.pic} width={48} height={48} alt="" />
+      {picture(w, g.id)}
       <span>{typeName(w.type, g.types, t.types)} · {date(w.date)}</span><ChevronRight aria-hidden />
     </button> : <h2>{g.name} · {g.rows.length.toLocaleString(locale)}</h2>, s.row)}
   </main>;
@@ -95,7 +101,7 @@ export function Past({ groups }: { groups: Groups }) {
         <button className={s.row} disabled={busy} onClick={() => { confirm(true); fail(false); }}>{t.person.remove}</button>
         {error}
       </section>
-      <section><Image unoptimized src={picture(row, group.id)} className={s.cover} width={840} height={1100} alt={t.day.mine} /></section>
+      <section>{picture(row, group.id, true)}</section>
     </div>
   </main>;
 }
