@@ -24,7 +24,11 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
   const post = slides[target]?.post.id;
   const photo = slides[target]?.id;
 
-  useImageRetry(!!current && ready?.image === null && ready.post === post && ready.photo === photo, () => retry(n => n + 1));
+  const failed = !!current && ready?.image === null && ready.post === post && ready.photo === photo;
+  useImageRetry(failed, () => {
+    setReady(undefined);
+    retry(n => n + 1);
+  });
 
   useLayoutEffect(() => {
     let active = true;
@@ -36,7 +40,7 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
     return () => { active = false; };
   }, [load, previous, current, next, post, photo, attempt]);
 
-  const index = displayedIndex(slides, target, ready);
+  const index = displayedIndex(slides, target, ready?.image ? ready : undefined);
   const slide = slides[index];
   const author = slide?.photo && viewerPeople(group, [slide.photo.by])[0];
   const alt = author ? t.post.photo(author.name) : slide ? nameOf(slide.post.type) : "";
@@ -44,8 +48,8 @@ export function usePicture(slides: ReturnType<typeof slidesFor>, target: number)
   const frame = useCallback((node: HTMLSpanElement | null) => {
     if (!node) return;
     image?.setAttribute("alt", alt);
-    node.replaceChildren(image === null ? t.post.failed : image ?? "");
-  }, [image, alt, t.post.failed]);
+    node.replaceChildren(failed ? t.post.loadFailed : image ?? "");
+  }, [image, alt, failed, t.post.loadFailed]);
 
   return { frame, index, loading: !!current && (index !== target || image === undefined), note: image ? slide.note : undefined };
 }

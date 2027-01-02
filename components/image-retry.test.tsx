@@ -1,8 +1,9 @@
-import { act, Children, isValidElement, type ReactNode } from "react";
+import { act, Children, isValidElement, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ImagePage, MissingImages } from "./image-retry";
 import { WorkoutImage } from "./post/workout-image";
+import { LanguageProvider } from "./language";
 import { usePicture } from "./viewer/use-picture";
 
 vi.mock("./group/context", () => ({ useGroup: () => ({ members: [] }) }));
@@ -130,3 +131,35 @@ it.each([0, 403, 404])("retries only transient viewer failures (%i) and never re
   await act(async () => root.render(<Viewer target={0} />));
   expect(decode.mock.calls).toEqual(code ? [[photo]] : [[photo], [photo]]);
 });
+
+it.each([["es", "No se pudo cargar la foto."], ["en", "Couldn’t load the photo."]] as const)(
+  "shows the %s viewer error only between a failed decode and its retry", async (language, message) => {
+    Object.assign(doc, { documentElement: { dataset: {} } });
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const decode = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    vi.stubGlobal("Image", class {
+      src = "";
+      setAttribute = vi.fn();
+      decode() { return decode(this.src); }
+    });
+    const post = { id: "w", type: "gym", date: "", createdAt: "", people: ["a"], photos: [], notes: [], mine: false };
+    const slides = [{ post, id: "a", photo: { id: "a", by: "a", once: false, opened: false, seenBy: [] } }];
+    const replaceChildren = vi.fn();
+    const node = { replaceChildren } as unknown as HTMLSpanElement;
+    function Viewer() {
+      const { frame } = usePicture(slides, 0);
+      useLayoutEffect(() => { frame(node); }, [frame]);
+      return null;
+    }
+    await act(async () => root.render(<LanguageProvider language={language} theme={null}><Viewer /></LanguageProvider>));
+    expect(replaceChildren).toHaveBeenLastCalledWith("");
+    await act(async () => first.reject(new Error("offline")));
+    expect(replaceChildren).toHaveBeenLastCalledWith(message);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(replaceChildren).toHaveBeenLastCalledWith("");
+    await act(async () => second.resolve());
+    expect(replaceChildren).toHaveBeenLastCalledWith(expect.objectContaining({ src: photo }));
+    expect(decode.mock.calls).toEqual([[photo], [photo]]);
+  },
+);
