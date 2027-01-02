@@ -5,13 +5,12 @@ import { Editor } from "./editor";
 import { usePreferences } from "../people/use-preferences";
 import { createGroup, savePreferences } from "@/lib/domain/groups";
 
-const { update, tasks, action } = vi.hoisted(() => ({
-  update: vi.fn(), tasks: [] as Promise<void>[], action: vi.fn(),
+const { update, action } = vi.hoisted(() => ({
+  update: vi.fn(), action: vi.fn(),
 }));
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
   useState: (initial: unknown) => [initial === undefined ? null : initial, update],
-  useTransition: () => [false, (work: () => Promise<void>) => tasks.push(work())],
 }));
 vi.mock("@/app/g/[group]/admin/type-action", () => ({ changeType: action }));
 vi.mock("@/app/g/[group]/admin/actions", () => ({}));
@@ -20,14 +19,13 @@ vi.mock("@/components/ui/use-refresh", () => ({ useRefresh: () => vi.fn() }));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
-  tasks.length = 0;
 });
 
 it.each(["add type", "rename type", "rename group", "rename person"])("%s distinguishes a lost answer from offline and refused saves", async operation => {
   const request = vi.fn();
   vi.stubGlobal("fetch", request);
   const type = operation.endsWith("type");
-  let submit!: () => void;
+  let submit!: () => Promise<void> | undefined;
   function Form() {
     const preferences = usePreferences();
     if (type) {
@@ -36,7 +34,7 @@ it.each(["add type", "rename type", "rename group", "rename person"])("%s distin
       submit = () => editor.props.run({ action: "save", name: "Run", id: operation === "rename type" ? "a" : undefined });
     } else if (operation === "rename group") {
       const form = Editor({ group: "g", rename: "Club", close: vi.fn() }).props.children;
-      submit = () => tasks.push(form.props.onSubmit({ preventDefault: vi.fn() }));
+      submit = () => form.props.onSubmit({ preventDefault: vi.fn() });
     } else {
       submit = () => preferences.save({ name: "Ana" });
     }
@@ -52,8 +50,7 @@ it.each(["add type", "rename type", "rename group", "rename person"])("%s distin
     } else if (outcome === "retry") send.mockResolvedValueOnce(type ? { id: "a" } : Response.json({}));
     else send.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     update.mockClear();
-    submit();
-    await Promise.all(tasks);
+    await submit();
     const unknown = operation === "rename person" ? "uncertain" : "We couldn’t confirm the save.";
     const refused = operation === "rename person" ? true : "Couldn’t save. Try again.";
     if (outcome === "lost") expect(update).toHaveBeenCalledWith(unknown);

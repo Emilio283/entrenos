@@ -2,10 +2,10 @@
 
 import { Feedback } from "@/components/ui/feedback";
 import { List } from "@/components/ui/list";
-import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRefresh } from "@/components/ui/use-refresh";
+import { useSaveTask } from "@/components/ui/use-save-task";
 import { ArrowLeft, LogOut, Pencil, Trash2 } from "lucide-react";
 import { changeRole, deleteGroup } from "@/app/g/[group]/admin/actions";
 import type { GroupType } from "@/lib/domain/types";
@@ -53,7 +53,7 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const me = people.find(person => person.self);
   const { t: labels } = useText();
   const t = labels.groups;
-  const refresh = useRefresh();
+  const { busy, start, refresh } = useSaveTask();
   const router = useRouter();
   const undo = useGroupUndo();
   const members = people.filter(person => !person.invitation);
@@ -64,7 +64,6 @@ export function Admin({ link, leave, edit, creation, id, name, people, types, na
   const [editing, setEditing] = useState<Row | "rename" | undefined>(toEdit);
   const [decision, setDecision] = useState<Decision | undefined>(leave && me ? { action: "leave", person: me } : undefined);
   const submitting = useRef(false);
-  const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [share, setShare] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);

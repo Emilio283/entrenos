@@ -4,14 +4,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Account } from "./account";
 
 const refresh = vi.fn();
-const tasks: Promise<void>[] = [];
+const transition = vi.fn((work: () => void) => work());
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 const effects: (() => void | (() => void))[] = [];
 const cleanups: (() => void)[] = [];
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
   useLayoutEffect: (effect: () => void) => effects.push(effect),
   useEffectEvent: (callback: () => void) => callback,
-  useTransition: () => [false, (work: () => Promise<void>) => tasks.push(work())],
+  useTransition: () => [false, transition],
 }));
 vi.mock("@/components/ui/track-back", () => ({ useOverlayBack: vi.fn() }));
 vi.mock("@/components/ui/use-refresh", () => ({ useRefresh: () => refresh }));
@@ -24,7 +25,6 @@ vi.mock("../group/context", () => ({ useGroup: () => ({ id: "g", me: { id: "a", 
 
 afterEach(() => {
   cleanups.splice(0).forEach(cleanup => cleanup());
-  tasks.length = 0;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -88,7 +88,7 @@ it.each(["back", "pagehide", "blur"])("saves a changed name once on %s and refre
   page.field.blur();
   page.leave("back");
   page.leave("pagehide");
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch).toHaveBeenCalledOnce();
   expect(refresh).toHaveBeenCalledOnce();
 });
@@ -115,7 +115,7 @@ it("does not send a second copy when the field regains focus during a save", asy
   expect(page.fetch).toHaveBeenCalledOnce();
   expect(refresh).not.toHaveBeenCalled();
   pending.resolve(Response.json({}));
-  await Promise.all(tasks);
+  await settle();
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -124,11 +124,11 @@ it("a failed Back save leaves the same name available to retry on blur", async (
   page.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
   page.type("Ada");
   page.leave("back");
-  await Promise.all(tasks);
+  await settle();
   expect(refresh).not.toHaveBeenCalled();
   page.type("Ada");
   page.field.blur();
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch).toHaveBeenCalledTimes(2);
   expect(refresh).toHaveBeenCalledOnce();
 });
@@ -139,7 +139,7 @@ it("still saves on blur when typing went on after a Back that kept the page", as
   page.leave("pagehide");
   page.type("Ada", false);
   page.field.blur();
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch).toHaveBeenCalledOnce();
 });
 
@@ -153,8 +153,7 @@ it.each([200, 500])("waits for the first name (%i) and sends only the latest pen
   }
   expect(page.fetch).toHaveBeenCalledOnce();
   first.resolve(new Response(null, { status }));
-  await tasks[0];
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch).toHaveBeenCalledTimes(2);
   expect(page.fetch.mock.calls[1][1].body).toBe(JSON.stringify({ name: "Cleo" }));
   expect(refresh).toHaveBeenCalledOnce();
@@ -178,7 +177,7 @@ it.each([
     keepalive: true, body: JSON.stringify({ name: "Bea" }),
   }));
   first.resolve(Response.json({}));
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch).toHaveBeenCalledTimes(2);
 });
 
@@ -191,8 +190,7 @@ it("sends the old name again when it returns while another one is being saved", 
   page.type("Ana");
   page.field.blur();
   first.resolve(Response.json({}));
-  await Promise.all(tasks);
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Ana"]);
 });
 
@@ -207,8 +205,21 @@ it.each([true, false])("finishes the name queue after in-app Back (blur first: %
   page.leave("back");
   expect(page.fetch).toHaveBeenCalledOnce();
   first.resolve(Response.json({}));
-  await tasks[0];
-  await Promise.all(tasks);
+  await settle();
   expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Bea"]);
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("does not put a pending name save in the navigation transition", async () => {
+  const page = settings();
+  const request = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(request.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.leave("back");
+  expect(page.fetch).toHaveBeenCalledOnce();
+  expect(transition).not.toHaveBeenCalled();
+  request.resolve(Response.json({}));
+  await settle();
   expect(refresh).toHaveBeenCalledOnce();
 });

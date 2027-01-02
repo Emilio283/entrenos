@@ -4,8 +4,8 @@ import { List, matches, Search } from "../ui/list";
 import { Empty, Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { GripVertical, Plus } from "lucide-react";
-import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { useRefresh } from "@/components/ui/use-refresh";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useSaveTask } from "@/components/ui/use-save-task";
 import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { changeType } from "@/app/g/[group]/admin/type-action";
 import type { TypeChange } from "@/app/g/[group]/admin/types";
@@ -18,17 +18,16 @@ import { TypeEditor } from "./type-editor";
 import bottle from "./otro.jpg";
 import { useGroupUndo } from "./undo";
 import { useGone } from "../ui/undo";
-import { lift, reorder, settle } from "./sorting";
+import { lift, type Move, reorder, settle } from "./sorting";
 import styles from "./groups.module.css";
 
 export function TypeList({ group, types }: { group: string; types: GroupType[] }) {
   const { t: labels, locale } = useText();
   const t = labels.groups;
-  const refresh = useRefresh();
+  const { busy, start, refresh } = useSaveTask();
   const undo = useGroupUndo();
   const list = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<GroupType | null>();
-  const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const id = useId();
   const [query, search] = useState("");
@@ -36,7 +35,9 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
   const help = useId();
   const cancel = useRef<() => void>(undefined);
   const before = useRef<Map<HTMLElement, number>>(undefined);
-  const [visible, move] = useOptimistic(types.filter(type => type.shown || type.id === "otro"), reorder<GroupType>);
+  const [moves, setMoves] = useState<Move[]>([]);
+  if (!busy && moves.length) setMoves([]);
+  const visible = moves.reduce(reorder<GroupType>, types.filter(type => type.shown || type.id === "otro"));
   const shown = useGone(visible, type => type.id);
   const order = visible.map(type => type.id).join(",");
   const saves = useRef(Promise.resolve());
@@ -69,8 +70,11 @@ export function TypeList({ group, types }: { group: string; types: GroupType[] }
 
   function run(change: TypeChange, file?: Blob) {
     if (busy && change.action !== "move") return;
-    start(async () => {
-      if (change.action === "move" && change.index !== undefined) move({ id: change.id, index: change.index });
+    return start(async () => {
+      if (change.action === "move" && change.index !== undefined) {
+        const move = { id: change.id, index: change.index };
+        setMoves(previous => [...previous, move]);
+      }
       const save = saves.current.then(() => apply(change, file));
       saves.current = save.catch(() => {});
       try {

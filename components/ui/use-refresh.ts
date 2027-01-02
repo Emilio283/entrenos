@@ -37,7 +37,10 @@ export async function refreshIfReachable(refresh: () => void, options?: Options)
   return true;
 }
 
-export function useRefresh() {
+export function useRefresh(transition?: (run: () => void) => void) {
   const router = useRouter();
-  return useCallback((options?: Options) => refreshIfReachable(() => router.refresh(), options), [router]);
+  return useCallback((options?: Options) => refreshIfReachable(() => {
+    if (transition) transition(() => router.refresh());
+    else router.refresh();
+  }, options), [router, transition]);
 }

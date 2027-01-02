@@ -1,18 +1,17 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { useRefresh } from "@/components/ui/use-refresh";
+import { useRef, useState } from "react";
+import { useSaveTask } from "@/components/ui/use-save-task";
 import { lostAnswer, sendSave } from "@/lib/client/workouts";
 import { setPreferences } from "@/lib/client/preferences";
 
 type Changes = Parameters<typeof setPreferences>[0];
 
 export function usePreferences(group?: string) {
-  const refresh = useRefresh();
+  const { busy, start, refresh } = useSaveTask();
   const savingName = useRef<Changes>(undefined);
   const queued = useRef<Changes>(undefined);
   const exit = useRef<AbortController>(undefined);
-  const [busy, start] = useTransition();
   const [failed, fail] = useState<boolean | "uncertain">(false);
 
   function flushName() {
@@ -41,7 +40,7 @@ export function usePreferences(group?: string) {
     }
     const current = () => changes.name === undefined || (savingName.current === changes && !queued.current);
     fail(false);
-    start(async () => {
+    return start(async () => {
       try {
         await sendSave(() => setPreferences({ group, ...changes }));
         if (current()) await refresh();
