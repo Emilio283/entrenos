@@ -3,7 +3,8 @@
 import { useEffectEvent, useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 
-type Layer = { id: number; position: ScrollToOptions; returnScroll?: ScrollToOptions; previous?: number; close?: () => void };
+type Mark = { id: number; page: string; depth: number; previous?: number };
+type Layer = Mark & { position: ScrollToOptions; returnScroll?: ScrollToOptions; close?: () => void };
 
 const layers: Layer[] = [];
 let sequence = 0;
@@ -21,10 +22,82 @@ function keepScroll(point = position()) {
   requestAnimationFrame(() => window.scrollTo(point));
 }
 
-function back() {
+function write(layer: Mark, replace = false) {
+  const state = {
+    ...history.state, overlay: layer.id, overlayPage: layer.page,
+    overlayDepth: layer.depth, overlayParent: layer.previous,
+  };
+  if (replace) history.replaceState(state, "");
+  else history.pushState(state, "");
+}
+
+function navigation() {
+  return (window as Window & { navigation?: {
+    currentEntry: { key: string; index: number };
+    entries(): { url: string }[];
+  } }).navigation;
+}
+
+function readMark(state: typeof history.state): Mark | undefined {
+  const page = window.location?.href;
+  const depth = state?.overlayDepth;
+  if (!page || state?.overlayPage !== page || !Number.isSafeInteger(state.overlay) ||
+      !Number.isSafeInteger(depth) || depth < 1 || depth >= history.length) return;
+  const nav = navigation();
+  if (nav?.currentEntry) {
+    const entries = nav.entries();
+    for (let i = 1; i <= depth; i++) {
+      if (entries[nav.currentEntry.index - i]?.url !== page) return;
+    }
+  }
+  return { page, depth, id: state.overlay as number, previous: state.overlayParent as number | undefined };
+}
+
+let recovering: string | undefined;
+const silent = new WeakSet<PopStateEvent>();
+
+export function watchLayerHistory() {
+  let timer: ReturnType<typeof setTimeout>;
+  function inspect(event?: PopStateEvent) {
+    clearTimeout(timer);
+    if (recovering || event && silent.has(event)) return;
+    const mark = readMark(event ? event.state : history.state);
+    if (!mark) return;
+    const key = navigation()?.currentEntry?.key;
+    timer = setTimeout(() => {
+      if (window.location.href !== mark.page || key !== navigation()?.currentEntry?.key) return;
+      if (layers.some(layer => layer.page === mark.page)) return;
+      if (history.state?.overlay !== mark.id && (!key || history.state?.overlay != null)) return;
+      if (history.state?.overlay == null) write(mark, true);
+      const point = position();
+      recovering = mark.page;
+      returning = new Promise(done => window.addEventListener("popstate", landed => {
+        silent.add(landed);
+        recovering = undefined;
+        returning = undefined;
+        if (window.location.href === mark.page) {
+          // A draft can reopen between go() and popstate.
+          for (const layer of layers) if (layer.page === mark.page) write(layer);
+          keepScroll(point);
+        }
+        done();
+      }, { once: true }));
+      history.go(-mark.depth);
+    });
+  }
+  inspect();
+  window.addEventListener("popstate", inspect);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener("popstate", inspect);
+  };
+}
+
+function back(event: PopStateEvent) {
+  if (recovering || silent.has(event)) return;
   const layer = layers.at(-1);
   const close = layer?.close;
-  if (!layer || !close || history.state?.overlay !== layer.previous) return;
+  if (!layer || !close || layer.page !== window.location?.href || (event.state ?? history.state)?.overlay !== layer.previous) return;
   const before = position();
   closing = true;
   try {
@@ -35,7 +108,7 @@ function back() {
   if (layer.close) {
     keepScroll(layer.position);
     // A step opened meanwhile has restored this entry below its own.
-    if (layers.at(-1) === layer) history.pushState({ overlay: layer.id }, "");
+    if (layers.at(-1) === layer) write(layer);
     return;
   }
   keepScroll(layer.returnScroll ?? before);
@@ -47,18 +120,27 @@ function back() {
 export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
   // After a reload history keeps the old numbers: new ones have to be above them.
   sequence = Math.max(sequence, history.state?.overlay ?? 0);
-  const top = layers.at(-1);
+  const page = window.location?.href;
+  const top = layers.at(-1)?.page === page ? layers.at(-1) : undefined;
+  const pending = recovering !== undefined && recovering === page;
+  const restored = !top && !pending ? readMark(history.state) : undefined;
   const reuse = top && !top.close && history.state?.overlay === top.id;
-  if (top?.close && history.state?.overlay !== top.id) {
+  if (!pending && top?.close && history.state?.overlay !== top.id) {
     // Back is already on the entry before this layer; a refresh only erased the mark.
-    if (closing) history.pushState({ overlay: top.id }, "");
-    else history.replaceState({ ...history.state, overlay: top.id }, "");
+    write(top, !closing);
   }
-  const layer: Layer = reuse ? top : { id: ++sequence, position: position(), previous: history.state?.overlay, close };
+  const parent = pending ? top : readMark(history.state);
+  const layer: Layer = reuse ? top : {
+    ...restored ?? {
+      id: ++sequence, page, depth: (parent?.depth ?? 0) + 1,
+      previous: pending ? top?.id : history.state?.overlay,
+    },
+    position: position(),
+  };
   layer.close = close;
   layer.returnScroll = returnScroll;
   if (!reuse) {
-    history.pushState({ overlay: layer.id }, "");
+    if (!restored && !pending) write(layer);
     layers.push(layer);
     window.addEventListener("popstate", back);
   }
@@ -83,7 +165,7 @@ export function trackBack(close: () => void, returnScroll?: ScrollToOptions) {
         leaving = false;
         return;
       }
-      if (history.state?.overlay !== current) return;
+      if (recovering || page !== window.location?.href || history.state?.overlay !== current) return;
       if (!count) return;
       returning = new Promise(done => window.addEventListener("popstate", () => {
         returning = undefined;
