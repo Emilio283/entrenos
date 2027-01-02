@@ -17,3 +17,17 @@ it.each([[true, 1], [false, 0]])("opens again after the browser closed it only w
   renderToStaticMarkup(createElement(Page));
   expect(showModal).toHaveBeenCalledTimes(times);
 });
+
+it.each([[true, 1], [false, 0]])("closes on its own cancel only, not on a file window's: own %s", (own, times) => {
+  const event = { target: {}, currentTarget: {}, stopPropagation: vi.fn(), preventDefault: vi.fn() };
+  if (own) event.target = event.currentTarget;
+  const onClose = vi.fn();
+  function Page() {
+    const { props } = Overlay({ active: true, kind: "panel", title: "Edit", onClose, children: null });
+    props.ref.current = { querySelector: () => null, querySelectorAll: () => [] };
+    props.onCancel(event);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Page));
+  expect(onClose).toHaveBeenCalledTimes(times);
+});

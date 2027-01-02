@@ -214,5 +214,10 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
     }}
     onPointerDownCapture={startPress}
     onClick={e => { if (pressedOutside(e)) onClose(); }}
-    onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
+    onCancel={e => {
+      // A file window closed without a choice sends its own cancel up to here.
+      if (e.target !== e.currentTarget) return;
+      e.preventDefault();
+      onClose();
+    }} onKeyDown={keyDown}>{content}</dialog>;
 }

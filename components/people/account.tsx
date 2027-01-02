@@ -52,7 +52,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const feedback = useId();
   const [status, setStatus] = useState("");
   const router = useRouter();
-  const { busy, failed, fail, save } = usePreferences();
+  const { busy, failed, fail, save, flushName, latestName } = usePreferences();
   const { open, show } = useProfileSettings();
   const desktop = useDesktop();
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
@@ -70,9 +70,12 @@ export function Account({ originalName, email, theme, language, page = false }: 
   function saveName() {
     const value = editing.current?.value.trim();
     editing.current = null;
-    if (value && value.length <= 40 && value !== profileName) save({ name: value });
+    if (value && value.length <= 40 && value !== (latestName() ?? profileName)) save({ name: value });
   }
-  const leaving = useEffectEvent(saveName);
+  const leaving = useEffectEvent(() => {
+    saveName();
+    flushName();
+  });
   // Next hides the page before other popstate listeners run, so Back is caught in the cleanup.
   useLayoutEffect(() => {
     if (!page) return;

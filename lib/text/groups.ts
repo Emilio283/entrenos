@@ -1,4 +1,5 @@
 const es = {
+  openFailed: "No pudimos abrir la invitación.",
   reorderHelp: "Espacio para levantar o soltar, flechas para mover, Escape para cancelar.",
   removeTitle: (name: string) => `¿Sacar a ${name} del grupo?`,
   destroyTitle: "¿Eliminar el grupo?",
@@ -62,6 +63,7 @@ const es = {
 };
 
 const en: typeof es = {
+  openFailed: "We couldn’t open the invitation.",
   reorderHelp: "Space to pick up or drop, arrows to move, Escape to cancel.",
   removeTitle: name => `Remove ${name} from the group?`,
   destroyTitle: "Delete group?",

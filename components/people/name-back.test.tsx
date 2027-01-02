@@ -137,3 +137,52 @@ it("still saves on blur when typing went on after a Back that kept the page", as
   await Promise.all(tasks);
   expect(page.fetch).toHaveBeenCalledOnce();
 });
+
+it.each([200, 500])("waits for the first name (%i) and sends only the latest pending name", async status => {
+  const page = settings();
+  const first = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(first.promise);
+  for (const name of ["Ada", "Bea", "Cleo"]) {
+    page.type(name);
+    page.field.blur();
+  }
+  expect(page.fetch).toHaveBeenCalledOnce();
+  first.resolve(new Response(null, { status }));
+  await tasks[0];
+  await Promise.all(tasks);
+  expect(page.fetch).toHaveBeenCalledTimes(2);
+  expect(page.fetch.mock.calls[1][1].body).toBe(JSON.stringify({ name: "Cleo" }));
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it.each(["pagehide", "hidden"])("sends the queued name immediately on %s even after blur", async event => {
+  const page = settings();
+  const first = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(first.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.type("Bea");
+  page.field.blur();
+  expect(page.fetch).toHaveBeenCalledOnce();
+  page.leave(event);
+  expect(page.fetch).toHaveBeenLastCalledWith("/api/me/preferences", expect.objectContaining({
+    keepalive: true, body: JSON.stringify({ name: "Bea" }),
+  }));
+  first.resolve(Response.json({}));
+  await Promise.all(tasks);
+  expect(page.fetch).toHaveBeenCalledTimes(2);
+});
+
+it("sends the old name again when it returns while another one is being saved", async () => {
+  const page = settings();
+  const first = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(first.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.type("Ana");
+  page.field.blur();
+  first.resolve(Response.json({}));
+  await Promise.all(tasks);
+  await Promise.all(tasks);
+  expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Ana"]);
+});
