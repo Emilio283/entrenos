@@ -23,8 +23,8 @@ export function Shown({ picture: { photo, type }, label }: { picture: Picture; l
   const [failed, fail] = useState(false);
   const real = photo && !failed;
   return <>
-    {real ? <Image unoptimized width={600} height={800} alt="" src={photoUrl(photo.id)} onError={() => fail(true)} /> :
-      <Image width={840} height={1100} sizes="(min-width: 900px) 270px, 45vw" alt="" src={"/tipos/" + type + ".jpg"} />}
+    {real ? <Image unoptimized loading={label ? "eager" : "lazy"} width={600} height={800} alt="" src={photoUrl(photo.id)} onError={() => fail(true)} /> :
+      <Image width={840} height={1100} loading={label ? "eager" : "lazy"} sizes="(min-width: 900px) 270px, 45vw" alt="" src={"/tipos/" + type + ".jpg"} />}
     {label && (!real || photo.by) && <span>{real ? photo.by : t.types[type]}</span>}
   </>;
 }
