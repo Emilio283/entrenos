@@ -35,7 +35,7 @@ export function Thumbnail({ post, photo, fresh = false, compact }: Props) {
   const Sign = seen ? EyeClosed : Eye;
   return (
     <span className={styles.tile} data-compact={compact} data-seen={seen}
-      data-fresh={fresh && !seen} role="img" aria-label={photo ? label : `${nameOf(post.type)} · ${label}`}>
+      data-fresh={fresh && !seen} role="img" aria-label={photo ? label : nameOf(post.type)}>
       {photo?.once ? <>
         {author && <Avatar loading={compact ? "eager" : "lazy"} person={author} size={compact ? 54 : 86} />}
         <span className={styles.eye}><Sign size={compact ? 16 : 19} aria-hidden /></span>
