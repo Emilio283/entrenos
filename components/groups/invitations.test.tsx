@@ -71,6 +71,14 @@ test("a long pending address yields space to Share without wrapping or moving th
   expect(css).toMatch(/\.rail\[data-open=true\] > div \{ width: 132px/);
 });
 
+test("only open invitation sharing below 360px hides the leading envelope and status", () => {
+  const css = readFileSync("components/groups/people-block.module.css", "utf8");
+  expect(css).toMatch(/\.line \{[^}]*align-items: center;[^}]*min-height: 62px;/);
+  const narrow = css.split("@media (width < 360px) {")[1].split("@media")[0];
+  expect(narrow).toContain(".line:has(> [role=group][data-open=true]) > svg,");
+  expect(narrow).toContain(".line:has(> [role=group][data-open=true]) > span small { display: none; }");
+});
+
 test("legacy members get the group link only once an email is assigned", () => {
   const member = { id: "ana", name: "Ana", joined: false, photo: null, self: false, admin: false };
   const render = (email: string | null) => renderToStaticMarkup(

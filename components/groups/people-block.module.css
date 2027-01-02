@@ -12,5 +12,9 @@
 .line > span { flex: 1; min-width: 0; }
 .line > span, .line > span small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .line > span small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--secondary-text); }
+@media (width < 360px) {
+  .line:has(> [role=group][data-open=true]) > svg,
+  .line:has(> [role=group][data-open=true]) > span small { display: none; }
+}
 @media (hover: hover) { .heading > a:hover { background: var(--wash); } }
 @media (min-width: 900px) { .block { margin: 28px 0 0; } .invitations { margin-top: 26px; } }
