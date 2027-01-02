@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useOverlayBack } from "@/components/ui/track-back";
 import { useRefresh } from "@/components/ui/use-refresh";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useTypes } from "@/components/group/types";
@@ -22,9 +23,10 @@ import { useSubmit } from "./use-submit";
 import { Once, Picker } from "./picker";
 import s from "./log.module.css";
 
-export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
+export function Editor({ page = false, posts, post, initial, onBack, onSaved, onDeleted }: {
   posts: Post[];
   post?: Post;
+  page?: boolean;
   initial?: Draft;
   onBack: (draft: Draft) => void;
   onSaved: (post: Post, photo: Blob | null) => void;
@@ -57,6 +59,20 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
   const preview = match?.photos.find(photo => !photo.once);
   const others = participants(match?.people.filter(id => id !== me.id) ?? [], members);
   const omitted = match && namesOf(participants(missingCompanions(match, draft, me.id), members), locale);
+  const retry = recovery(busy, run);
+  function back() {
+    setError("");
+    if (erase) {
+      if (erase === "private") setRemovePhoto(false);
+      setErase(undefined);
+    } else if (match) setMatches([]);
+    else onBack(draft);
+  }
+  useOverlayBack(() => {
+    if (busy || retry) return;
+    if (resume) setResume(undefined);
+    else back();
+  }, page);
   if (post && !post.mine && !original) return null;
 
   async function run(action: () => Promise<void>, image = false) {
@@ -117,17 +133,7 @@ export function Editor({ posts, post, initial, onBack, onSaved, onDeleted }: {
     <Button kind="quiet" onClick={() => setResume(undefined)}>{t.back}</Button>
   </fieldset>;
 
-  const retry = recovery(busy, run);
   if (retry) return retry;
-
-  function back() {
-    setError("");
-    if (erase) {
-      if (erase === "private") setRemovePhoto(false);
-      setErase(undefined);
-    } else if (match) setMatches([]);
-    else onBack(draft);
-  }
 
   const editing = post && !erase && !match;
   return <fieldset data-draft={me.id} className={s.editor} data-editing={!!editing} disabled={busy} aria-busy={busy}>
