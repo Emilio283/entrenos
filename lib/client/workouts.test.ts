@@ -26,8 +26,8 @@ test("both draft endpoints send the editor's owner", async () => {
     const draft = { id: "d", type: "gym", people: [], photo: null, once: false, owner: "a" };
     expect(await saveWorkout("g", draft)).toMatchObject({ owner: "a" });
     expect(await joinWorkout("g", "p", null, false, undefined, "a")).toEqual({ owner: "a", once: false });
-    expect(await joinWorkout("g", "p", null, false, undefined, "a", "2026-12-31"))
-      .toMatchObject({ owner: "a", expectedDate: "2026-12-31" });
+    expect(await joinWorkout("g", "p", new Blob(), false, undefined, "a", "2026-12-31", draft.id))
+      .toMatchObject({ id: draft.id, owner: "a", expectedDate: "2026-12-31" });
   } finally {
     vi.unstubAllGlobals();
   }

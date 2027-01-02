@@ -75,6 +75,7 @@ export type Member = {
 
 export type Photo = {
   replacement?: string;
+  joinRequest?: string;
   id: string;
   by: string;
   once: boolean;
