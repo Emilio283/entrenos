@@ -9,8 +9,9 @@ import { LanguageProvider } from "../language";
 import { groupPath, Panel } from "./panel";
 
 vi.mock("@/app/g/[group]/admin/actions", () => ({ enterGroup: vi.fn() }));
+const group = { id: "one", name: "Gym", canSwitch: false, me: { id: "a" }, members: [{ id: "a", name: "Ana" }] };
 vi.mock("../group/context", () => ({
-  useGroup: () => ({ id: "one", name: "Gym", me: { id: "a" }, members: [{ id: "a", name: "Ana" }] }),
+  useGroup: () => group,
 }));
 
 test.each([["es", "Personas"], ["en", "People"]] as const)("menu links follow each group role in %s", (language, label) => {
@@ -64,4 +65,14 @@ test("CSS removes the inactive header from layout and the accessibility tree bef
   expect(gallery).toMatch(/@media \(width < 900px\)\s*\{\s*\.top > a \{ display: none;/);
   expect(gallery).toMatch(/@media \(width >= 900px\)\s*\{\s*\.top > header \{ display: none;/);
   expect(home).toMatch(/@media \(width >= 900px\)\s*\{\s*\.home > header.phone \{ display: none;/);
+});
+
+test("the gallery shows the switch from the first frame, and only to people who can use it", () => {
+  expect(render(<GroupHeader />)).not.toMatch(/Switch groups|lucide-chevron-down/);
+  group.canSwitch = true;
+  try {
+    expect(render(<GroupHeader />)).toContain('aria-label="Switch groups"');
+  } finally {
+    group.canSwitch = false;
+  }
 });

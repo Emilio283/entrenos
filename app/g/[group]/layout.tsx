@@ -23,6 +23,7 @@ async function Group({ params, children }: LayoutProps<"/g/[group]">) {
       group={{
         id: group.id,
         name: group.name,
+        canSwitch: !!initial && (initial.creation !== "none" || initial.groups.length > 1),
         me,
         members,
         history: historyOf(state, group.id),
