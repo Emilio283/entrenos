@@ -10,7 +10,6 @@
   white-space: nowrap;
 }
 .undo[data-closing] > div > button { flex: none; width: 44px; height: 44px; color: var(--my-mark); }
-.undo[data-closing] > div > button:focus-visible { outline-offset: -2px; }
 .undo[data-closing] > div > button > svg { color: inherit; }
 .undo[data-failed=true] > div > :is(span, button) { color: var(--error); }
 .undo[data-closing=true] { grid-template-rows: 0fr; opacity: 0; }

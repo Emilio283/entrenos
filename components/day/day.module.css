@@ -153,9 +153,9 @@
   height: 100%;
   cursor: pointer;
 }
-.slot:focus-within, .screen :focus-visible, .post :focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: -2px;
+.slot:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 .savePhoto { width: 100%; }
 .preview { width: 100%; height: max(80px, 40dvh - var(--growth, 0px)); object-fit: contain; }

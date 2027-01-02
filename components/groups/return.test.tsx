@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, Activity, useLayoutEffect } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
@@ -120,4 +121,20 @@ it("guards pasted addresses until the add form is cleared", () => {
   }
   renderToStaticMarkup(<Visit />);
   expect(step).toBe(3);
+});
+
+it("keeps the shared invitation status row 56px tall even before an error", () => {
+  const html = renderToStaticMarkup(<AddPeople id="a" member name="Club" photo={null} emails={[]} missing={[]} left={30} />);
+  expect(html).toMatch(/id="invite-status" role="status"[^>]*><\/div><button[^>]*type="submit"/);
+  const home = readFileSync(new URL("./home.module.css", import.meta.url), "utf8");
+  const wizard = readFileSync(new URL("./wizard.module.css", import.meta.url), "utf8");
+  expect(home).not.toMatch(/\[role=status\]:empty\s*\{[^}]*display: none/);
+  expect(wizard).toMatch(/\.quota\[role\]\s*\{[^}]*min-height: 56px/);
+});
+
+it("removes resize handles from shared textareas including the invitation field", () => {
+  const fields = readFileSync(new URL("../ui/field.module.css", import.meta.url), "utf8");
+  const wizard = readFileSync(new URL("./wizard.module.css", import.meta.url), "utf8");
+  expect(fields).toMatch(/textarea\.field\s*\{[^}]*resize: none/);
+  expect(wizard).not.toMatch(/resize:\s*(vertical|horizontal|both)/);
 });

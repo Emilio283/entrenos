@@ -64,7 +64,6 @@
 .row div { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .row:has(div) > a { flex: 0 0 15%; border-right: 1px solid var(--divider); }
 .row div a { flex: 0 0 18.5%; scroll-snap-align: start; }
-.row a:focus-visible { outline-offset: -2px; }
 .resume {
   position: absolute;
   z-index: 2;
@@ -167,7 +166,6 @@
 }
 .none:disabled, .controls button:disabled { opacity: .5; cursor: default; }
 .controls button[aria-disabled=true]:enabled { opacity: 1; cursor: default; }
-.controls button:focus-visible, .none:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .shutter {
   --hover-wash: light-dark(var(--wash), var(--primary-text));
   box-sizing: border-box;

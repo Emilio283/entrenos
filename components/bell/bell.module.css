@@ -14,10 +14,6 @@
 }
 
 .bell { place-items: center; padding: 8px; }
-.bell:focus-visible, .notice:focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: -2px;
-}
 
 .bell .symbol {
   position: relative;

@@ -8,10 +8,6 @@
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
-.row > textarea.field:focus {
-  outline: 2px solid #218aba;
-  outline-offset: -2px;
-}
 .row small { font-size: 13px; }
 [data-keyboard] .row > textarea.field {
   max-height: max(66px, var(--visible-height) - 232px);

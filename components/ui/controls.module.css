@@ -140,10 +140,6 @@
 .item svg { flex: none; }
 .item[data-danger="true"] { color: light-dark(#a13e35, #ef9389); }
 
-:is(.button, .icon, .item):focus-visible {
-  outline: 2px solid #5f95d6;
-  outline-offset: 2px;
-}
 
 :is(.button, .icon)[data-press][aria-busy=true] { opacity: 1; cursor: wait; }
 .button[aria-busy=true] { position: relative; }
@@ -167,7 +163,6 @@
 
 .item:enabled:focus-visible {
   background: var(--wash);
-  outline-offset: -3px;
 }
 
 .faces {
