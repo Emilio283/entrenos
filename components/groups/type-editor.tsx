@@ -4,7 +4,7 @@ import field from "@/components/ui/field.module.css";
 import { Feedback } from "@/components/ui/feedback";
 import Image from "next/image";
 import { Camera, Image as Gallery } from "lucide-react";
-import { useId, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useId, useEffect, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import { typePhoto } from "@/lib/photo-size";
 import { shrink } from "@/lib/client/image";
 import { isBuiltIn } from "@/lib/domain/group-types";
@@ -17,7 +17,8 @@ import { LeaveButton } from "../ui/leave";
 import { Sheet } from "../ui/sheet";
 import styles from "./groups.module.css";
 
-export function TypeEditor({ type, picture, title, close, run, busy, error, clearError }: {
+export function TypeEditor({ type, nameField, picture, title, close, run, busy, error, clearError }: {
+  nameField?: RefObject<HTMLInputElement | null>;
   type: GroupType | null; picture: string; title: string; close: () => void;
   run: (change: TypeChange, photo?: Blob) => void; busy: boolean; error: string; clearError?: () => void;
 }) {
@@ -74,7 +75,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error, clea
         <IconButton disabled={reading} icon={Camera} label={t.take} onClick={() => camera.current?.click()} />
         <IconButton disabled={reading} icon={Gallery} label={t.choose} onClick={() => picker.current?.click()} />
       </div>}
-      {custom ? <input data-write-first={!type || undefined} className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
+      {custom ? <input ref={nameField} data-write-first={!type || undefined} className={field.field} aria-describedby={feedback} aria-invalid={!!error} aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => { clearError?.(); setName(event.target.value); }} /> : <h2>{title}</h2>}
       <Feedback reserve id={feedback}>{invalid ? t.invalidPhoto : error}</Feedback>
       <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading}>{type ? t.save : t.submit}</Button>

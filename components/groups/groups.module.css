@@ -195,6 +195,8 @@ button.grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-
 dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child { position: static; justify-content: flex-end; }
 dialog[data-kind="bottom"]:has(> div > .stack) > div:first-child > div::before { display: none; }
 .stack { display: flex; flex-direction: column; }
+.loss { padding-block: 16px; }
+.loss + button { width: 100%; }
 .stack > h2 {
   font-size: 21px;
   letter-spacing: -.8px;
