@@ -37,7 +37,7 @@ async function legacyState(): Promise<State> {
       people: PEOPLE.map(({ id, name }) => ({ id, name })),
       types: standardTypes,
     }],
-    workouts: legacy.value.map(toWorkout),
+    workouts: legacy.map(toWorkout),
   };
 }
 
@@ -50,7 +50,7 @@ function normalizePhotos(state: State) {
 }
 
 export async function readFreshState(): Promise<State> {
-  const { value } = await readDocument<State | null>("state.json", null);
+  const value = await readDocument<State | null>("state.json", null);
   return value ? normalizePhotos(value) : legacyState();
 }
 
