@@ -72,9 +72,9 @@ export function Account({ originalName, email, theme, language, page = false }: 
     editing.current = null;
     if (value && value.length <= 40 && value !== (latestName() ?? profileName)) save({ name: value });
   }
-  const leaving = useEffectEvent(() => {
+  const leaving = useEffectEvent((event?: Event) => {
     saveName();
-    flushName();
+    if (event || document.hidden) flushName();
   });
   // Next hides the page before other popstate listeners run, so Back is caught in the cleanup.
   useLayoutEffect(() => {

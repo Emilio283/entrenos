@@ -32,6 +32,8 @@ afterEach(() => {
 function settings() {
   const browser = new EventTarget();
   const fetch = vi.fn().mockResolvedValue(Response.json({}));
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", doc);
   vi.stubGlobal("window", browser);
   vi.stubGlobal("fetch", fetch);
   let input!: React.ComponentProps<"input">;
@@ -64,15 +66,18 @@ function settings() {
   }
   return {
     type, field, fetch, leave: (name: string) => {
-      if (name === "hidden") cleanups.splice(0).forEach(cleanup => cleanup());
-      else browser.dispatchEvent(new Event(name));
+      if (name === "back") cleanups.splice(0).forEach(cleanup => cleanup());
+      else if (name === "hidden") {
+        doc.hidden = true;
+        doc.dispatchEvent(new Event("visibilitychange"));
+      } else browser.dispatchEvent(new Event(name));
     },
     escape: () => input.onKeyDown?.({ ...event, key: "Escape", nativeEvent: {}, preventDefault() {}, stopPropagation() {} } as unknown as React.KeyboardEvent<HTMLInputElement>),
     logout: () => logout.onSubmit?.({} as React.SubmitEvent<HTMLFormElement>), switchAccount,
   };
 }
 
-it.each(["hidden", "pagehide", "blur"])("saves a changed name once on %s and refreshes after success", async action => {
+it.each(["back", "pagehide", "blur"])("saves a changed name once on %s and refreshes after success", async action => {
   const page = settings();
   page.type("  Ada  ");
   if (action === "blur") page.field.blur();
@@ -81,7 +86,7 @@ it.each(["hidden", "pagehide", "blur"])("saves a changed name once on %s and ref
     method: "PATCH", keepalive: true, body: JSON.stringify({ name: "Ada" }),
   }));
   page.field.blur();
-  page.leave("hidden");
+  page.leave("back");
   page.leave("pagehide");
   await Promise.all(tasks);
   expect(page.fetch).toHaveBeenCalledOnce();
@@ -94,7 +99,7 @@ it.each(["", "   ", " Ana ", "x".repeat(41), "escape", "logout", "switch"])("doe
   if (action === "escape") page.escape();
   if (action === "logout") page.logout();
   if (action === "switch") page.switchAccount();
-  page.leave("hidden");
+  page.leave("back");
   page.leave("pagehide");
   expect(page.fetch).not.toHaveBeenCalled();
 });
@@ -106,7 +111,7 @@ it("does not send a second copy when the field regains focus during a save", asy
   page.type("Ada");
   page.field.blur();
   page.type("Ada");
-  page.leave("hidden");
+  page.leave("back");
   expect(page.fetch).toHaveBeenCalledOnce();
   expect(refresh).not.toHaveBeenCalled();
   pending.resolve(Response.json({}));
@@ -118,7 +123,7 @@ it("a failed Back save leaves the same name available to retry on blur", async (
   const page = settings();
   page.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
   page.type("Ada");
-  page.leave("hidden");
+  page.leave("back");
   await Promise.all(tasks);
   expect(refresh).not.toHaveBeenCalled();
   page.type("Ada");
@@ -155,7 +160,9 @@ it.each([200, 500])("waits for the first name (%i) and sends only the latest pen
   expect(refresh).toHaveBeenCalledOnce();
 });
 
-it.each(["pagehide", "hidden"])("sends the queued name immediately on %s even after blur", async event => {
+it.each([
+  ["pagehide", false], ["hidden", false], ["pagehide", true], ["hidden", true],
+] as const)("sends the queued name immediately on %s (after Back: %s)", async (event, back) => {
   const page = settings();
   const first = Promise.withResolvers<Response>();
   page.fetch.mockReturnValueOnce(first.promise);
@@ -163,6 +170,8 @@ it.each(["pagehide", "hidden"])("sends the queued name immediately on %s even af
   page.field.blur();
   page.type("Bea");
   page.field.blur();
+  expect(page.fetch).toHaveBeenCalledOnce();
+  if (back) page.leave("back");
   expect(page.fetch).toHaveBeenCalledOnce();
   page.leave(event);
   expect(page.fetch).toHaveBeenLastCalledWith("/api/me/preferences", expect.objectContaining({
@@ -185,4 +194,21 @@ it("sends the old name again when it returns while another one is being saved", 
   await Promise.all(tasks);
   await Promise.all(tasks);
   expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Ana"]);
+});
+
+it.each([true, false])("finishes the name queue after in-app Back (blur first: %s)", async blur => {
+  const page = settings();
+  const first = Promise.withResolvers<Response>();
+  page.fetch.mockReturnValueOnce(first.promise);
+  page.type("Ada");
+  page.field.blur();
+  page.type("Bea");
+  if (blur) page.field.blur();
+  page.leave("back");
+  expect(page.fetch).toHaveBeenCalledOnce();
+  first.resolve(Response.json({}));
+  await tasks[0];
+  await Promise.all(tasks);
+  expect(page.fetch.mock.calls.map(([, init]) => JSON.parse(init.body).name)).toEqual(["Ada", "Bea"]);
+  expect(refresh).toHaveBeenCalledOnce();
 });
