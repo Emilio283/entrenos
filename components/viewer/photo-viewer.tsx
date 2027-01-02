@@ -129,7 +129,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
 
   function keyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.defaultPrevented || !(e.target instanceof HTMLElement) || e.altKey || e.metaKey || e.ctrlKey ||
-      e.target.closest('[role="menu"], dialog') !== e.currentTarget.closest("dialog")) return;
+      e.target.closest('[role="menu"], [role="group"], dialog') !== e.currentTarget.closest("dialog")) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       if (typing(e.target) && !(e.target instanceof HTMLInputElement && !e.target.value &&
         e.target.matches("form[data-no-swipe] > input") && !e.nativeEvent.isComposing && isDesktop())) return;
@@ -144,7 +144,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
           slides.map((s, i) => <i key={s.post.id + "/" + s.id} data-past={i <= index} />)}
       </div>
       <div className={styles.row}>
-        <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
+        <time dateTime={post.createdAt}>{stamp(post.createdAt)} · {time(post.createdAt)}</time>
         {!inline && <IconButton data-viewer-close="" label={t.close} icon={X} onClick={onClose} />}
       </div>
       <div className={styles.byline}>
@@ -166,7 +166,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
         }}
         onReveal={visit.reveal}
         move={slides.length > 1 ? move : undefined} footer={footer}>
-        <Strip key={`strip:${slide.id ?? post.id}`} post={post} active={slide.id} choose={id => {
+        <Strip key={`strip:${post.id}`} post={post} active={slide.id} choose={id => {
           if (cursor.opening) return;
           const next = { post: post.id, photo: id };
           direction.current = Math.sign(locate(slides, next) - index);

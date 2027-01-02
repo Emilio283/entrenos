@@ -112,6 +112,7 @@
   min-height: 240px;
   font: 1rem/1.4 "Helvetica Neue", Arial, sans-serif;
 }
+section.brand-state > svg { color: light-dark(#101010, var(--gold)); }
 .entry-brand {
   display: flex;
   align-items: center;

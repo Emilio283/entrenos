@@ -18,11 +18,12 @@ import { useRefresh } from "@/components/ui/use-refresh";
 import { Resume, useWorkoutDraft } from "@/components/log/draft";
 import type { Post } from "@/lib/domain/posts";
 import { Album } from "@/components/gallery/album";
+import { DayNavigation } from "@/components/day/date";
 import { Feed } from "./feed";
 import { Year } from "@/components/year/year";
 import s from "./dashboard.module.css";
 
-type Props = { posts: Post[]; welcome?: React.ReactNode };
+type Props = { posts: Post[]; welcome?: React.ReactNode; people?: React.ReactNode };
 
 export function useUpload(posts: Post[], move: (date: string) => void) {
   const refresh = useRefresh();
@@ -47,7 +48,7 @@ export function useUpload(posts: Post[], move: (date: string) => void) {
   return { done, onSaved, close, editing: editing ? saved?.post : undefined, back: () => edit(false) };
 }
 
-export function Dashboard({ posts, welcome }: Props) {
+export function Dashboard({ posts, welcome, people }: Props) {
   const { today, me } = useGroup();
   const { t } = useText();
   const [selected, move] = useState<string>();
@@ -81,7 +82,7 @@ export function Dashboard({ posts, welcome }: Props) {
     });
     for (const column of spread.current.children) observer.observe(column);
     return () => observer.disconnect();
-  }, [empty]);
+  }, []);
 
   function close() {
     setWriting(false);
@@ -125,15 +126,18 @@ export function Dashboard({ posts, welcome }: Props) {
       <DashboardNotice />
       {welcome}
       {error && <p role="alert">{error}</p>}
-      {empty ? <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} /> : (
         <div ref={spread} className={s.spread}>
-          <Feed news={news} list={list} day={day} move={move} edit={onEdit} open={open} />
+          {empty ? <section className={s.daily}>
+            <DayNavigation latest={posts[0]?.date} date={day} select={move} compact />
+            <EmptyGroup busy={busy || !!draft} add={() => input.current?.click()} />
+          </section> : <Feed latest={posts[0]?.date} news={news} list={list} day={day} move={move} edit={onEdit} open={open} />}
           <div className={s.annual}>
             <Year posts={posts} compact />
-            <Album news={news} dashboard posts={posts} open={open} />
+            {empty ? <section className={s.noPhotos}><h2>{t.gallery.title}</h2><small>{t.groups.noPhotos}</small></section> :
+              <Album news={news} dashboard posts={posts} open={open} />}
+            {people}
           </div>
         </div>
-      )}
       {viewer}
       <Sheet open={!!(post || initial || upload.done)} kind="bottom"
         title={upload.done ? t.camera.done : post ? t.edit : t.camera.upload}

@@ -1,7 +1,8 @@
+import { limitLine, limitName } from "@/lib/text/limits";
 import { standardTypes } from "./group-types";
 import { syncResponses } from "./responses";
-import { assignEmail, canUndoEmail } from "./people";
-import type { Group, Person, State } from "./types";
+import { assignEmail, canTakeName, canUndoEmail } from "./people";
+import type { Group, Invitation, Person, State } from "./types";
 import { currentMembers, groupsOf, workoutsIn } from "./visibility";
 
 export { groupTypePhoto } from "./group-types";
@@ -58,11 +59,27 @@ function groupName(state: State, email: string, value: unknown, except?: string)
   return name;
 }
 
-export function createGroup(state: State, email: string, value: unknown, id: string, personId: string) {
+export const GROUP_LIMIT = 5;
+export const INVITE_LIMIT = 30;
+
+export function createdBy(state: State, email: string) {
+  const person = state.people.find(p => p.email?.toLowerCase() === email);
+  return person ? state.groups.filter(group => group.creator === person.id).length : 0;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function invitesLeft(state: State, email: string) {
+  const invites = state.people.find(p => p.email?.toLowerCase() === email)?.invites;
+  return INVITE_LIMIT - (invites?.day === today() ? invites.count : 0);
+}
+
+export function createGroup(state: State, email: string, value: unknown, id: string, personId: string, photo?: string) {
   const name = groupName(state, email, value);
   const profile = withProfile(state, email, personId, true);
+  if (createdBy(state, email) >= GROUP_LIMIT) throw new GroupError("groupLimit", 403);
   const group = {
-    id, name, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
+    id, name, photo, creator: profile.id, admins: [profile.id], types: standardTypes.map(type => ({ ...type })), people: [{ id: profile.id, name: email.split("@")[0], joinedAt: new Date().toISOString() }],
   };
   return { ...state, people: profile.people, groups: [...state.groups, group] };
 }
@@ -151,9 +168,11 @@ export function markDeleted(state: State, id: string, email: string, name: strin
   return replaceGroup(state, { ...group, deleted: true });
 }
 
-export function renameGroup(state: State, group: Group, fields: Fields, email: string) {
+export function renameGroup(state: State, group: Group, fields: Fields, email: string, nameSave?: string) {
+  if (nameSave && group.nameSave === nameSave && group.name === nameOf(fields.name)) return state;
   if (fields.originalName !== group.name) throw new GroupError("conflict", 409);
-  return replaceGroup(state, { ...group, name: groupName(state, email, fields.name, group.id) });
+  const name = groupName(state, email, fields.name, group.id);
+  return name === group.name ? state : replaceGroup(state, { ...group, name, nameSave });
 }
 
 export function validEmail(email: string) {
@@ -172,25 +191,44 @@ export function addPeople(state: State, group: Group, actor: string, value: unkn
   if (!list.length) throw new GroupError("invalidEmail");
   return list.reduce((next, email, index) => {
     const target = next.groups.find(item => item.id === group.id)!;
-    return changeMember(next, target, actor, { name: email.split("@")[0].slice(0, 40), email }, seed + "-" + index);
+    return changeMember(next, target, actor, { name: limitName(email.split("@")[0]), email }, seed + "-" + index);
   }, state);
 }
 
-function correctionScope(state: State & { groupChanges?: { expires: number; before: Group }[] }): State {
+function correctionScope(state: State & {
+  groupChanges?: { expires: number; before: Group; saved: Group; email: string }[];
+}, groupId: string, id: string): State {
   const now = Date.now();
   const active = state.groupChanges?.filter(change => change.expires > now);
   if (!active?.length) return state;
+  const address = state.people.find(p => p.id === id)?.email?.toLowerCase();
+  for (const { before, saved, email } of active) {
+    if (before.admins.includes(id) && !saved.admins.includes(id)) throw new GroupError("isAdmin", 403);
+    if (email !== address && before.id !== groupId && currentMembers(before).some(m => m.id === id) &&
+      saved.people.some(m => m.id === id && m.left)) throw new GroupError("anotherGroup", 403);
+  }
   return { ...state, groups: state.groups.map(group => group.deleted
     ? active.findLast(change => change.before.id === group.id)?.before ?? group : group) };
 }
 
 function checkEmailChange(state: State, group: Group, id: string) {
-  const scope = correctionScope(state);
+  const scope = correctionScope(state, group.id, id);
   if (scope.groups.some(g => !g.deleted && g.admins.includes(id))) throw new GroupError("isAdmin", 403);
   if (scope.groups.some(g => g.id !== group.id && currentMembers(g).some(m => m.id === id)))
     throw new GroupError("anotherGroup", 403);
   if (scope.groups.some(g => g.id !== group.id && g.people.some(m => m.id === id && m.left) &&
     workoutsIn(scope, g.id).some(w => w.people.includes(id)))) throw new GroupError("anotherGroup", 403);
+}
+
+function invite(state: State, group: Group, actor: string, fields: Pick<Invitation, "person" | "email" | "name" | "claims">) {
+  const sender = state.people.find(p => p.email?.toLowerCase() === actor);
+  const at = new Date().toISOString();
+  const left = invitesLeft(state, actor);
+  if (left <= 0) throw new GroupError("inviteLimit", 429);
+  const people = state.people.map(p => p === sender ? { ...p, invites: { day: today(), count: INVITE_LIMIT - left + 1 } } : p);
+  const others = (group.invitations ?? []).filter(i => i.person !== fields.person && (!fields.claims || i.claims !== fields.claims));
+  return replaceGroup({ ...state, people }, { ...group,
+    invitations: [...others, { id: crypto.randomUUID(), ...fields, by: sender?.id, at }] });
 }
 
 export function changeMember(state: State, group: Group, actor: string, fields: Fields, newId: string, id?: string) {
@@ -208,8 +246,12 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
   if (current && email !== address) {
     const by = memberId(state, group, actor);
     if ((address || group.admins.length) && (!by || !group.admins.includes(by))) throw new GroupError("forbidden", 403);
+    // Anyone can make these groups, so the answer must not depend on who has an account.
+    if (group.creator && address) throw new GroupError("forbidden", 403);
     checkEmailChange(state, group, current.id);
     const unused = state.people.find(p => p.email?.toLowerCase() === email);
+    if (unused && canTakeName(state, unused, current))
+      return invite(state, group, actor, { person: unused.id, email, name: group.people.find(p => p.id === id)!.name, claims: current.id });
     if (unused) {
       if (unused.joined || unused.name || unused.photo || unused.correction ||
         state.groups.some(g => g.invitations?.some(i => i.person === unused.id)) ||
@@ -220,9 +262,9 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     }
     const next = assignEmail(state, current.id, email);
     if (!address || !by) return next;
-    const corrected = !current.name && !hasEntered(state, group, current.id) && name === address.split("@")[0].slice(0, 40)
+    const corrected = !current.name && !hasEntered(state, group, current.id) && name === limitName(address.split("@")[0])
       ? replaceGroup(next, { ...group, people: group.people.map(p => p.id === id
-          ? { ...p, name: email.split("@")[0].slice(0, 40) } : p) }) : next;
+          ? { ...p, name: limitName(email.split("@")[0]) } : p) }) : next;
     const invitations = state.groups.flatMap(g => (g.invitations ?? [])
       .filter(i => i.person === id && i.email === address).map(invite => ({ group: g.id, invite })));
     const correction = { id: crypto.randomUUID(), group: group.id, by, old: address, at: new Date().toISOString(),
@@ -234,15 +276,12 @@ export function changeMember(state: State, group: Group, actor: string, fields: 
     throw new GroupError("duplicateEmail");
   }
   if (!current) {
-    const by = state.people.find(p => p.email?.toLowerCase() === actor)?.id;
     if (!group.admins.length && email === actor) {
       const people = group.people.filter(p => p.id !== profile.id);
       return replaceGroup({ ...state, people: profile.people }, { ...group, people: [...people, { id: profile.id, name }] });
     }
-    const invitations = group.invitations ?? [];
-    if (invitations.some(i => i.person === profile.id)) return state;
-    const invite = { id: crypto.randomUUID(), person: profile.id, email, name, by, at: new Date().toISOString() };
-    return replaceGroup({ ...state, people: profile.people }, { ...group, invitations: [...invitations, invite] });
+    if (group.invitations?.some(i => i.person === profile.id)) return state;
+    return invite({ ...state, people: profile.people }, group, actor, { person: profile.id, email, name });
   }
   return replaceGroup(state, { ...group, people: group.people.map(p => p.id === id ? { ...p, name } : p) });
 }
@@ -277,7 +316,7 @@ export function savePreferences(state: State, email: string, fields: Fields) {
   if (name && name.length > 40) throw new GroupError("invalid");
   if (line !== undefined || muted !== undefined) {
     if (typeof group !== "string" || !groupsOf(state, email).some(g => g.id === group) ||
-      (line !== undefined && (typeof line !== "string" || line.length > 280)) ||
+      (line !== undefined && (typeof line !== "string" || limitLine(line) !== line)) ||
       (muted !== undefined && typeof muted !== "boolean")) throw new GroupError("invalid");
   }
   if ((language != null && language !== "es" && language !== "en") ||

@@ -2,7 +2,7 @@
 
 import { namesOf } from "@/lib/text/names";
 import { Minus, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useGroup } from "@/components/group/context";
 import { useText } from "@/components/language";
 import { keepsAccess, receipt, type destinations } from "@/lib/domain/share";
@@ -13,8 +13,32 @@ type Data = { source: string; rows: ReturnType<typeof destinations> };
 async function load(group: string, post: string, init: RequestInit): Promise<Data> {
   const path = "/api/groups/"+encodeURIComponent(group)+"/workouts/"+encodeURIComponent(post)+"/shares";
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error();
+  if (!response.ok) throw response;
   return response.json();
+}
+
+async function reload(sources: string[], post: string, signal?: AbortSignal) {
+  for (const source of sources) {
+    try {
+      return await load(source, post, { signal });
+    } catch (error) {
+      if (!(error instanceof Response) || error.status !== 403) throw error;
+    }
+  }
+  throw new Error();
+}
+
+export async function changeDestination(origin: string, post: string, sources: string[], target: string, on: boolean) {
+  try {
+    return await load(sources[0], post, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target, on, origin }),
+    });
+  } catch (error) {
+    const current = await reload(sources, post);
+    if (current.rows.find(row => row.id === target)?.shared !== on) throw error;
+    return current;
+  }
 }
 
 type Props = {
@@ -36,16 +60,24 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  function sources() {
+    return data ? [data.source, ...data.rows.filter(row => row.shared && row.id !== data.source).map(row => row.id)] : [group];
+  }
+
+  const currentSources = useEffectEvent(sources);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    load(group, postId, { signal }).then(result => {
-      if (!signal.aborted) setData(result);
+    reload(currentSources(), postId, signal).then(result => {
+      if (signal.aborted) return;
+      setData(result);
+      setFailed(false);
+      if (attempt || result.source !== group) onChange?.(receipt(result));
     }).catch(() => {
       if (!signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [group, postId, attempt]);
+  }, [group, postId, attempt, onChange]);
 
   async function toggle(target: string, on: boolean) {
     if (!data || busy) return;
@@ -58,10 +90,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     setBusy(true);
     setFailed(false);
     try {
-      const result = await load(data.source, postId, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, on, origin: group }),
-      });
+      const result = await changeDestination(group, postId, sources(), target, on);
       setData(result);
       onChange?.(receipt(result));
     } catch {
@@ -71,10 +100,11 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
     }
   }
 
-  if (!data) return failed ? <button data-press="" type="button" className={styles.action} onClick={() => {
+  const retry = <button data-press="" type="button" className={styles.action} onClick={() => {
     setFailed(false);
     setAttempt(value => value + 1);
-  }}>{t.retry}</button> : null;
+  }}>{t.retry}</button>;
+  if (!data) return failed ? retry : null;
   if (stage && data.rows.length < 2) return null;
   const rows = data.rows.map(row => {
     const shared = changes?.[row.id] ?? row.shared;
@@ -102,7 +132,7 @@ function Rows({ group, postId, onChange, changes, stage }: Props & { group: stri
           </div>
         );
       })}
-      {failed && <div role="alert">{t.saveFailed}</div>}
+      {failed && <div role="alert">{t.saveFailed}{retry}</div>}
     </section>
   );
 }

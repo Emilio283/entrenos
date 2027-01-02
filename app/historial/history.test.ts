@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { State } from "@/lib/domain/types";
-import { pastGroups } from "./history";
+import { historyDate, pastGroups } from "./history";
 
 test("past thumbnails reveal only the former author's own ordinary photos", () => {
   const me = "a";
@@ -17,4 +17,9 @@ test("past thumbnails reveal only the former author's own ordinary photos", () =
   expect(pastGroups(state, "b")).toEqual([]);
   delete state.groups[0].people[0].left;
   expect(pastGroups(state, me)).toEqual([]);
+});
+
+test.each(["es-UY", "en-US"])("history distinguishes the same day in different years in %s", locale => {
+  expect(historyDate("2026-01-05", locale)).toContain("2026");
+  expect(historyDate("2027-01-05", locale)).toContain("2027");
 });

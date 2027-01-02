@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { PEOPLE } from "./data";
-import { administers, canCreate } from "./domain/groups";
+import { administers, canCreate, createdBy, GROUP_LIMIT } from "./domain/groups";
 import type { State } from "./domain/types";
 import { currentMembers, groupsOf, leftGroup, membersOf, workoutsIn } from "./domain/visibility";
 import { getSession } from "./session";
@@ -67,7 +67,9 @@ export function bootstrapAdmin(group: string, email: string) {
   return group === HOME_GROUP && canCreate(email, process.env.GROUP_CREATORS);
 }
 
+// Only the founders are asked to link first: nobody else may learn that the home group exists.
 export function homeAwaitingLink(state: State, email: string) {
+  if (!canCreate(email, process.env.GROUP_CREATORS)) return;
   if (state.people.some(person => person.email?.toLowerCase() === email)) return;
   const home = state.groups.find(group => group.id === HOME_GROUP && !group.deleted);
   if (!home) return;
@@ -101,4 +103,11 @@ export async function memberRoute(
     if (!(error instanceof AccessError)) throw error;
     return Response.json({ error: error.message }, { status: error.status });
   }
+}
+
+export type Creation = "open" | "full" | "none";
+
+export function creation(state: State, email: string): Creation {
+  if (homeAwaitingLink(state, email)) return "none";
+  return createdBy(state, email) >= GROUP_LIMIT ? "full" : "open";
 }

@@ -23,7 +23,7 @@ it.each(["name", "address", "invite", "type", "addType"])("marks only unsaved ch
     const input = Children.toArray(form.props.children as ReactNode).find(child =>
       isValidElement<{ value?: string }>(child) && child.props.value !== undefined);
     if (!isValidElement<{ "data-write-first"?: boolean; onChange: (event: { target: { value: string } }) => void }>(input)) throw new Error();
-    expect(!!input.props["data-write-first"]).toBe(field === "invite" || field === "addType");
+    expect(!!input.props["data-write-first"]).toBe(field === "addType");
     expect(!!form.props["data-draft"]).toBe(step === 1);
     if (step++ < 2) input.props.onChange({ target: { value: step === 1 ? "new" : initial } });
     return null;

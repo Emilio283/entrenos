@@ -1,3 +1,4 @@
+import { limitLine } from "@/lib/text/limits";
 import { namesOf } from "../text/names";
 import { text } from "../text";
 import { annualRanking } from "./gallery";
@@ -167,10 +168,6 @@ export function saveStyle(state: State, group: string, id: string, me: string, s
   return { ...state, people: state.people.map(p => p.id !== me ? p : {
     ...p, messages: { ...p.messages, [group]: saved },
   }) };
-}
-
-export function limitLine(line: string) {
-  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line), part => part.segment).slice(0, 280).join("");
 }
 
 export function formatMessage(

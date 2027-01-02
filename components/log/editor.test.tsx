@@ -24,8 +24,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/client/workouts", async original => ({
   ...await original<typeof import("@/lib/client/workouts")>(), editWorkout: vi.fn(), joinWorkout: vi.fn(), saveWorkout: vi.fn(),
 }));
-vi.mock("@/components/group/context", () => ({ useGroup: () => ({
-  id: "g", members, me: members[0], types, today: post.date,
+let day = "2027-01-01";
+vi.mock("@/components/group/context", async original => ({
+  ...await original<typeof import("@/components/group/context")>(), useGroup: () => ({
+  id: "g", members, history: members, me: members[0], types, today: day, timeZone: "America/Montevideo",
 }) }));
 
 const types = [{ id: "rowing", name: "Rowing", photo: null, own: true, shown: false }];
@@ -43,7 +45,7 @@ type Action = {
   disabled?: boolean; onClick?: () => void | Promise<void>;
 };
 
-function render(language: "en" | "es" = "en", initial?: Draft) {
+function render(language: "en" | "es" = "en", initial?: Draft, posts: Post[] = initial ? [] : [post]) {
   let picker!: Parameters<typeof Picker>[0];
   hooks.index = 0;
   const buttons = new Map<string, Action>();
@@ -60,7 +62,7 @@ function render(language: "en" | "es" = "en", initial?: Draft) {
     });
   }
   function Form() {
-    const editor = Editor({ initial, post: initial ? undefined : post, posts: initial ? [] : [post], onBack, onSaved, onDeleted: vi.fn() });
+    const editor = Editor({ initial, post: initial ? undefined : post, posts, onBack, onSaved, onDeleted: vi.fn() });
     collect(editor);
     return editor;
   }
@@ -160,7 +162,7 @@ test("failed saves wait for retry and an attached retry can refresh past its dra
     await save!(draft, post);
     expect(retry([])).toContain('data-draft="Me"');
     await click!();
-    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me");
+    expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me", post.date);
     expect(retry([])).toContain('data-draft="Me"');
     expect(fetch).not.toHaveBeenCalled();
     await click!();
@@ -220,6 +222,29 @@ test("a removed type refreshes the open picker without discarding the draft", as
     expect(picker.draft.photo).toBe(initial.photo);
   } finally {
     types[0].shown = false;
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a same-day suggestion expires at midnight without losing the draft", async () => {
+  day = "2026-12-31";
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T02:59:59Z"));
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  const tagged = { ...post, date: day, mine: false };
+  const draft = { id: "new", type: "gym", note: "Keep", photo: new Blob(), once: false, people: ["Me"] };
+  try {
+    const form = render("en", draft, [tagged]);
+    expect(form.html).toContain("Same workout?");
+    vi.advanceTimersByTime(1000);
+    await form.button("Yes, add my photo").onClick!();
+    expect(joinWorkout).not.toHaveBeenCalled();
+    day = "2027-01-01";
+    const after = render("en", draft, [tagged]);
+    expect(after.html).not.toContain("Same workout?");
+    expect(after.picker.draft).toBe(draft);
+  } finally {
+    day = "2027-01-01";
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

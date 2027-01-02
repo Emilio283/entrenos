@@ -18,7 +18,7 @@ test("save and join use the draft owner's account and keep the draft on rejectio
   await expect(submitDraft("g", "me", draft)).rejects.toBe(error);
   expect(saveWorkout).toHaveBeenCalledWith("g", { ...draft, owner: "me" });
   await expect(submitDraft("g", "me", draft, "other")).rejects.toBe(error);
-  expect(joinWorkout).toHaveBeenCalledWith("g", "other", draft.photo, true, "test", "me");
+  expect(joinWorkout).toHaveBeenCalledWith("g", "other", draft.photo, true, "test", "me", undefined);
 });
 
 test("stay on the page after a network failure and request login for an expired session", () => {

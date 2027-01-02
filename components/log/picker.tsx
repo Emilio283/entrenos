@@ -17,6 +17,15 @@ import { Writing } from "./writing";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
+type Focusable = Pick<HTMLElement, "focus">;
+
+export function focusParticipant(previous: { current?: string }, removing: string | undefined,
+  cancel: Focusable | null, participant: (id: string) => Focusable | undefined) {
+  if (removing) cancel?.focus();
+  else if (previous.current) participant(previous.current)?.focus();
+  previous.current = removing;
+}
+
 export function Picker({ input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   input: RefObject<HTMLInputElement | null>;
   saving: boolean;
@@ -41,6 +50,12 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
   const others = members.filter(person => person.id !== me.id && !("left" in person && person.left));
   const { people } = draft;
   const person = others.find(p => p.id === removing);
+  const previous = useRef<string>(undefined);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  useLayoutEffect(() => {
+    focusParticipant(previous, person?.id, cancelButton.current, id => buttons.current.get(id));
+  }, [person?.id]);
   return <>
     <div className={s.preview}>
       <button data-press="" className={s.replace} aria-label={selectedPhoto ? t.camera.enlarge : t.camera.replace}
@@ -63,13 +78,16 @@ export function Picker({ input, saving, draft, update, removing, cancel, toggle,
     {person ? <div className={s.confirm} role="group" aria-label={person.name}>
       <Avatar person={person} size={34}/>
       <div><b>{person.name}</b><small role="status">{t.camera.theirPhoto}</small></div>
-      <Button kind="quiet" onClick={cancel}>{t.camera.cancel}</Button>
+      <Button ref={cancelButton} kind="quiet" onClick={cancel}>{t.camera.cancel}</Button>
       <Button kind="quiet" className={s.danger} onClick={() => toggle(person.id)}>{t.camera.removePerson}</Button>
     </div> : others.length > 0 && <div className={s.people}>
       <b>{t.camera.people}</b>
       {others.map(person => {
         const selected = people.includes(person.id);
-        return <button data-press="" key={person.id} aria-label={person.name} aria-pressed={selected}
+        return <button data-press="" key={person.id} ref={node => {
+          if (node) buttons.current.set(person.id, node);
+          else buttons.current.delete(person.id);
+        }} aria-label={person.name} aria-pressed={selected}
           onClick={() => toggle(person.id)}>
           <Avatar person={person} size={34}/>
         </button>;

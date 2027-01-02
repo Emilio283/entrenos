@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { Done } from "./done";
+import { Done, editMoved } from "./done";
 import { frames } from "./frame";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -30,4 +30,12 @@ it("keeps the measured receipt and removes private content from the page during 
   const hidden = renderToStaticMarkup(done);
   expect(hidden).not.toContain("Private caption");
   expect(hidden).not.toContain("background-size:cover");
+});
+
+it("clears the receipt before opening the destination editor", () => {
+  const close = vi.fn();
+  const router = { push: vi.fn(), replace: vi.fn() };
+  editMoved("b", "w", false, close, router);
+  expect(close).toHaveBeenCalledBefore(router.push);
+  expect(router.push).toHaveBeenCalledWith("/g/b?edit=w");
 });

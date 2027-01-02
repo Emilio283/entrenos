@@ -1,4 +1,5 @@
-import { pastGroups } from "./historial/history";
+import { viewerOf } from "@/components/people/viewer";
+import { limitName } from "@/lib/text/limits";
 import { Bell, LinkedInvitation } from "@/components/bell/bell";
 import { canReject, invitation } from "./api/me/confirm/invitation";
 import { identity } from "@/lib/session";
@@ -14,6 +15,7 @@ import { ArrowLeft } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import personal from "@/components/people/account.module.css";
 import Loading from "@/app/loading";
+import { pageTitle } from "@/lib/page-title";
 import { linkMetadata } from "@/lib/preview";
 import { DepartureUndo } from "@/components/groups/undo";
 import { receipt } from "./g/[group]/admin/changes";
@@ -23,11 +25,12 @@ import { redirect } from "next/navigation";
 import { Entry } from "@/components/entry/entry";
 import { Invitation } from "@/components/groups/invitation";
 import { groupChoice, unlinkedGroup } from "@/components/groups/choice";
+import { Adding } from "@/components/groups/adding";
 import { Home } from "@/components/groups/home";
 import { Management } from "@/components/groups/management";
 import styles from "@/components/groups/groups.module.css";
-import { bootstrapAdmin, currentAccount, homeAwaitingLink } from "@/lib/access";
-import { administers, canCreate, soleGroup } from "@/lib/domain/groups";
+import { bootstrapAdmin, creation, currentAccount, homeAwaitingLink } from "@/lib/access";
+import { administers, soleGroup } from "@/lib/domain/groups";
 import { groupsOf, hasInvitation } from "@/lib/domain/visibility";
 import { returnPath } from "@/lib/google";
 import { localAccounts } from "@/lib/login";
@@ -37,10 +40,10 @@ import { text } from "@/lib/text";
 import { today } from "@/lib/today";
 
 export async function generateMetadata({ searchParams }: PageProps<"/">) {
-  const { group, grupo, returnTo, invite } = await searchParams;
+  const { group, grupo, returnTo, invite, groups } = await searchParams;
   if (group || grupo || invite) return linkMetadata("group");
   if (typeof returnTo === "string" && returnTo.startsWith("/p/")) return linkMetadata("workout");
-  return {};
+  return groups ? pageTitle(t => t.groups.title) : {};
 }
 
 async function Start({ searchParams }: PageProps<"/">) {
@@ -50,7 +53,7 @@ async function Start({ searchParams }: PageProps<"/">) {
   const notice = change && change.email === account?.email
     ? <DepartureUndo key={change.token} token={change.token} name={change.before.name} deleted={!!change.saved.deleted} /> : null;
   const linked = params.group ?? params.grupo;
-  const title = typeof params.title === "string" ? params.title.slice(0, 40) : undefined;
+  const title = typeof params.title === "string" ? limitName(params.title) : undefined;
   const path = typeof params.returnTo === "string"
     ? returnPath(params.returnTo)
     : typeof linked === "string" ? "/?" + new URLSearchParams({ group: linked, ...(title && { title }), tried: "1" }) : "/";
@@ -106,9 +109,8 @@ async function Start({ searchParams }: PageProps<"/">) {
     </KeyboardPage>;
   }
   const groups = account ? groupsOf(account.state, account.email) : [];
-  const creator = !!account && canCreate(account.email, process.env.GROUP_CREATORS);
-  const waiting = creator && account ? homeAwaitingLink(account.state, account.email) : undefined;
-  const home = creator && account ? account.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length &&
+  const waiting = account ? homeAwaitingLink(account.state, account.email) : undefined;
+  const home = account ? account.state.groups.find(group => group.id === HOME_GROUP && !group.admins.length &&
     administers(account.state, group, account.email, bootstrapAdmin(group.id, account.email))) : undefined;
   if (account && !choose) {
     const pending = account.person && account.state.groups.find(g => !g.deleted && g.id === linked)
@@ -122,7 +124,8 @@ async function Start({ searchParams }: PageProps<"/">) {
       </main>;
     }
     if (home && (params.manage === home.id || (linked === home.id && !groups.includes(home)))) {
-      return <Management id={home.id} />;
+      if (params.add && !groups.includes(home)) return <Adding id={home.id} member={false} />;
+      return <Management id={home.id} link={!groups.length} edit={typeof params.edit === "string" ? params.edit : undefined} />;
     }
     const target = linked ? groups.find(group => group.id === linked)
       : params.groups ? null : soleGroup(groups, home);
@@ -137,19 +140,14 @@ async function Start({ searchParams }: PageProps<"/">) {
       error={params.error === "login"} path={path} />
     {!account && !choose && <Recovery />}</>;
   const { state, email, person } = account;
-  const { chosen, theme } = await preferences();
   const year = (await today()).slice(0, 4);
   const link = home && !groups.length ? home : undefined;
   return <Home notice={notice} person={person?.id} failed={params.error === "login"}
-    viewer={{
-      name: person?.name ?? user?.name ?? "", email, photo: person?.photo ?? null, language: chosen, theme,
-      past: !!person && pastGroups(state, person.id).some(group => group.rows.length > 0),
-      change: localAccounts().length && !process.env.GOOGLE_CLIENT_ID ? "/?local=1" : "/api/auth/google",
-    }}
+    viewer={await viewerOf(account, user?.name)}
     groups={person ? groups.map(group => groupChoice(state, group, person.id, year, groups.length === 1)) : []}
-    link={link && unlinkedGroup(state, link, person, year)}
+    linking={params.link === "1"} link={link && unlinkedGroup(state, link, person, year)}
     manage={home && !link && !groups.includes(home) ? { id: home.id, name: home.name } : undefined}
-    waiting={home ? undefined : waiting?.name} creator={creator && !waiting} />;
+    waiting={home ? undefined : waiting?.name} creation={creation(state, email)} />;
 }
 
 export default function Page(props: PageProps<"/">) {

@@ -30,6 +30,8 @@ Google sign-in uses an OAuth web client. Register the callback at
 `/api/auth/callback` on each trusted deployment origin. Set `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, a random `SESSION_SECRET` (at least 32 random bytes),
 and `GROUP_CREATORS` (comma-separated email addresses) in the environment.
+Anyone signed in can create up to five groups; `GROUP_CREATORS`
+decides who takes over the original group while it has no admin.
 Use separate session secrets per deployment environment. Rotating the secret
 signs everyone out. Membership is checked on every board request.
 

@@ -148,6 +148,7 @@ export function editWorkout(workouts: Workout[], id: string, authorId: string, c
 export function setNote(workouts: Workout[], id: string, by: string, text: string) {
   return modify(workouts, id, workout => {
     if (!workout.people.includes(by)) throw new Error("forbidden");
+    if ((workout.notes.find(note => note.by === by)?.text ?? "") === text) return workout;
     const notes = workout.notes.filter(note => note.by !== by);
     if (text) notes.push({ by, text });
     return { ...workout, notes };
