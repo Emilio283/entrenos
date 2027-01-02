@@ -63,6 +63,7 @@
   content: "";
   position: absolute;
   inset: -20px 0 100%;
+  z-index: -1;
   background: inherit;
 }
 
