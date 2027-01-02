@@ -134,6 +134,12 @@
   outline-offset: 2px;
 }
 
+.button:disabled { opacity: 1; }
+
+.button[data-kind]:disabled { color: var(--secondary-text); }
+
+.button[data-kind="primary"]:disabled { background: var(--wash); }
+
 .item:enabled:focus-visible {
   background: var(--wash);
   outline-offset: -3px;

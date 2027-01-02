@@ -3,7 +3,7 @@
   --danger: var(--primary-text);
 }
 
-dialog[data-kind="bottom"] > div:first-child:has(+ .confirm) { display: none; }
+dialog[data-kind="bottom"] > div:first-child:has(+ div > .confirm) { display: none; }
 
 .confirm h2 { font-size: 20px; margin: 0 0 12px; }
 .confirm p { margin: 0 0 8px; }
@@ -11,7 +11,7 @@ dialog[data-kind="bottom"] > div:first-child:has(+ .confirm) { display: none; }
 .confirm button { width: 100%; margin: 8px 0; }
 
 @media (min-width: 768px) {
-  dialog[data-kind="bottom"]:has(> .confirm[data-delete=true]) {
+  dialog[data-kind="bottom"]:has(> div > .confirm[data-delete=true]) {
     width: 390px;
     border-radius: 16px;
     line-height: 1.4;

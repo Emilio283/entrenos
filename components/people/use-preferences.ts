@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { setPreferences } from "@/lib/client/preferences";
 import { useText } from "../language";
 import { useUndo } from "../ui/undo";
@@ -10,7 +10,7 @@ type Changes = Parameters<typeof setPreferences>[0];
 
 export function usePreferences(group?: string, language?: Changes["language"]) {
   const { t } = useText();
-  const router = useRouter();
+  const refresh = useRefresh();
   const undo = useUndo();
   const [busy, start] = useTransition();
   const [failed, fail] = useState(false);
@@ -31,13 +31,13 @@ export function usePreferences(group?: string, language?: Changes["language"]) {
         if (previous) {
           const revert = async () => {
             await setPreferences({ group, ...previous });
-            router.refresh();
+            await refresh();
           };
           if (changes.language !== undefined && changes.language !== language) {
             languageUndo.current = { target: changes.language, revert };
           } else undo(t.person.saved, revert);
         }
-        router.refresh();
+        await refresh();
       } catch {
         fail(true);
       }

@@ -119,6 +119,10 @@ export function ownsWorkout(workout: Pick<Workout, "createdBy" | "people">, by: 
 
 type Edit = { type?: WorkoutType; add?: string[]; remove?: string[]; photo?: Photo | null; once?: boolean };
 
+export function privacyLocked(photo: Photo) {
+  return photo.seenBy.some(id => id !== photo.by);
+}
+
 export function editWorkout(workouts: Workout[], id: string, authorId: string, changes: Edit) {
   return modify(workouts, id, (workout) => {
     if (!ownsWorkout(workout, authorId)) throw new Error("forbidden");
@@ -129,7 +133,7 @@ export function editWorkout(workouts: Workout[], id: string, authorId: string, c
       if (photo.by !== authorId) return [photo];
       if (changes.photo !== undefined) return [];
       if (changes.once === undefined || changes.once === photo.once) return [photo];
-      if (photo.seenBy.some(id => id !== authorId)) throw new Error("seen");
+      if (privacyLocked(photo)) throw new Error("seen");
       return [{ ...photo, once: changes.once }];
     });
     if (changes.photo) {

@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useRefusal } from "@/components/post/use-refusal";
+import { useUndo } from "@/components/ui/undo";
+import { requestError } from "@/lib/client/workouts";
 import { useGroup } from "@/components/group/context";
 import type { Post } from "@/lib/domain/posts";
 import type { Summary } from "@/lib/domain/responses";
@@ -56,6 +59,8 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
 
 export function useThread(post: Post, full: boolean, threads?: Threads) {
   const { id, me } = useGroup();
+  const refused = useRefusal();
+  const notify = useUndo();
   const key = JSON.stringify([id, me.id, post.id]);
   const url = endpoint(id, post.id);
   const publicPost = post.photos.some(photo => photo.once) ? undefined : post;
@@ -117,12 +122,14 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       const result = await fetch(url + (method === "PUT" ? "reaction" : "comments"), {
         method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
-      if (!result.ok) throw new Error();
+      if (!result.ok) throw await requestError(result);
       const summary = await result.json();
       window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
       return true;
-    } catch {
-      setFailed("write");
+    } catch (error) {
+      const message = refused(error);
+      if (message) notify(message);
+      setFailed(message ? undefined : "write");
       return false;
     } finally {
       setPending(false);

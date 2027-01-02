@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { useText } from "@/components/language";
 import { useGroup } from "@/components/group/context";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import s from "./log.module.css";
 
 export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null) => void, discard: () => void) {
   const { id, me } = useGroup();
-  const router = useRouter();
+  const refresh = useRefresh();
   const { t } = useText();
   const c = t.camera;
   const [retry, setRetry] = useState<{ draft: Draft; target?: Post; attached: boolean }>();
@@ -27,17 +27,16 @@ export function useSubmit(posts: Post[], onSaved: (post: Post, file: Blob | null
         throw err;
       }
       setRetry({ draft, target, attached: mode === "attached" });
-      if (mode !== "retry") router.refresh();
     }
   }
 
   function recovery(busy: boolean, run: (action: () => Promise<void>) => void) {
     if (!retry) return null;
     const saved = committed(posts, retry.draft, me.id, retry.target?.id);
-    return <fieldset className={s.editor} disabled={busy}>
+    return <fieldset data-draft={me.id} className={s.editor} disabled={busy}>
       <p role="alert">{retry.attached ? c.attached : c.uncertain}</p>
       {saved ? <Button onClick={() => onSaved(saved, null)}>{c.viewSaved}</Button>
-        : <Button onClick={() => retry.attached ? router.refresh()
+        : <Button onClick={() => retry.attached ? refresh()
           : run(() => save(retry.draft, retry.target))}>{t.retry}</Button>}
       <Button kind="quiet" onClick={discard}>{c.discard}</Button>
     </fieldset>;

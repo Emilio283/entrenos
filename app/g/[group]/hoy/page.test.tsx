@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
   "names the browser tab, phone heading and landmark in %s and reserves today for the date",
   async (language, title, today) => {
-    vi.mocked(preferences).mockResolvedValue({ language, theme: null });
+    vi.mocked(preferences).mockResolvedValue({ language, theme: null, chosen: null });
     expect(await generateMetadata()).toEqual({ title: title + " · Entrenos" });
     const html = renderToStaticMarkup(<LanguageProvider language={language} theme={null}>
       <Day posts={[]} />

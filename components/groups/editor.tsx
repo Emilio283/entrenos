@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "../ui/icon-button";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/ui/use-refresh";
 import { invitationDetails } from "@/app/g/[group]/admin/actions";
 import { addresses, validEmail } from "@/lib/domain/groups";
 import { Avatar } from "../avatar";
@@ -41,6 +42,7 @@ export function additions(value: string, emails: string[]) {
 
 export function Editor({ page, group, added, people = [], edit, names = [], rename, person, emails = [], close }: Props) {
   const { t: { groups: t, person: copy, back: backLabel } } = useText();
+  const refresh = useRefresh();
   const router = useRouter();
   const offer = useGroupUndo();
   const [name, setName] = useState(rename ?? "");
@@ -111,7 +113,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
       const result = await response.json();
       if (!response.ok) {
         if (result.error === "duplicateName") setSecond(false);
-        if (response.status === 409) router.refresh();
+        if (response.status === 409) refresh();
         const code: string = result.error;
         setError(code === "anotherGroup" || code === "isAdmin" ? copy[code] :
           code === "duplicateEmail" ? copy.taken : code === "duplicateName" || code === "invalidEmail" ||
@@ -122,7 +124,7 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         if (result.share) added?.(result.share);
         if (result.undo) offer(result.undo, person?.invitation ? { restored: person.joined ? "inbox" : "share" } : {});
         close();
-        router.refresh();
+        refresh();
       } else {
         if (result.share) sessionStorage.setItem("share:" + result.id, result.share);
         const destination = "/g/" + encodeURIComponent(result.id) + "/admin";
@@ -147,7 +149,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
     setSecond(false);
   }
 
-  const form = <form className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
+  const dirty = name !== (rename ?? "") || value !== (person?.email ?? "");
+  const form = <form data-draft={dirty || undefined} className={styles.stack} noValidate onSubmit={submit} onChange={() => setError("")}>
     {!page && <h2>{title}</h2>}
     {page && (naming ? <label htmlFor="group-name">{t.groupName}</label> :
       <><h2>{name}</h2><label htmlFor="group-emails">{t.optional}</label></>)}
@@ -170,8 +173,8 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
         onChange={event => setValue(event.target.value)} />}
     {adding && !message && <small aria-live="polite">{info}</small>}
     {message && <p role="alert">{message}</p>}
-    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)} aria-label={rename || person ? t.save : undefined}>
-      {rename || person ? <Check aria-hidden /> : naming ? t.next : group ? t.submit : t.create}
+    <Button type="submit" disabled={busy || !!warning || (adding && !fresh.length)}>
+      {rename || person?.email ? t.save : naming ? t.next : group ? t.submit : t.create}
     </Button>
   </form>;
   if (page) return <main className={styles.wizard} onKeyDown={event => {
@@ -183,11 +186,11 @@ export function Editor({ page, group, added, people = [], edit, names = [], rena
   return <Sheet open title={title} kind="bottom" onClose={back}>{form}</Sheet>;
 }
 
-export function CreateGroup({ names }: { names: string[] }) {
+export function CreateGroup({ names, className }: { names: string[]; className?: string }) {
   const [open, setOpen] = useState(false);
   const { t } = useText();
   return <>
-    <Button kind="quiet" onClick={() => setOpen(true)}>{t.groups.create}</Button>
+    <Button kind="quiet" className={className} onClick={() => setOpen(true)}>{t.groups.create}</Button>
     {open && <Editor names={names} close={() => setOpen(false)} />}
   </>;
 }
