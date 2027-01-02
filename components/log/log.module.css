@@ -25,7 +25,8 @@
 }
 .resume button > span { position: relative; width: 38px; height: 38px; overflow: hidden; border-radius: 5px; }
 .editor { flex: none; overflow: auto; }
-.editor > :not(.preview), .done > :not(.result) { flex: none; }
+.fields { display: contents; }
+.fields > :not(.preview), .editor > :not(.preview), .done > :not(.result) { flex: none; }
 .editor h2, .editor p, .result p { margin: 8px 0; }
 .editor h2 { font-size: 18px; }
 .editor [role=alert] { color: var(--error); }

@@ -1,7 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import { useSubmit } from "./use-submit";
 import { editWorkout, joinWorkout, RequestError, saveWorkout, type Draft } from "@/lib/client/workouts";
 import { LanguageProvider } from "@/components/language";
 import type { Post } from "@/lib/domain/posts";
@@ -27,7 +26,7 @@ vi.mock("@/lib/client/workouts", async original => ({
 let day = "2027-01-01";
 vi.mock("@/components/group/context", async original => ({
   ...await original<typeof import("@/components/group/context")>(), useGroup: () => ({
-  id: "g", members, history: members, me: members[0], types, today: day, timeZone: "America/Montevideo",
+  id: "g", name: "My group", members, history: members, me: members[0], types, today: day, timeZone: "America/Montevideo",
 }) }));
 
 const types = [{ id: "rowing", name: "Rowing", photo: null, own: true, shown: false }];
@@ -114,7 +113,7 @@ test("the inline question cancels without changing the selection, and confirmati
   expect(post.photos).toHaveLength(1);
 });
 
-test("a failed save shows the alert next to Save and keeps the confirmed edit for retry", async () => {
+test("an unconfirmed edit locks the form and repeats the confirmed changes", async () => {
   expect(render().html).toContain('data-reserve="true"');
   const saved = { ...post, people: ["Me", "Bea"], photos: [] };
   vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("network")).mockResolvedValueOnce(saved);
@@ -123,10 +122,12 @@ test("a failed save shows the alert next to Save and keeps the confirmed edit fo
   await render().button("Save").onClick!();
   const failed = render();
   expect(failed.html.match(/role="alert"/g)).toHaveLength(1);
-  expect(failed.html).toMatch(/<div[^>]*role="alert" data-reserve="true">Couldn’t save[^<]*<\/div><button[^>]*>Save<\/button>/);
+  expect(failed.html).toMatch(/<div[^>]*role="alert" data-reserve="true">We couldn’t confirm the save.[^<]*<\/div><button[^>]*>Try again<\/button>/);
   expect(failed.button("Ana")["aria-pressed"]).toBe(false);
   expect(onSaved).not.toHaveBeenCalled();
-  await failed.button("Save").onClick!();
+  expect(failed.html).toContain("inert=");
+  await failed.button("Try again").onClick!();
+  expect(vi.mocked(editWorkout).mock.calls[1]).toEqual(vi.mocked(editWorkout).mock.calls[0]);
   expect(editWorkout).toHaveBeenCalledWith("g", "w", expect.objectContaining({
     remove: ["Ana"], removePhotos: ["photo"],
   }), "Me");
@@ -146,50 +147,118 @@ test.each([["es", "Volvé a elegir la foto."], ["en", "Choose the photo again."]
   },
 );
 
-test("failed saves wait for retry and an attached retry can refresh past its draft", async () => {
-  const draft = { id: "w", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
-  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
-  vi.stubGlobal("document", { querySelector: () => ({}) });
-  vi.stubGlobal("fetch", fetch);
-  const discard = vi.fn();
-  let save: ReturnType<typeof useSubmit>["save"];
-  let click: Action["onClick"];
-  function retry(posts: Post[]) {
-    hooks.index = 0;
-    function Flow() {
-      const submit = useSubmit(posts, onSaved, discard);
-      save = submit.save;
-      const form = submit.recovery(false, action => action());
-      Children.forEach(form?.props.children, child => {
-        if (isValidElement<Action>(child) && child.props.onClick && child.props.onClick !== discard) click = child.props.onClick;
-      });
-      return form;
-    }
-    return renderToStaticMarkup(<Flow/>);
-  }
+test("a lost answer keeps the new form locked, including after leaving, and repeats the same save", async () => {
+  const draft = { id: "new", people: ["Me", "Ana"], type: "rowing", note: "My note", photo: new Blob(["photo"]), once: true };
+  types[0].shown = true;
+  vi.mocked(saveWorkout).mockRejectedValueOnce(new RequestError("network")).mockResolvedValueOnce(post);
   try {
-    retry([]);
-    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("failed"))
+    render("en", draft).picker.choose("rowing");
+    await vi.waitFor(() => expect(render("en", draft).button("Try again")).toBeDefined());
+    const failed = render("en", draft);
+    expect(failed.html).toContain('data-draft="Me"');
+    expect(failed.html).toContain("My group");
+    expect(failed.html).toContain("My note");
+    expect(failed.html).toContain("Rowing");
+    expect(failed.html).toContain("inert=");
+    expect(failed.html).not.toContain("Discard draft");
+    expect(failed.button("Ana")["aria-pressed"]).toBe(true);
+    expect(failed.picker.draft.photo).toBe(draft.photo);
+    failed.button("Back").onClick!();
+    hooks.values = [];
+    const resumed = render("en", onBack.mock.calls[0][0]);
+    expect(resumed.html).toContain("inert=");
+    expect(resumed.html).toContain("We couldn’t confirm the save.");
+    await resumed.button("Try again").onClick!();
+    expect(saveWorkout).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(saveWorkout).mock.calls[1]).toEqual(vi.mocked(saveWorkout).mock.calls[0]);
+    expect(onSaved).toHaveBeenCalledWith(post, null);
+  } finally {
+    types[0].shown = false;
+  }
+});
+
+test.each(["failed", "offline"])("a %s response leaves the new workout editable", async reason => {
+  const draft = { id: "new", people: ["Me"], type: "gym", note: "Keep", photo: null, once: false };
+  vi.stubGlobal("navigator", { onLine: reason !== "offline" });
+  vi.mocked(saveWorkout).mockRejectedValueOnce(new RequestError(reason === "offline" ? "network" : reason));
+  try {
+    render("en", draft).picker.choose("gym");
+    await vi.waitFor(() => expect(render("en", draft).button("Try again")).toBeDefined());
+    const failed = render("en", draft);
+    expect(failed.html).toContain("Couldn’t save");
+    expect(failed.html).not.toContain("inert=");
+    failed.button("Ana").onClick!();
+    expect(render("en", draft).picker.draft.people).toContain("Ana");
+    expect(render("en", draft).html).not.toContain("Couldn’t save");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a confirmed edit failure unlocks corrections", async () => {
+  vi.mocked(editWorkout).mockRejectedValueOnce(new RequestError("failed"));
+  await render().button("Save").onClick!();
+  const failed = render();
+  expect(failed.html).not.toContain("inert=");
+  expect(failed.button("Try again")).toBeDefined();
+  failed.button("Bea").onClick!();
+  expect(render().button("Save")).toBeDefined();
+});
+
+test("a refused join keeps its question and unlocks the fields", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T12:00:00Z"));
+  const draft = { id: "new", people: ["Me"], type: "gym", note: "My note", photo: new Blob(), once: false };
+  const target = { ...post, mine: false };
+  try {
+    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("failed")).mockResolvedValueOnce(target);
+    await render("en", draft, [target]).button("Yes, add my photo").onClick!();
+    const failed = render("en", draft, [target]);
+    expect(failed.html).not.toContain("inert=");
+    expect(failed.html).toContain("My note");
+    expect(failed.html).toContain("Same workout?");
+    await failed.button("Try again").onClick!();
+    expect(vi.mocked(joinWorkout).mock.calls[1]).toEqual(vi.mocked(joinWorkout).mock.calls[0]);
+    expect(onSaved).toHaveBeenCalledWith(target, draft.photo);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("joining retries the same target after leaving and only refreshes an already attached photo", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2027-01-01T12:00:00Z"));
+  const draft = { id: "new", people: ["Me"], type: "gym", note: "My note", photo: new Blob(["photo"]), once: true };
+  const target = { ...post, mine: false };
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    vi.mocked(joinWorkout).mockRejectedValueOnce(new RequestError("network"))
       .mockRejectedValueOnce(new RequestError("already_attached"));
-    await save!(draft, post);
-    expect(retry([])).toContain('data-draft="Me"');
-    await click!();
+    await render("en", draft, [target]).button("Yes, add my photo").onClick!();
+    const failed = render("en", draft, [target]);
+    expect(failed.html).toContain("Same workout?");
+    expect(failed.html).toContain("My note");
+    expect(failed.html).toContain("inert=");
+    failed.button("Back").onClick!();
+    hooks.values = [];
+    const resume = (posts = [target]) => render("en", onBack.mock.calls[0][0], posts);
+    await resume().button("Try again").onClick!();
     expect(joinWorkout).toHaveBeenLastCalledWith("g", post.id, draft.photo, true, draft.note, "Me", post.date, draft.id);
-    expect(retry([])).toContain('data-draft="Me"');
     expect(fetch).not.toHaveBeenCalled();
-    await click!();
+    vi.useRealTimers();
+    await resume().button("Try again").onClick!();
     expect(refresh).not.toHaveBeenCalled();
-    expect(discard).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
     fetch.mockResolvedValueOnce(new Response());
-    await click!();
+    await resume().button("Try again").onClick!();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/me/bell", "/api/me/bell"]);
     expect(refresh).toHaveBeenCalledOnce();
-    const saved = { ...post, photos: [{ ...post.photos[0], by: "Me" }] };
-    expect(retry([saved])).toContain("View saved workout");
-    await click!();
+    const saved = { ...target, photos: [{ ...post.photos[0], by: "Me" }] };
+    await resume([saved]).button("View saved workout").onClick!();
     expect(onSaved).toHaveBeenCalledWith(saved, null);
+    expect(joinWorkout).toHaveBeenCalledTimes(2);
+    expect(saveWorkout).not.toHaveBeenCalled();
   } finally {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

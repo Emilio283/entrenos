@@ -27,9 +27,10 @@ export function focusParticipant(previous: { current?: string }, removing: strin
   previous.current = removing;
 }
 
-export function Picker({ page, input, saving, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
+export function Picker({ page, input, saving, attempted, draft, update, removing, cancel, toggle, choose, replace, photo, locked, original, onRemove }: {
   input: RefObject<HTMLInputElement | null>;
   saving: boolean;
+  attempted?: boolean;
   draft: Draft;
   update: (draft: Draft) => void;
   removing?: string;
@@ -110,7 +111,7 @@ export function Picker({ page, input, saving, draft, update, removing, cancel, t
     }}>
       <List page={page} names={types.map(type => nameOf(type))} preview={8} className={s.types}>{types.map(type =>
         <button data-press="" aria-busy={saving && type === draft.type} key={type} onClick={() => choose(type)}
-          aria-pressed={editing ? type === draft.type : undefined}>
+          aria-pressed={editing || attempted ? type === draft.type : undefined}>
           <Image unoptimized src={pictureOf(type)} alt="" width={selectedPhoto ? 34 : 32} height={selectedPhoto ? 34 : 32}/>
           <span>{saving && type === draft.type ? t.camera.saving : nameOf(type)}</span>
         </button>)}</List>

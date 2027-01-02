@@ -7,12 +7,13 @@ export type Draft = {
   type: WorkoutType;
   people: string[];
   confirmed?: string[];
+  attempt?: { target?: string; date?: string; attached?: boolean };
   once: boolean;
   photo: Blob | null;
   note?: string;
 };
 
-export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed">> & {
+export type Changes = Partial<Omit<Draft, "id" | "people" | "confirmed" | "attempt">> & {
   shares?: Record<string, boolean>;
   add?: string[];
   remove?: string[];
