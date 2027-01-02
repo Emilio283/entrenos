@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { State } from "@/lib/domain/types";
 import { groupsOf } from "@/lib/domain/visibility";
-import { changePast, undoPast } from "./change";
+import { changePast, pastId, undoPast } from "./change";
 
 function sample(partners: string[] = []): State {
   return {
@@ -55,4 +55,21 @@ test("changing a former participant's type and undoing it never changes a partne
   expect(restored.workouts).toHaveLength(1);
   expect(restored.workouts[0].people.sort()).toEqual(["a", "b"]);
   expect(restored.workouts[0].photos).toEqual(state.workouts[0].photos);
+});
+
+test("retrying a lost history save reuses the personal workout and a second edit leaves partners alone", () => {
+  const state = sample(["b"]);
+  state.groups[0].types.push({ id: "gym", shown: true, name: null, photo: null });
+  const first = changePast(state, "a", "g", "w", "otro", "first");
+  const personal = first.workouts.find(w => w.people.includes("a"))!;
+  expect(personal.id).not.toBe("w");
+  const retry = changePast(first, "a", "g", "w", "otro", "retry");
+  expect(retry).toBe(first);
+  expect(pastId(retry, "a", "g", "w", "otro")).toBe(personal.id);
+  const partner = retry.workouts.find(w => w.id === "w")!;
+  const second = changePast(retry, "a", "g", personal.id, "gym", "second");
+  expect(second.workouts).toHaveLength(2);
+  expect(second.workouts.find(w => w.id === personal.id)).toEqual({ ...personal, type: "gym" });
+  expect(second.workouts.find(w => w.id === "w")).toEqual(partner);
+  expect(changePast(second, "a", "g", personal.id, "gym", "again")).toBe(second);
 });
