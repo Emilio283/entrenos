@@ -13,14 +13,18 @@ type Props = {
 
 export function YearSelection({ posts, children }: Props) {
   const { today } = useGroup();
-  const { t } = useText();
   const [selected, select] = useState<string>();
   const years = workoutYears(posts, today);
   const year = selected && years.includes(selected) ? selected : years[0];
-  const heading = years.length === 1 ? year : (
-    <select aria-label={t.gallery.year} value={year} onChange={event => select(event.target.value)}>
-      {years.map(value => <option key={value}>{value}</option>)}
-    </select>
-  );
-  return children(year, heading);
+  return children(year, <YearPicker year={year} years={years} select={select} />);
+}
+
+export function YearPicker({ year, years, select }: {
+  year: string; years: string[]; select: (year: string) => void;
+}) {
+  const { t } = useText();
+  if (years.length === 1) return year;
+  return <select aria-label={t.gallery.year} value={year} onChange={event => select(event.target.value)}>
+    {years.map(value => <option key={value}>{value}</option>)}
+  </select>;
 }

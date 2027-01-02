@@ -20,13 +20,13 @@ export default async function ProfilePage({ params }: Props) {
   const account = profileAccount(person, viewer);
   const shared = sharedGroups(state, viewer.email!, person);
   const year = (await today()).slice(0, 4);
+  const groups = shared.map(g => ({
+    ...g,
+    faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 2),
+    count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
+  }));
   return <ProfileSettings key={group + "/" + person}>
-    <ProfileGroups person={person} groups={shared.map(g => ({
-      ...g,
-      faces: membersOf(state, g.id).filter(m => m.id !== person).slice(0, 2),
-      count: countFor(workoutsIn(state, g.id).filter(w => w.date.startsWith(year)), person),
-    }))} />
-    <Screen key={person} posts={postsIn(state, group, me.id)} member={member}>
+    <Screen posts={postsIn(state, group, me.id)} member={member} title={<ProfileGroups person={person} groups={groups} />}>
       {account && <Account {...account} originalName={viewer.name} language={viewer.language} />}
     </Screen>
   </ProfileSettings>;
