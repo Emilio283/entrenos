@@ -82,8 +82,10 @@ export function Comments({ thread, notes, open, full, target, children, show, qu
 
   async function remove(note: Note) {
     const { id, text } = note;
-    if (!await write("DELETE", { id })) throw new Error();
+    const removed = await write("DELETE", { id });
+    if (!removed) throw new Error();
     finish(list.current);
+    if (removed === "absent") return;
     shown.remove(note, { text: copy.removed, height: height.current, undo: async () => {
       if (!await write("PATCH", { id, text })) throw new Error();
       setFocus(id);

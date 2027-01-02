@@ -56,9 +56,35 @@ export function afterReadFailure(previous: Summary | undefined, error: unknown) 
   return previous;
 }
 
-const writes = new Map<string, Promise<boolean>>();
+export async function saveResponse(url: string, method: string, body: object, me: string, publish: (data: Summary) => void) {
+  const reaction = method === "PUT";
+  let result: Response | undefined;
+  let summary: Summary;
+  try {
+    result = await fetch(url + (reaction ? "reaction" : "comments"), {
+      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    if (!result.ok) throw await requestError(result);
+    summary = await result.json();
+  } catch (error) {
+    const absent = method === "DELETE" && result?.status === 404;
+    if (!reaction && method !== "DELETE") throw error;
+    if (result && !result.ok && result.status < 500 && !absent) throw error;
+    const current = await read(url + "comments");
+    publish(current);
+    const saved = reaction
+      ? current.reactions && "kind" in body && (current.reactions.find(r => r.by === me)?.kind ?? null) === body.kind
+      : current.comments && "id" in body && !current.comments.some(note => note.id === body.id);
+    if (!saved) throw error;
+    return absent ? "absent" as const : true;
+  }
+  publish(summary);
+  return true;
+}
 
-export async function writeInOrder(key: string, save: () => Promise<boolean>) {
+const writes = new Map<string, Promise<unknown>>();
+
+export async function writeInOrder<T>(key: string, save: () => Promise<T>) {
   const previous = writes.get(key);
   const operation = previous ? previous.then(save, save) : save();
   writes.set(key, operation);
@@ -133,15 +159,9 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
     if (!reaction) setPending(true);
     setDenied(undefined);
     try {
-      return await writeInOrder(key, async () => {
-        const result = await fetch(url + (reaction ? "reaction" : "comments"), {
-          method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-        });
-        if (!result.ok) throw await requestError(result);
-        const summary = await result.json();
+      return await writeInOrder(key, () => saveResponse(url, method, body, me.id, summary => {
         window.dispatchEvent(new CustomEvent("responses", { detail: { key, summary } }));
-        return true;
-      });
+      }));
     } catch (error) {
       const message = refused(error);
       const gone = refusal(error) !== "saveRefused";
