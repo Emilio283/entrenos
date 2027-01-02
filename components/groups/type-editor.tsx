@@ -18,7 +18,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
   type: GroupType | null; picture: string; title: string; close: () => void;
   run: (change: TypeChange, photo?: Blob) => void; busy: boolean; error: string;
 }) {
-  const { t: { groups: t } } = useText();
+  const { t: { groups: t, camera: copy } } = useText();
   const [name, setName] = useState(type?.name ?? "");
   const [sources, setSources] = useState(false);
   const [image, setImage] = useState<{ url: string; file: Blob }>();
@@ -47,12 +47,12 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
     }
   }
 
-  return <Sheet open title={title} kind="bottom" onClose={close}>
+  return <Sheet open title={title} kind="bottom" onClose={() => { if (!busy) close(); }}>
     <form data-draft={name !== (type?.name ?? "") || !!image || reading || undefined} className={`${styles.stack} ${styles.typeForm}`} onSubmit={event => {
       event.preventDefault();
       run({ action: "save", id: type?.id, originalName: type?.name, name: custom ? name : undefined }, image?.file);
     }}>
-      <button type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
+      <button data-press="" type="button" className={styles.cover} aria-label={t.picture} aria-expanded={sources}
         onClick={() => setSources(!sources)}>
         <Image src={image?.url ?? picture} alt="" fill unoptimized />
         <span><Camera aria-hidden /></span>
@@ -66,7 +66,7 @@ export function TypeEditor({ type, picture, title, close, run, busy, error }: {
       {custom ? <input aria-label={t.name} placeholder={t.name} maxLength={32}
         value={name} onChange={event => setName(event.target.value)} /> : <h2>{title}</h2>}
       {(invalid || error) && <p role="alert">{invalid ? t.invalidPhoto : error}</p>}
-      <Button type="submit" disabled={busy || reading || invalid}>{type ? t.save : t.submit}</Button>
+      <Button type="submit" busyLabel={busy ? copy.saving : undefined} disabled={reading || invalid}>{type ? t.save : t.submit}</Button>
       {type && type.id !== "otro" && <Button kind="quiet" disabled={busy}
         onClick={() => run({ action: "hide", id: type.id })}>{t.hide}</Button>}
     </form>
