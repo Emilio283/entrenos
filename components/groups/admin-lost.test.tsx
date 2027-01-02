@@ -192,7 +192,7 @@ it.each(["New type", "Original"])("shows only changed type text on loss (%s)", a
   else expect(page.html()).toContain("<h2>Group permissions</h2>");
 });
 
-it("keeps pasted names and addresses in Add people and hides suggested members", async () => {
+it.each(["close", "back"])("keeps pasted names and addresses in Add people and hides suggested members (%s)", async way => {
   setup();
   let frame!: React.JSX.Element;
   const draft = "Jo <jo@example.test>, Bea <bea@example.test>";
@@ -209,6 +209,7 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
   const form = () => frame.props.children;
   act(() => form().props.children[2].props.fields.setValue(draft));
   send.mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(member());
+  location.pathname = "/g/g/agregar";
   await act(async () => form().props.onSubmit({ preventDefault() {} }));
   const html = renderToStaticMarkup(frame);
   expect(html).toMatch(/<h1>Add people<\/h1>.*<img [^>]*src="\/club.jpg"[^>]*><h2>Club<\/h2>.*<textarea/);
@@ -216,10 +217,15 @@ it("keeps pasted names and addresses in Add people and hides suggested members",
   expect(html).not.toMatch(/Hidden|data-leave|type="submit"/);
   expect(html).toContain("You can no longer edit this group.");
   const actions = find(frame, LossActions) as React.ReactElement<ComponentProps<typeof LossActions>>;
-  act(() => actions.props.close());
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/g/g/admin?view=people"));
   refresh.mockClear();
+  if (way === "close") {
+    act(() => actions.props.close());
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/g/g/admin?view=people"));
+  }
+  window.dispatchEvent(new Event("popstate"));
+  expect(refresh).not.toHaveBeenCalled();
   send.mockResolvedValueOnce(Response.json({}));
+  location.pathname = "/g/g/admin";
   window.dispatchEvent(new Event("popstate"));
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 });

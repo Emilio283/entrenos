@@ -327,6 +327,8 @@ function AddForm({ id, member, name, photo, people, missing, left, finish }: Add
       }
       if (response.status === 403 && await lostAdminRights(id)) {
         setLost(true);
+        // The admin page behind this one is kept, and would come back with its tools, by Cerrar or by the browser's Back.
+        refreshAfterLeaving(location.pathname, refresh);
         setBusy(false);
         return;
       }
@@ -339,12 +341,7 @@ function AddForm({ id, member, name, photo, people, missing, left, finish }: Add
   }
 
   if (lost) {
-    const close = () => {
-      const path = peopleHref(id);
-      router.replace(path);
-      // The admin page behind this one is kept, and would come back with its tools.
-      refreshAfterLeaving(path, refresh);
-    };
+    const close = () => router.replace(peopleHref(id));
     return <Frame title={t.add} back={close} busy={false} finish={finish}>
       <Identity name={name} photo={photo} />
       <label>{t.gmail}<textarea className={field.field} rows={4} value={fields.value} readOnly /></label>
