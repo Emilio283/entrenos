@@ -138,7 +138,7 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
       </div>
       <div className={styles.row}>
         <time dateTime={post.createdAt}>{stamp(post.date)} · {time(post.createdAt)}</time>
-        {!inline && <IconButton label={t.close} icon={X} onClick={onClose} />}
+        {!inline && <IconButton data-viewer-close="" label={t.close} icon={X} onClick={onClose} />}
       </div>
       <div className={styles.byline}>
         <Faces people={people} />
@@ -167,6 +167,13 @@ export function PhotoViewer({ posts, start, onClose, footer: extra, onEdit, onGr
   </>;
   if (inline) return <div className={styles.viewer} data-inline ref={detail} onKeyDown={keyDown}>{content}</div>;
   return <dialog className={styles.viewer} ref={dialog} aria-label={t.post.viewer}
+    onClickCapture={e => {
+      if (e.target instanceof Element && e.target.closest("a, button:not([data-viewer-close])") &&
+        e.currentTarget.querySelector(`.${styles.flight}`)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }}
     onPointerDownCapture={e => { backdrop.current = outside(e); }}
     onClick={e => { if (backdrop.current && outside(e)) onClose(); }}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={keyDown}>{content}</dialog>;
