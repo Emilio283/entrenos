@@ -2,7 +2,7 @@ import { serve } from "@/app/api/photos/serve";
 import { canRead } from "@/app/api/people/photos/photos";
 import { mutate } from "@/app/api/groups/[group]/workouts/mutate";
 import { findInvitation, respond, withdraw } from "@/lib/domain/invitations";
-import { POST as answer } from "../invitations/route";
+import { GET as checkAnswer, POST as answer } from "../invitations/route";
 import { identity, getSession } from "@/lib/session";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { changeRole, deleteGroup, undoGroup } from "@/app/g/[group]/admin/actions";
@@ -640,4 +640,26 @@ test("only the writer can retry a delete during the original undo window", async
   expect(state).toBe(deleted);
   vi.advanceTimersByTime(10_000);
   expect((await remove()).status).toBe(404);
+});
+
+test("an invitation lookup confirms only the signed-in recipient's current membership", async () => {
+  const email = "b@example.test";
+  state.groups[0] = { ...state.groups[0], admins: ["a"], people: [state.groups[0].people[0]] };
+  state = addPeople(state, state.groups[0], "a@example.test", email, "new");
+  const id = state.groups[0].invitations![0].id;
+  const check = async (index = 1) => {
+    const person = state.people[index];
+    vi.mocked(identity).mockResolvedValue({ state, email: person.email!, version: "", person });
+    const response = await checkAnswer(new Request("https://example.test/api/me/invitations?id=" + id));
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    return response.json();
+  };
+  expect(await check()).toMatchObject({ pending: true });
+  expect(await check(0)).toEqual({ pending: false });
+  state = respond(state, id, email, "accept");
+  expect(await check()).toMatchObject({ pending: false, group: "g", person: "b" });
+  expect(await check(0)).toEqual({ pending: false });
+  state.groups[0].people.find(m => m.id === "b")!.left = true;
+  expect(await check()).toEqual({ pending: false });
+  expect(state.groups[0].entries).toHaveLength(1);
 });

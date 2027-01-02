@@ -9,7 +9,7 @@ import Link from "next/link";
 import { ReturnLink } from "../ui/return-link";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Plus, Users } from "lucide-react";
 import type { Creation } from "@/lib/access";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Avatar } from "../avatar";
 import { useArrival } from "../dashboard/travel";
 import arrival from "../dashboard/travel.module.css";
@@ -162,8 +162,6 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     </Step>;
   }
 
-  const unanswered = inbox?.error && <Feedback>{inbox.error === "inactive" ? t.groups.inactive : t.saveFailed}</Feedback>;
-
   function offer() {
     return invitation && <Hero count={invitation.total} caption={copy.total} tag={copy.from(inviter)} title={invitation.group}
       body={invitation.count ? t.groups.history(invitation.count) : undefined}>
@@ -172,7 +170,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
         <Button kind="quiet" disabled={inbox?.busy} onClick={() => go({ invite: invitation.id, declining: true })}>{copy.decline}</Button>
         {creation === "open" && <ReturnLink href="/nuevo"><Plus aria-hidden />{t.groups.createTitle}</ReturnLink>}
       </div>
-      {unanswered}
+      {inbox?.feedback(invitation.id)}
     </Hero>;
   }
 
@@ -191,17 +189,17 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     const [only] = choices;
     const summary = (group: typeof only) => group.news ? t.groups.news(group.news, locale)
       : group.pending ? t.groups.waiting(group.pending) : group.alone ? t.groups.just : copy.upToDate;
-    const invites = inbox?.invitations.map(item => <button type="button" key={item.id} className={styles.notice} onClick={() => go({ invite: item.id })}>
+    const invites = inbox?.invitations.map(item => <Fragment key={item.id}><button type="button" className={styles.notice} onClick={() => go({ invite: item.id })}>
       <Mail aria-hidden />{[copy.from(first(item.by)), item.group].join(" · ")}<ChevronRight aria-hidden />
-    </button>);
+    </button>{inbox.feedback(item.id)}</Fragment>);
     if (choices.length === 1) {
-      return <>{invites}{unanswered}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
+      return <>{invites}<Hero cover={only.started ? null : only.photo} photos={only.photos} count={only.count}
         caption={copy.mine} tag={copy.yours} title={only.name} body={summary(only)}>
         <Link className={controls.button} data-kind="primary" href={"/g/" + only.id}>{copy.enter}<ArrowRight aria-hidden /></Link>
         {extra}{create}
       </Hero></>;
     }
-    return <>{invites}{unanswered}<section className={styles.entries}>
+    return <>{invites}<section className={styles.entries}>
       <small className={styles.label} aria-hidden>{copy.activity}<span>{copy.mineAll}</span></small>
       <List page names={choices.map(group => group.name)} expanded>{choices.map(group => <div key={group.id} className={styles.entry}><Link data-press="" className={styles.enter} href={"/g/" + group.id}>
         <span className={styles.stack}>
@@ -234,6 +232,7 @@ export function Home({ viewer, person, groups, link, linking, waiting, manage, c
     {failed && <Feedback>{t.loginError}</Feedback>}
     {open || <div data-pending={(groups.length > 0 && visits === null) || undefined} className={styles.content}>
       <div className={styles.title}><h1>{t.groups.title}</h1>{notice}</div>
+      {!!inbox?.invitations.length && inbox.feedback()}
       {content()}
     </div>}
   </main>;
