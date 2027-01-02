@@ -45,7 +45,7 @@ export function repeatTap(first: Tap, next: Tap) {
 
 type Source = ReturnType<typeof receipt>;
 
-export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode | ((open: boolean) => ReactNode) }) {
+export function WhatsApp({ post, source, children }: { post: Post; source: Source; children: ReactNode | ((open: boolean, trigger: ReactNode) => ReactNode) }) {
   const { id } = useGroup();
   const { t } = useText();
   const steps = useSteps();
@@ -147,8 +147,8 @@ export function WhatsApp({ post, source, children }: { post: Post; source: Sourc
     data-leave={steps.unsaved(loaded?.groups ?? [])}>
     <div ref={track} className={s.track} data-open={open} {...(open ? swipe : {})}>
       <div className={s.done} inert={open}>
-        {typeof children === "function" ? children(open) : children}
-        {!open && control}
+        {typeof children === "function" ? children(open, !open && control) : children}
+        {typeof children !== "function" && !open && control}
       </div>
       <section className={s.composer} inert={!open} data-choosing={expanded} aria-label={t.share.preview}>
         {open && <MessageBack back={back} />}

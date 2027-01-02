@@ -74,3 +74,23 @@ it("keeps the offline line in 44px and reserves it above the focused keyboard fi
   expect(responses).toMatch(/\[data-read-error\] button \{[^}]*min-height: 44px;[^}]*background: transparent;/);
   expect(css).toContain(".viewer[data-keyboard]:has(.responses [data-read-error] ~ form input:focus) { --send-error: 44px; }");
 });
+
+const landscape = css.split("@media (min-width: 600px) and (height < 600px) and (orientation: landscape) {")[1];
+
+it("fits the whole photo beside the scrolling thread in short landscape dialogs only", () => {
+  expect(landscape).toContain("dialog.viewer[open]");
+  expect(landscape).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+  expect(landscape).toMatch(/\.column\s*\{[^}]*grid-area: 3 \/ 2;[^}]*position: static;/);
+  expect(landscape).toMatch(/\.column \.media\s*\{[^}]*position: absolute;[^}]*inset: 65px calc\(50% \+ 8px\) var\(--bottom\) var\(--side\);[^}]*height: auto;/);
+  expect(landscape).toContain("--bottom: max(5px, env(safe-area-inset-bottom))");
+  expect(css).toMatch(/\.stage img\s*\{[^}]*object-fit: contain;/);
+  expect(landscape).not.toContain("data-thread");
+});
+
+it("reserves a separate controls row and releases the header space for the landscape keyboard", () => {
+  expect(landscape).toMatch(/\.footer\s*\{[^}]*grid-area: 4 \/ 2;/);
+  expect(landscape).toContain("height: var(--visible-height, 100dvh)");
+  expect(landscape).toContain("grid-template-rows: 0 0 minmax(0, 1fr) auto");
+  expect(landscape).toContain(".responses > [data-full] { overflow: visible; }");
+  expect(landscape).not.toMatch(/overflow[^:]*: (scroll|auto)/);
+});
