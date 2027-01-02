@@ -36,7 +36,11 @@ for (const language of ["es", "en"] as const) {
       return;
     }
     expect(line).toContain('aria-haspopup="dialog"');
-    expect(line).toContain("+" + (count - 1) + "</button>");
+    const title = (language === "es" ? "Personas" : "People") + " · " + count;
+    expect(list).toContain("<h2>" + title + "</h2>");
+    expect(list.match(/width="32" height="32"/g)).toHaveLength(count);
+    const suffix = language === "es" ? "y " + (count - 1) + " más" : "and " + (count - 1) + " more";
+    expect(line).toContain((count === 2 ? "+1" : suffix) + "</button>");
     for (const person of people.slice(0, count)) {
       expect(list).toContain('/personas/' + person.id + '"');
     }

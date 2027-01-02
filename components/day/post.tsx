@@ -23,7 +23,6 @@ type Props = {
   open: (photo?: string) => void;
   onEdit: () => void;
   desktop?: boolean;
-  phone?: boolean;
   timeZone?: string;
   children?: ReactNode;
 };
@@ -43,7 +42,7 @@ function PrivateTile({ post, photo, fresh, open, time }: Pick<Props, "post" | "f
   );
 }
 
-export function DayPost({ post, fresh, open, onEdit, desktop, phone, timeZone, children }: Props) {
+export function DayPost({ post, fresh, open, onEdit, desktop, timeZone, children }: Props) {
   const { me, history } = useGroup();
   const { nameOf } = useTypes();
   const { time } = useDates(timeZone);
@@ -55,11 +54,11 @@ export function DayPost({ post, fresh, open, onEdit, desktop, phone, timeZone, c
     <article className={s.post} data-desktop={desktop}>
       <div className={s.row}>
         <Faces people={people} />
-        {phone ? <PhoneHeader people={people} type={type} date={post.createdAt} time={time(post.createdAt)} />
-          : <div className={s.names}><ParticipantNames people={people} /></div>}
+        {!desktop && <PhoneHeader people={people} type={type} date={post.createdAt} time={time(post.createdAt)} />}
+        <div className={s.names}><ParticipantNames people={people} /></div>
         {left.undo}
         {fresh && <FreshDot />}
-        {!phone && <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>}
+        <small>{type} · <time dateTime={post.createdAt}>{time(post.createdAt)}</time></small>
         <PostMenu post={post} onEdit={onEdit} onLeft={left.onLeft} />
       </div>
       <div className={s.media}>
