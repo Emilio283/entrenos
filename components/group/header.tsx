@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { enterGroup } from "@/app/g/[group]/admin/actions";
 import { pending } from "@/lib/domain/groups";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { IconButton } from "../ui/icon-button";
 import { useText } from "../language";
 import { Camera, ChevronDown, GalleryVertical, Grid2X2, RotateCw } from "lucide-react";
 import { useGroup } from "./context";
-import type { GroupMenu } from "../groups/panel";
+import { Panel, peopleHref, type GroupMenu } from "../groups/panel";
 import styles from "../groups/groups.module.css";
 
 function useGroupVisit(person: string, group: string) {
@@ -19,21 +19,6 @@ function useGroupVisit(person: string, group: string) {
       localStorage.setItem("visit:" + person + ":" + group, String(Date.now()));
     } catch {}
   }, [person, group]);
-}
-
-// Direct links to Activity and Gallery have no group picker to record entry.
-export function GroupTitle({ children }: { children: ReactNode }) {
-  const { id, me } = useGroup();
-  useGroupVisit(me.id, id);
-  const invited = pending(me);
-  useEffect(() => {
-    if (!invited) return;
-    const enter = () => { void enterGroup(id).catch(() => {}); };
-    enter();
-    window.addEventListener("online", enter);
-    return () => window.removeEventListener("online", enter);
-  }, [id, invited]);
-  return <h1>{children}</h1>;
 }
 
 export function useGroupMenu() {
@@ -65,6 +50,28 @@ export function useGroupMenu() {
   }, [attempt, id, invited, name]);
 
   return { menu, retry: () => { setMenu(undefined); setAttempt(value => value + 1); } };
+}
+
+function GroupName() {
+  const { name, id } = useGroup();
+  const { t } = useText();
+  const { menu, retry } = useGroupMenu();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return <>
+    <Link data-press="" href={peopleHref(id)}><strong className={styles.plain}>{name}</strong></Link>
+    {menu === null && <IconButton icon={RotateCw} label={t.retry} onClick={retry} />}
+    {menu && (menu.creator || menu.groups.length > 1) &&
+      <IconButton ref={trigger} icon={ChevronDown} label={t.groups.switch} aria-haspopup="dialog" aria-expanded={open}
+        onClick={event => { event.currentTarget.focus(); setOpen(true); }} />}
+    {menu && <Panel open={open} anchor={trigger} menu={menu} close={() => setOpen(false)} />}
+  </>;
+}
+
+// On the phone this is the way to a group's people and its management.
+export function GroupHeader() {
+  const { id, me } = useGroup();
+  return <header className={styles.header}><div><GroupName key={me.id + ":" + id} /></div></header>;
 }
 
 export function PhoneHeader({ activity = false }: { activity?: boolean }) {
