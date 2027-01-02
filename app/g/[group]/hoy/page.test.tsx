@@ -28,7 +28,7 @@ it.each([["es", "Actividad", "Hoy"], ["en", "Activity", "Today"]] as const)(
     </LanguageProvider>);
     expect(html).toContain('<main aria-label="' + title + '"');
     expect(html).toContain("<h1>" + title + "</h1>");
-    expect(html).toContain('<h2 aria-live="polite">' + today + " · ");
+    expect(html).toContain('<h2 aria-live="polite"><span>' + today + " · ");
     expect(html.split(today)).toHaveLength(2);
   },
 );
