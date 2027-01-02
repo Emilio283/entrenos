@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { draftKey, readDraft, storeDraft } from "@/lib/client/drafts";
+import { draftKey, readDraft, storeDraft, watchDraft } from "@/lib/client/drafts";
 import type { Draft } from "@/lib/client/workouts";
 import type { Post } from "@/lib/domain/posts";
 import { useGroup } from "../group/context";
@@ -9,7 +9,7 @@ import { IconButton } from "../ui/icon-button";
 import { Photo } from "./photo";
 import s from "./log.module.css";
 
-export function useWorkoutDraft(posts: Post[]) {
+export function useWorkoutDraft(posts: Post[], writing: boolean) {
   const { id, me } = useGroup();
   const key = draftKey(id, me.id);
   const [current, setCurrent] = useState<{ key: string; value?: Draft }>();
@@ -21,6 +21,13 @@ export function useWorkoutDraft(posts: Post[]) {
     if (saved) storeDraft(key);
     queueMicrotask(() => setCurrent({ key, value: saved ? undefined : value }));
   }, [key, current, posts]);
+
+  useEffect(() => {
+    if (!draft || writing) return;
+    return watchDraft(draft, () => {
+      setCurrent(item => item?.value === draft ? { key } : item);
+    });
+  }, [key, draft, writing]);
 
   function change(value?: Draft) {
     storeDraft(key, value, draft);

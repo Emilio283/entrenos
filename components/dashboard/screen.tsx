@@ -52,8 +52,8 @@ export function Dashboard({ posts, welcome }: Props) {
   const { t } = useText();
   const [selected, move] = useState<string>();
   const upload = useUpload(posts, move);
-  const [draft, setDraft] = useWorkoutDraft(posts);
   const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useWorkoutDraft(posts, writing);
   const { capture, busy, error } = useCapture(next => {
     setDraft(next);
     setWriting(true);

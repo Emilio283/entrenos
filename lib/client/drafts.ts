@@ -29,7 +29,33 @@ function expired(start: number) {
   return !Number.isFinite(start) || start > Date.now() || Date.now() - start >= lifetime;
 }
 
+let timer: ReturnType<typeof setTimeout> | undefined;
+const waiting = new Map<() => void, number>();
+
+export function watchDraft(draft: Draft, drop: () => void) {
+  const start = starts.get(draft);
+  if (start === undefined) return;
+  waiting.set(drop, start);
+  prune();
+  return () => {
+    if (waiting.delete(drop)) prune();
+  };
+}
+
+function remove(key: string) {
+  clearPhoto(key);
+  sessionStorage.removeItem(key);
+}
+
 function prune(all = false) {
+  clearTimeout(timer);
+  let next = Infinity;
+  for (const [drop, start] of waiting) {
+    if (all || expired(start)) {
+      waiting.delete(drop);
+      drop();
+    } else next = Math.min(next, start + lifetime);
+  }
   try {
     const keys = new Set<string>();
     for (let i = 0; i < sessionStorage.length; i++) {
@@ -37,25 +63,29 @@ function prune(all = false) {
       if (key?.startsWith(prefix)) keys.add(key.replace(/:photo$/, ""));
     }
     for (const key of keys) {
-      if (all || expired(stored(key)?.start)) storeDraft(key);
+      const start = stored(key)?.start;
+      if (all || expired(start)) remove(key);
+      else next = Math.min(next, start + lifetime);
     }
   } catch {
     return;
+  } finally {
+    if (Number.isFinite(next)) timer = setTimeout(prune, Math.max(0, next - Date.now()));
   }
 }
 
 export function storeDraft(key: string, draft?: Draft, previous?: Draft): void {
   try {
-    const photo = draft?.once ? null : draft?.photo;
-    const changed = !photo || photo !== previous?.photo || previous.once || previous.id !== draft?.id;
-    if (changed) clearPhoto(key);
-    if (!draft) return sessionStorage.removeItem(key);
+    if (!draft) return remove(key);
     const { id, people, type, once, note, confirmed } = draft;
     const existing = stored(key);
     const first = previous?.id === id ? starts.get(previous) : undefined;
     const start = first ?? (existing?.id === id ? existing.start : Date.now());
     starts.set(draft, start);
-    if (expired(start)) return storeDraft(key);
+    if (expired(start)) return remove(key);
+    const photo = once ? null : draft.photo;
+    const changed = !photo || photo !== previous?.photo || previous.once || previous.id !== id;
+    if (changed) clearPhoto(key);
     sessionStorage.setItem(key, JSON.stringify({ start, id, people, type, once, note, confirmed }));
     if (!photo || !changed) return;
     const reader = new FileReader();
@@ -74,6 +104,8 @@ export function storeDraft(key: string, draft?: Draft, previous?: Draft): void {
     reader.readAsDataURL(photo);
   } catch {
     return;
+  } finally {
+    prune();
   }
 }
 
@@ -106,6 +138,9 @@ export function clearDrafts() {
 
 if (typeof document !== "undefined") {
   prune();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") prune();
+  });
   document.addEventListener("submit", event => {
     if (event.target instanceof HTMLFormElement && event.target.getAttribute("action") === "/api/auth/logout") clearDrafts();
   }, true);

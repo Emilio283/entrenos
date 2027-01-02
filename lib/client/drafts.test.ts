@@ -31,8 +31,8 @@ beforeEach(() => {
   vi.stubGlobal("FileReader", Reader);
 });
 afterEach(() => {
-  vi.useRealTimers();
   clearDrafts();
+  vi.useRealTimers();
   data.clear();
   finish.length = 0;
   vi.unstubAllGlobals();
@@ -50,6 +50,45 @@ it("restores the selected type, companions, text and original JPEG for just one 
   expect(await restored.photo?.text()).toBe("image");
   expect(readDraft(draftKey("group", "you"))).toBeUndefined();
   expect(readDraft(draftKey("other", "me"))).toBeUndefined();
+});
+
+it("uses one timer for the oldest group and then the next", () => {
+  vi.useFakeTimers();
+  const older = draftKey("older", "me");
+  storeDraft(older, draft);
+  finish[0]();
+  vi.advanceTimersByTime(1000);
+  storeDraft(key, { ...draft });
+  finish[1]();
+  expect(vi.getTimerCount()).toBe(1);
+  vi.advanceTimersByTime(86400000 - 1000);
+  expect([...data.keys()]).toEqual([key, key + ":photo"]);
+  expect(vi.getTimerCount()).toBe(1);
+  vi.advanceTimersByTime(1000);
+  expect(data.size).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("clears expired text and photo when a sleeping tab wakes before its timer runs", async () => {
+  vi.useFakeTimers();
+  const addEventListener = vi.fn();
+  const page = { addEventListener, visibilityState: "hidden" };
+  vi.stubGlobal("document", page);
+  vi.resetModules();
+  const client = await import("./drafts");
+  client.storeDraft(key, draft);
+  finish[0]();
+  const drop = vi.fn();
+  client.watchDraft(draft, drop);
+  const changed = addEventListener.mock.calls.find(call => call[0] === "visibilitychange")![1];
+  vi.setSystemTime(Date.now() + 86400001);
+  changed();
+  expect(data.size).toBe(2);
+  page.visibilityState = "visible";
+  changed();
+  expect(data.size).toBe(0);
+  expect(drop).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("expires every group's text and photo from the first write, even after edits", () => {

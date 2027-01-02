@@ -28,11 +28,11 @@ function Screen({ posts, welcome }: Props) {
   const refresh = useRefresh();
   const { me } = useGroup();
   const [started, start] = useState(false);
-  const [draft, setDraft] = useWorkoutDraft(posts);
   const editId = useSearchParams().get("edit");
   const [selected, setEditing] = useState<Post>();
   const editing = selected ?? editable(posts, me.id, editId);
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useWorkoutDraft(posts, open);
   const [done, setDone] = useState<{ post: Post; file: Blob | null }>();
   const { capture: prepare, busy, error } = useCapture(next => {
     setDraft(next);
