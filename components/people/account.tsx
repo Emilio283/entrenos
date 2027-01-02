@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Heading, LoginOptions } from "./account-options";
 import { settingsGroups } from "./settings-groups";
+import { useNameSave } from "./name-save";
 import { finishField } from "./profile-account";
 import { peopleHref } from "../groups/panel";
 import { useProfileSettings } from "./profile-groups";
@@ -51,13 +52,13 @@ export function Account({ originalName, email, theme, language, page = false }: 
   const feedback = useId();
   const [status, setStatus] = useState("");
   const router = useRouter();
-  const { busy, failed, fail, save } = usePreferences();
+  const { busy, failed, fail, save, persist } = usePreferences();
   const { open, show } = useProfileSettings();
   const desktop = useDesktop();
   const settingsPath = "/g/" + encodeURIComponent(id) + "/ajustes";
   const copy = t.person;
 
-  const nameField = useRef<HTMLInputElement>(null);
+  const { input, commit, edit } = useNameSave(persist, close);
   function finish(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") finishField(event, () => warn(""));
   }
@@ -112,11 +113,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
 
   function close() {
     setStatus("");
-    if (nameField.current) {
-      nameField.current.value = profileName;
-      delete nameField.current.dataset.leave;
-      warn("");
-    }
+    warn("");
     if (account) switchAccount(false);
     else if (canGoBack(window)) router.back();
     else router.replace("/g/" + encodeURIComponent(id));
@@ -131,24 +128,22 @@ export function Account({ originalName, email, theme, language, page = false }: 
 
   return <main className={s.settings}>
     <div className={s.page}>
-      <Heading title={copy.settings} back={close} />
+      <Heading title={copy.settings} back={() => commit(close)} />
       {status === "#taken" && <Feedback>{copy.taken}</Feedback>}
       <section>
         <h2>{copy.accountTitle}</h2>
         <div className={s.profileEdit}>
           <div className={s.portrait}><ChangePhoto onUndoFailure={onUndoFailure} /></div>
           <label className={s.field}>{copy.name}
-            <input ref={nameField} data-hold={busy} className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
+            <input ref={input} className={field.field} aria-describedby={feedback} type="text" onKeyDown={finish} key={profileName} defaultValue={profileName} required aria-invalid={!!invalid}
               onChange={e => {
                 const value = e.target.value.trim();
-                if (value === profileName) delete e.target.dataset.leave;
-                else e.target.dataset.leave = value || copy.name;
+                edit(true);
                 fail(false);
                 warn(!value ? copy.missing : value.length > 40 ? copy.long : "");
-              }} onBlur={e => {
-                if (document.querySelector("dialog[open]") || e.relatedTarget?.closest?.("[data-editor-back]")) return;
-                const value = e.target.value.trim();
-                if (!invalid && value !== profileName) save({ name: value });
+              }} onBlur={event => {
+                if (!event.target.value.trim()) warn("");
+                void commit();
               }} />
           </label>
         </div>
@@ -158,7 +153,7 @@ export function Account({ originalName, email, theme, language, page = false }: 
         </div>
         <details onToggle={event => { if (!event.currentTarget.open) ask(false); }}>
           <summary data-escape-close="" data-press="">{email}<ChevronRight aria-hidden /></summary>
-          <Button kind="quiet" disabled={closing} onClick={() => switchAccount(true)}>{copy.switch}</Button>
+          <Button kind="quiet" disabled={closing} onClick={() => commit(() => switchAccount(true))}>{copy.switch}</Button>
           <Button kind="quiet" ref={trigger} hidden={confirm} aria-expanded={confirm} onClick={() => { setNotice(""); ask(true); }}>
             {copy.signOutOthers}
           </Button>
@@ -171,7 +166,11 @@ export function Account({ originalName, email, theme, language, page = false }: 
         </details>
         <PreferenceRows language={language} theme={theme} busy={busy} save={save} />
         {data?.past && <ReturnLink data-press="" className={s.row} href="/historial"><Images aria-hidden />{copy.past}<ChevronRight aria-hidden /></ReturnLink>}
-        <form action="/api/auth/logout" method="post">
+        <form action="/api/auth/logout" method="post" onSubmit={event => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          void commit(() => form.submit());
+        }}>
           <Button kind="quiet" type="submit"><LogOut aria-hidden />{t.logout}</Button>
         </form>
       </section>

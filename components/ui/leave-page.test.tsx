@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { LeavePage } from "./leave";
+import { EscapePage, LeavePage } from "./leave";
 
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
@@ -34,10 +34,12 @@ it("leaves Escape to dialogs and dismisses expanded account details before going
   vi.stubGlobal("document", { querySelector: () => modal ? {} : null });
   const back = vi.fn();
   const summary = { click: vi.fn(), focus: vi.fn() };
+  const activeElement = { tagName: "INPUT" };
+  Object.assign(document, { activeElement });
   let expanded = true;
   function Page() {
-    const page = LeavePage({ children: null });
-    page.props.children[0].props.ref.current = {
+    const page = EscapePage({ children: null });
+    page.props.ref.current = {
       querySelector: (selector: string) => selector === "[data-editor-back]" ? { click: back } : expanded ? summary : null,
     };
     return null;
@@ -50,6 +52,9 @@ it("leaves Escape to dialogs and dismisses expanded account details before going
     modal = false;
     escape();
     expect(summary.click).toHaveBeenCalledOnce();
+    expect(summary.focus).not.toHaveBeenCalled();
+    activeElement.tagName = "BUTTON";
+    escape();
     expect(summary.focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(back).not.toHaveBeenCalled();
     expanded = false;

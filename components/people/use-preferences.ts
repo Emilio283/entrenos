@@ -12,16 +12,21 @@ export function usePreferences(group?: string) {
   const [busy, start] = useTransition();
   const [failed, fail] = useState<boolean | "uncertain">(false);
 
-  function save(changes: Changes) {
+  async function persist(changes: Changes) {
     fail(false);
+    try {
+      await sendSave(() => setPreferences({ group, ...changes }));
+      return true;
+    } catch (error) {
+      fail(changes.name !== undefined && lostAnswer(error) ? "uncertain" : true);
+      return false;
+    }
+  }
+
+  function save(changes: Changes) {
     start(async () => {
-      try {
-        await sendSave(() => setPreferences({ group, ...changes }));
-        await refresh();
-      } catch (error) {
-        fail(changes.name !== undefined && lostAnswer(error) ? "uncertain" : true);
-      }
+      if (await persist(changes)) await refresh();
     });
   }
-  return { busy, start, failed, fail, save };
+  return { busy, start, failed, fail, save, persist };
 }

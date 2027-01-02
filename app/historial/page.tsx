@@ -1,4 +1,4 @@
-import { LeavePage } from "@/components/ui/leave";
+import { EscapePage } from "@/components/ui/leave";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { currentAccount } from "@/lib/access";
@@ -13,7 +13,7 @@ export function generateMetadata() {
 async function History() {
   const account = await currentAccount();
   if (!account?.person) redirect("/");
-  return <LeavePage><Past groups={pastGroups(account.state, account.person.id)} /></LeavePage>;
+  return <EscapePage><Past groups={pastGroups(account.state, account.person.id)} /></EscapePage>;
 }
 
 export default function Page() {

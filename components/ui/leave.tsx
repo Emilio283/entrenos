@@ -132,10 +132,7 @@ function PageQuestion({ children, stay }: { children: ReactNode; stay: Action })
   </dialog>;
 }
 
-export function LeavePage({ children, onClose }: { children: ReactNode; onClose?: Action }) {
-  const root = useRef<HTMLDivElement>(null);
-  const guard = useLeaveGuard(root);
-  useOverlayBack(() => { if (onClose) guard.leave(onClose); }, !!onClose);
+function usePageEscape(root: RefObject<HTMLElement | null>, onClose?: Action) {
   useLayoutEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.repeat || event.defaultPrevented || event.isComposing ||
@@ -144,15 +141,28 @@ export function LeavePage({ children, onClose }: { children: ReactNode; onClose?
       const summary = root.current?.querySelector<HTMLElement>("details[open] > summary[data-escape-close]");
       if (summary) {
         summary.click();
-        summary.focus({ preventScroll: true });
+        if (document.activeElement?.tagName !== "INPUT") summary.focus({ preventScroll: true });
         return;
       }
-      if (onClose) guard.leave(onClose);
+      if (onClose) onClose();
       else root.current?.querySelector<HTMLButtonElement>("[data-editor-back]")?.click();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [guard, onClose]);
+  }, [root, onClose]);
+}
+
+export function EscapePage({ children }: { children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  usePageEscape(root);
+  return <div ref={root} style={{ display: "contents" }}>{children}</div>;
+}
+
+export function LeavePage({ children, onClose }: { children: ReactNode; onClose?: Action }) {
+  const root = useRef<HTMLDivElement>(null);
+  const guard = useLeaveGuard(root);
+  useOverlayBack(() => { if (onClose) guard.leave(onClose); }, !!onClose);
+  usePageEscape(root, onClose && (() => guard.leave(onClose)));
   return <LeaveContext value={guard.leave}>
     <div ref={root} style={{ display: "contents" }} onFocusCapture={guard.focus}>{children}</div>
     {guard.prompt && <PageQuestion stay={guard.stay}>{guard.prompt}</PageQuestion>}
