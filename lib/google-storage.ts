@@ -4,7 +4,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 const provider = "//iam.googleapis.com/projects/869191717134/locations/global/workloadIdentityPools/vercel/providers/vercel";
 const bucket = "https://storage.googleapis.com/entrenos-519520-data/";
 
-export type Stored = { bytes: ArrayBuffer; generation: string; write: string | null };
+export type Stored = { bytes: ArrayBuffer; generation: string; writes: string[] };
 
 const pause = (attempt: number) =>
   new Promise(resolve => setTimeout(resolve, Math.min(2000, 100 * 2 ** attempt) * (0.5 + Math.random())));
@@ -66,15 +66,16 @@ export async function readObject(path: string): Promise<Stored | null> {
   if (status === 404 && new TextDecoder().decode(bytes).includes("<Code>NoSuchKey</Code>")) return null;
   const generation = headers.get("x-goog-generation");
   if (status !== 200 || !generation) throw failure("GET", status);
-  return { bytes, generation, write: headers.get("x-goog-meta-write") };
+  return { bytes, generation, writes: headers.get("x-goog-meta-writes")?.split(",") ?? [] };
 }
 
 // False means: read again. Somebody else was faster, or nobody knows whether this write was stored.
-export async function replaceObject(path: string, json: string, generation: string, write: string) {
+export async function replaceObject(path: string, json: string, generation: string, writes: string[]) {
   const result = await send("PUT", path, {
     "Content-Type": "application/json",
     "x-goog-if-generation-match": generation,
-    "x-goog-meta-write": write,
+    // The latest saves by name, so that a retry recognises its own even if somebody saved after it.
+    "x-goog-meta-writes": writes.slice(0, 20).join(","),
   }, json).catch(() => null);
   if (result?.status === 200) return true;
   if (!result || result.status === 412 || transient(result.status)) return false;

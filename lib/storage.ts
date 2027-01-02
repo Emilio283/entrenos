@@ -2,7 +2,7 @@ import "server-only";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createObject, deleteObject, pause, readObject, replaceObject } from "./google-storage";
-import { moveState, readOldPhoto, readOldState } from "./storage-move";
+import { finishMove, moveState, readOldPhoto, readOldState } from "./storage-move";
 
 // Null means production. Nothing else may ever reach the live data.
 function localFile(path: string) {
@@ -35,7 +35,10 @@ export async function readDocument<T>(path: string, empty: T): Promise<T> {
   if (file) return readLocal<T>(file) ?? empty;
   if (path !== "state.json") throw new Error("Only state is stored in production");
   const stored = await readObject(path);
-  return stored ? parse<T>(stored.bytes) : await readOldState() as T;
+  if (!stored) return await readOldState() as T;
+  const value = parse<T>(stored.bytes);
+  await finishMove();
+  return value;
 }
 
 export async function updateDocument<T>(
@@ -55,22 +58,22 @@ export async function updateDocument<T>(
     if (next !== value) writeLocal(file, JSON.stringify(next));
     return next;
   }
-  const mine = new Map<string, T>();
+  const mine = new Set<string>();
   for (let attempt = 0; attempt < 12; attempt++) {
     const stored = await readObject(path);
     if (!stored) {
       await moveState();
       continue;
     }
-    // An earlier try was stored although its answer never came. Running the change again would do it twice.
-    const done = stored.write && mine.get(stored.write);
-    if (done) return done;
     const value = parse<T>(stored.bytes);
+    await finishMove();
+    // An earlier try was stored although its answer never came. Running the change again would do it twice.
+    if (stored.writes.some(write => mine.has(write))) return value;
     const next = change(value);
     if (next === value) return value;
     const write = crypto.randomUUID();
-    mine.set(write, next);
-    if (await replaceObject(path, JSON.stringify(next), stored.generation, write)) return next;
+    mine.add(write);
+    if (await replaceObject(path, JSON.stringify(next), stored.generation, [write, ...stored.writes])) return next;
     await pause(attempt);
   }
   throw new Error("The state could not be saved");
