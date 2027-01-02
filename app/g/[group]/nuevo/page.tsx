@@ -3,6 +3,11 @@ import { NewGroup } from "@/components/groups/editor";
 import { requireMember } from "@/lib/access";
 import { canCreate } from "@/lib/domain/groups";
 import { groupsOf } from "@/lib/domain/visibility";
+import { pageTitle } from "@/lib/page-title";
+
+export function generateMetadata() {
+  return pageTitle(t => t.groups.create);
+}
 
 export default async function NewGroupPage({ params }: PageProps<"/g/[group]/nuevo">) {
   const { group } = await params;

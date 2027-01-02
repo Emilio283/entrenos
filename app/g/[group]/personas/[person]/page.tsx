@@ -8,8 +8,16 @@ import { Screen } from "@/components/gallery/screen";
 import { requireMember } from "@/lib/access";
 import { postsIn } from "@/lib/domain/posts";
 import { membersOf, sharedGroups, workoutsIn } from "@/lib/domain/visibility";
+import { pageTitle } from "@/lib/page-title";
 
 type Props = { params: Promise<{ group: string; person: string }> };
+
+export async function generateMetadata({ params }: Props) {
+  const { group, person } = await params;
+  const { state, me } = await requireMember(group);
+  const member = membersOf(state, group).find(m => m.id === person);
+  return member ? pageTitle(t => person === me.id ? t.groups.profile : member.name) : {};
+}
 
 export default async function ProfilePage({ params }: Props) {
   const { group, person } = await params;
