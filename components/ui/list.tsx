@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { isDesktop } from "../group/phone-only";
 import { useText } from "../language";
 import { Button } from "./button";
 import { Empty } from "./feedback";
@@ -21,8 +22,19 @@ export function Search({ id, query, search }: {
   id: string; query: string; search: (text: string) => void;
 }) {
   const { t } = useText();
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    function align() {
+      if (input.current === document.activeElement && !isDesktop()) input.current?.scrollIntoView({ block: "start" });
+    }
+    viewport.addEventListener("resize", align);
+    return () => viewport.removeEventListener("resize", align);
+  }, []);
   return <div className={field.row}>
-    <input className={field.field} type="search" placeholder={t.ui.search} aria-label={t.ui.search}
+    <input ref={input} className={field.field} type="search" placeholder={t.ui.search} aria-label={t.ui.search}
+      onFocus={event => { if (!isDesktop()) event.currentTarget.scrollIntoView({ block: "start" }); }}
       aria-controls={id} value={query} onChange={event => search(event.target.value)}
       onKeyDown={event => {
         if (event.key === "Enter") event.preventDefault();

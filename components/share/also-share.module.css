@@ -27,7 +27,7 @@
   background: transparent;
   cursor: pointer;
 }
-.action[aria-pressed=true] { --hover-wash: var(--primary-text); background: var(--primary-text); color: var(--paper); }
+.action[aria-pressed=true]:enabled { --hover-wash: var(--primary-text); background: var(--primary-text); color: var(--paper); }
 .action:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
 @media (max-height: 740px) and (width < 900px) {
   .groups { font-size: 14px; }

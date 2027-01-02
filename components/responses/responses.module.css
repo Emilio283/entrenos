@@ -89,6 +89,9 @@
 .person { min-height: 44px; padding-inline: 6px; overflow-wrap: anywhere; }
 .person + .person { border-top: 1px solid var(--divider); }
 .person > [role=img] { margin-left: auto; }
+.inlineList { display: flex; flex-direction: column; }
+.inlineList .thread { min-height: 0; overflow: auto; }
+.sendError { flex: none; }
 .compose { scroll-margin-bottom: 80px; }
 .root:not([data-full=true]) .compose { margin: 8px 0 10px; }
 .compose button:is(:enabled, [aria-busy=true]) { background: var(--gold); color: var(--on-gold); }

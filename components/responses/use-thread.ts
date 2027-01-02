@@ -182,5 +182,9 @@ export function useThread(post: Post, full: boolean, threads?: Threads) {
       if (!reaction) setPending(false);
     }
   }
-  return { data, failed, denied, forget: () => setDenied(undefined), pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
+  function forget() {
+    setDenied(undefined);
+    if (failed === "comment") setFailed(undefined);
+  }
+  return { data, failed, denied, forget, pending: pending || !!denied?.gone, write, key, retry: () => setAttempt(n => n + 1) };
 }
