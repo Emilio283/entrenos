@@ -7,6 +7,8 @@ import { groupsOf, hasInvitation } from "./domain/visibility";
 type Identity = { invite?: string; email: string; id?: string; name?: string; picture?: string; version?: string };
 const session = signedCookie<Identity>("session", 90 * 86400);
 export const endSession = session.clear;
+// Temporary, only for app/api/storage while the state cannot be read.
+export const cookieEmail = async () => (await session.read())?.email;
 
 export const identity = cache(async () => {
   const value = await session.read();
